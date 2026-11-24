@@ -4,7 +4,7 @@ import { useStore } from '@likec4/vite-plugin/internal'
 import { IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { isDevelopment } from 'likec4:app-config'
 import { $projects } from 'likec4:projects'
-import { $viewdata } from 'likec4:projects-overview'
+import { $exports, $viewdata } from 'likec4:projects-overview'
 import { openProjectInEditor } from 'likec4:rpc'
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle'
 import { Metric, MetricsRow } from '../components/ui/Metric'
@@ -123,9 +123,11 @@ function WorkspaceSortMenu() {
 function ProjectsOverviewMap() {
   const changeProject = useChangeLikeC4Project()
   const projectsOverview = useStore($viewdata)
+  const overviewExports = useStore($exports)
   return (
     <LikeC4ProjectsOverview
       view={projectsOverview}
+      exports={overviewExports}
       onNavigateToProject={changeProject}
       hideNavigationPanel
     />
