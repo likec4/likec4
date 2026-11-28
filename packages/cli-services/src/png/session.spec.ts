@@ -11,9 +11,11 @@ class FakeCli extends EventEmitter {
   killed = false
   closed = false
 
-  constructor(mode: 'ok' | 'unknown' | 'crash' | 'error') {
+  constructor(mode: 'ok' | 'unknown' | 'crash' | 'error' | 'hold') {
     super()
     switch (mode) {
+      case 'hold':
+        return
       case 'unknown':
         this.stderr.write('Unknown argument: session\n')
         setImmediate(() => {
@@ -101,12 +103,13 @@ describe('png export session', () => {
     buffer: Buffer.from(`once:${request.viewId}`),
     cli: 'one-shot',
   }))
-  let mode: 'ok' | 'unknown' | 'crash' | 'error' = 'ok'
+  let mode: 'ok' | 'unknown' | 'crash' | 'error' | 'hold' = 'ok'
+  let commandForRender: LikeC4Command | null = command
   let client = createClient()
 
   function createClient() {
     return createPngExportSessions<Request>({
-      resolveCommand: async () => command,
+      resolveCommand: async () => commandForRender,
       commandKey: () => 'node',
       describeCommand: (resolved) => ({
         cli: resolved.kind === 'node' ? `likec4 ${resolved.version}` : 'command',
@@ -134,6 +137,7 @@ describe('png export session', () => {
     client.dispose()
     spawned.length = 0
     mode = 'ok'
+    commandForRender = command
     oneShot.mockClear()
     client = createClient()
   })
@@ -194,6 +198,27 @@ describe('png export session', () => {
     mode = 'error'
     await expect(client.render(params())).rejects.toThrow('spawn ENOENT')
     expect(oneShot).not.toHaveBeenCalled()
+  })
+
+  it('stops a CLI that has not become ready when the client is disposed', async () => {
+    mode = 'hold'
+    const pending = client.render(params())
+    await vi.waitFor(() => {
+      expect(spawned).toHaveLength(1)
+    })
+    client.dispose()
+    await expect(pending).rejects.toThrow(/PNG export session/)
+    expect(spawned[0]?.killed).toBe(true)
+  })
+
+  it('closes the warm CLI when the next export cannot use it', async () => {
+    await client.render(params())
+    commandForRender = null
+    await client.render(params({ viewId: 'saved' }))
+    expect(oneShot).toHaveBeenCalledOnce()
+    await vi.waitFor(() => {
+      expect(spawned[0]?.closed).toBe(true)
+    })
   })
 
   it('detects an unknown --session flag', () => {

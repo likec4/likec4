@@ -440,17 +440,18 @@ export function LikeC4VitePlugin({
               reloadAllProjects.clearQueue()
               reloadModels.clearQueue()
             },
+            likec4.projectsManager.onProjectsUpdate(() => {
+              modelEpoch++
+            }),
             likec4.projectsManager.onProjectsUpdate(
               onProjectsUpdateBatched(reloadAllProjects),
             ),
+            likec4.builder.onModelParsed(() => {
+              modelEpoch++
+            }),
             likec4.builder.onModelParsed(
               onModelParsedBatched(reloadModels),
             ),
-            ...(instance
-              ? [instance.onModelUpdate(() => {
-                modelEpoch++
-              })]
-              : []),
           )
         }
       },

@@ -224,11 +224,22 @@ async function serveExportSession(
     if (working || stopped) {
       return
     }
+    // Node schedules a delay above 2^31-1 ms as 1 ms. Longer timeouts run in chunks.
+    scheduleIdle(idleTimeoutMs)
+  }
+
+  const scheduleIdle = (remaining: number) => {
+    const delay = Math.min(remaining, 2_147_483_647)
     idle = setTimeout(() => {
+      const left = remaining - delay
+      if (left > 0) {
+        scheduleIdle(left)
+        return
+      }
       logger.info(k.dim('export session idle, exiting'))
       inputEnded = true
       settle()
-    }, idleTimeoutMs)
+    }, delay)
   }
 
   const resolveOnce = () => {
@@ -297,6 +308,24 @@ async function serveExportSession(
     }
   }
 
+  const failTransport = () => {
+    inputEnded = true
+    stopped = true
+  }
+
+  const writeResult = async (message: Parameters<typeof encodeExportSessionMessage>[0]) => {
+    if (io.output.destroyed || io.output.writableEnded) {
+      failTransport()
+      return
+    }
+    try {
+      await write(message)
+    } catch (error) {
+      logger.error(error instanceof Error ? error.message : String(error))
+      failTransport()
+    }
+  }
+
   const handleLine = async (line: string) => {
     let request: ExportSessionRequest
     try {
@@ -305,17 +334,17 @@ async function serveExportSession(
       const message = error instanceof Error ? error.message : String(error)
       const id = error instanceof ExportSessionRequestError ? error.id : ''
       logger.error(message)
-      await write({ type: 'result', id, ok: false, error: message })
+      await writeResult({ type: 'result', id, ok: false, error: message })
       return
     }
     try {
       await session.syncRevision()
       const png = await session.capture(request)
-      await write({ type: 'result', id: request.id, ok: true, pngBase64: png.toString('base64') })
+      await writeResult({ type: 'result', id: request.id, ok: true, pngBase64: png.toString('base64') })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(message)
-      await write({ type: 'result', id: request.id, ok: false, error: message })
+      await writeResult({ type: 'result', id: request.id, ok: false, error: message })
     }
   }
 

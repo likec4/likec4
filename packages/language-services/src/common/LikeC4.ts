@@ -563,6 +563,10 @@ Please specify a project folder`)
         return await this.sourceRevision()
       }
     }
+    const remaining = await this.documentsOutOfDate()
+    if (remaining.changed.length > 0 || remaining.deleted.length > 0) {
+      throw new Error('Workspace sources still differ from disk after the sync attempts were cancelled.')
+    }
     await this.ensureFileDocumentsValidated()
     return await this.sourceRevision()
   }
@@ -611,6 +615,12 @@ Please specify a project folder`)
     const deleted: URI[] = []
     for (const doc of this.LangiumDocuments.userDocuments) {
       if (doc.uri.scheme !== 'file') {
+        continue
+      }
+      // The workspace provider turns a missing file into an empty string.
+      // An empty read of a path that no longer exists is a deletion.
+      if (!(await fileSystem.exists(doc.uri))) {
+        deleted.push(doc.uri)
         continue
       }
       let disk: string

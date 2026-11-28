@@ -116,6 +116,7 @@ export function createPngExportSessions<Request extends PngExportIdentity>(
   deps: PngExportClientDeps<Request>,
 ): PngExportClient<Request> {
   let current: { key: string; commandKey: string; session: LiveSession } | undefined
+  let starting: PngExportProcess | undefined
   const unsupported = new Set<string>()
   let tail: Promise<void> = Promise.resolve()
   let disposed = false
@@ -136,12 +137,17 @@ export function createPngExportSessions<Request extends PngExportIdentity>(
     }
 
     const command = await deps.resolveCommand(request)
+    if (disposed) {
+      throw new Error('PNG export session is disposed')
+    }
     if (!command) {
+      dropSession()
       return await deps.oneShot(request)
     }
 
     const commandKey = deps.commandKey(command)
     if (unsupported.has(commandKey)) {
+      dropSession()
       return await deps.oneShot(request)
     }
 
@@ -150,10 +156,15 @@ export function createPngExportSessions<Request extends PngExportIdentity>(
       dropSession()
     }
     if (!current) {
+      let proc: PngExportProcess | undefined
       try {
-        const session = await openExportSession(
-          await (deps.launch ?? launchLikeC4)(command, sessionArgs(request)),
-        )
+        proc = await (deps.launch ?? launchLikeC4)(command, sessionArgs(request))
+        if (disposed) {
+          proc.kill('SIGTERM')
+          throw new Error('PNG export session is disposed')
+        }
+        starting = proc
+        const session = await openExportSession(proc)
         if (disposed) {
           session.dispose()
           throw new Error('PNG export session is disposed')
@@ -165,6 +176,10 @@ export function createPngExportSessions<Request extends PngExportIdentity>(
           return await deps.oneShot(request)
         }
         throw error
+      } finally {
+        if (proc && starting === proc) {
+          starting = undefined
+        }
       }
     }
 
@@ -196,6 +211,8 @@ export function createPngExportSessions<Request extends PngExportIdentity>(
     },
     dispose() {
       disposed = true
+      starting?.kill('SIGTERM')
+      starting = undefined
       dropSession()
     },
   }
@@ -277,10 +294,15 @@ type SessionMessage =
   | { type: 'result'; id: string; ok: true; pngBase64: string }
   | { type: 'result'; id: string; ok: false; error: string }
 
+const STDERR_TAIL = 64_000
+
 function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
   let stderr = ''
+  let sawUnknownSession = false
   let buffer = ''
   let alive = true
+  let closed = false
+  let disposing = false
   let settled = false
   let nextId = 0
   const pending = new Map<string, {
@@ -294,6 +316,22 @@ function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
       waiter.reject(error)
     }
     pending.clear()
+  }
+
+  const shutdown = () => {
+    if (disposing || closed) {
+      return
+    }
+    disposing = true
+    alive = false
+    const kill = setTimeout(() => {
+      proc.kill('SIGTERM')
+    }, SESSION_DISPOSE_GRACE_MS)
+    proc.once('close', () => {
+      closed = true
+      clearTimeout(kill)
+    })
+    proc.stdin.end()
   }
 
   const session: LiveSession = {
@@ -334,17 +372,7 @@ function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
       })
     },
     dispose() {
-      if (!alive) {
-        return
-      }
-      alive = false
-      const kill = setTimeout(() => {
-        proc.kill('SIGTERM')
-      }, SESSION_DISPOSE_GRACE_MS)
-      proc.once('close', () => {
-        clearTimeout(kill)
-      })
-      proc.stdin.end()
+      shutdown()
     },
   }
 
@@ -377,12 +405,18 @@ function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
     proc.stdin.on('error', (error: Error) => {
       if (!settled) {
         finishStart(error)
-        return
+      } else {
+        failPending(error)
       }
-      failPending(error)
+      shutdown()
     })
     proc.stderr.on('data', (chunk: Buffer | string) => {
-      stderr += textOf(chunk)
+      const text = textOf(chunk)
+      const next = stderr + text
+      if (isUnknownSessionFlag(next)) {
+        sawUnknownSession = true
+      }
+      stderr = next.length > STDERR_TAIL ? next.slice(-STDERR_TAIL) : next
     })
     proc.stdout.on('data', (chunk: Buffer | string) => {
       buffer += textOf(chunk)
@@ -429,7 +463,8 @@ function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
       failPending(error)
     })
     proc.once('close', (code) => {
-      const error = isUnknownSessionFlag(stderr)
+      closed = true
+      const error = sawUnknownSession || isUnknownSessionFlag(stderr)
         ? new UnsupportedExportSessionError()
         : new Error(stderr.trim() || `PNG export session exited (${code ?? 'no code'})`)
       if (!settled) {

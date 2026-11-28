@@ -2,7 +2,7 @@
 //
 // Copyright (c) 2023-2026 Denis Davydkov
 
-import { access } from 'node:fs/promises'
+import { stat } from 'node:fs/promises'
 import { delimiter, resolve } from 'node:path'
 
 const exeExtensions = ['.exe', '.com']
@@ -35,7 +35,12 @@ async function isWindowsNativeExecutable(file: string, cwd: string, env: NodeJS.
   try {
     await Promise.any(
       [cwd, ...dirs].flatMap(dir =>
-        exeExtensions.map(extension => access(resolve(cwd, dir, `${file}${extension}`))),
+        exeExtensions.map(async (extension) => {
+          const candidate = await stat(resolve(cwd, dir, `${file}${extension}`))
+          if (!candidate.isFile()) {
+            throw new Error('not a file')
+          }
+        }),
       ),
     )
     return true

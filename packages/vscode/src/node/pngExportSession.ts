@@ -85,7 +85,7 @@ export function disposePngExportSessions(): void {
 function commandKey(command: LikeC4Command): string {
   switch (command.kind) {
     case 'node':
-      return `node\0${command.node}\0${command.entry}`
+      return `node\0${command.version ?? ''}\0${command.node}\0${command.entry}`
     case 'command':
       return `command\0${command.cwd}\0${command.command}\0${command.args.join('\0')}`
   }
