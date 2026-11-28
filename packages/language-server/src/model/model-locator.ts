@@ -2,6 +2,8 @@ import type * as c4 from '@likec4/core'
 import type { AstNodeDescription, Cancellation, CstNode, LangiumDocument, LangiumDocuments } from 'langium'
 import type { Location, Range } from 'vscode-languageserver-types'
 import type { LikeC4AstNode, ParsedAstElement, ParsedAstView, ParsedLikeC4LangiumDocument } from '../ast'
+import type { TextRange } from '../markdown-views'
+import type { MarkdownViewSource } from '../md-views'
 import type { LikeC4Services } from '../module'
 import type { ProjectsManager } from '../workspace'
 import type { DeploymentsIndex } from './deployments-index'
@@ -54,6 +56,48 @@ export class LikeC4ModelLocator {
    */
   private documents(projectId: c4.ProjectId) {
     return this.parser.documents(projectId)
+  }
+
+  /**
+   * Markdown view documents (`*.c4.md`), accessed lazily (no cycles in constructors)
+   */
+  private get markdownViews() {
+    return this.services.likec4.MarkdownViews
+  }
+
+  /**
+   * Markdown document that provides the view, without checking DSL views.
+   * As in the model builder: the first document (by URI) with this view id.
+   */
+  private findMarkdownViewSource(viewId: c4.ViewId, projectId: c4.ProjectId): MarkdownViewSource | null {
+    return this.markdownViews.documents(projectId).find(doc => doc.parsed.view?.id === viewId) ?? null
+  }
+
+  /**
+   * Returns the Markdown document (`*.c4.md`) that defines the view of the project,
+   * or `null` if the view is defined in DSL (DSL views win on id conflicts) or not found.
+   *
+   * Markdown views are read-only: they are not Langium documents, and are not changed by the language server.
+   */
+  public locateMarkdownView(viewId: c4.ViewId, projectId?: c4.ProjectId | undefined): MarkdownViewSource | null {
+    const project = this.projects.ensureProjectId(projectId)
+    if (this.locateViewAst(viewId, project)) {
+      return null
+    }
+    return this.findMarkdownViewSource(viewId, project)
+  }
+
+  /**
+   * Converts a range of the Markdown document (UTF-16 offsets) to an LSP location
+   */
+  private markdownLocation(source: MarkdownViewSource, range: TextRange): Location {
+    return {
+      uri: source.uri.toString(),
+      range: {
+        start: source.textDocument.positionAt(range.start),
+        end: source.textDocument.positionAt(range.end),
+      },
+    }
   }
 
   /**
@@ -276,9 +320,12 @@ export class LikeC4ModelLocator {
    * @returns Location or null
    */
   public locateView(viewId: c4.ViewId, projectId?: c4.ProjectId): Location | null {
-    const res = this.locateViewAst(viewId, projectId)
+    const project = this.projects.ensureProjectId(projectId)
+    const res = this.locateViewAst(viewId, project)
     if (!res) {
-      return null
+      // Markdown view: the `id` in the frontmatter, or the H1
+      const markdown = this.findMarkdownViewSource(viewId, project)
+      return markdown ? this.markdownLocation(markdown, markdown.parsed.idRange) : null
     }
     const node = res.viewAst
     let targetNode = node.name ? findNodeForProperty(node.$cstNode, 'name') : undefined
@@ -378,9 +425,10 @@ export class LikeC4ModelLocator {
     astPath: string
     projectId?: c4.ProjectId | undefined
   }): Location | null {
-    const { doc, viewAst } = this.locateViewAst(params.view, params.projectId) ?? {}
+    const project = this.projects.ensureProjectId(params.projectId)
+    const { doc, viewAst } = this.locateViewAst(params.view, project) ?? {}
     if (!doc || !viewAst) {
-      return null
+      return this.locateMarkdownViewStep(params.view, params.astPath, project)
     }
     if (!ast.isDynamicView(viewAst) || !viewAst.body) {
       logger.warn(`View ${params.view} is not a dynamic view`)
@@ -411,5 +459,21 @@ export class LikeC4ModelLocator {
         end: targetNode.range.start,
       },
     }
+  }
+
+  /**
+   * Location of the step heading in the Markdown view (`## [[a]] -> [[b]]: title`)
+   */
+  private locateMarkdownViewStep(viewId: c4.ViewId, astPath: string, projectId: c4.ProjectId): Location | null {
+    const markdown = this.findMarkdownViewSource(viewId, projectId)
+    if (!markdown) {
+      return null
+    }
+    const step = markdown.parsed.steps.find(s => s.astPath === astPath)
+    if (!step) {
+      logger.warn(`Failed to locate step ${astPath} in markdown view ${viewId}`)
+      return null
+    }
+    return this.markdownLocation(markdown, step.headingRange)
   }
 }

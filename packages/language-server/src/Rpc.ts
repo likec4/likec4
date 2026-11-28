@@ -1,14 +1,14 @@
+import type { LikeC4ModelLocator } from './model'
 import type { LikeC4Services } from './module'
 
 import {
   type DiagramView,
   type ProjectId,
-  invariant,
   nonexhaustive,
 } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
 import { Disposable, interruptAndCheck, URI, UriUtils } from 'langium'
-import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
+import { funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
 import { DiagnosticSeverity } from 'vscode-languageserver-protocol'
 import { logger as rootLogger } from './logger'
 import {
@@ -178,7 +178,11 @@ export class Rpc extends ADisposable {
         logger.debug`received request ${'validateLayout'} for project ${projectId}`
         const layouts = await likec4Services.Views.layoutAllViews(projectId as ProjectId, cancelToken)
 
-        const result = reportLayoutDrift(layouts.map(l => l.diagram))
+        const result = reportLayoutDrift(
+          likec4Services.ModelLocator,
+          layouts.map(l => l.diagram),
+          projectId as ProjectId | undefined,
+        )
 
         return { result }
       }),
@@ -404,24 +408,6 @@ export class Rpc extends ADisposable {
         return await likec4Services.ModelEdits.rollback(editId)
       }),
     )
-
-    function reportLayoutDrift(diagrams: DiagramView[]) {
-      return pipe(
-        diagrams,
-        filter(d => !!d.hasLayoutDrift),
-        map(d => {
-          const loc = likec4Services.ModelLocator.locateView(d.id)
-          invariant(loc, `View ${d.id} not found`)
-          return {
-            uri: loc.uri,
-            viewId: d.id,
-            severity: DiagnosticSeverity.Warning,
-            message: `Layout drift detected for view '${d.id}'`,
-            range: loc.range,
-          }
-        }),
-      )
-    }
   })
 
   async openView(params: DidRequestOpenViewNotification.Params): Promise<void> {
@@ -447,4 +433,33 @@ export class Rpc extends ADisposable {
     }
     await lspConnection.sendNotification(DidRequestRemovalImpactNotification.type, params)
   }
+}
+
+/**
+ * Diagnostics of the views with layout drift, located at the view definition
+ * (the view id of a DSL view, the `id` or the H1 of a Markdown view).
+ * Views that cannot be located are skipped.
+ */
+export function reportLayoutDrift(
+  locator: LikeC4ModelLocator,
+  diagrams: ReadonlyArray<DiagramView>,
+  projectId?: ProjectId | undefined,
+): ValidateLayout.Res['result'] {
+  return diagrams.flatMap(d => {
+    if (!d.hasLayoutDrift) {
+      return []
+    }
+    const loc = locator.locateView(d.id, projectId)
+    if (!loc) {
+      logger.warn`Layout drift detected for view ${d.id}, but the view is not found`
+      return []
+    }
+    return {
+      uri: loc.uri,
+      viewId: d.id,
+      severity: DiagnosticSeverity.Warning,
+      message: `Layout drift detected for view '${d.id}'`,
+      range: loc.range,
+    }
+  })
 }

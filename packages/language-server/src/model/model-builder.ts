@@ -192,6 +192,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
       }),
       // Markdown views (`*.c4.md`) changed: build data of the projects is already reset (see `ProjectModelCache`)
       this.markdownViews.onDidChange(({ projects }) => {
+        this.revalidateMarkdownViewRefs(projects)
         for (const projectId of projects) {
           this.notifyListeners(projectId)
         }
@@ -216,6 +217,49 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
       ),
     )
     this.log.debug`created`
+  }
+
+  /**
+   * Ids of the Markdown views by project (joined), to detect when the set of ids changes
+   */
+  readonly #markdownViewIds = new Map<c4.ProjectId, string>()
+
+  /**
+   * View refs in Markdown values of DSL documents (`[[view:checkout]]`) may resolve to Markdown views.
+   * These are not Langium documents, so the DSL documents with view refs are validated again
+   * when a Markdown view is added, removed or renamed.
+   */
+  private revalidateMarkdownViewRefs(projects: ReadonlyArray<c4.ProjectId>) {
+    const changed = projects.filter(projectId => {
+      const ids = this.markdownViews.documents(projectId)
+        .flatMap(doc => doc.parsed.view ? [doc.parsed.view.id] : [])
+        .sort()
+        .join('\n')
+      const previous = this.#markdownViewIds.get(projectId) ?? ''
+      this.#markdownViewIds.set(projectId, ids)
+      return previous !== ids
+    })
+    if (changed.length === 0) {
+      return
+    }
+    const langiumDocuments = this.services.shared.workspace.LangiumDocuments
+    const hasViewRefs = (doc: LangiumDocument) =>
+      doc.state >= DocumentState.Linked && doc.textDocument.getText().includes('[[view:')
+    if (!changed.some(projectId => langiumDocuments.projectDocuments(projectId).some(hasViewRefs))) {
+      return
+    }
+    this.mutex.write(async (token) => {
+      // Documents are reset inside the write lock, as any other state change
+      for (const projectId of changed) {
+        for (const doc of langiumDocuments.projectDocuments(projectId).filter(hasViewRefs)) {
+          this.DocumentBuilder.resetToState(doc, DocumentState.ComputedScopes)
+        }
+      }
+      // Rebuilds (and validates) every document that is not validated
+      await this.DocumentBuilder.update([], [], token)
+    }).catch(error => {
+      this.log.warn('Failed to validate view refs after markdown views change', { error })
+    })
   }
 
   private onDescriptionFileUpdate({ projectId, docs }: { projectId: c4.ProjectId; docs: URI[] }) {

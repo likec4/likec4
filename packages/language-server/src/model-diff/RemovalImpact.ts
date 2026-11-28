@@ -129,13 +129,46 @@ export class LikeC4RemovalImpact {
     return {
       projectId: modelProjectId,
       impact,
-      references: references.map(reference => ({
-        kind: reference.kind,
-        location: { uri: reference.uri, range: reference.range },
-        text: describe(describedNode(reference)),
-        resolution: resolutionOf(reference),
-      })),
+      references: [
+        ...references.map(reference => ({
+          kind: reference.kind,
+          location: { uri: reference.uri, range: reference.range },
+          text: describe(describedNode(reference)),
+          resolution: resolutionOf(reference),
+        })),
+        ...this.markdownReferences(modelProjectId, impact),
+      ],
     }
+  }
+
+  /**
+   * References from Markdown views (`*.c4.md`) to removed elements.
+   * Markdown views are read-only for the language server: these references are fixed manually.
+   */
+  private markdownReferences(projectId: ProjectId, impact: RemovalImpact): RemovalImpactReference[] {
+    const removed = new Set<string>(impact.elements)
+    return this.services.likec4.MarkdownViews.documents(projectId).flatMap(source =>
+      source.parsed.refs.flatMap((ref): RemovalImpactReference | [] => {
+        if (ref.kind !== 'element' || !removed.has(ref.target)) {
+          return []
+        }
+        const start = source.textDocument.positionAt(ref.fullRange.start)
+        const line = source.textDocument.getText({
+          start: { line: start.line, character: 0 },
+          end: { line: start.line + 1, character: 0 },
+        })
+        const text = line.replace(/\s+/g, ' ').trim()
+        return {
+          kind: 'other',
+          location: {
+            uri: source.uri.toString(),
+            range: { start, end: source.textDocument.positionAt(ref.fullRange.end) },
+          },
+          text: text.length > 80 ? text.slice(0, 77) + '...' : text,
+          resolution: 'manual',
+        }
+      })
+    )
   }
 
   /**

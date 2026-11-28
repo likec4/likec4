@@ -1,4 +1,5 @@
 import type { ParsedLikeC4LangiumDocument } from '../ast'
+import type { MarkdownViewSource } from '../md-views'
 import type { LikeC4ModelLocator, ViewLocateResult } from '../model'
 import type { LikeC4Services } from '../module'
 import type { ChangeView } from '../protocol'
@@ -23,6 +24,11 @@ export class LikeC4ModelChanges {
 
   public async applyChange(changeView: ChangeView.Params): Promise<ChangeView.Res> {
     let { viewId, projectId: _projectId, change } = changeView
+
+    const rejected = this.rejectMarkdownView(changeView)
+    if (rejected) {
+      return rejected
+    }
 
     if (change.op === 'change-property') {
       const payload = preparePayload(changeView, this.services)
@@ -130,6 +136,33 @@ export class LikeC4ModelChanges {
         success: false,
         error,
       }
+    }
+  }
+
+  /**
+   * Markdown views (`*.c4.md`) are read-only: changes of the sources are rejected.
+   * Manual layout snapshots are kept outside the sources (keyed by view id), they are allowed.
+   */
+  protected rejectMarkdownView({ viewId, projectId, change }: ChangeView.Params): ChangeView.Res | null {
+    if (change.op === 'save-view-snapshot' || change.op === 'reset-manual-layout') {
+      return null
+    }
+    let markdown: MarkdownViewSource | null
+    try {
+      markdown = this.locator.locateMarkdownView(viewId, projectId as ProjectId | undefined)
+    } catch (err) {
+      // Unknown project etc., reported by the regular flow
+      logger.debug(loggable(err))
+      return null
+    }
+    if (!markdown) {
+      return null
+    }
+    logger.debug`Rejected change ${change.op} of markdown view ${viewId}`
+    return {
+      success: false,
+      error: `View ${viewId} is defined in a Markdown file (${markdown.uri.path}): `
+        + `${change.op} is not supported for Markdown views, edit the file instead`,
     }
   }
 

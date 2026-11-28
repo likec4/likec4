@@ -371,8 +371,16 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     range: Range
     sourceFsPath: string
   }> {
+    const markdownViews = this.services.likec4.MarkdownViews
+    const projects = this.services.shared.workspace.ProjectsManager
     return pipe(
-      this.services.shared.workspace.LangiumDocuments.userDocuments.toArray(),
+      [
+        ...this.services.shared.workspace.LangiumDocuments.userDocuments.toArray(),
+        // Markdown views (`*.c4.md`), with the diagnostics published after the model is parsed
+        ...markdownViews.all
+          .filter(doc => !projects.isExcluded(doc.uri))
+          .map(doc => ({ uri: doc.uri, diagnostics: markdownViews.diagnostics(doc.uri) })),
+      ],
       flatMap(doc => {
         return pipe(
           doc.diagnostics ?? [],
@@ -398,6 +406,12 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
         )
       case 'relation' in params:
         return this.services.likec4.ModelLocator.locateRelation(params.relation, params.projectId as ProjectId)
+      case 'astPath' in params:
+        return this.services.likec4.ModelLocator.locateDynamicViewStep({
+          view: params.view,
+          astPath: params.astPath,
+          projectId: params.projectId as ProjectId,
+        })
       case 'view' in params:
         return this.services.likec4.ModelLocator.locateView(params.view, params.projectId as ProjectId)
       case 'deployment' in params:

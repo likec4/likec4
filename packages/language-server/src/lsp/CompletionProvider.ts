@@ -234,7 +234,7 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     const seen = new Set<string>()
     let rank = 0
 
-    const accept = (desc: AstNodeDescription, key: string, detail: string | undefined) => {
+    const accept = (kind: CompletionItemKind, key: string, detail: string | undefined) => {
       if (seen.has(key)) {
         return
       }
@@ -247,7 +247,7 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
       const matchRank = matchAt === 0 ? 0 : key[matchAt - 1] === '.' ? 1 : 2
       items.push({
         label: key,
-        kind: this.nodeKindProvider.getCompletionItemKind(desc),
+        kind,
         ...(detail && { detail }),
         filterText: key.slice(matchAt),
         sortText: `${matchRank}_${String(rank++).padStart(6, '0')}`,
@@ -260,13 +260,20 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     if (ref.kind === 'view') {
       const views = this.services.shared.workspace.IndexManager.projectElements(projectId, ast.LikeC4View.$type)
       for (const desc of views) {
-        accept(desc, desc.name, viewDetail(desc))
+        accept(this.nodeKindProvider.getCompletionItemKind(desc), desc.name, viewDetail(desc))
+      }
+      // Markdown views (`*.c4.md`) of the project, DSL views win on id conflicts (already seen)
+      for (const { parsed: { view } } of this.services.likec4.MarkdownViews.documents(projectId)) {
+        if (view) {
+          const kind = 'dynamic view (markdown)'
+          accept(CompletionItemKind.Class, view.id, view.title ? `${view.title} (${kind})` : kind)
+        }
       }
       return CompletionList.create(items, true)
     }
 
     for (const desc of this.services.likec4.FqnIndex.elements(projectId)) {
-      accept(desc, desc.id, elementDetail(desc))
+      accept(this.nodeKindProvider.getCompletionItemKind(desc), desc.id, elementDetail(desc))
     }
 
     if (ViewNamespace.startsWith(typed)) {
