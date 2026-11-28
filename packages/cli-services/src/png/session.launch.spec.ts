@@ -1,0 +1,106 @@
+import type { LikeC4Command, PngExportIdentity, PngExportResult } from './session'
+import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { delimiter, join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { createPngExportSessions } from './session'
+
+const protocol = `#!/usr/bin/env node
+process.stdout.write(JSON.stringify({ type: 'ready' }) + '\\n')
+let pending = ''
+process.stdin.setEncoding('utf8')
+process.stdin.on('data', (chunk) => {
+  pending += chunk
+  let newline = pending.indexOf('\\n')
+  while (newline >= 0) {
+    const line = pending.slice(0, newline)
+    pending = pending.slice(newline + 1)
+    newline = pending.indexOf('\\n')
+    if (line.trim() === '') continue
+    const request = JSON.parse(line)
+    const png = Buffer.from('local').toString('base64')
+    process.stdout.write(JSON.stringify({
+      type: 'result',
+      id: request.id,
+      ok: true,
+      pngBase64: png,
+    }) + '\\n')
+  }
+})
+process.stdin.on('end', () => {
+  process.exit(0)
+})
+`
+
+const decoy = `#!/usr/bin/env node
+process.stderr.write('Unknown argument: session\\n')
+process.exit(1)
+`
+
+type Request = PngExportIdentity & { viewId: string }
+
+describe('png export session launcher', () => {
+  const roots: string[] = []
+  const previousPath = process.env['PATH']
+
+  afterEach(async () => {
+    process.env['PATH'] = previousPath
+    await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  })
+
+  it('runs the project binary instead of an earlier likec4 on PATH', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'likec4-prefer-local-'))
+    roots.push(root)
+    const localBin = join(root, 'node_modules', '.bin')
+    const decoyBin = join(root, 'decoy')
+    await mkdir(localBin, { recursive: true })
+    await mkdir(decoyBin)
+    await writeExecutable(join(localBin, 'likec4'), protocol)
+    await writeExecutable(join(decoyBin, 'likec4'), decoy)
+    process.env['PATH'] = `${decoyBin}${delimiter}${previousPath ?? ''}`
+
+    const command: LikeC4Command = {
+      kind: 'command',
+      command: 'likec4',
+      args: [],
+      cwd: root,
+    }
+    const oneShot = async (): Promise<PngExportResult> => ({
+      buffer: Buffer.from('once'),
+      cli: 'one-shot',
+    })
+    const client = createPngExportSessions<Request>({
+      resolveCommand: async () => command,
+      commandKey: () => 'command',
+      describeCommand: () => ({ cli: 'local likec4' }),
+      toCapture: request => ({
+        viewId: request.viewId,
+        theme: 'light',
+        sequence: false,
+        notation: false,
+        notationPosition: 'bottom-right',
+        notationText: 'short',
+        description: false,
+      }),
+      oneShot,
+    })
+
+    try {
+      const rendered = await client.render({
+        workspacePath: root,
+        viewId: 'index',
+        projectId: 'alpha',
+        sessionTimeoutMinutes: 10,
+      })
+      expect(rendered.buffer.toString()).toBe('local')
+      expect(rendered.cli).toBe('local likec4')
+    } finally {
+      client.dispose()
+    }
+  })
+})
+
+async function writeExecutable(path: string, source: string): Promise<void> {
+  await writeFile(path, source)
+  await chmod(path, 0o755)
+}

@@ -37,6 +37,9 @@
     "lint:package": "pnpx publint ./package.tgz",
     "clean": "likec4ops clean"
   },
+  "dependencies": {
+    "nano-spawn": "catalog:externals"
+  },
   "devDependencies": {
     "@likec4/devops": "workspace:*",
     "@likec4/tsconfig": "workspace:*",

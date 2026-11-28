@@ -1195,6 +1195,10 @@ importers:
         version: 6.0.3
 
   packages/cli-services:
+    dependencies:
+      nano-spawn:
+        specifier: catalog:externals
+        version: 3.0.0
     devDependencies:
       '@likec4/devops':
         specifier: workspace:*

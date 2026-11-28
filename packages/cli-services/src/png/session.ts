@@ -4,8 +4,8 @@
 
 import type { ChildProcess } from 'node:child_process'
 import type { ExportSessionRequest, NotationPosition, NotationText } from './protocol'
-import { spawn } from 'node:child_process'
-import { windowsShellCommand } from './windows'
+import { PassThrough } from 'node:stream'
+import spawn from 'nano-spawn'
 
 /** Same budget as a one-shot `likec4 export png` process. */
 const SESSION_REQUEST_TIMEOUT_MS = 180_000
@@ -106,7 +106,8 @@ export type PngExportClientDeps<Request extends PngExportIdentity> = {
   oneShot: (request: Request) => Promise<PngExportResult>
   /**
    * Spawns `likec4` with the given arguments.
-   * The default launcher is Windows-aware. Tests and hosts can replace it.
+   * The default launcher uses `nano-spawn`: it prefers a local binary and
+   * escapes Windows `.cmd` shims. Tests and hosts can replace it.
    */
   launch?: (command: LikeC4Command, args: readonly string[]) => PngExportProcess | Promise<PngExportProcess>
 }
@@ -236,39 +237,55 @@ function sessionArgs(request: PngExportIdentity): string[] {
 }
 
 async function launchLikeC4(command: LikeC4Command, args: readonly string[]): Promise<PngExportProcess> {
-  const options = {
+  const file = command.kind === 'node' ? command.node : command.command
+  const commandArgs = command.kind === 'node'
+    ? [command.entry, ...args]
+    : [...command.args, ...args]
+  const subprocess = spawn(file, commandArgs, {
     cwd: command.cwd,
+    // A project install wins over a global `likec4` or `yarn` on PATH.
+    preferLocal: true,
+    windowsHide: true,
     env: {
-      ...process.env,
       CI: process.env['CI'] ?? '1',
     },
-    stdio: ['pipe', 'pipe', 'pipe'] as ['pipe', 'pipe', 'pipe'],
-    windowsHide: true,
-  }
-  const child = command.kind === 'node'
-    ? spawn(command.node, [command.entry, ...args], options)
-    : await spawnCliCommand(command.command, [...command.args, ...args], options)
-  return toProcess(child)
+  })
+  // Pull the line iterators before the first await. nano-spawn then streams
+  // stdout instead of keeping every PNG in one string until the process exits.
+  const stdout = collectLines(subprocess.stdout)
+  const stderr = collectLines(subprocess.stderr)
+  subprocess.catch(() => {})
+  const child = await subprocess.nodeChildProcess
+  return toProcess(child, stdout, stderr)
 }
 
-async function spawnCliCommand(
-  command: string,
-  args: readonly string[],
-  options: { cwd: string; env: NodeJS.ProcessEnv; stdio: ['pipe', 'pipe', 'pipe']; windowsHide: boolean },
-): Promise<ChildProcess> {
-  if (process.platform !== 'win32') {
-    return spawn(command, [...args], options)
-  }
-  const script = await windowsShellCommand(command, args, options.cwd, options.env)
-  if (script === null) {
-    return spawn(command, [...args], options)
-  }
-  return spawn(script, [], { ...options, shell: true })
+/**
+ * Starts reading lines in this turn, so nano-spawn does not buffer the stream.
+ * Lines are written back as a stream the session parser already understands.
+ */
+function collectLines(lines: AsyncIterable<string>): PassThrough {
+  const stream = new PassThrough()
+  void (async () => {
+    try {
+      for await (const line of lines) {
+        stream.write(`${line}\n`)
+      }
+    } catch {
+      // The session reports the failure from the child `close` event.
+    } finally {
+      stream.end()
+    }
+  })()
+  return stream
 }
 
-function toProcess(child: ChildProcess): PngExportProcess {
-  const { stdin, stdout, stderr } = child
-  if (!stdin || !stdout || !stderr) {
+function toProcess(
+  child: ChildProcess,
+  stdout: NodeJS.ReadableStream,
+  stderr: NodeJS.ReadableStream,
+): PngExportProcess {
+  const { stdin } = child
+  if (!stdin) {
     child.kill()
     throw new Error('Failed to open pipes for the PNG export session')
   }
