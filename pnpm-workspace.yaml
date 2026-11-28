@@ -219,6 +219,7 @@ catalogs:
     unctx: ^2.5.0
     unstorage: ^1.17.6
     fast-json-patch: ^3.1.2
+    yaml: ^2.9.1
   vite:
     "@rolldown/plugin-babel": ^0.3.1
     "@vitejs/plugin-react": ^6.3.0

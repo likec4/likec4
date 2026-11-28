@@ -1,4 +1,5 @@
 export { extractRefs } from './extract-refs'
+export { parseMarkdown } from './parse'
 export {
   escapeInlineMarkdown,
   markdownRefText,

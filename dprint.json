@@ -36,6 +36,7 @@
   },
   "excludes": [
     "**/*-lock.json",
+    "**/*.c4.md",
     "pnpm-lock.yaml",
     "pnpm-workspace.yaml",
     ".changeset",

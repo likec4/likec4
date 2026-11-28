@@ -629,6 +629,9 @@ catalogs:
     unstorage:
       specifier: ^1.17.6
       version: 1.17.6
+    yaml:
+      specifier: ^2.9.1
+      version: 2.9.1
   vite:
     '@vitejs/plugin-react':
       specifier: ^6.3.0
@@ -1773,6 +1776,9 @@ importers:
       which:
         specifier: ^5.0.0
         version: 5.0.0
+      yaml:
+        specifier: catalog:utils
+        version: 2.9.1
       zod:
         specifier: catalog:externals
         version: 4.6.7

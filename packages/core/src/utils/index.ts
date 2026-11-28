@@ -86,6 +86,7 @@ export {
   type MarkdownRefTitleResolver,
   markdownToHtml,
   markdownToText,
+  parseMarkdown,
   resolveMarkdownRefs,
   type ResolveMarkdownRefsOptions,
 } from './markdown'
