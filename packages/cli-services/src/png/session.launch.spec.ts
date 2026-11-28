@@ -1,7 +1,7 @@
 import type { LikeC4Command, PngExportIdentity, PngExportResult } from './session'
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { basename, delimiter, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createPngExportSessions } from './session'
 
@@ -101,6 +101,15 @@ describe('png export session launcher', () => {
 })
 
 async function writeExecutable(path: string, source: string): Promise<void> {
+  if (process.platform === 'win32') {
+    // cmd.exe only runs PATHEXT names. A shebang file with no extension is invisible,
+    // which is why npm ships a `.cmd` shim next to the real script.
+    const script = `${path}.mjs`
+    await writeFile(script, source)
+    const command = `@echo off\r\n"${process.execPath}" "%~dp0${basename(path)}.mjs" %*\r\n`
+    await writeFile(`${path}.cmd`, command)
+    return
+  }
   await writeFile(path, source)
   await chmod(path, 0o755)
 }
