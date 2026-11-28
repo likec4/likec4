@@ -2,8 +2,15 @@
 
 import { copyPngToClipboard } from './copyPngToClipboard'
 import { type ExportViewPngParams, exportViewPng } from './exportViewPng'
+import { pngExportSessions } from './pngExportSession'
 
-export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs'>
+export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs'> & {
+  /**
+   * Minutes to keep the CLI and browser open for the next export.
+   * `0` or omitted exports once and exits.
+   */
+  sessionTimeoutMinutes?: number | undefined
+}
 
 export type RenderViewPngResult = {
   buffer: Buffer
@@ -17,8 +24,15 @@ export type RenderViewPngResult = {
  * @throws {Likec4CliNotFoundError} When the CLI cannot be resolved.
  */
 export async function renderViewPng(params: RenderViewPngParams): Promise<RenderViewPngResult> {
-  const { buffer, cli, cliVersion } = await exportViewPng(params)
-  return { buffer, cli, cliVersion }
+  const minutes = params.sessionTimeoutMinutes ?? 0
+  const rendered = minutes > 0
+    ? await pngExportSessions.render({ ...params, sessionTimeoutMinutes: minutes })
+    : await exportViewPng(params)
+  return {
+    buffer: rendered.buffer,
+    cli: rendered.cli,
+    cliVersion: rendered.cliVersion,
+  }
 }
 
 /**
