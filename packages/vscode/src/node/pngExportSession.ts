@@ -2,6 +2,8 @@
 
 import type { ExportViewPngParams } from './exportViewPng'
 import type { LikeC4Command } from '@likec4/cli-services'
+import { stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createPngExportSessions } from '@likec4/cli-services'
 import { exportViewPng } from './exportViewPng'
 import { resolveLikec4Cli, resolveNodeBinary } from './resolveLikec4Cli'
@@ -38,15 +40,20 @@ export const pngExportSessions = createPngExportSessions<SessionRenderParams>({
           cwd: params.workspacePath,
           version: cli.version,
           source: cli.source,
+          stamp: await fileStamp(cli.entry),
         }
-      case 'command':
+      case 'command': {
+        const cwd = cli.cwd ?? params.workspacePath
+        const stampPath = cli.source === 'yarn-pnp' ? join(cwd, '.pnp.cjs') : cli.command
         return {
           kind: 'command',
           command: cli.command,
           args: cli.args,
-          cwd: cli.cwd ?? params.workspacePath,
+          cwd,
           source: cli.source,
+          stamp: await fileStamp(stampPath),
         }
+      }
     }
   },
   commandKey,
@@ -83,12 +90,19 @@ export function disposePngExportSessions(): void {
 }
 
 function commandKey(command: LikeC4Command): string {
+  const stamp = command.stamp ?? ''
   switch (command.kind) {
     case 'node':
-      return `node\0${command.version ?? ''}\0${command.node}\0${command.entry}`
+      return `node\0${command.version ?? ''}\0${stamp}\0${command.node}\0${command.entry}`
     case 'command':
-      return `command\0${command.cwd}\0${command.command}\0${command.args.join('\0')}`
+      return `command\0${stamp}\0${command.cwd}\0${command.command}\0${command.args.join('\0')}`
   }
+}
+
+/** Changes when the CLI file is replaced, including a path that has no package version. */
+async function fileStamp(path: string): Promise<string> {
+  const info = await stat(path)
+  return `${info.mtimeMs}:${info.size}`
 }
 
 function describeCommand(command: LikeC4Command): string {

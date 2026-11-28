@@ -310,7 +310,7 @@ async function serveExportSession(
 
   const failTransport = () => {
     inputEnded = true
-    stopped = true
+    finish()
   }
 
   const writeResult = async (message: Parameters<typeof encodeExportSessionMessage>[0]) => {

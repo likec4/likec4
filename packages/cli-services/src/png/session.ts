@@ -38,6 +38,8 @@ export type LikeC4Command =
     cwd: string
     version?: string | undefined
     source?: string | undefined
+    /** mtime and size of the file that changes when this CLI is replaced. */
+    stamp?: string | undefined
   }
   | {
     kind: 'command'
@@ -45,6 +47,8 @@ export type LikeC4Command =
     args: string[]
     cwd: string
     source?: string | undefined
+    /** mtime and size of the file that changes when this CLI is replaced. */
+    stamp?: string | undefined
   }
 
 /** Fields every host must provide. Extra host fields ride along on the request type. */
