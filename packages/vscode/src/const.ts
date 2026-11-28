@@ -7,6 +7,23 @@ export const fileExtensions = ['.c4', '.likec4', '.like-c4'] as const
 
 export const globPattern = '**/?*.{c4,likec4,like-c4}'
 
+/**
+ * Language id of Markdown documents.
+ * Markdown dynamic views (`*.c4.md`) keep this language id,
+ * so the built-in Markdown preview and other markdown extensions keep working.
+ */
+export const markdownLanguageId = 'markdown'
+
+/**
+ * File name suffix of Markdown dynamic views (experiment)
+ */
+export const markdownViewSuffix = '.c4.md'
+
+/**
+ * The glob pattern used to find Markdown dynamic views (`*.c4.md`)
+ */
+export const markdownViewGlobPattern = `**/?*${markdownViewSuffix}`
+
 export const isWebUi = () => vscode.env.uiKind === vscode.UIKind.Web
 export const isVirtual = () => vscode.workspace.workspaceFolders?.every(f => f.uri.scheme !== 'file') || false
 

@@ -1,6 +1,7 @@
-import { extname } from 'pathe'
+import { basename, extname } from 'pathe'
 import prettyMs from 'pretty-ms'
 import * as vscode from 'vscode'
+import { fileExtensions, markdownViewSuffix } from './const'
 
 /**
  * High-resolution time (performance.now when available, else Date.now).
@@ -36,13 +37,24 @@ export function performanceMark(): PerformanceMark {
 }
 
 /**
- * Check if path is a LikeC4 source file (.c4, .likec4, .like-c4).
- * @param path - File path (case-insensitive)
- * @returns True when extension is LikeC4 source
+ * Check if path is a Markdown dynamic view (`*.c4.md`).
+ * These documents keep the `markdown` language id.
+ * @param path - File path
+ * @returns True when the file name ends with `.c4.md` (and has a non-empty name before it)
+ */
+export function isMarkdownViewSource(path: string): boolean {
+  const name = basename(path)
+  return name.length > markdownViewSuffix.length && name.endsWith(markdownViewSuffix)
+}
+
+/**
+ * Check if path is a LikeC4 source file (.c4, .likec4, .like-c4) or a Markdown dynamic view (.c4.md).
+ * @param path - File path
+ * @returns True when the file is a LikeC4 source
  */
 export function isLikeC4Source(path: string): boolean {
-  const p = extname(path)
-  return p === '.c4' || p === '.likec4' || p === '.like-c4'
+  const ext = extname(path)
+  return fileExtensions.some(e => e === ext) || isMarkdownViewSource(path)
 }
 
 /**

@@ -263,7 +263,7 @@
         },
         {
           "command": "likec4.save-as-png",
-          "when": "resourceLangId == likec4 || activeWebviewPanelId == 'likec4-preview'"
+          "when": "resourceLangId == likec4 || resourceFilename =~ /\\.c4\\.md$/ || activeWebviewPanelId == 'likec4-preview'"
         },
         {
           "command": "likec4.locate",
@@ -379,6 +379,7 @@
   },
   "activationEvents": [
     "workspaceContains:**/*.{c4,likec4,like-c4}",
+    "workspaceContains:**/*.c4.md",
     "onWebviewPanel:likec4-preview"
   ],
   "dependencies": {

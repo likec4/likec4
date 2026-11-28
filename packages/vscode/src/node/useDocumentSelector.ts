@@ -2,8 +2,21 @@ import type { TextDocumentFilter } from 'vscode-languageclient'
 import { deepEqual } from 'fast-equals'
 import { computed, defineService, useWorkspaceFolders } from 'reactive-vscode'
 import * as vscode from 'vscode'
-import { globPattern, languageId } from '../const.ts'
+import { globPattern, languageId, markdownLanguageId, markdownViewGlobPattern } from '../const.ts'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
+
+/**
+ * Document filters for LikeC4 sources with the given scheme:
+ * - `likec4` documents (`*.c4`, `*.likec4`, `*.like-c4`)
+ * - Markdown dynamic views (`*.c4.md`), which keep the `markdown` language id
+ */
+function likec4Filters(scheme: string, folder?: vscode.WorkspaceFolder): TextDocumentFilter[] {
+  const pattern = (glob: string): string => folder ? new vscode.RelativePattern(folder, glob).pattern : glob
+  return [
+    { language: languageId, scheme, pattern: pattern(globPattern) },
+    { language: markdownLanguageId, scheme, pattern: pattern(markdownViewGlobPattern) },
+  ]
+}
 
 const useDocumentSelector = defineService(() => {
   const { logger } = useExtensionLogger()
@@ -19,24 +32,22 @@ const useDocumentSelector = defineService(() => {
         logger.warn(`No workspace folder found`)
       }
 
-      // The glob pattern used to find likec4 source files inside the workspace
+      // The glob patterns used to find likec4 source files inside the workspace
       const scheme = isVirtual ? 'vscode-vfs' : 'file'
-      const documentSelector = workspaceFolders.map((w): TextDocumentFilter => {
-        return { language: languageId, scheme, pattern: new vscode.RelativePattern(w, globPattern).pattern }
-      })
+      const documentSelector = workspaceFolders.flatMap(w => likec4Filters(scheme, w))
 
       if (documentSelector.length === 0) {
-        documentSelector.push({ language: languageId, scheme: 'vscode-vfs', pattern: globPattern })
+        documentSelector.push(...likec4Filters('vscode-vfs'))
       }
 
-      documentSelector.push({ language: languageId, scheme: 'vscode-remote', pattern: globPattern })
+      documentSelector.push(...likec4Filters('vscode-remote'))
 
       return old && deepEqual(old, documentSelector) ? old : documentSelector
     } catch (error) {
       logger.error(`Failed to compute document selector`, { error })
       return old ?? [
-        { language: languageId, scheme: 'file', pattern: globPattern },
-        { language: languageId, scheme: 'vscode-remote', pattern: globPattern },
+        ...likec4Filters('file'),
+        ...likec4Filters('vscode-remote'),
       ]
     }
   })
