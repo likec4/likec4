@@ -70,6 +70,23 @@ export class LikeC4DefinitionProvider extends DefaultDefinitionProvider {
           .projectElements(projectId, ast.LikeC4View.$type)
           .filter(desc => desc.name === ref.target)
           .toArray()
+        if (targets.length === 0) {
+          // Markdown view (`*.c4.md`): the `id` in the frontmatter, or the H1
+          const markdown = this.services.likec4.MarkdownViews.documents(projectId)
+            .find(doc => doc.parsed.view?.id === ref.target)
+          if (markdown) {
+            const { textDocument, parsed: { idRange } } = markdown
+            const selectionRange = {
+              start: textDocument.positionAt(idRange.start),
+              end: textDocument.positionAt(idRange.end),
+            }
+            const range = {
+              start: { line: 0, character: 0 },
+              end: textDocument.positionAt(markdown.text.length),
+            }
+            return [LocationLink.create(markdown.uri.toString(), range, selectionRange, targetRange)]
+          }
+        }
         break
       }
       case 'unknown': {

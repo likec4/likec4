@@ -85,7 +85,11 @@ export async function fromWorkspace(path: string, options?: FromWorkspaceOptions
     }
   }
 
-  logger.info(`${k.dim('workspace:')} found ${userDocuments.length} source files`)
+  const markdownViews = langium.likec4.likec4.MarkdownViews.all.length
+  logger.info(
+    `${k.dim('workspace:')} found ${userDocuments.length} source files`
+      + (markdownViews > 0 ? ` and ${markdownViews} markdown views` : ''),
+  )
 
   if (includedProjects) {
     try {

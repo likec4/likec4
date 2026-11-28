@@ -29,12 +29,24 @@ export type {
   LikeC4LanguageServices,
 }
 
-const isErrorDiagnostic = (diagnostic: { severity?: number }): boolean => {
+const isErrorDiagnostic = (diagnostic: { severity?: number | undefined }): boolean => {
   return diagnostic.severity === 1
 }
 
-const isWarningDiagnostic = (diagnostic: { severity?: number }): boolean => {
+const isWarningDiagnostic = (diagnostic: { severity?: number | undefined }): boolean => {
   return diagnostic.severity === 2
+}
+
+/**
+ * Document with its diagnostics (Langium document or Markdown view)
+ */
+interface DiagnosticSource {
+  uri: URI
+  diagnostics: ReadonlyArray<{
+    severity?: number | undefined
+    message: string | { value: string }
+    range: LikeC4Diagnostic['range']
+  }>
 }
 
 /**
@@ -421,11 +433,33 @@ Please specify a project folder`)
     return this.collectDiagnostics(isWarningDiagnostic, options)
   }
 
+  private get markdownViews() {
+    return this.langium.likec4.likec4.MarkdownViews
+  }
+
   /**
-   * Documents to check for diagnostics, see {@link LikeC4DiagnosticsOptions.scope}
+   * Markdown view documents (`*.c4.md`) of the workspace, excluding the ones excluded by all projects
    */
-  private diagnosticDocuments(options?: LikeC4DiagnosticsOptions) {
-    const docs = this.LangiumDocuments.userDocuments.toArray()
+  private markdownDocuments() {
+    const projectsManager = this.projectsManager
+    return this.markdownViews.all.filter(doc => !projectsManager.isExcluded(doc.uri))
+  }
+
+  /**
+   * Documents to check for diagnostics, see {@link LikeC4DiagnosticsOptions.scope}.
+   * Includes Markdown views (`*.c4.md`), with the diagnostics published by the language server
+   */
+  private diagnosticDocuments(options?: LikeC4DiagnosticsOptions): DiagnosticSource[] {
+    const docs: DiagnosticSource[] = [
+      ...this.LangiumDocuments.userDocuments.toArray().map(doc => ({
+        uri: doc.uri,
+        diagnostics: doc.diagnostics ?? [],
+      })),
+      ...this.markdownDocuments().map(doc => ({
+        uri: doc.uri,
+        diagnostics: this.markdownViews.diagnostics(doc.uri),
+      })),
+    ]
     const included = this.includedProjects
     if (options?.scope !== 'included' || !included) {
       return docs
@@ -434,15 +468,15 @@ Please specify a project folder`)
     // skip projects that are no longer registered (e.g. removed config)
     const registered = new Set<ProjectId>(projectsManager.all)
     const projectIds = included.filter(id => registered.has(id))
-    return docs.filter(doc => projectIds.some(projectId => projectsManager.isIncluded(projectId, doc)))
+    return docs.filter(doc => projectIds.some(projectId => projectsManager.isIncluded(projectId, doc.uri)))
   }
 
   private collectDiagnostics(
-    predicate: (diagnostic: { severity?: number }) => boolean,
+    predicate: (diagnostic: { severity?: number | undefined }) => boolean,
     options?: LikeC4DiagnosticsOptions,
   ): LikeC4Diagnostic[] {
     return this.diagnosticDocuments(options).flatMap(doc => {
-      const diagnostics = doc.diagnostics?.filter(predicate) ?? []
+      const diagnostics = doc.diagnostics.filter(predicate)
       return diagnostics.map(({ message, range }) => ({
         message: typeof message === 'string' ? message : message.value,
         line: range.start.line,
@@ -457,9 +491,7 @@ Please specify a project folder`)
    * or in the included projects only, see {@link LikeC4DiagnosticsOptions.scope}
    */
   hasErrors(options?: LikeC4DiagnosticsOptions): boolean {
-    return this.diagnosticDocuments(options).some(doc => {
-      return doc.diagnostics && doc.diagnostics.some(isErrorDiagnostic)
-    })
+    return this.diagnosticDocuments(options).some(doc => doc.diagnostics.some(isErrorDiagnostic))
   }
 
   /**
@@ -470,7 +502,7 @@ Please specify a project folder`)
   printErrors(options?: LikeC4DiagnosticsOptions): boolean {
     let hasErrors = false
     for (const doc of this.diagnosticDocuments(options)) {
-      const errors = doc.diagnostics?.filter(isErrorDiagnostic) ?? []
+      const errors = doc.diagnostics.filter(isErrorDiagnostic)
       if (!hasAtLeast(errors, 1)) {
         continue
       }
@@ -502,17 +534,29 @@ Please specify a project folder`)
   }
 
   /**
-   * Returns the number of parsed documents in the workspace
+   * Validates Markdown views (`*.c4.md`) against the current model.
+   * Their diagnostics are published asynchronously, after the model is parsed;
+   * this resolves when they are up to date (used before {@link getErrors}).
    */
-  documentCount(): number {
-    return [...this.LangiumDocuments.userDocuments].length
+  async validateMarkdownViews(): Promise<void> {
+    await this.markdownViews.validate()
   }
 
   /**
-   * Returns the file system paths of the parsed documents in the workspace
+   * Returns the number of documents in the workspace (parsed documents and Markdown views)
+   */
+  documentCount(): number {
+    return this.documentPaths().length
+  }
+
+  /**
+   * Returns the file system paths of the documents in the workspace (parsed documents and Markdown views)
    */
   documentPaths(): string[] {
-    return [...this.LangiumDocuments.userDocuments].map(doc => doc.uri.fsPath)
+    return [
+      ...[...this.LangiumDocuments.userDocuments].map(doc => doc.uri.fsPath),
+      ...this.markdownDocuments().map(doc => doc.uri.fsPath),
+    ]
   }
 
   /**

@@ -19,6 +19,8 @@ export async function handleInitOptions(
   includedProjects?: ReadonlyArray<ProjectId>,
 ): Promise<LikeC4> {
   const likec4 = new LikeC4(langium, logger, includedProjects)
+  // Diagnostics of Markdown views (`*.c4.md`) are published after the model is parsed
+  await likec4.validateMarkdownViews()
 
   const throwIfInvalid = options?.throwIfInvalid ?? DefaultInitOptions.throwIfInvalid
   const printErrors = options?.printErrors ?? DefaultInitOptions.printErrors
