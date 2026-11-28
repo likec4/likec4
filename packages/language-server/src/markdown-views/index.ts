@@ -2,7 +2,9 @@
 // This module must not import `langium` (directly or transitively).
 
 import type { ParseMarkdownView, ValidateMarkdownView } from './types'
+import { parseMarkdownView as parse } from './parse'
 import { MARKDOWN_VIEW_SUFFIX } from './types'
+import { validateMarkdownView as validate } from './validate'
 
 export * from './types'
 
@@ -14,20 +16,12 @@ export function isMarkdownViewFile(pathOrUri: string): boolean {
 }
 
 /**
- * Parses a `*.c4.md` document.
- * STUB: replaced by the real parser (see ./SPEC.md).
+ * Parses a `*.c4.md` document. Pure, synchronous, never throws.
  */
-export const parseMarkdownView: ParseMarkdownView = (_text, uri) => ({
-  uri,
-  view: null,
-  idRange: { start: 0, end: 0 },
-  diagnostics: [],
-  refs: [],
-  steps: [],
-})
+export const parseMarkdownView: ParseMarkdownView = parse
 
 /**
  * Semantic validation against the model.
- * STUB: replaced by the real implementation (see ./SPEC.md).
+ * Returns only semantic diagnostics (syntax ones are in `doc.diagnostics`).
  */
-export const validateMarkdownView: ValidateMarkdownView = () => []
+export const validateMarkdownView: ValidateMarkdownView = validate
