@@ -193,6 +193,7 @@ export default defineConfig({
     '@likec4/styles',
   ],
   presets: [
+    '@pandacss/preset-base',
     '@likec4/style-preset',
   ],
   theme: {

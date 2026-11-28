@@ -42,7 +42,7 @@ export default defineConfig({
     'build:done': async (ctx) => {
       const { logger } = ctx.options
       logger.info('shipping panda')
-      execSync('pnpm pandacss ship --outfile ./panda.buildinfo.json', {
+      execSync('pnpm pandacss buildinfo --outfile ./panda.buildinfo.json', {
         stdio: 'inherit',
         cwd: process.cwd(),
       })

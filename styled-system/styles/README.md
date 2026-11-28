@@ -17,6 +17,7 @@ export default defineConfig({
   // Whether to use css reset
   importMap: '@likec4/styles',
   presets: [
+    '@pandacss/preset-base',
     '@likec4/style-preset',
   ],
   jsxFramework: 'react',

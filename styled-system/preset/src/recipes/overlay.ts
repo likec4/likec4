@@ -1,4 +1,5 @@
-import { defineParts, defineRecipe } from '@pandacss/dev'
+import { defineRecipe } from '@pandacss/dev'
+import { defineParts } from '../define-parts.ts'
 
 const backdropBlur = '--_blur'
 const backdropOpacity = '--_opacity'
@@ -60,7 +61,7 @@ export const overlay = defineRecipe({
   }),
   variants: {
     fullscreen: {
-      false: {
+      false: parts({
         dialog: {
           sm: {
             inset: '[var(--_inset) var(--_inset) var(--_offset) var(--_inset)]',
@@ -85,17 +86,17 @@ export const overlay = defineRecipe({
             borderRadius: `calc(var(${borderRadius}) - 2px)`,
           },
         },
-      },
-      true: {
+      }),
+      true: parts({
         dialog: {
           inset: '0',
           shadow: 'none',
           padding: '0',
         },
-      },
+      }),
     },
     withBackdrop: {
-      false: {
+      false: parts({
         dialog: {
           _backdrop: {
             display: 'none',
@@ -103,7 +104,7 @@ export const overlay = defineRecipe({
             background: 'transparent',
           },
         },
-      },
+      }),
       true: {},
     },
   },
