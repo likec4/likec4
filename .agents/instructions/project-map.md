@@ -21,7 +21,7 @@ Canonical task guidance referenced by root AGENTS.md. Read the sections that app
 - `packages/vscode-preview/` contains the preview panel component for VSCode.
 - `packages/config/` contains configuration schema and validation.
 - `packages/icons/` is script-generated; never change it unless explicitly asked.
-- `packages/cli-services/` is the Node client for the LikeC4 CLI (`@likec4/cli-services`). The VS Code extension uses it to run the CLI as an API. The MCP server can use the same client.
+- `packages/cli-services/` is the Node client for the LikeC4 CLI (`@likec4/cli-services`). It resolves whether `likec4` is installed, starts warm PNG export sessions, and is shared by the VS Code extension and the MCP server.
 - `packages/log/` contains shared logging utilities.
 - `packages/mcp/` contains the MCP server package; see `packages/mcp/README.md`.
 - `packages/tsconfig/` contains shared TypeScript configuration.

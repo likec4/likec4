@@ -1199,6 +1199,9 @@ importers:
       nano-spawn:
         specifier: catalog:externals
         version: 3.0.0
+      package-manager-detector:
+        specifier: catalog:utils
+        version: 1.9.0
     devDependencies:
       '@likec4/devops':
         specifier: workspace:*

@@ -38,7 +38,8 @@
     "clean": "likec4ops clean"
   },
   "dependencies": {
-    "nano-spawn": "catalog:externals"
+    "nano-spawn": "catalog:externals",
+    "package-manager-detector": "catalog:utils"
   },
   "devDependencies": {
     "@likec4/devops": "workspace:*",

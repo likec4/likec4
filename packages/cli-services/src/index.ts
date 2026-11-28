@@ -29,3 +29,14 @@ export {
   isUnknownSessionFlag,
   UnsupportedExportSessionError,
 } from './png/session'
+export type {
+  ResolvedLikec4Cli,
+  ResolveLikec4CliParams,
+} from './resolveLikec4Cli'
+export {
+  describeLikec4Cli,
+  isLikec4CliInstalled,
+  resolveInstallCommands,
+  resolveLikec4Cli,
+  resolveNodeBinary,
+} from './resolveLikec4Cli'
