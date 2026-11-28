@@ -40,6 +40,7 @@ import {
 } from './lsp'
 import { LikeC4ExecuteCommandHandler } from './lsp/ExecuteCommandHandler'
 import { LikeC4MarkdownViews } from './md-views'
+import { createMarkdownViewsLspHandlers, routeMarkdownViewRequests } from './md-views/lsp'
 import {
   type LikeC4ModelBuilder,
   DefaultLikeC4ModelBuilder,
@@ -349,6 +350,9 @@ export function createLanguageServices<I1, I2, I3, I extends I1 & I2 & I3 & Like
     // Therefore, initialize the configuration provider instantly
     void shared.workspace.ConfigurationProvider.initialized({})
   } else {
+    // Completion, definition and hover for Markdown views (`*.c4.md`, not Langium documents).
+    // Before Langium registers its handlers (`startLanguageServer` from `langium/lsp`)
+    routeMarkdownViewRequests(context.connection, () => createMarkdownViewsLspHandlers(likec4))
     trackClientCapabilities(shared)
     shared.workspace.WorkspaceManager.ready.then(() => likec4.Rpc.init()).catch((error) => {
       logger.error(loggable(error))
