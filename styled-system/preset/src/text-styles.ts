@@ -1,4 +1,5 @@
-import { type CompositionStyles, defineTextStyles as _defineTextStyles } from '@pandacss/dev'
+import type { CompositionStyles } from '@pandacss/types'
+import { defineTextStyles as _defineTextStyles } from '@pandacss/dev'
 
 function defineTextStyles<const T extends CompositionStyles['textStyles']>(definition: T): T {
   return _defineTextStyles(definition) as T

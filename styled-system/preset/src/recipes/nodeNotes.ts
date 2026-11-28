@@ -1,5 +1,6 @@
-import { defineParts, defineRecipe } from '@pandacss/dev'
+import { defineRecipe } from '@pandacss/dev'
 import { __v } from '../const.ts'
+import { defineParts } from '../define-parts.ts'
 
 const parts = defineParts({
   root: { selector: '&' },

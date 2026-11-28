@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
-import { createStyleContext } from '@likec4/styles/jsx'
+import { createSlotRecipeContext } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 
-const { withRootProvider, withContext } = createStyleContext(searchOverlay)
+const { withRootProvider, withContext } = createSlotRecipeContext(searchOverlay)
 
 /**
  * Building blocks in the look of the diagram search, defined by the `searchOverlay` recipe of the style preset

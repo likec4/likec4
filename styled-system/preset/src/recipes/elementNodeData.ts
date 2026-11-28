@@ -1,7 +1,8 @@
-import { defineParts, defineRecipe } from '@pandacss/dev'
+import { defineRecipe } from '@pandacss/dev'
 import { __v, vars } from '../const.ts'
 import { type ElementNodePadding, type ElementNodePaddings, ElementNodeMetrics as M } from '../defaults/element-node.ts'
 import { defaultSizes } from '../defaults/sizes.ts'
+import { defineParts } from '../define-parts.ts'
 
 const parts = defineParts({
   root: { selector: '&' },
