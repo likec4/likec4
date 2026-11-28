@@ -13,6 +13,7 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
+import type { LangiumDocument } from 'langium'
 import type { URI } from 'vscode-uri'
 import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
@@ -516,6 +517,96 @@ Please specify a project folder`)
   }
 
   /**
+   * Re-reads workspace documents from disk and waits until the model is rebuilt.
+   *
+   * Returns a revision of the sources afterwards. It changes when a document's text changed,
+   * including when a file watcher already applied the edit before this call.
+   * Callers that serve a cached model (the PNG export session) compare revisions
+   * and refresh that cache when the revision changes.
+   *
+   * No-op when every file document already matches disk: the returned revision is unchanged.
+   */
+  async syncDocumentsFromDisk(): Promise<string> {
+    const workspace = this.langium.shared.workspace
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { changed, deleted } = await this.documentsOutOfDate()
+      if (changed.length === 0 && deleted.length === 0) {
+        return this.sourceRevision()
+      }
+      let cancelled = false
+      try {
+        await workspace.WorkspaceLock.write(async (token) => {
+          if (token.isCancellationRequested) {
+            cancelled = true
+            return
+          }
+          try {
+            await workspace.DocumentBuilder.update(changed, deleted, token)
+          } catch (error) {
+            if (token.isCancellationRequested) {
+              cancelled = true
+              return
+            }
+            throw error
+          }
+          cancelled = token.isCancellationRequested
+        })
+      } catch (error) {
+        if (attempt === 2) {
+          throw error
+        }
+        continue
+      }
+      if (!cancelled) {
+        return this.sourceRevision()
+      }
+    }
+    return this.sourceRevision()
+  }
+
+  /**
+   * File documents whose in-memory text differs from disk, and documents whose files are gone.
+   */
+  private async documentsOutOfDate(): Promise<{ changed: URI[]; deleted: URI[] }> {
+    const fileSystem = this.langium.shared.workspace.FileSystemProvider
+    const changed: URI[] = []
+    const deleted: URI[] = []
+    for (const doc of this.LangiumDocuments.userDocuments) {
+      if (doc.uri.scheme !== 'file') {
+        continue
+      }
+      let disk: string
+      try {
+        disk = await fileSystem.readFile(doc.uri)
+      } catch (error) {
+        if (isNotFound(error)) {
+          deleted.push(doc.uri)
+          continue
+        }
+        throw error
+      }
+      if (normalizeNewlines(disk) !== normalizeNewlines(documentText(doc))) {
+        changed.push(doc.uri)
+      }
+    }
+    return { changed, deleted }
+  }
+
+  /**
+   * Hash of the in-memory text of file documents. Changes when a source changes.
+   */
+  private sourceRevision(): string {
+    let hash = 0
+    const docs = [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+    docs.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
+    for (const doc of docs) {
+      hash = hashText(doc.uri.toString(), hash)
+      hash = hashText(documentText(doc), hash)
+    }
+    return `${docs.length}:${hash}`
+  }
+
+  /**
    * Subscribe to model updates
    * @param listener Function called when the model is updated - receives the project ID that was updated
    * @returns A function to dispose the listener
@@ -576,4 +667,23 @@ export interface LikeC4FormatOptions {
   insertFinalNewline?: boolean
   /** Trim all newlines after the final newline at the end of the file. */
   trimFinalNewlines?: boolean
+}
+
+function documentText(doc: LangiumDocument): string {
+  return doc.textDocument.getText()
+}
+
+function normalizeNewlines(text: string): string {
+  return text.replaceAll('\r\n', '\n')
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+}
+
+function hashText(text: string, hash: number): number {
+  for (let i = 0; i < text.length; i++) {
+    hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0
+  }
+  return hash
 }
