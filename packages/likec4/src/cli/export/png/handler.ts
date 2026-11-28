@@ -12,6 +12,7 @@ import k from 'tinyrainbow'
 import { createLikeC4Logger } from '../../../logger'
 import { ensurePlaywright, ensureReact } from '../../ensure-libs'
 import { appConfig, customization, path, project, useDotBin, withoutDefault } from '../../options'
+import { redirectExportSessionLogs, runExportSession } from '../image/exportSession'
 import {
   type ImageExportArgs,
   concurrencyOption,
@@ -103,6 +104,17 @@ export function pngCmd(yargs: Argv) {
             desc: 'use this url instead of starting new likec4 server',
             nargs: 1,
           },
+          'session': {
+            boolean: true,
+            desc: 'keep the server and browser open and capture views from JSON requests on stdin',
+            default: false,
+          },
+          'idle-timeout': {
+            type: 'number',
+            desc: 'with --session, exit after this many seconds without a request',
+            default: 600,
+            nargs: 1,
+          },
           'chromium-sandbox': {
             boolean: true,
             desc: 'enable chromium sandbox (see Playwright docs)',
@@ -137,9 +149,31 @@ export function pngCmd(yargs: Argv) {
       invariant(args.timeout >= 1, 'timeout must be >= 1')
       invariant(args['max-attempts'] >= 1, 'max-attempts must be >= 1')
       invariant(Number.isInteger(args.concurrency) && args.concurrency >= 1, 'concurrency must be a positive integer')
+      if (args.session) {
+        invariant(args['idle-timeout'] >= 1, 'idle-timeout must be >= 1')
+        invariant(!args['server-url'], '--session starts its own server and cannot be combined with --server-url')
+        redirectExportSessionLogs()
+      }
       await ensureReact()
       await ensurePlaywright()
       const theme = args.theme ?? (args.dark ? 'dark' : 'light')
+      if (args.session) {
+        const config = await resolveImageExportConfig(args, createLikeC4Logger('c4:export'))
+        await runExportSession(
+          {
+            path: config.path,
+            project: args.project,
+            useDotBin: config.useDotBin,
+            customization: config.customization,
+            timeoutMs: args.timeout * 1000,
+            maxAttempts: args['max-attempts'],
+            chromiumSandbox: args['chromium-sandbox'],
+            idleTimeoutMs: args['idle-timeout'] * 1000,
+          },
+          createLikeC4Logger('c4:export'),
+        )
+        return
+      }
       await pngHandler(
         {
           ...await resolveImageExportConfig(args, createLikeC4Logger('c4:export')),
