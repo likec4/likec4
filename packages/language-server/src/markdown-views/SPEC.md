@@ -9,66 +9,23 @@ The contract with the rest of the system is `./types.ts` (core types only).
 
 ## Document structure
 
-````markdown
----
-id: checkout # optional, defaults to the file name without `.c4.md`
-variant: sequence # diagram | sequence
-tags: [checkout, critical]
-order: 3
-links:
-  - https://example.com/jira/PROJ-1
-  - { url: https://example.com/wiki, title: Wiki }
-routing: ortho # spline | ortho
----
+See [`__fixtures__/checkout.c4.md`](./__fixtures__/checkout.c4.md) for a complete example.
+(Examples are kept in `*.c4.md` files, which are excluded from dprint: the formatter would turn
+mid-document frontmatter blocks into `## …` headings.)
 
-# Checkout flow
-
-Everything between the H1 and the first step is the view description (Markdown).
-
----
-
-## [[shop.customer]] -> [[shop.web]]: Opens cart
-
-Notes of the step: all Markdown of the section, H3+ allowed.
-
-## [[shop.web]] -> [[shop.api]]
-
-```yaml
-title: POST /orders
-technology: HTTPS
-line: dashed
-```
-````
-
-Notes…
-
----
-
-## alt: Payment result when: Card declined
-
-## [[shop.api]] <- [[shop.payments]]: Declined
-
----
-
-## else:
-
-## [[shop.api]] <- [[shop.payments]]: Approved
-
----
-
-## end: alt
-
-```
 ### View frontmatter
+
 - Only at the very beginning of the file (line 1 is `---`).
 - Keys: `id`, `variant`, `tags`, `order`, `links`, `routing`. Unknown key → error.
 - View id: `id` key, otherwise file name without `.c4.md`. Must match `/^([a-zA-Z]|_+[a-zA-Z0-9])[-\w]*$/`, otherwise error.
 
 ### Title and description
+
 - First H1 → view title (plain text; `[[refs]]` rendered as their target text).
 - Markdown between the H1 (or the view frontmatter if no H1) and the first step/structural frontmatter → view `description` (`{ md }`), trimmed; empty → `null`.
 
 ### Steps
+
 - A step is an **H2**: `## <ref> <arrow> <ref>[: title]`
   - `<ref>` is `[[full.fqn]]` (a `|label` part is ignored). Only full FQNs.
   - `<arrow>` is `->` or `<-`. `<-` is a backward step: source/target are swapped and `isBackward: true` (same as DSL).
@@ -85,6 +42,7 @@ Notes…
   A trailing bare `---` (thematic break) is trimmed. Empty → no notes. Stored as `{ md }`.
 
 ### Structural frontmatter (control flow)
+
 - A `---` line immediately followed (no blank line) by YAML lines and a closing `---` line, anywhere after the view frontmatter.
   (CommonMark would parse it as thematic break + setext heading, so detection is line-based, before Markdown parsing.)
 - It only describes control flow. Keys are processed **in written order**:
@@ -99,18 +57,23 @@ Notes…
 - Prose between a structural frontmatter and the next step heading is documentation only (ignored by the model).
 
 ### Mapping to core
+
 - Steps → `c4.Step` (`source`, `target`, `title`, `kind`, `description`, `technology`, `notes`, `color`, `line`, `head`, `tail`, `isBackward`, `navigateTo`, `astPath`).
 - Blocks → `c4.Step.Parallel` / `Opt` / `Loop` / `Break` / `Alt` (`when`/`else` branches) / `Try`.
 - `astPath`: stable unique string per step, DSL-like: `/steps@0`, `/steps@3/steps@1`, `/steps@4/branches@1/steps@0`, `/steps@5/catch/steps@0`.
 - No `rules` (include/style/autoLayout are out of scope for the experiment).
 
 ## Semantic validation (needs the model, via `MarkdownViewResolver`)
+
 - Step endpoints: unknown FQN → error; step between parent and child → error ("Invalid parent-child relationship"). Self-steps allowed.
 - `[[fqn]]` / `[[view:id]]` refs anywhere in prose → warning if unresolved.
 - `kind` → must be a known relationship kind. `color` → theme or custom color. `navigateTo` → must be an existing **dynamic** view.
 - View id conflict with another view → error at the id (frontmatter `id` or H1/line 1 when from file name).
 
 ## Out of scope (experiment)
+
 include/style/autoLayout, DSL `navigateTo` → md view, relative images in notes, writeback, compare views/diffs,
 find-references/rename, formatter, TextMate grammar.
+
+```
 ```
