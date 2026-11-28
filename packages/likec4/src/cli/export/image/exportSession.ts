@@ -265,6 +265,7 @@ async function serveExportSession(
     io.input.off('data', onData)
     io.input.off('end', onEnd)
     io.input.off('error', onError)
+    io.output.off('error', onOutputError)
   }
 
   /** Resolves the session once input is finished and no capture is running. */
@@ -311,6 +312,11 @@ async function serveExportSession(
   const failTransport = () => {
     inputEnded = true
     finish()
+    // A capture still in `pump` settles itself when it unwinds. An error while
+    // idle, or while writing `ready`, has to release the session here.
+    if (!pumping) {
+      resolveOnce()
+    }
   }
 
   const writeResult = async (message: Parameters<typeof encodeExportSessionMessage>[0]) => {
@@ -373,12 +379,19 @@ async function serveExportSession(
     inputEnded = true
     settle()
   }
+  const onOutputError = (error: Error) => {
+    logger.error(error.message)
+    failTransport()
+  }
   const closed = new Promise<void>((resolve) => {
     resolveClosed = resolve
   })
   io.input.on('data', onData)
   io.input.on('end', onEnd)
   io.input.on('error', onError)
+  // `write()` returning true only means the chunk was queued. A later socket
+  // error is reported on this stream, and without a listener it crashes the process.
+  io.output.on('error', onOutputError)
   if (io.input.readableEnded) {
     onEnd()
   }

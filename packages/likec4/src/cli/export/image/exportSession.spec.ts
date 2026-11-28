@@ -196,4 +196,33 @@ describe('export png session', () => {
     expect(startDev).toHaveBeenCalledOnce()
     expect(closeBrowser).toHaveBeenCalledOnce()
   })
+
+  it('closes the session when stdout fails after a successful write', async () => {
+    installRuntime()
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const ready = new Promise<void>((resolve) => {
+      output.once('data', () => resolve())
+    })
+    const done = runExportSession(args, logger, { input, output })
+    await ready
+    output.destroy(new Error('broken pipe'))
+    await done
+    expect(closeBrowser).toHaveBeenCalledOnce()
+    expect(input.listenerCount('data')).toBe(0)
+  })
+
+  it('releases stdin when the ready write fails under backpressure', async () => {
+    installRuntime()
+    const input = new PassThrough()
+    const output = new PassThrough({ highWaterMark: 1 })
+    const done = runExportSession(args, logger, { input, output })
+    await vi.waitFor(() => {
+      expect(output.writableLength).toBeGreaterThan(0)
+    })
+    output.destroy(new Error('broken pipe'))
+    await expect(done).rejects.toThrow('broken pipe')
+    expect(closeBrowser).toHaveBeenCalledOnce()
+    expect(input.listenerCount('data')).toBe(0)
+  })
 })
