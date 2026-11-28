@@ -100,6 +100,11 @@ export class ScreenshotBrowser implements AsyncDisposable {
         headless: true,
       })
     }
+    browser.on('disconnected', () => {
+      if (!this.#closed) {
+        this.#browser = undefined
+      }
+    })
     try {
       const context = await browser.newContext({
         deviceScaleFactor: 2,

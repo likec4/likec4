@@ -24,6 +24,9 @@
   ],
   "references": [
     {
+      "path": "../cli-services/"
+    },
+    {
       "path": "../core/"
     },
     {

@@ -27,7 +27,7 @@ describe('LikeC4.syncDocumentsFromDisk', () => {
     root = await mkdtemp(join(tmpdir(), 'likec4-sync-'))
     const file = join(root, 'model.c4')
     await writeFile(file, source('cloud'))
-    await using likec4 = await fromWorkspace(root, { printErrors: false, watch: true })
+    await using likec4 = await fromWorkspace(root, { printErrors: false, watch: false })
 
     const before = await likec4.syncDocumentsFromDisk()
     const model = await likec4.computedModel()
@@ -39,6 +39,28 @@ describe('LikeC4.syncDocumentsFromDisk', () => {
     const updated = await likec4.computedModel()
     expect(Object.keys(updated.$data.elements)).toContain('api')
     expect(Object.keys(updated.$data.elements)).not.toContain('cloud')
+    expect(await likec4.syncDocumentsFromDisk()).toBe(after)
+  })
+
+  it('changes the revision when the new text would collide under a rolling hash', async () => {
+    root = await mkdtemp(join(tmpdir(), 'likec4-sync-'))
+    const file = join(root, 'model.c4')
+    const titled = (title: string) => `
+specification {
+  element component
+}
+model {
+  component cloud {
+    title '${title}'
+  }
+}
+`
+    await writeFile(file, titled('Aa'))
+    await using likec4 = await fromWorkspace(root, { printErrors: false, watch: false })
+    const before = await likec4.syncDocumentsFromDisk()
+    await writeFile(file, titled('BB'))
+    const after = await likec4.syncDocumentsFromDisk()
+    expect(after).not.toBe(before)
     expect(await likec4.syncDocumentsFromDisk()).toBe(after)
   })
 })

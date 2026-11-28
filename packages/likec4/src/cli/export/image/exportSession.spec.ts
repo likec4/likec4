@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type ExportSessionArgs, runExportSession } from './exportSession'
+import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 
 const startDev = vi.hoisted(() => vi.fn<(config: { hmr?: boolean }) => Promise<unknown>>())
 const initLikeC4 = vi.hoisted(() => vi.fn<(options: { watch?: boolean; project?: string }) => Promise<unknown>>())
@@ -75,7 +76,9 @@ describe('export png session', () => {
       syncDocumentsFromDisk,
       ensureProjectId: () => 'default',
       layoutedModel: async () => ({
-        views: () => [{ $layouted: { id: 'index', hasLayoutDrift: false } }],
+        findView: (id: string) => id === 'index'
+          ? { $layouted: { id: 'index', hasLayoutDrift: false } }
+          : null,
       }),
       dispose: async () => {},
     })
@@ -163,6 +166,26 @@ describe('export png session', () => {
     })
     input.end()
     await done
+  })
+
+  it('keeps the request id when a later field is invalid', () => {
+    let thrown: unknown
+    try {
+      parseExportSessionRequest(JSON.stringify({ id: '42', viewId: 'index', theme: 'blue' }))
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(ExportSessionRequestError)
+    if (!(thrown instanceof ExportSessionRequestError)) {
+      return
+    }
+    expect(thrown.id).toBe('42')
+    expect(parseExportSessionRequest(JSON.stringify({ id: '1', viewId: 'index' })).notation).toBe(false)
+    expect(() => parseExportSessionRequest(JSON.stringify({
+      id: '7',
+      viewId: 'index',
+      notation: 'true',
+    }))).toThrow(/notation/)
   })
 
   it('exits when stdin closes and when it is idle', async () => {

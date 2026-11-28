@@ -13,7 +13,7 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
-import type { LangiumDocument } from 'langium'
+import { DocumentState, type LangiumDocument } from 'langium'
 import type { URI } from 'vscode-uri'
 import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
@@ -531,7 +531,8 @@ Please specify a project folder`)
     for (let attempt = 0; attempt < 3; attempt++) {
       const { changed, deleted } = await this.documentsOutOfDate()
       if (changed.length === 0 && deleted.length === 0) {
-        return this.sourceRevision()
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
       }
       let cancelled = false
       try {
@@ -558,10 +559,47 @@ Please specify a project folder`)
         continue
       }
       if (!cancelled) {
-        return this.sourceRevision()
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
       }
     }
-    return this.sourceRevision()
+    await this.ensureFileDocumentsValidated()
+    return await this.sourceRevision()
+  }
+
+  /**
+   * File documents in the workspace.
+   */
+  private fileDocuments(): LangiumDocument[] {
+    return [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+  }
+
+  /**
+   * Waits until every file document has been built.
+   * A cancelled update can leave new text in a document whose build is still behind.
+   */
+  private async ensureFileDocumentsValidated(): Promise<void> {
+    const workspace = this.langium.shared.workspace
+    const builder = workspace.DocumentBuilder
+    const pending = () => this.fileDocuments().filter(doc => doc.state < DocumentState.Validated)
+    if (pending().length === 0) {
+      return
+    }
+    const phase = builderPhase(builder) ?? DocumentState.Validated
+    if (phase < DocumentState.Validated) {
+      await builder.waitUntil(DocumentState.Validated)
+    }
+    const left = pending()
+    if (left.length === 0) {
+      return
+    }
+    await workspace.WorkspaceLock.write(async (token) => {
+      const still = pending()
+      if (still.length === 0 || token.isCancellationRequested) {
+        return
+      }
+      await builder.build(still, builder.updateBuildOptions, token)
+    })
   }
 
   /**
@@ -593,17 +631,20 @@ Please specify a project folder`)
   }
 
   /**
-   * Hash of the in-memory text of file documents. Changes when a source changes.
+   * Digest of the in-memory text of file documents. Changes when a source changes.
+   * URI and text are length-framed so distinct sources cannot share a revision.
    */
-  private sourceRevision(): string {
-    let hash = 0
-    const docs = [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+  private async sourceRevision(): Promise<string> {
+    const docs = this.fileDocuments()
     docs.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
-    for (const doc of docs) {
-      hash = hashText(doc.uri.toString(), hash)
-      hash = hashText(documentText(doc), hash)
-    }
-    return `${docs.length}:${hash}`
+    const framed = docs.map((doc) => {
+      const uri = doc.uri.toString()
+      const text = documentText(doc)
+      return `${uri.length}:${uri}\n${text.length}:${text}\n`
+    }).join('')
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(framed))
+    const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    return `${docs.length}:${hex}`
   }
 
   /**
@@ -669,6 +710,10 @@ export interface LikeC4FormatOptions {
   trimFinalNewlines?: boolean
 }
 
+function builderPhase(builder: { currentPhase?: unknown }): number | undefined {
+  return typeof builder.currentPhase === 'number' ? builder.currentPhase : undefined
+}
+
 function documentText(doc: LangiumDocument): string {
   return doc.textDocument.getText()
 }
@@ -679,11 +724,4 @@ function normalizeNewlines(text: string): string {
 
 function isNotFound(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
-}
-
-function hashText(text: string, hash: number): number {
-  for (let i = 0; i < text.length; i++) {
-    hash = Math.imul(hash, 31) + text.charCodeAt(i) | 0
-  }
-  return hash
 }

@@ -150,7 +150,7 @@ export function pngCmd(yargs: Argv) {
       invariant(args['max-attempts'] >= 1, 'max-attempts must be >= 1')
       invariant(Number.isInteger(args.concurrency) && args.concurrency >= 1, 'concurrency must be a positive integer')
       if (args.session) {
-        invariant(args['idle-timeout'] >= 1, 'idle-timeout must be >= 1')
+        invariant(args['idle-timeout'] > 0, 'idle-timeout must be > 0')
         invariant(!args['server-url'], '--session starts its own server and cannot be combined with --server-url')
         redirectExportSessionLogs()
       }

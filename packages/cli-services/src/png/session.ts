@@ -1,0 +1,471 @@
+// SPDX-License-Identifier: MIT
+//
+// Copyright (c) 2023-2026 Denis Davydkov
+
+import type { ChildProcess } from 'node:child_process'
+import type { ExportSessionRequest, NotationPosition, NotationText } from './protocol'
+import { spawn } from 'node:child_process'
+import { windowsShellCommand } from './windows'
+
+/** Same budget as a one-shot `likec4 export png` process. */
+const SESSION_REQUEST_TIMEOUT_MS = 180_000
+/** How long to let the CLI close its browser and temp files after stdin ends. */
+const SESSION_DISPOSE_GRACE_MS = 1_000
+
+/**
+ * The installed CLI does not know `--session` (older than this client).
+ * The caller falls back to a one-shot export.
+ */
+export class UnsupportedExportSessionError extends Error {
+  constructor() {
+    super('LikeC4 CLI does not support PNG export sessions')
+  }
+}
+
+/**
+ * yargs rejects `--session` on CLIs that do not have the flag.
+ */
+export function isUnknownSessionFlag(stderr: string): boolean {
+  return /unknown arguments?:[^\n]*\bsession\b/i.test(stderr)
+}
+
+/** A likec4 binary this client can spawn. */
+export type LikeC4Command =
+  | {
+    kind: 'node'
+    node: string
+    entry: string
+    cwd: string
+    version?: string | undefined
+    source?: string | undefined
+  }
+  | {
+    kind: 'command'
+    command: string
+    args: string[]
+    cwd: string
+    source?: string | undefined
+  }
+
+/** Fields every host must provide. Extra host fields ride along on the request type. */
+export type PngExportIdentity = {
+  workspacePath: string
+  projectId: string
+  /** Minutes to keep the CLI and browser. `0` exports once and closes any open session. */
+  sessionTimeoutMinutes: number
+}
+
+export type PngCapture = {
+  viewId: string
+  theme: 'light' | 'dark'
+  sequence: boolean
+  notation: boolean
+  notationPosition: NotationPosition
+  notationText: NotationText
+  description: boolean
+}
+
+export type PngExportResult = {
+  buffer: Buffer
+  /** Description of the CLI that rendered the PNG, for logs. */
+  cli: string
+  cliVersion?: string | undefined
+}
+
+/**
+ * The child process a host (or the default launcher) hands to the session.
+ * `close` fires after stdio has finished, which is when stderr is complete.
+ */
+export type PngExportProcess = {
+  stdin: NodeJS.WritableStream
+  stdout: NodeJS.ReadableStream
+  stderr: NodeJS.ReadableStream
+  kill: (signal?: NodeJS.Signals) => boolean
+  once(event: 'close', listener: (code: number | null) => void): void
+  once(event: 'error', listener: (error: Error) => void): void
+}
+
+export type PngExportClient<Request extends PngExportIdentity> = {
+  render(request: Request): Promise<PngExportResult>
+  dispose(): void
+}
+
+export type PngExportClientDeps<Request extends PngExportIdentity> = {
+  /** Resolve the CLI for this request. `null` uses {@link PngExportClientDeps.oneShot}. */
+  resolveCommand: (request: Request) => Promise<LikeC4Command | null>
+  /** Stable identity of a command. A change replaces the running process. */
+  commandKey: (command: LikeC4Command) => string
+  describeCommand: (command: LikeC4Command) => { cli: string; cliVersion?: string | undefined }
+  /** Maps a host request onto one stdin capture. */
+  toCapture: (request: Request) => PngCapture
+  /** Used when the timeout is `0`, the CLI is missing, or it does not know `--session`. */
+  oneShot: (request: Request) => Promise<PngExportResult>
+  /**
+   * Spawns `likec4` with the given arguments.
+   * The default launcher is Windows-aware. Tests and hosts can replace it.
+   */
+  launch?: (command: LikeC4Command, args: readonly string[]) => PngExportProcess | Promise<PngExportProcess>
+}
+
+/**
+ * One warm `likec4 export png --session` process.
+ * Requests are serialized. A change of workspace, project, timeout or CLI replaces the process.
+ * Hosts such as the VS Code extension and the MCP server share this client.
+ */
+export function createPngExportSessions<Request extends PngExportIdentity>(
+  deps: PngExportClientDeps<Request>,
+): PngExportClient<Request> {
+  let current: { key: string; commandKey: string; session: LiveSession } | undefined
+  const unsupported = new Set<string>()
+  let tail: Promise<void> = Promise.resolve()
+  let disposed = false
+
+  function enqueue<T>(job: () => Promise<T>): Promise<T> {
+    const run = tail.then(job, job)
+    tail = run.then(() => {}, () => {})
+    return run
+  }
+
+  async function render(request: Request): Promise<PngExportResult> {
+    if (disposed) {
+      throw new Error('PNG export session is disposed')
+    }
+    if (!(request.sessionTimeoutMinutes > 0)) {
+      dropSession()
+      return await deps.oneShot(request)
+    }
+
+    const command = await deps.resolveCommand(request)
+    if (!command) {
+      return await deps.oneShot(request)
+    }
+
+    const commandKey = deps.commandKey(command)
+    if (unsupported.has(commandKey)) {
+      return await deps.oneShot(request)
+    }
+
+    const key = `${request.workspacePath}\0${request.projectId}\0${request.sessionTimeoutMinutes}\0${commandKey}`
+    if (current && (current.key !== key || !current.session.alive)) {
+      dropSession()
+    }
+    if (!current) {
+      try {
+        const session = await openExportSession(
+          await (deps.launch ?? launchLikeC4)(command, sessionArgs(request)),
+        )
+        if (disposed) {
+          session.dispose()
+          throw new Error('PNG export session is disposed')
+        }
+        current = { key, commandKey, session }
+      } catch (error) {
+        if (error instanceof UnsupportedExportSessionError) {
+          unsupported.add(commandKey)
+          return await deps.oneShot(request)
+        }
+        throw error
+      }
+    }
+
+    const session = current.session
+    const described = deps.describeCommand(command)
+    try {
+      const buffer = await session.request(deps.toCapture(request))
+      return {
+        buffer,
+        cli: described.cli,
+        cliVersion: described.cliVersion,
+      }
+    } catch (error) {
+      if (current?.session === session) {
+        dropSession()
+      }
+      throw error
+    }
+  }
+
+  function dropSession() {
+    current?.session.dispose()
+    current = undefined
+  }
+
+  return {
+    render(request) {
+      return enqueue(() => render(request))
+    },
+    dispose() {
+      disposed = true
+      dropSession()
+    },
+  }
+}
+
+function sessionArgs(request: PngExportIdentity): string[] {
+  return [
+    'export',
+    'png',
+    '--session',
+    '--idle-timeout',
+    String(request.sessionTimeoutMinutes * 60),
+    '--project',
+    request.projectId,
+    request.workspacePath,
+  ]
+}
+
+async function launchLikeC4(command: LikeC4Command, args: readonly string[]): Promise<PngExportProcess> {
+  const options = {
+    cwd: command.cwd,
+    env: {
+      ...process.env,
+      CI: process.env['CI'] ?? '1',
+    },
+    stdio: ['pipe', 'pipe', 'pipe'] as ['pipe', 'pipe', 'pipe'],
+    windowsHide: true,
+  }
+  const child = command.kind === 'node'
+    ? spawn(command.node, [command.entry, ...args], options)
+    : await spawnCliCommand(command.command, [...command.args, ...args], options)
+  return toProcess(child)
+}
+
+async function spawnCliCommand(
+  command: string,
+  args: readonly string[],
+  options: { cwd: string; env: NodeJS.ProcessEnv; stdio: ['pipe', 'pipe', 'pipe']; windowsHide: boolean },
+): Promise<ChildProcess> {
+  if (process.platform !== 'win32') {
+    return spawn(command, [...args], options)
+  }
+  const script = await windowsShellCommand(command, args, options.cwd, options.env)
+  if (script === null) {
+    return spawn(command, [...args], options)
+  }
+  return spawn(script, [], { ...options, shell: true })
+}
+
+function toProcess(child: ChildProcess): PngExportProcess {
+  const { stdin, stdout, stderr } = child
+  if (!stdin || !stdout || !stderr) {
+    child.kill()
+    throw new Error('Failed to open pipes for the PNG export session')
+  }
+  return {
+    stdin,
+    stdout,
+    stderr,
+    kill: (signal) => child.kill(signal),
+    once(event, listener) {
+      if (event === 'close') {
+        child.once('close', listener as (code: number | null) => void)
+        return
+      }
+      child.once('error', listener as (error: Error) => void)
+    },
+  }
+}
+
+type LiveSession = {
+  readonly alive: boolean
+  request(capture: PngCapture): Promise<Buffer>
+  dispose(): void
+}
+
+type SessionMessage =
+  | { type: 'ready' }
+  | { type: 'result'; id: string; ok: true; pngBase64: string }
+  | { type: 'result'; id: string; ok: false; error: string }
+
+function openExportSession(proc: PngExportProcess): Promise<LiveSession> {
+  let stderr = ''
+  let buffer = ''
+  let alive = true
+  let settled = false
+  let nextId = 0
+  const pending = new Map<string, {
+    resolve: (png: Buffer) => void
+    reject: (error: Error) => void
+  }>()
+
+  const failPending = (error: Error) => {
+    alive = false
+    for (const waiter of pending.values()) {
+      waiter.reject(error)
+    }
+    pending.clear()
+  }
+
+  const session: LiveSession = {
+    get alive() {
+      return alive
+    },
+    request(capture) {
+      if (!alive) {
+        return Promise.reject(new Error('PNG export session is closed'))
+      }
+      const id = String(++nextId)
+      return new Promise((resolveRequest, rejectRequest) => {
+        const timer = setTimeout(() => {
+          pending.delete(id)
+          rejectRequest(new Error(`PNG export session timed out after ${SESSION_REQUEST_TIMEOUT_MS / 1000}s`))
+        }, SESSION_REQUEST_TIMEOUT_MS)
+        pending.set(id, {
+          resolve: (png) => {
+            clearTimeout(timer)
+            resolveRequest(png)
+          },
+          reject: (error) => {
+            clearTimeout(timer)
+            rejectRequest(error)
+          },
+        })
+        const line: ExportSessionRequest = {
+          id,
+          viewId: capture.viewId,
+          theme: capture.theme,
+          sequence: capture.sequence,
+          notation: capture.notation,
+          notationPosition: capture.notationPosition,
+          notationText: capture.notationText,
+          description: capture.description,
+        }
+        proc.stdin.write(JSON.stringify(line) + '\n')
+      })
+    },
+    dispose() {
+      if (!alive) {
+        return
+      }
+      alive = false
+      const kill = setTimeout(() => {
+        proc.kill('SIGTERM')
+      }, SESSION_DISPOSE_GRACE_MS)
+      proc.once('close', () => {
+        clearTimeout(kill)
+      })
+      proc.stdin.end()
+    },
+  }
+
+  return new Promise((resolve, reject) => {
+    let startup: ReturnType<typeof setTimeout> | undefined
+    const finishStart = (error: Error) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      if (startup) {
+        clearTimeout(startup)
+      }
+      reject(error)
+    }
+
+    startup = setTimeout(() => {
+      proc.kill('SIGTERM')
+      finishStart(new Error(
+        `PNG export session did not become ready within ${SESSION_REQUEST_TIMEOUT_MS / 1000}s`,
+      ))
+    }, SESSION_REQUEST_TIMEOUT_MS)
+
+    if (typeof proc.stdout.setEncoding === 'function') {
+      proc.stdout.setEncoding('utf8')
+    }
+    if (typeof proc.stderr.setEncoding === 'function') {
+      proc.stderr.setEncoding('utf8')
+    }
+    proc.stdin.on('error', (error: Error) => {
+      if (!settled) {
+        finishStart(error)
+        return
+      }
+      failPending(error)
+    })
+    proc.stderr.on('data', (chunk: Buffer | string) => {
+      stderr += textOf(chunk)
+    })
+    proc.stdout.on('data', (chunk: Buffer | string) => {
+      buffer += textOf(chunk)
+      let newline = buffer.indexOf('\n')
+      while (newline >= 0) {
+        const line = buffer.slice(0, newline).trim()
+        buffer = buffer.slice(newline + 1)
+        newline = buffer.indexOf('\n')
+        if (line.length === 0) {
+          continue
+        }
+        const message = parseSessionMessage(line)
+        if (!message) {
+          continue
+        }
+        if (message.type === 'ready') {
+          if (settled) {
+            continue
+          }
+          settled = true
+          if (startup) {
+            clearTimeout(startup)
+          }
+          resolve(session)
+          continue
+        }
+        const waiter = pending.get(message.id)
+        if (!waiter) {
+          continue
+        }
+        pending.delete(message.id)
+        if (message.ok) {
+          waiter.resolve(Buffer.from(message.pngBase64, 'base64'))
+        } else {
+          waiter.reject(new Error(message.error))
+        }
+      }
+    })
+    proc.once('error', (error) => {
+      if (!settled) {
+        finishStart(error)
+        return
+      }
+      failPending(error)
+    })
+    proc.once('close', (code) => {
+      const error = isUnknownSessionFlag(stderr)
+        ? new UnsupportedExportSessionError()
+        : new Error(stderr.trim() || `PNG export session exited (${code ?? 'no code'})`)
+      if (!settled) {
+        finishStart(error)
+        return
+      }
+      failPending(error)
+    })
+  })
+}
+
+function parseSessionMessage(line: string): SessionMessage | undefined {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(line)
+  } catch {
+    return undefined
+  }
+  if (typeof parsed !== 'object' || parsed === null || !('type' in parsed)) {
+    return undefined
+  }
+  if (parsed.type === 'ready') {
+    return { type: 'ready' }
+  }
+  if (parsed.type !== 'result' || !('id' in parsed) || typeof parsed.id !== 'string' || !('ok' in parsed)) {
+    return undefined
+  }
+  if (parsed.ok === true && 'pngBase64' in parsed && typeof parsed.pngBase64 === 'string') {
+    return { type: 'result', id: parsed.id, ok: true, pngBase64: parsed.pngBase64 }
+  }
+  if (parsed.ok === false && 'error' in parsed && typeof parsed.error === 'string') {
+    return { type: 'result', id: parsed.id, ok: false, error: parsed.error }
+  }
+  return undefined
+}
+
+function textOf(chunk: Buffer | string): string {
+  return typeof chunk === 'string' ? chunk : chunk.toString('utf8')
+}

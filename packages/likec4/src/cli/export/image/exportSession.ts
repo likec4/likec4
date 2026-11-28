@@ -6,10 +6,11 @@ import type { Readable, Writable } from 'node:stream'
 import type { LikeC4 } from '@likec4/language-services'
 import type { ViteDevServer } from 'vite'
 import type { ViteLogger } from '../../../logger'
-import type { ExportSessionRequest } from './sessionProtocol'
+import type { ExportSessionRequest } from '@likec4/cli-services'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { StringDecoder } from 'node:string_decoder'
 import { setTimeout as sleep } from 'node:timers/promises'
 import {
   configureLogger,
@@ -24,7 +25,7 @@ import { appFromPackage } from '../../../vite/app-from-package'
 import { resolveServerUrl } from '../../../vite/printServerUrls'
 import { initLikeC4 } from '../../utils'
 import { ScreenshotBrowser } from './ScreenshotBrowser'
-import { encodeExportSessionMessage, parseExportSessionRequest } from './sessionProtocol'
+import { encodeExportSessionMessage, ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 import { captureView, createExportViewUrl, EXPORT_PADDING } from './takeScreenshot'
 
 /**
@@ -127,6 +128,8 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
       hmr: true,
       theme: 'light',
       customization: args.customization,
+      listen: '127.0.0.1',
+      allowedHosts: ['localhost', '127.0.0.1'],
     })
     const serverUrl = resolveServerUrl(server)
     if (!serverUrl) {
@@ -188,9 +191,29 @@ async function serveExportSession(
   let pendingInput = ''
   let resolveClosed: () => void = () => {}
   let resolved = false
+  const decoder = new StringDecoder('utf8')
 
-  const write = (message: Parameters<typeof encodeExportSessionMessage>[0]) => {
-    io.output.write(encodeExportSessionMessage(message) + '\n')
+  const write = async (message: Parameters<typeof encodeExportSessionMessage>[0]) => {
+    const payload = encodeExportSessionMessage(message) + '\n'
+    if (io.output.write(payload)) {
+      return
+    }
+    await new Promise<void>((resolve, reject) => {
+      const onDrain = () => {
+        cleanup()
+        resolve()
+      }
+      const onError = (error: Error) => {
+        cleanup()
+        reject(error)
+      }
+      const cleanup = () => {
+        io.output.off('drain', onDrain)
+        io.output.off('error', onError)
+      }
+      io.output.on('drain', onDrain)
+      io.output.on('error', onError)
+    })
   }
 
   const armIdle = () => {
@@ -224,8 +247,13 @@ async function serveExportSession(
     if (idle) {
       clearTimeout(idle)
     }
+    io.input.pause()
+    if ('unref' in io.input && typeof io.input.unref === 'function') {
+      io.input.unref()
+    }
     io.input.off('data', onData)
     io.input.off('end', onEnd)
+    io.input.off('error', onError)
   }
 
   /** Resolves the session once input is finished and no capture is running. */
@@ -275,23 +303,24 @@ async function serveExportSession(
       request = parseExportSessionRequest(line)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
+      const id = error instanceof ExportSessionRequestError ? error.id : ''
       logger.error(message)
-      write({ type: 'result', id: '', ok: false, error: message })
+      await write({ type: 'result', id, ok: false, error: message })
       return
     }
     try {
       await session.syncRevision()
       const png = await session.capture(request)
-      write({ type: 'result', id: request.id, ok: true, pngBase64: png.toString('base64') })
+      await write({ type: 'result', id: request.id, ok: true, pngBase64: png.toString('base64') })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(message)
-      write({ type: 'result', id: request.id, ok: false, error: message })
+      await write({ type: 'result', id: request.id, ok: false, error: message })
     }
   }
 
   const onData = (chunk: Buffer | string) => {
-    pendingInput += typeof chunk === 'string' ? chunk : chunk.toString('utf8')
+    pendingInput += typeof chunk === 'string' ? chunk : decoder.write(chunk)
     let newline = pendingInput.indexOf('\n')
     while (newline >= 0) {
       lines.push(pendingInput.slice(0, newline))
@@ -302,6 +331,7 @@ async function serveExportSession(
   }
   const onEnd = () => {
     inputEnded = true
+    pendingInput += decoder.end()
     if (pendingInput.length > 0) {
       lines.push(pendingInput)
       pendingInput = ''
@@ -309,16 +339,22 @@ async function serveExportSession(
     void pump()
     settle()
   }
+  const onError = (error: Error) => {
+    logger.error(error.message)
+    inputEnded = true
+    settle()
+  }
   const closed = new Promise<void>((resolve) => {
     resolveClosed = resolve
   })
   io.input.on('data', onData)
   io.input.on('end', onEnd)
+  io.input.on('error', onError)
   if (io.input.readableEnded) {
     onEnd()
   }
 
-  write({ type: 'ready' })
+  await write({ type: 'ready' })
   armIdle()
   await closed
 }
@@ -348,12 +384,11 @@ async function captureSessionView({
 }: CaptureParams): Promise<Buffer> {
   const projectId = likec4.ensureProjectId(project)
   const model = await likec4.layoutedModel(projectId)
-  const view = [...model.views()].map(viewModel => viewModel.$layouted).find(candidate =>
-    candidate.id === request.viewId
-  )
-  if (!view) {
+  const viewModel = model.findView(request.viewId)
+  if (!viewModel) {
     throw new Error(`View "${request.viewId}" was not found`)
   }
+  const view = viewModel.$layouted
   if (view.hasLayoutDrift) {
     logger.warn(`Drift detected, manual layout can not be applied, view may be invalid: ${view.id}`)
   }
@@ -388,6 +423,7 @@ async function captureSessionView({
         await sleep(Math.min(attempt * 200, 1000))
       }
     } finally {
+      await rm(path, { force: true }).catch(() => {})
       browser.discardPage(page)
     }
   }

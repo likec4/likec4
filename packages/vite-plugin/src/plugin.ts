@@ -302,9 +302,19 @@ export function LikeC4VitePlugin({
         if (pending) {
           pendingResults.delete(id)
         }
-        let result = pending && pending.epoch === modelEpoch
-          ? pending.result
-          : await generate(id) ?? undefined
+        let result: VirtualModuleLoadResult | undefined
+        if (pending && pending.epoch === modelEpoch) {
+          result = pending.result
+        } else {
+          // A model update during generate() makes that result stale. Retry while the epoch moves.
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const epoch = modelEpoch
+            result = await generate(id) ?? undefined
+            if (!result || epoch === modelEpoch) {
+              break
+            }
+          }
+        }
         if (!result) {
           return null
         }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 
+import type { ExportViewPngParams } from './exportViewPng'
 import { copyPngToClipboard } from './copyPngToClipboard'
-import { type ExportViewPngParams, exportViewPng } from './exportViewPng'
 import { pngExportSessions } from './pngExportSession'
 
 export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs'> & {
@@ -24,10 +24,10 @@ export type RenderViewPngResult = {
  * @throws {Likec4CliNotFoundError} When the CLI cannot be resolved.
  */
 export async function renderViewPng(params: RenderViewPngParams): Promise<RenderViewPngResult> {
-  const minutes = params.sessionTimeoutMinutes ?? 0
-  const rendered = minutes > 0
-    ? await pngExportSessions.render({ ...params, sessionTimeoutMinutes: minutes })
-    : await exportViewPng(params)
+  const rendered = await pngExportSessions.render({
+    ...params,
+    sessionTimeoutMinutes: params.sessionTimeoutMinutes ?? 0,
+  })
   return {
     buffer: rendered.buffer,
     cli: rendered.cli,

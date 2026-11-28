@@ -208,6 +208,7 @@
   "dependencies": {
     "@floating-ui/dom": "catalog:react",
     "@hpcc-js/wasm-graphviz": "catalog:externals",
+    "@likec4/cli-services": "workspace:*",
     "@likec4/icons": "workspace:*",
     "@likec4/log": "workspace:*",
     "@mantine/core": "catalog:mantine",

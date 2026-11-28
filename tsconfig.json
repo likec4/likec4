@@ -4,6 +4,9 @@
   "include": [],
   "references": [
     {
+      "path": "./packages/cli-services/"
+    },
+    {
       "path": "./packages/config/"
     },
     {

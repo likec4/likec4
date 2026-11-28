@@ -1,33 +1,34 @@
-import type { ExportViewPngResult } from './exportViewPng'
-import type { SessionRenderParams } from './pngExportSession'
-import type { ResolvedLikec4Cli } from './resolveLikec4Cli'
+import type { LikeC4Command, PngExportIdentity, PngExportResult } from './session'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  createPngExportSessionPool,
-  isUnknownSessionFlag,
-} from './pngExportSession'
+import { createPngExportSessions, isUnknownSessionFlag } from './session'
 
 class FakeCli extends EventEmitter {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()
   readonly stderr = new PassThrough()
   killed = false
+  closed = false
 
-  constructor(mode: 'ok' | 'unknown' | 'crash') {
+  constructor(mode: 'ok' | 'unknown' | 'crash' | 'error') {
     super()
     switch (mode) {
       case 'unknown':
         this.stderr.write('Unknown argument: session\n')
         setImmediate(() => {
-          this.emit('exit', 1)
+          this.finish(1)
         })
         return
       case 'crash':
         this.stderr.write('browser failed to launch\n')
         setImmediate(() => {
-          this.emit('exit', 1)
+          this.finish(1)
+        })
+        return
+      case 'error':
+        setImmediate(() => {
+          this.emit('error', new Error('spawn ENOENT'))
         })
         return
       case 'ok':
@@ -53,28 +54,42 @@ class FakeCli extends EventEmitter {
         }) + '\n')
       }
     })
+    this.stdin.on('end', () => {
+      this.finish(0)
+    })
+  }
+
+  finish(code: number | null): void {
+    if (this.closed) {
+      return
+    }
+    this.closed = true
+    this.emit('close', code)
   }
 
   kill(): boolean {
     this.killed = true
-    this.emit('exit', null)
+    this.finish(null)
     return true
   }
 }
 
-const cli: ResolvedLikec4Cli = {
+const command: LikeC4Command = {
   kind: 'node',
+  node: 'node',
   entry: '/likec4/bin/likec4.mjs',
+  cwd: '/work',
   version: '1.2.3',
   source: 'package',
 }
 
-function params(overrides: Partial<SessionRenderParams> = {}): SessionRenderParams {
+type Request = PngExportIdentity & { viewId: string }
+
+function params(overrides: Partial<Request> = {}): Request {
   return {
     workspacePath: '/work',
     viewId: 'index',
     projectId: 'alpha',
-    theme: 'light',
     sessionTimeoutMinutes: 10,
     ...overrides,
   }
@@ -82,19 +97,32 @@ function params(overrides: Partial<SessionRenderParams> = {}): SessionRenderPara
 
 describe('png export session', () => {
   const spawned: FakeCli[] = []
-  const oneShot = vi.fn<(params: { viewId: string }) => Promise<ExportViewPngResult>>(async request => ({
+  const oneShot = vi.fn<(request: Request) => Promise<PngExportResult>>(async request => ({
     buffer: Buffer.from(`once:${request.viewId}`),
-    pngPath: '/once.png',
     cli: 'one-shot',
   }))
-  let mode: 'ok' | 'unknown' | 'crash' = 'ok'
-  let pool = createPool()
+  let mode: 'ok' | 'unknown' | 'crash' | 'error' = 'ok'
+  let client = createClient()
 
-  function createPool() {
-    return createPngExportSessionPool({
-      resolveCli: async () => cli,
+  function createClient() {
+    return createPngExportSessions<Request>({
+      resolveCommand: async () => command,
+      commandKey: () => 'node',
+      describeCommand: (resolved) => ({
+        cli: resolved.kind === 'node' ? `likec4 ${resolved.version}` : 'command',
+        cliVersion: resolved.kind === 'node' ? resolved.version : undefined,
+      }),
+      toCapture: (request) => ({
+        viewId: request.viewId,
+        theme: 'light',
+        sequence: false,
+        notation: false,
+        notationPosition: 'bottom-right',
+        notationText: 'short',
+        description: false,
+      }),
       oneShot,
-      spawnSession: () => {
+      launch: () => {
         const proc = new FakeCli(mode)
         spawned.push(proc)
         return proc
@@ -103,17 +131,17 @@ describe('png export session', () => {
   }
 
   afterEach(() => {
-    pool.dispose()
+    client.dispose()
     spawned.length = 0
     mode = 'ok'
     oneShot.mockClear()
-    pool = createPool()
+    client = createClient()
   })
 
   it('reuses one process for the next export of the same project', async () => {
     const [first, second] = await Promise.all([
-      pool.render(params({ viewId: 'index' })),
-      pool.render(params({ viewId: 'landscape' })),
+      client.render(params({ viewId: 'index' })),
+      client.render(params({ viewId: 'landscape' })),
     ])
 
     expect(spawned).toHaveLength(1)
@@ -123,36 +151,48 @@ describe('png export session', () => {
     expect(oneShot).not.toHaveBeenCalled()
   })
 
-  it('starts a new process when the project changes and skips the session when the timeout is 0', async () => {
-    await pool.render(params())
-    await pool.render(params({ projectId: 'beta' }))
+  it('starts a new process when the project or timeout changes, and closes it when the timeout is 0', async () => {
+    await client.render(params())
+    await client.render(params({ projectId: 'beta' }))
     expect(spawned).toHaveLength(2)
-    expect(spawned[0]?.killed).toBe(true)
+    await vi.waitFor(() => {
+      expect(spawned[0]?.closed).toBe(true)
+    })
 
-    await pool.render(params({ projectId: 'beta', sessionTimeoutMinutes: 2 }))
+    await client.render(params({ projectId: 'beta', sessionTimeoutMinutes: 2 }))
     expect(spawned).toHaveLength(3)
-    expect(spawned[1]?.killed).toBe(true)
+    await vi.waitFor(() => {
+      expect(spawned[1]?.closed).toBe(true)
+    })
 
-    await pool.render(params({ sessionTimeoutMinutes: 0, viewId: 'saved' }))
+    await client.render(params({ sessionTimeoutMinutes: 0, viewId: 'saved' }))
     expect(spawned).toHaveLength(3)
     expect(oneShot).toHaveBeenCalledOnce()
-    expect(spawned[2]?.killed).toBe(true)
+    await vi.waitFor(() => {
+      expect(spawned[2]?.closed).toBe(true)
+    })
   })
 
   it('falls back to a one-shot export when the CLI does not know --session', async () => {
     mode = 'unknown'
-    const rendered = await pool.render(params({ viewId: 'index' }))
+    const rendered = await client.render(params({ viewId: 'index' }))
     expect(rendered.buffer.toString()).toBe('once:index')
     expect(spawned).toHaveLength(1)
 
-    await pool.render(params({ viewId: 'again' }))
+    await client.render(params({ viewId: 'again' }))
     expect(spawned).toHaveLength(1)
     expect(oneShot).toHaveBeenCalledTimes(2)
   })
 
   it('reports a startup failure that is not an unknown flag', async () => {
     mode = 'crash'
-    await expect(pool.render(params())).rejects.toThrow('browser failed to launch')
+    await expect(client.render(params())).rejects.toThrow('browser failed to launch')
+    expect(oneShot).not.toHaveBeenCalled()
+  })
+
+  it('rejects when the CLI process fails to spawn', async () => {
+    mode = 'error'
+    await expect(client.render(params())).rejects.toThrow('spawn ENOENT')
     expect(oneShot).not.toHaveBeenCalled()
   })
 
