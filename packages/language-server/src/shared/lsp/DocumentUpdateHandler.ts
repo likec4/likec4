@@ -17,6 +17,8 @@ import { URI } from 'vscode-uri'
 import { hasLikeC4Ext, insideNodeModulesOrRepo } from '../../filesystem/utils'
 import { LikeC4LanguageMetaData } from '../../generated/module'
 import { logger } from '../../logger'
+import { isMarkdownViewFile } from '../../markdown-views'
+import { markdownViewsOf } from '../../md-views'
 
 export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
   #logger = logger.getChild('document-updater')
@@ -40,6 +42,28 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
         super.didChangeContent(change)
       }
       return
+    }
+    // Markdown views (`*.c4.md`), opened with any language id (e.g. `markdown`):
+    // the text of the editor is the source of truth while the document is open
+    if (isMarkdownViewFile(URI.parse(change.document.uri).path) && this.isNotExcluded(change.document)) {
+      markdownViewsOf(this.services)?.upsert(change.document.uri, change.document.getText())
+    }
+  }
+
+  /**
+   * When a Markdown view (`*.c4.md`) is closed, the file system becomes the source of truth again
+   * (unsaved changes are discarded)
+   */
+  didCloseDocument(change: TextDocumentChangeEvent<TextDocument>): void {
+    const uri = URI.parse(change.document.uri)
+    if (!isMarkdownViewFile(uri.path)) {
+      return
+    }
+    const markdownViews = markdownViewsOf(this.services)
+    if (markdownViews?.has(uri)) {
+      void markdownViews.reloadFromFileSystem(uri).catch(error => {
+        this.#logger.warn(`Failed to reload ${uri.toString()}`, { error })
+      })
     }
   }
 
@@ -70,6 +94,7 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
   }
 
   protected override fireDocumentUpdate(changed: URI[], deleted: URI[]): void {
+    this.fireMarkdownViewsUpdate(changed, deleted)
     const isLikeC4File = (uri: URI) => hasLikeC4Ext(basename(uri.path)) && this.isNotExcluded(uri)
     // Track only LikeC4 files and directories (when a directory is deleted or moved,
     // the client sends a single event for the directory, not for each file inside)
@@ -89,6 +114,41 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
         super.fireDocumentUpdate([...changedLikeC4, ...directories], deletedLikeC4)
       }
     })
+  }
+
+  /**
+   * Routes changes of Markdown views (`*.c4.md`) to {@link LikeC4MarkdownViews}
+   * (these are not Langium documents, Langium has no services for them)
+   */
+  protected fireMarkdownViewsUpdate(changed: URI[], deleted: URI[]): void {
+    const markdownViews = markdownViewsOf(this.services)
+    if (!markdownViews) {
+      return
+    }
+    const isMarkdownView = (uri: URI) => isMarkdownViewFile(uri.path) && this.isNotExcluded(uri)
+    // Open documents are updated by `didChangeContent`
+    const isOpen = (uri: URI) => !!this.services.workspace.TextDocuments?.get(uri.toString())
+    const changedMarkdown = changed.filter(uri => isMarkdownView(uri) && !isOpen(uri))
+    // Deleted files, or folders with markdown views (removes the documents inside)
+    const deletedMarkdown = deleted.filter(uri => !insideNodeModulesOrRepo(uri.path))
+    if (deletedMarkdown.length > 0) {
+      markdownViews.remove(deletedMarkdown)
+    }
+    if (changedMarkdown.length > 0) {
+      void markdownViews.load(changedMarkdown).catch(error => {
+        this.#logger.warn('Failed to load markdown views', { error })
+      })
+    }
+    const maybeDirectories = changed.filter(uri =>
+      extname(uri.path) === '' && !insideNodeModulesOrRepo(uri.path) && this.isNotExcluded(uri)
+    )
+    if (maybeDirectories.length > 0) {
+      void this.filterDirectories(maybeDirectories)
+        .then(directories => Promise.all(directories.map(dir => markdownViews.loadFolder(dir))))
+        .catch(error => {
+          this.#logger.warn('Failed to load markdown views from folders', { error })
+        })
+    }
   }
 
   /**

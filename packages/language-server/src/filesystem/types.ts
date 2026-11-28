@@ -31,7 +31,7 @@ export interface FileSystemProvider extends LangiumFileSystemProvider {
   loadProjectConfig(filepath: URI): Promise<LikeC4ProjectConfig>
 
   /**
-   * Reads the directory and returns LikeC4 files.
+   * Reads the directory and returns LikeC4 files: DSL documents and Markdown views (`*.c4.md`).
    *
    * @param options.recursive If true, recursively reads the directory,
    * @param options.maxDepth Maximum depth to traverse when recursive is true (default: Infinity)

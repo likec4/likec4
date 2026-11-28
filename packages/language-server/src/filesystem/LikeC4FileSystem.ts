@@ -16,13 +16,16 @@ import { logger as rootLogger } from '../logger'
 import { compareByUri, compareByUriDeepFirst } from '../utils'
 import { WithChokidarWatcher } from './ChokidarWatcher'
 import { NoFileSystemWatcher } from './noop'
-import { hasLikeC4Ext, isNodeModulesOrRepo } from './utils'
+import { isLikeC4Source, isNodeModulesOrRepo } from './utils'
 
 function isLikeC4ConfigFile(path: string, isDirectory: boolean = false) {
   return !isDirectory && isLikeC4Config(basename(path))
 }
+/**
+ * DSL documents and Markdown views (`*.c4.md`), the consumers route them
+ */
 function isLikeC4File(path: string, isDirectory: boolean = false): boolean {
-  return !isDirectory && hasLikeC4Ext(basename(path))
+  return !isDirectory && isLikeC4Source(basename(path))
 }
 
 export const WithFileSystem = (

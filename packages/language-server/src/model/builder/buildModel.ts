@@ -10,6 +10,7 @@ import type {
   ParsedAstView,
   ParsedLikeC4LangiumDocument,
 } from '../../ast'
+import type { MarkdownViewSource } from '../../md-views'
 import type { LikeC4Services } from '../../module'
 import type { Project } from '../../workspace/ProjectsManager'
 import {
@@ -47,6 +48,7 @@ import {
   unique,
 } from 'remeda'
 import { logger } from '../../logger'
+import { toParsedAstView } from '../../md-views'
 import { relationFingerprint } from '../relationFingerprint'
 import { buildDiffs } from './buildDiffs'
 import { createDescriptionFileResolver } from './descriptionFileResolver'
@@ -69,6 +71,10 @@ export function buildModelData(
   services: LikeC4Services,
   project: Project,
   docs: ReadonlyArray<ParsedLikeC4LangiumDocument>,
+  /**
+   * Markdown views (`*.c4.md`, experiment) included by the project
+   */
+  markdownViews: ReadonlyArray<MarkdownViewSource> = [],
 ): BuildModelData {
   const descriptionFileResolver = createDescriptionFileResolver(services)
   const c4Specification = new MergedSpecification(docs, {
@@ -262,7 +268,7 @@ export function buildModelData(
     ),
   )
 
-  function toC4View(doc: LangiumDocument) {
+  function toC4View(doc: LangiumDocument | MarkdownViewSource) {
     const docUri = doc.uri.toString()
     return (parsedAstView: ParsedAstView): c4.LikeC4View => {
       let {
@@ -299,6 +305,23 @@ export function buildModelData(
   }
 
   const parsedViews = docs.flatMap(d => map(d.c4Views, toC4View(d)))
+
+  // Merge Markdown views (by id): DSL views win, then the first Markdown document (by URI)
+  if (markdownViews.length > 0) {
+    const existingIds = new Set<string>(parsedViews.map(v => v.id))
+    for (const source of markdownViews) {
+      const view = toParsedAstView(source)
+      if (!view) {
+        continue
+      }
+      if (existingIds.has(view.id)) {
+        logger.debug`Markdown view ${view.id} from ${source.uri.path} conflicts with another view, skipped`
+        continue
+      }
+      existingIds.add(view.id)
+      parsedViews.push(toC4View(source)(view))
+    }
+  }
 
   // Add index view if not present
   if (!parsedViews.some(v => v.id === 'index')) {

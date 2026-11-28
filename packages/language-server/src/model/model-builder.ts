@@ -10,6 +10,7 @@ import type {
   LikeC4ManualLayouts,
   ManualLayoutsSnapshot,
 } from '../filesystem'
+import type { LikeC4MarkdownViews, MarkdownViewSource } from '../md-views'
 import type { LikeC4Services } from '../module'
 import type { LikeC4DescriptionFiles } from './description-files/LikeC4DescriptionFiles'
 import type { LastSeenArtifacts } from './last-seen-artifacts'
@@ -110,11 +111,16 @@ type ProjectDocumentsCache =
     project: ProjectData
     hash: string
     docs: c4.NonEmptyArray<ParsedLikeC4LangiumDocument>
+    /**
+     * Markdown views (`*.c4.md`) included by the project
+     */
+    markdown: MarkdownViewSource[]
   }
   | {
     project: ProjectData
     hash: null
     docs?: never
+    markdown?: never
   }
 
 export interface LikeC4ModelBuilder extends Disposable {
@@ -144,6 +150,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
   private readonly descriptionFiles: LikeC4DescriptionFiles
   private readonly mutex: WorkspaceLock
   private readonly lastSeen: LastSeenArtifacts
+  private readonly markdownViews: LikeC4MarkdownViews
   private readonly log: Logger
 
   constructor(protected services: LikeC4Services) {
@@ -156,6 +163,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
     this.manualLayouts = services.shared.workspace.ManualLayouts
     this.descriptionFiles = services.likec4.DescriptionFiles
     this.lastSeen = services.likec4.LastSeen
+    this.markdownViews = services.likec4.MarkdownViews
 
     this.onDispose(
       this.cache = new ProjectModelCache(services),
@@ -181,6 +189,12 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
       // Projects that import from it are reset as well (via buildData reset), and notified too
       this.descriptionFiles.onDescriptionFileUpdate((params) => {
         this.onDescriptionFileUpdate(params)
+      }),
+      // Markdown views (`*.c4.md`) changed: build data of the projects is already reset (see `ProjectModelCache`)
+      this.markdownViews.onDidChange(({ projects }) => {
+        for (const projectId of projects) {
+          this.notifyListeners(projectId)
+        }
       }),
     )
 
@@ -236,13 +250,16 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
 
   private projectDocumentsCache(projectId: c4.ProjectId): ProjectDocumentsCache {
     const project = this.projects.getProject(projectId)
+    const markdown = this.markdownViews.documents(projectId)
+    const markdownHash = markdown.map(m => m.hash).join('')
     const result: ProjectDocumentsCache = this.parser.documents(projectId).reduce(
       (acc, doc) => {
         if (acc === null) {
           return {
             project,
-            hash: stringHash(project.hash + this.documentHash(doc)),
+            hash: stringHash(project.hash + markdownHash + this.documentHash(doc)),
             docs: [doc],
+            markdown,
           }
         }
         acc.hash = stringHash(acc.hash + this.documentHash(doc))
@@ -272,9 +289,9 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
     return this.cache.buildModelData(
       projectCache.project.id,
       () => projectCache.hash === null ? null : projectCache,
-      ({ project, docs }) => {
+      ({ project, docs, markdown }) => {
         try {
-          return buildModelData(this.services, project, docs)
+          return buildModelData(this.services, project, docs, markdown)
         } catch {
           return null
         }
@@ -677,6 +694,13 @@ class ProjectModelCache extends SimpleCache<ProjectId, ReturnType<typeof createP
     this.onDispose(
       services.likec4.DescriptionFiles.onDescriptionFileUpdate(({ projectId }) => {
         this.of(projectId).buildData.reset()
+      }),
+    )
+    this.onDispose(
+      services.likec4.MarkdownViews.onDidChange(({ projects }) => {
+        for (const projectId of projects) {
+          this.of(projectId).buildData.reset()
+        }
       }),
     )
     this.onDispose(

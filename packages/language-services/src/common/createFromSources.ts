@@ -39,9 +39,16 @@ export async function createFromSources(
 
   const fileExtensions = langium.shared.ServiceRegistry.all.flatMap(e => e.LanguageMetaData.fileExtensions)
 
-  const [configs, docentries] = partition(
+  const [configs, sourceEntries] = partition(
     entries(sources),
     ([path]) => isLikeC4JsonConfig(path),
+  )
+
+  // Markdown dynamic views (`*.c4.md`, experiment) are not Langium documents
+  const markdownViews = langium.likec4.likec4.MarkdownViews
+  const [markdownEntries, docentries] = partition(
+    sourceEntries,
+    ([path]) => markdownViews.isMarkdownViewFile(path),
   )
 
   for (const [path, content] of configs) {
@@ -66,6 +73,10 @@ export async function createFromSources(
       return langium.shared.workspace.LangiumDocuments.createDocument(docuri, content)
     }),
   )
+
+  for (const [path, content] of markdownEntries) {
+    markdownViews.upsert(UriUtils.joinPath(uri, path), content)
+  }
 
   await langium.shared.workspace.DocumentBuilder.build(docs, {
     validation: true,
