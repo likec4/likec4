@@ -20,6 +20,16 @@
       "port": 5173
     },
     {
+      "name": "likec4-dev-markdown-views",
+      "runtimeExecutable": "pnpm",
+      "cwd": "${workspaceFolder}/packages/likec4-spa",
+      "runtimeArgs": [
+        "dev",
+        "../../examples/markdown-views"
+      ],
+      "port": 5173
+    },
+    {
       "name": "likec4-dev-e2e",
       "runtimeExecutable": "pnpm",
       "cwd": "${workspaceFolder}/packages/likec4-spa",
