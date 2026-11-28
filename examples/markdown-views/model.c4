@@ -1,0 +1,78 @@
+// Markdown dynamic views experiment: the model is in the DSL,
+// dynamic views are also described in `flows/*.c4.md`
+
+specification {
+  element actor {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element database {
+    style {
+      shape storage
+    }
+  }
+
+  relationship async {
+    line dashed
+  }
+}
+
+model {
+  customer = actor 'Customer' {
+    description 'Buys things in the shop'
+  }
+
+  shop = system 'Online Shop' {
+    web = container 'Web Shop' {
+      technology 'React'
+    }
+    api = container 'Shop API' {
+      technology 'Node.js'
+    }
+    db = database 'Orders DB' {
+      technology 'PostgreSQL'
+    }
+  }
+
+  payments = system 'Payment Provider' {
+    description 'External card payments'
+  }
+
+  warehouse = system 'Warehouse' {
+    description 'Picks and ships orders'
+  }
+
+  customer -> shop.web 'uses'
+  shop.web -> shop.api 'calls' {
+    technology 'HTTPS'
+  }
+  shop.api -> shop.db 'reads/writes'
+  shop.api -> payments 'charges card'
+  shop.api -[async]-> warehouse 'sends order'
+}
+
+views {
+  view index {
+    title 'Landscape'
+    include *
+  }
+
+  // The same process as `flows/checkout.c4.md`, in the DSL
+  dynamic view dsl_checkout {
+    title 'Checkout (DSL)'
+    variant sequence
+
+    customer -> shop.web 'Opens cart'
+    shop.web -> shop.api 'POST /orders' {
+      technology 'HTTPS'
+    }
+    shop.api -> shop.db 'Creates order'
+    shop.api -> payments 'Charges card'
+    shop.api <- payments 'Payment approved'
+    shop.api -[async]-> warehouse 'Sends order'
+    shop.web <- shop.api 'Order confirmed'
+  }
+}

@@ -11,7 +11,7 @@ import { funnel } from 'remeda'
 import { type FileEvent, FileChangeType } from 'vscode-languageserver-protocol'
 import { logger as mainLogger } from '../logger'
 import { isManualLayoutFile } from './LikeC4ManualLayouts'
-import { hasLikeC4Ext, insideNodeModulesOrRepo } from './utils'
+import { insideNodeModulesOrRepo, isLikeC4Source } from './utils'
 
 const logger = mainLogger.getChild('chokidar')
 
@@ -21,7 +21,7 @@ export const WithChokidarWatcher: FileSystemWatcherModuleContext = {
 
 const isAnyLikeC4File = (path: string) => {
   const filename = basename(path)
-  return hasLikeC4Ext(filename) || isLikeC4Config(filename) || isManualLayoutFile(filename)
+  return isLikeC4Source(filename) || isLikeC4Config(filename) || isManualLayoutFile(filename)
 }
 
 /**

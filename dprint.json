@@ -57,6 +57,7 @@
     "**/routeTree.gen.ts",
     "packages/*/src/generated",
     "packages/layouts/src/graphviz/ai/prompt-system.md",
+    "**/*.c4.md",
     "styled-system/preset/src/generated.ts",
     "schemas/likec4-config.schema.json"
   ],

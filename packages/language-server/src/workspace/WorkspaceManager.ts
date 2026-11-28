@@ -18,10 +18,12 @@ import type { LikeC4SharedServices } from '../module'
 import { invariant, memoizeProp } from '@likec4/core'
 import { DefaultWorkspaceManager, Disposable, UriUtils } from 'langium'
 import pTimeout from 'p-timeout'
-import { filter, hasAtLeast, isNot, map, pipe, sort, uniqueBy } from 'remeda'
+import { filter, hasAtLeast, isNot, map, partition, pipe, sort, uniqueBy } from 'remeda'
 import { URI } from 'vscode-uri'
 import * as BuiltIn from '../likec4lib'
 import { serverLogger } from '../logger'
+import { isMarkdownViewFile } from '../markdown-views'
+import { markdownViewsOf } from '../md-views'
 import { compareByUri } from '../utils'
 
 export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
@@ -132,7 +134,11 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
         likec4Files.push(...await this.scanProjectIncludePaths())
       }
 
-      const documents = await this.loadDocuments(likec4Files)
+      // Markdown views (`*.c4.md`) are not Langium documents
+      const [markdownFiles, dslFiles] = partition(likec4Files, f => isMarkdownViewFile(f.uri.path))
+      await this.loadMarkdownViews(markdownFiles)
+
+      const documents = await this.loadDocuments(dslFiles)
 
       if (hasAtLeast(documents, 1)) {
         this.#logger.debug`found ${documents.length} likec4 documents`
@@ -166,7 +172,8 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
       const entries = await this.fileSystemProvider.readDirectory(folderPath, { recursive: true })
       uris.push(...pipe(
         entries,
-        filter(e => e.isFile),
+        // Markdown views (`*.c4.md`) are not Langium documents, see `LikeC4DocumentUpdateHandler`
+        filter(e => e.isFile && !isMarkdownViewFile(e.uri.path)),
         map(e => e.uri),
       ))
     } catch (e) {
@@ -218,6 +225,28 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
       }
     }
     return foundFiles
+  }
+
+  /**
+   * Loads Markdown views (`*.c4.md`) to {@link LikeC4MarkdownViews}
+   */
+  protected async loadMarkdownViews(files: FileSystemNode[]): Promise<void> {
+    if (files.length === 0) {
+      return
+    }
+    const markdownViews = markdownViewsOf(this.services)
+    if (!markdownViews) {
+      this.#logger.warn`markdown views service is not available, skipping ${files.length} files`
+      return
+    }
+    const uris = pipe(
+      files,
+      uniqueBy(f => f.uri.path),
+      sort(compareByUri),
+      map(f => f.uri),
+    )
+    this.#logger.debug`found ${uris.length} markdown views`
+    await markdownViews.load(uris)
   }
 
   protected async loadDocuments(files: FileSystemNode[]): Promise<LangiumDocument[]> {

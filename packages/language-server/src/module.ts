@@ -39,6 +39,7 @@ import {
   LikeC4SemanticTokenProvider,
 } from './lsp'
 import { LikeC4ExecuteCommandHandler } from './lsp/ExecuteCommandHandler'
+import { LikeC4MarkdownViews } from './md-views'
 import {
   type LikeC4ModelBuilder,
   DefaultLikeC4ModelBuilder,
@@ -182,6 +183,10 @@ export interface LikeC4AddedServices {
     ModelEdits: LikeC4ModelEdits
     RemovalImpact: LikeC4RemovalImpact
     LastSeen: LastSeenArtifacts
+    /**
+     * Markdown dynamic views (`*.c4.md`, experiment)
+     */
+    MarkdownViews: LikeC4MarkdownViews
   }
   lsp: {
     // RenameProvider: LikeC4RenameProvider
@@ -251,6 +256,7 @@ export function createLikeC4Module(
       ModelEdits: bind(LikeC4ModelEdits),
       RemovalImpact: bind(LikeC4RemovalImpact),
       LastSeen: bind(LastSeenArtifacts),
+      MarkdownViews: bind(LikeC4MarkdownViews),
     },
     lsp: {
       // RenameProvider: bind(LikeC4RenameProvider),
