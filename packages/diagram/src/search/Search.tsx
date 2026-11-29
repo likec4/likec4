@@ -14,7 +14,7 @@ import { useHotkeys, useMergedRef } from '@mantine/hooks'
 import { useTimeoutEffect } from '@react-hookz/web'
 import { useSelector } from '@xstate/react'
 import { AnimatePresence, LayoutGroup } from 'motion/react'
-import { forwardRef, memo, useRef } from 'react'
+import { forwardRef, memo, useRef, useState } from 'react'
 import { isTruthy } from 'remeda'
 import { PortalToContainer } from '../custom'
 import { useDiagram } from '../hooks/useDiagram'
@@ -128,6 +128,10 @@ function SearchOverlayBody({ searchActorRef }: { searchActorRef: SearchActorRef 
  */
 export const SearchPanelContent = forwardRef<HTMLDivElement>((_, ref) => {
   const contentRef = useRef<HTMLDivElement>(null)
+  // Kept in state: the columns are rendered before the viewports, and their virtualizers need the element
+  const [elementsViewport, setElementsViewport] = useState<HTMLDivElement | null>(null)
+  const [relationshipsViewport, setRelationshipsViewport] = useState<HTMLDivElement | null>(null)
+  const [viewsViewport, setViewsViewport] = useState<HTMLDivElement | null>(null)
   const { pickViewFor, pickViewForRelationship } = useSearchContext()
 
   return (
@@ -165,12 +169,13 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>((_, ref) => {
         <GridCol span={4}>
           <ScrollArea
             type="scroll"
+            viewportRef={setElementsViewport}
             className={scrollAreaCss}
             pr="xs"
             scrollbars="y">
             <LayoutGroup id="likec4-search-elements">
               <AnimatePresence mode="wait" initial={false}>
-                <ElementsColumn />
+                <ElementsColumn scrollElement={elementsViewport} />
               </AnimatePresence>
             </LayoutGroup>
           </ScrollArea>
@@ -178,12 +183,13 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>((_, ref) => {
         <GridCol span={4}>
           <ScrollArea
             type="scroll"
+            viewportRef={setRelationshipsViewport}
             className={scrollAreaCss}
             pr="xs"
             scrollbars="y">
             <LayoutGroup id="likec4-search-relationships">
               <AnimatePresence mode="popLayout" initial={false}>
-                <RelationshipsColumn />
+                <RelationshipsColumn scrollElement={relationshipsViewport} />
               </AnimatePresence>
             </LayoutGroup>
           </ScrollArea>
@@ -191,12 +197,13 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>((_, ref) => {
         <GridCol span={4}>
           <ScrollArea
             type="scroll"
+            viewportRef={setViewsViewport}
             className={scrollAreaCss}
             pr="xs"
             scrollbars="y">
             <LayoutGroup id="likec4-search-views">
               <AnimatePresence mode="popLayout" initial={false}>
-                <ViewsColumn />
+                <ViewsColumn scrollElement={viewsViewport} />
               </AnimatePresence>
             </LayoutGroup>
           </ScrollArea>

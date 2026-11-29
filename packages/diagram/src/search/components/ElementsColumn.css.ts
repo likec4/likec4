@@ -6,10 +6,6 @@ export { focusable } from './_shared.css'
 
 export const whenContainerIsNarrow = `@container likec4-tree (max-width: 450px)`
 
-export const treeNode = css({
-  outline: 'none',
-  marginBottom: '2',
-})
 export const treeRoot = css(
   container.raw({
     containerName: 'likec4-tree',
@@ -25,9 +21,6 @@ export const treeLabel = css({
   alignItems: 'baseline',
   outline: 'none !important',
   gap: '1',
-})
-export const treeSubtree = css({
-  marginTop: '2',
 })
 
 export const elementExpandIcon = css({

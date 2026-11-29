@@ -1,4 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
+import type { Virtualizer } from '@tanstack/react-virtual'
 import { preferSummary } from '@likec4/core/types'
 import { isFunction } from 'remeda'
 import { createFuzzySearch } from '../fuzzy'
@@ -35,6 +36,12 @@ export function moveFocusToSearchInput(from: HTMLElement | null | undefined) {
   }
 }
 
+const columnSelector = '[data-likec4-search-elements], [data-likec4-search-relationships], [data-likec4-search-views]'
+
+/**
+ * Focuses the first result of the first column that has any. Columns are virtualized,
+ * so the column is scrolled to the top first and focusing is retried until the row renders.
+ */
 export function focusToFirstFoundElement(from: HTMLElement | null | undefined) {
   if (!from) {
     console.error('focusToFirstFoundElement: from is null or undefined')
@@ -45,8 +52,25 @@ export function focusToFirstFoundElement(from: HTMLElement | null | undefined) {
     console.error('focusToFirstFoundElement: root.querySelector is not a function')
     return
   }
-  let firstFoundElement = root.querySelector<HTMLButtonElement>(`[data-likec4-search] .${focusable}`)
-  firstFoundElement?.focus()
+  const column = root
+    .querySelector<HTMLElement>('[data-likec4-search] [data-index]')
+    ?.closest<HTMLElement>(columnSelector)
+  if (!column) {
+    return
+  }
+  column.closest('.mantine-ScrollArea-viewport')?.scrollTo({ top: 0 })
+  let attempts = 0
+  const tryFocus = () => {
+    const first = column.querySelector<HTMLElement>(`[data-index="0"] :is([role=treeitem], .${focusable})`)
+    if (first) {
+      first.focus({ preventScroll: true })
+      return
+    }
+    if (attempts++ < 5) {
+      requestAnimationFrame(tryFocus)
+    }
+  }
+  tryFocus()
 }
 
 export type SearchColumn = 'elements' | 'relationships' | 'views'
@@ -89,6 +113,31 @@ export function focusColumn(from: HTMLElement, y: number, columns: ReadonlyArray
     }
   }
   return false
+}
+
+/**
+ * Scrolls a virtualized row into view and focuses it (or the element matching `selector` in it).
+ * The row may render only after the scroll, so focusing is retried for a few frames.
+ */
+export function focusVirtualRow(
+  virtualizer: Pick<Virtualizer<HTMLDivElement, Element>, 'scrollToIndex'>,
+  root: HTMLElement | null,
+  index: number,
+  selector: string = `.${focusable}`,
+): void {
+  virtualizer.scrollToIndex(index, { align: 'auto' })
+  let attempts = 0
+  const tryFocus = () => {
+    const target = root?.querySelector<HTMLElement>(`[data-index="${index}"] ${selector}`)
+    if (target) {
+      target.focus({ preventScroll: true })
+      return
+    }
+    if (attempts++ < 5) {
+      requestAnimationFrame(tryFocus)
+    }
+  }
+  tryFocus()
 }
 
 /**
