@@ -11,6 +11,8 @@ export type RenderViewPngParams = {
   nodePath?: string | undefined
   cliPath?: string | undefined
   notation?: PngExportNotation | undefined
+  /** Minutes to keep the CLI and browser. Ignored in the web extension. */
+  sessionTimeoutMinutes?: number | undefined
 }
 
 export type RenderViewPngResult = {

@@ -75,6 +75,7 @@ export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAs
             nodePath: config.node.path,
             cliPath: config.cli.path,
             notation: config.export.notation,
+            sessionTimeoutMinutes: config.export.sessionTimeout,
           }),
       )
       logUsedCli(output, cli, cliVersion)

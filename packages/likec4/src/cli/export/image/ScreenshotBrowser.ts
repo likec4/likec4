@@ -33,6 +33,18 @@ export class ScreenshotBrowser implements AsyncDisposable {
     this.#options = options
   }
 
+  /**
+   * Launches the browser if it is not running yet.
+   * The export session calls this once, before it accepts requests.
+   */
+  async warmup(): Promise<void> {
+    if (this.#closed) {
+      throw new Error('ScreenshotBrowser is closed')
+    }
+    this.#browser ??= this.#launch()
+    await this.#browser
+  }
+
   /** Creates a new page in the shared context, launching the browser on first use. */
   async newPage(): Promise<Page> {
     if (this.#closed) {
@@ -88,6 +100,11 @@ export class ScreenshotBrowser implements AsyncDisposable {
         headless: true,
       })
     }
+    browser.on('disconnected', () => {
+      if (!this.#closed) {
+        this.#browser = undefined
+      }
+    })
     try {
       const context = await browser.newContext({
         deviceScaleFactor: 2,

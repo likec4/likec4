@@ -1197,6 +1197,34 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  packages/cli-services:
+    dependencies:
+      nano-spawn:
+        specifier: catalog:externals
+        version: 3.0.0
+      package-manager-detector:
+        specifier: catalog:utils
+        version: 1.9.0
+    devDependencies:
+      '@likec4/devops':
+        specifier: workspace:*
+        version: link:../../devops
+      '@likec4/tsconfig':
+        specifier: workspace:*
+        version: link:../tsconfig
+      '@types/node':
+        specifier: 'catalog:'
+        version: 22.20.5
+      tsdown:
+        specifier: catalog:tsdown
+        version: 0.23.7(@tsdown/css@0.23.7)(@volar/typescript@2.4.28(typescript@6.0.3))(tsrs@7.1.0-beta.tsrs5)(tsx@4.23.15)(typescript@6.0.3)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: catalog:vitest
+        version: 4.1.12(@types/node@22.20.5)(@vitest/ui@4.1.12)(vite@8.4.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+
   packages/config:
     dependencies:
       '@likec4/core':
@@ -2147,6 +2175,9 @@ importers:
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
         version: 5.3.0
+      '@likec4/cli-services':
+        specifier: workspace:*
+        version: link:../cli-services
       '@likec4/config':
         specifier: workspace:*
         version: link:../config
@@ -3161,6 +3192,9 @@ importers:
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
+      '@likec4/cli-services':
+        specifier: workspace:*
+        version: link:../cli-services
       '@likec4/config':
         specifier: workspace:*
         version: link:../config

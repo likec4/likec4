@@ -1,0 +1,53 @@
+{
+  "name": "@likec4/cli-services",
+  "version": "1.61.1",
+  "private": true,
+  "description": "Node client for the LikeC4 CLI. Hosts such as the VS Code extension and the MCP server use it to run the CLI as an API.",
+  "homepage": "https://likec4.dev",
+  "bugs": "https://github.com/likec4/likec4/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/likec4/likec4.git",
+    "directory": "packages/cli-services"
+  },
+  "license": "MIT",
+  "author": "Denis Davydkov <denis@davydkov.com>",
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "sources": "./src/index.ts",
+      "default": {
+        "types": "./dist/index.d.mts",
+        "import": "./dist/index.mjs",
+        "default": "./dist/index.mjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "tsc -b --verbose",
+    "build": "tsdown",
+    "test": "vitest run --no-isolate",
+    "pack": "pnpm pack",
+    "postpack": "likec4ops postpack",
+    "lint:package": "pnpx publint ./package.tgz",
+    "clean": "likec4ops clean"
+  },
+  "dependencies": {
+    "nano-spawn": "catalog:externals",
+    "package-manager-detector": "catalog:utils"
+  },
+  "devDependencies": {
+    "@likec4/devops": "workspace:*",
+    "@likec4/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "tsdown": "catalog:tsdown",
+    "typescript": "catalog:",
+    "vitest": "catalog:vitest"
+  }
+}

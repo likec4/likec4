@@ -13,6 +13,7 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
+import { DocumentState, type LangiumDocument } from 'langium'
 import type { URI } from 'vscode-uri'
 import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
@@ -516,6 +517,147 @@ Please specify a project folder`)
   }
 
   /**
+   * Re-reads workspace documents from disk and waits until the model is rebuilt.
+   *
+   * Returns a revision of the sources afterwards. It changes when a document's text changed,
+   * including when a file watcher already applied the edit before this call.
+   * Callers that serve a cached model (the PNG export session) compare revisions
+   * and refresh that cache when the revision changes.
+   *
+   * No-op when every file document already matches disk: the returned revision is unchanged.
+   */
+  async syncDocumentsFromDisk(): Promise<string> {
+    const workspace = this.langium.shared.workspace
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { changed, deleted } = await this.documentsOutOfDate()
+      if (changed.length === 0 && deleted.length === 0) {
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
+      }
+      let cancelled = false
+      try {
+        await workspace.WorkspaceLock.write(async (token) => {
+          if (token.isCancellationRequested) {
+            cancelled = true
+            return
+          }
+          try {
+            await workspace.DocumentBuilder.update(changed, deleted, token)
+          } catch (error) {
+            if (token.isCancellationRequested) {
+              cancelled = true
+              return
+            }
+            throw error
+          }
+          cancelled = token.isCancellationRequested
+        })
+      } catch (error) {
+        if (attempt === 2) {
+          throw error
+        }
+        continue
+      }
+      if (!cancelled) {
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
+      }
+    }
+    const remaining = await this.documentsOutOfDate()
+    if (remaining.changed.length > 0 || remaining.deleted.length > 0) {
+      throw new Error('Workspace sources still differ from disk after the sync attempts were cancelled.')
+    }
+    await this.ensureFileDocumentsValidated()
+    return await this.sourceRevision()
+  }
+
+  /**
+   * File documents in the workspace.
+   */
+  private fileDocuments(): LangiumDocument[] {
+    return [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+  }
+
+  /**
+   * Waits until every file document has been built.
+   * A cancelled update can leave new text in a document whose build is still behind.
+   */
+  private async ensureFileDocumentsValidated(): Promise<void> {
+    const workspace = this.langium.shared.workspace
+    const builder = workspace.DocumentBuilder
+    const pending = () => this.fileDocuments().filter(doc => doc.state < DocumentState.Validated)
+    if (pending().length === 0) {
+      return
+    }
+    const phase = builderPhase(builder) ?? DocumentState.Validated
+    if (phase < DocumentState.Validated) {
+      await builder.waitUntil(DocumentState.Validated)
+    }
+    const left = pending()
+    if (left.length === 0) {
+      return
+    }
+    await workspace.WorkspaceLock.write(async (token) => {
+      const still = pending()
+      if (still.length === 0 || token.isCancellationRequested) {
+        return
+      }
+      await builder.build(still, builder.updateBuildOptions, token)
+    })
+  }
+
+  /**
+   * File documents whose in-memory text differs from disk, and documents whose files are gone.
+   */
+  private async documentsOutOfDate(): Promise<{ changed: URI[]; deleted: URI[] }> {
+    const fileSystem = this.langium.shared.workspace.FileSystemProvider
+    const changed: URI[] = []
+    const deleted: URI[] = []
+    for (const doc of this.LangiumDocuments.userDocuments) {
+      if (doc.uri.scheme !== 'file') {
+        continue
+      }
+      // The workspace provider turns a missing file into an empty string.
+      // An empty read of a path that no longer exists is a deletion.
+      if (!(await fileSystem.exists(doc.uri))) {
+        deleted.push(doc.uri)
+        continue
+      }
+      let disk: string
+      try {
+        disk = await fileSystem.readFile(doc.uri)
+      } catch (error) {
+        if (isNotFound(error)) {
+          deleted.push(doc.uri)
+          continue
+        }
+        throw error
+      }
+      if (normalizeNewlines(disk) !== normalizeNewlines(documentText(doc))) {
+        changed.push(doc.uri)
+      }
+    }
+    return { changed, deleted }
+  }
+
+  /**
+   * Digest of the in-memory text of file documents. Changes when a source changes.
+   * URI and text are length-framed so distinct sources cannot share a revision.
+   */
+  private async sourceRevision(): Promise<string> {
+    const docs = this.fileDocuments()
+    docs.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
+    const framed = docs.map((doc) => {
+      const uri = doc.uri.toString()
+      const text = documentText(doc)
+      return `${uri.length}:${uri}\n${text.length}:${text}\n`
+    }).join('')
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(framed))
+    const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    return `${docs.length}:${hex}`
+  }
+
+  /**
    * Subscribe to model updates
    * @param listener Function called when the model is updated - receives the project ID that was updated
    * @returns A function to dispose the listener
@@ -576,4 +718,20 @@ export interface LikeC4FormatOptions {
   insertFinalNewline?: boolean
   /** Trim all newlines after the final newline at the end of the file. */
   trimFinalNewlines?: boolean
+}
+
+function builderPhase(builder: { currentPhase?: unknown }): number | undefined {
+  return typeof builder.currentPhase === 'number' ? builder.currentPhase : undefined
+}
+
+function documentText(doc: LangiumDocument): string {
+  return doc.textDocument.getText()
+}
+
+function normalizeNewlines(text: string): string {
+  return text.replaceAll('\r\n', '\n')
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
