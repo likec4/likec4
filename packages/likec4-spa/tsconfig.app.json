@@ -20,6 +20,15 @@
       "likec4/vite-plugin/internal": [
         "./shims/vite-plugin.ts"
       ],
+      "likec4/core/model": [
+        "./shims/model.ts"
+      ],
+      "likec4/core/types": [
+        "./shims/types.ts"
+      ],
+      "likec4/core/compute-view": [
+        "./shims/compute-view.ts"
+      ],
       "likec4/model": [
         "./shims/model.ts"
       ],

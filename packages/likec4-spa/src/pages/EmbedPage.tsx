@@ -7,7 +7,7 @@
 import { pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
 import { useSearch } from '@tanstack/react-router'
 import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
-import { useCurrentProject, useCurrentView, useTransparentBackground } from '../hooks'
+import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import { useRelationshipBrowserScope } from '../relationship-browser/scope'
 
 export function EmbedPage() {
@@ -17,15 +17,10 @@ export function EmbedPage() {
   } = useSearch({
     strict: false,
   })
-  const project = useCurrentProject()
-  const [relationshipBrowserScope] = useRelationshipBrowserScope(project)
-  const [diagram] = useCurrentView()
+  const [relationshipBrowserScope] = useRelationshipBrowserScope()
+  const diagram = useCurrentViewModel().$layouted
 
   useTransparentBackground(!!diagram)
-
-  if (!diagram) {
-    return <div>Loading...</div>
-  }
 
   const bounds = pickViewBounds(diagram, dynamic)
 

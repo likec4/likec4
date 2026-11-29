@@ -4,7 +4,11 @@
 
 import type { RelationshipBrowserScope } from 'likec4/vite-plugin/internal'
 import type { Project } from 'likec4:projects'
-import { useCallback, useEffect, useState } from 'react'
+import type { ReadableAtom } from 'nanostores'
+import { DefaultWeakMap } from '@likec4/core'
+import { useStore } from '@nanostores/react'
+import { atom, computed, onMount } from 'nanostores'
+import { useLikeC4ProjectContext } from '../context/safeCtx'
 
 type RelationshipBrowserScopeStorage = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -14,14 +18,6 @@ export function isRelationshipBrowserScope(value: unknown): value is Relationshi
 
 export function relationshipBrowserScopeStorageKey(projectId: string) {
   return `likec4.relationshipsBrowser.scope:${projectId}`
-}
-
-export function resolveRelationshipBrowserScope(input: {
-  urlScope?: RelationshipBrowserScope
-  savedScope?: RelationshipBrowserScope
-  configuredScope?: RelationshipBrowserScope
-}): RelationshipBrowserScope {
-  return input.urlScope ?? input.savedScope ?? input.configuredScope ?? 'view'
 }
 
 /**
@@ -66,31 +62,10 @@ export function saveRelationshipBrowserScope(
  *
  * Only calls to `setScope` save a value. Initial values and configuration updates do not.
  */
-export function useRelationshipBrowserScope(
-  project: Project,
-): readonly [RelationshipBrowserScope, (scope: RelationshipBrowserScope) => void] {
-  const configuredScope = project.relationshipBrowserDefaultScope
-  const [scope, setScope] = useState(() => resolveProjectRelationshipBrowserScope(project))
-
-  useEffect(() => {
-    setScope(resolveProjectRelationshipBrowserScope(project))
-  }, [project.id, configuredScope])
-
-  const setUserScope = useCallback((nextScope: RelationshipBrowserScope) => {
-    if (!isRelationshipBrowserScope(nextScope)) return
-    setScope(nextScope)
-    saveRelationshipBrowserScope(project.id, nextScope)
-  }, [project.id])
-
-  return [scope, setUserScope] as const
-}
-
-function resolveProjectRelationshipBrowserScope(project: Project): RelationshipBrowserScope {
-  const savedScope = readRelationshipBrowserScope(project.id)
-  return resolveRelationshipBrowserScope({
-    ...(savedScope ? { savedScope } : {}),
-    configuredScope: project.relationshipBrowserDefaultScope,
-  })
+export function useRelationshipBrowserScope(): [RelationshipBrowserScope, (scope: RelationshipBrowserScope) => void] {
+  const { $project } = useLikeC4ProjectContext()
+  const scopeStore = scopeStoreCache.get($project)
+  return [useStore(scopeStore.$relationshipBrowserScope), scopeStore.setScope]
 }
 
 function browserLocalStorage(): RelationshipBrowserScopeStorage | undefined {
@@ -102,3 +77,23 @@ function browserLocalStorage(): RelationshipBrowserScopeStorage | undefined {
     return undefined
   }
 }
+
+const scopeStoreCache = new DefaultWeakMap(($project: ReadableAtom<Project>) => {
+  const $savedScope = atom<RelationshipBrowserScope | undefined>()
+
+  onMount($savedScope, () => {
+    $savedScope.set(readRelationshipBrowserScope($project.get().id))
+  })
+
+  const $relationshipBrowserScope = computed([$savedScope, $project], (savedScope, project) => {
+    return savedScope ?? project.relationshipBrowserDefaultScope ?? 'view'
+  })
+
+  return {
+    $relationshipBrowserScope,
+    setScope: (scope: RelationshipBrowserScope) => {
+      $savedScope.set(scope)
+      saveRelationshipBrowserScope($project.get().id, scope)
+    },
+  }
+})

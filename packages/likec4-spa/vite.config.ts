@@ -1,12 +1,11 @@
 import { execSync } from 'child_process'
 import { resolve } from 'path'
-import { codeSplittingGroup, nodeModulesCodeSplitting } from '@likec4/devops/tsdown'
+import { codeSplittingGroup } from '@likec4/devops/tsdown'
 import postcssPanda from '@pandacss/dev/postcss'
 import { tanstackRouter } from '@tanstack/router-vite-plugin'
 import react from '@vitejs/plugin-react'
-import { mapToObj } from 'remeda'
 import { defineConfig } from 'vite'
-import { $, fs, glob } from 'zx'
+import { $, fs } from 'zx'
 import packageJson from './package.json' with { type: 'json' }
 
 $.quiet = false
@@ -62,15 +61,6 @@ export default defineConfig({
         'codegen/webcomponent': 'codegen/webcomponent.tsx',
         'src/style': 'src/style.css',
         'src/fonts': 'src/fonts.css',
-        ...mapToObj(
-          glob.sync([
-            'src/routes/**/*.{ts,tsx}',
-            'src/pages/*.{ts,tsx}',
-            'src/context/**/*.{ts,tsx}',
-            '!**/*.spec.{ts,tsx}',
-          ]),
-          (file) => [file.replace(/\.tsx?$/, ''), file],
-        ),
       },
       formats: ['es'],
     },
@@ -83,18 +73,17 @@ export default defineConfig({
         moduleSideEffects: 'no-external',
       },
       output: {
-        keepNames: true,
         entryFileNames: '[name].mjs',
         chunkFileNames: 'src/chunks/[name].mjs',
         assetFileNames: '[name].[ext]',
         codeSplitting: {
-          minShareCount: 2,
           groups: [
-            codeSplittingGroup(/styled-system/, 'styled-system', { priority: 12, minShareCount: 1 }),
-            codeSplittingGroup(/html-to-image/, 'libs/html-to-image', { priority: 11, minShareCount: 1 }),
-            codeSplittingGroup(/node_modules\/@tanstack\/ai/, 'libs/@tanstack-ai', { priority: 10, minShareCount: 1 }),
-            codeSplittingGroup(/node_modules\/@tanstack/, 'libs/@tanstack', { priority: 9, minShareCount: 1 }),
-            nodeModulesCodeSplitting(),
+            codeSplittingGroup(/@tabler/, '@tabler-icons', { priority: 10, minShareCount: 1 }),
+            codeSplittingGroup(/node_modules\/@tanstack\/ai/, '@tanstack/ai', { priority: 10, minShareCount: 1 }),
+            codeSplittingGroup(/node_modules\/@tanstack/, '@tanstack', { priority: 9, minShareCount: 1 }),
+            codeSplittingGroup(/styled-system/, 'styled-system', { priority: 8, minShareCount: 1 }),
+            codeSplittingGroup(/html-to-image/, 'html-to-image', { priority: 7, minShareCount: 1 }),
+            codeSplittingGroup(/node_modules/, 'vendor', { priority: 6, minShareCount: 1 }),
           ],
         },
       },

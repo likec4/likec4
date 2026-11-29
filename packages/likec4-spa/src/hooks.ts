@@ -1,13 +1,11 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { LayoutedView, LayoutType, ViewId } from '@likec4/core/types'
-import type { ProjectDiffs } from 'likec4:diffs'
-import type { ReadableAtom } from 'nanostores'
+import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
+import type { Project } from 'likec4:projects'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
-import { type Project, useLikeC4Projects } from 'likec4:projects'
-import { atom } from 'nanostores'
+import { notFound } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { useLikeC4ProjectContext, useLikeC4ViewContext, useOptionalLikeC4ViewContext } from './context/safeCtx'
+import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
 // To get the transparent background
 // We need to add a class to the HTML element
@@ -32,13 +30,6 @@ export function useProjectModel(): LikeC4Model.Layouted {
   return useStore(useLikeC4ProjectContext().$model)
 }
 
-/**
- * Returns the diffs of the current project with their compare views
- */
-export function useModelDiffs(): ProjectDiffs {
-  return useStore(useLikeC4ProjectContext().$diffs)
-}
-
 export function useLikeC4Views(): ReadonlyArray<LayoutedView> {
   const model = useProjectModel()
   return useMemo(() => [...model.views()].map(v => v.$layouted), [model])
@@ -51,22 +42,54 @@ export function useCurrentViewId(): ViewId {
 /**
  * Returns the current view and a function to set the layout type.
  */
-export function useCurrentView(): [LayoutedView | null, (layoutType: LayoutType) => void] {
-  const { $view, setLayoutType } = useLikeC4ViewContext()
-  return [useStore($view), setLayoutType]
+export function useCurrentViewModel(): LikeC4Model.View<UnknownLayouted> {
+  const viewModel = useStore(useLikeC4ViewContext().$viewmodel)
+  if (!viewModel) {
+    throw notFound({ data: 'View not found' })
+  }
+  return viewModel
 }
 
-const $noView: ReadableAtom<LayoutedView | null> = atom(null)
-
-/**
- * Returns the current view, or null outside of a view (for example, on the project index page)
- */
-export function useOptionalCurrentView(): LayoutedView | null {
-  return useStore(useOptionalLikeC4ViewContext()?.$view ?? $noView)
+export function useCurrentProjectId(): ProjectId {
+  return useStore(useLikeC4ProjectContext().$projectId)
 }
 
 export function useCurrentProject(): Project {
-  const { projectId } = useLikeC4ProjectContext()
-  const projects = useLikeC4Projects()
-  return projects.find(p => p.id === projectId) ?? projects[0]
+  const { $project } = useLikeC4ProjectContext()
+  return useStore($project)
+}
+
+/**
+ * Returns the current view and a function to set the layout type.
+ */
+export function useViewContext() {
+  const projectCtx = useLikeC4ProjectContext()
+  const { $viewId, $view, setLayoutType } = useLikeC4ViewContext()
+
+  const projectId = useStore(projectCtx.$projectId)
+  const viewId = useStore($viewId)
+  const layoutedView = useStore($view)
+  const compareView = useStore(projectCtx.$compareView(viewId))
+
+  const base = {
+    projectId,
+    viewId,
+    setLayoutType,
+    $likec4model: projectCtx.$model,
+  }
+
+  if (compareView) {
+    return {
+      ...base,
+      view: compareView,
+      compareView,
+      isComparing: true,
+    } as const
+  }
+  return {
+    ...base,
+    view: layoutedView,
+    compareView: null,
+    isComparing: false,
+  } as const
 }

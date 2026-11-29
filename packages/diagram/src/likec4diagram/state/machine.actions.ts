@@ -213,6 +213,12 @@ export const updateInputs = () =>
     return exact({ ...event.inputs })
   })
 
+export const updateProjectId = () =>
+  machine.assign(({ event, context }) => {
+    assertEvent(event, 'update.view')
+    return { projectId: event.projectId ?? context.projectId }
+  })
+
 export const assignXYDataFromView = (view?: DiagramView) =>
   machine.assign(({ context, event }) => {
     let xydata
@@ -387,6 +393,7 @@ export const emitNavigateTo = (params?: { viewId: ViewId }) =>
   machine.emit(({ context }) => ({
     type: 'navigateTo',
     viewId: params?.viewId ?? nonNullable(context.lastOnNavigate, 'Invalid state, lastOnNavigate is null').toView,
+    projectId: context.projectId,
   }))
 
 export const emitEdgeClick = () =>

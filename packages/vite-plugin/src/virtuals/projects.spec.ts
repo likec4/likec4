@@ -65,9 +65,14 @@ describe('projects virtual module capabilities', () => {
     } as any)
 
     const code = typeof result === 'string' ? result : result.code
-    expect(code).toContain('exports-dot')
-    expect(code).not.toContain('without-dot')
-    expect(code).toContain('return Promise.reject(new Error("Project does not enable dot export: " + projectId))')
+    expect(code).toContain('"exports-dot": () => import("likec4:dot\\u002Fexports-dot")')
+    // Disabled project is registered with a stub that rejects, its module is never imported
+    expect(code).not.toContain('likec4:dot\\u002Fwithout-dot')
+    expect(code).toContain(
+      '"without-dot": async () => { throw new Error("Project without-dot does not enable dot export") }',
+    )
+    // Unknown project ids are rejected, there is no fallback to another project
+    expect(code).toContain('return Promise.reject(new Error(message))')
     expect(code).not.toContain('Falling back to project')
     expect(code).not.toContain('??=')
   })

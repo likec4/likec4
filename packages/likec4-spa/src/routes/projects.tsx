@@ -23,14 +23,21 @@ export const Route = createFileRoute('/projects')({
       }),
     ],
   },
-  beforeLoad: async ({ context }) => {
-    if (context.projects.length < 2) {
+  beforeLoad: async ({ context: { $projects } }) => {
+    if ($projects.get().length < 2) {
       throw redirect({
         to: '/single-index/',
       })
     }
   },
   component: RouteComponent,
+  head: () => ({
+    meta: [
+      {
+        title: `Projects - ${pageTitle}`,
+      },
+    ],
+  }),
   wrapInSuspense: true,
 })
 
