@@ -17,8 +17,6 @@ vi.mock('@likec4/diagram', () => ({
     editor ? React.createElement('div', { 'data-testid': 'editor' }, children) : children,
 }))
 
-vi.mock('@likec4/vite-plugin/internal', () => ({ openSourceInEditor: vi.fn<() => void>() }))
-
 vi.mock('@mantine/hooks', () => ({ useCallbackRef: <T>(fn: T) => fn }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -28,7 +26,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('likec4:app-config', () => ({ isDevelopment: false }))
 
-vi.mock('likec4:rpc', () => ({ isAIAvailable: false, likec4rpc: {} }))
+vi.mock('likec4:rpc', () => ({ isAIAvailable: false, likec4rpc: {}, openSourceInEditor: vi.fn<() => void>() }))
 
 vi.mock('../aichat', () => ({ LazyAIChat: () => null }))
 
