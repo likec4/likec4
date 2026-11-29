@@ -345,8 +345,8 @@ async function serveExportSession(
     }
     try {
       await session.syncRevision()
-      const png = await session.capture(request)
-      await writeResult({ type: 'result', id: request.id, ok: true, pngBase64: png.toString('base64') })
+      const image = await session.capture(request)
+      await writeResult({ type: 'result', id: request.id, ok: true, imageBase64: image.toString('base64') })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       logger.error(message)
@@ -434,19 +434,20 @@ async function captureSessionView({
   if (view.hasLayoutDrift) {
     logger.warn(`Drift detected, manual layout can not be applied, view may be invalid: ${view.id}`)
   }
+  const format = request.format
   const exportUrl = createExportViewUrl({
     viewId: view.id,
     padding: EXPORT_PADDING,
     theme: request.theme,
     dynamicVariant: request.sequence ? 'sequence' : 'diagram',
-    format: 'png',
+    format,
     notation: request.notation,
     notationPosition: request.notationPosition,
     notationText: request.notationText,
     description: request.description,
   })
   const url = new URL(exportUrl, withTrailingSlash(joinURL(serverUrl, 'project', projectId))).href
-  const path = join(outdir, `${safeFileName(request.id)}.png`)
+  const path = join(outdir, `${safeFileName(request.id)}${format === 'jpeg' ? '.jpg' : '.png'}`)
   let lastError: unknown
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const page = await browser.newPage()
@@ -455,7 +456,8 @@ async function captureSessionView({
       await captureView(page, { view, url, path }, {
         timeout: timeoutMs,
         dynamicVariant: request.sequence ? 'sequence' : 'diagram',
-        format: 'png',
+        format,
+        ...(format === 'jpeg' ? { quality: request.quality } : {}),
       })
       return await readFile(path)
     } catch (error) {

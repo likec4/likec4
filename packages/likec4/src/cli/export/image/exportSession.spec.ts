@@ -6,7 +6,9 @@ import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cl
 
 const startDev = vi.hoisted(() => vi.fn<(config: { hmr?: boolean }) => Promise<unknown>>())
 const initLikeC4 = vi.hoisted(() => vi.fn<(options: { watch?: boolean; project?: string }) => Promise<unknown>>())
-const captureView = vi.hoisted(() => vi.fn<(page: unknown, task: { path: string }) => Promise<void>>())
+const captureView = vi.hoisted(() =>
+  vi.fn<(page: unknown, task: { path: string }, options: { format?: string; quality?: number }) => Promise<void>>()
+)
 const warmup = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
 const newPage = vi.hoisted(() => vi.fn<() => Promise<{ emulateMedia: () => Promise<void> }>>(async () => ({
   emulateMedia: async () => {},
@@ -142,6 +144,25 @@ describe('export png session', () => {
     expect(lines[2]).toMatchObject({ type: 'result', id: '2', ok: true })
   })
 
+  it('captures PNG and JPEG in the same session', async () => {
+    installRuntime()
+
+    const output = await capture([
+      JSON.stringify({ id: '1', viewId: 'index', format: 'png' }),
+      JSON.stringify({ id: '2', viewId: 'index', format: 'jpeg', quality: 90 }),
+    ])
+
+    expect(startDev).toHaveBeenCalledOnce()
+    expect(captureView).toHaveBeenCalledTimes(2)
+    expect(captureView.mock.calls[0]?.[1].path.endsWith('.png')).toBe(true)
+    expect(captureView.mock.calls[0]?.[2]).toMatchObject({ format: 'png' })
+    expect(captureView.mock.calls[1]?.[1].path.endsWith('.jpg')).toBe(true)
+    expect(captureView.mock.calls[1]?.[2]).toMatchObject({ format: 'jpeg', quality: 90 })
+    const lines = output.trim().split('\n').map(line => JSON.parse(line) as { type: string; imageBase64?: string })
+    expect(lines[1]?.imageBase64).toBe(Buffer.from('png-bytes').toString('base64'))
+    expect(lines[2]?.imageBase64).toBe(Buffer.from('png-bytes').toString('base64'))
+  })
+
   it('refreshes the model module when saved sources change before the next capture', async () => {
     const runtime = installRuntime()
 
@@ -181,6 +202,23 @@ describe('export png session', () => {
     }
     expect(thrown.id).toBe('42')
     expect(parseExportSessionRequest(JSON.stringify({ id: '1', viewId: 'index' })).notation).toBe(false)
+    expect(parseExportSessionRequest(JSON.stringify({ id: '1', viewId: 'index' })).format).toBe('png')
+    expect(parseExportSessionRequest(JSON.stringify({
+      id: '1',
+      viewId: 'index',
+      format: 'jpeg',
+      quality: 90,
+    }))).toMatchObject({ format: 'jpeg', quality: 90 })
+    expect(() => parseExportSessionRequest(JSON.stringify({
+      id: '8',
+      viewId: 'index',
+      format: 'gif',
+    }))).toThrow(/format/)
+    expect(() => parseExportSessionRequest(JSON.stringify({
+      id: '9',
+      viewId: 'index',
+      quality: 0,
+    }))).toThrow(/quality/)
     expect(() => parseExportSessionRequest(JSON.stringify({
       id: '7',
       viewId: 'index',

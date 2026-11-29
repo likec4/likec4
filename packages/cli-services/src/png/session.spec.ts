@@ -1,13 +1,14 @@
-import type { LikeC4Command, PngExportIdentity, PngExportResult } from './session'
+import type { ImageExportIdentity, ImageExportResult, LikeC4Command } from './session'
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createPngExportSessions, isUnknownSessionFlag } from './session'
+import { createImageExportSession, isUnknownSessionFlag } from './session'
 
 class FakeCli extends EventEmitter {
   readonly stdin = new PassThrough()
   readonly stdout = new PassThrough()
   readonly stderr = new PassThrough()
+  readonly requests: Array<Record<string, unknown>> = []
   killed = false
   closed = false
 
@@ -47,12 +48,13 @@ class FakeCli extends EventEmitter {
         const line = pending.slice(0, newline)
         pending = pending.slice(newline + 1)
         newline = pending.indexOf('\n')
-        const request = JSON.parse(line) as { id: string; viewId: string }
+        const request = JSON.parse(line) as { id: string; viewId: string; format?: string }
+        this.requests.push(request)
         this.stdout.write(JSON.stringify({
           type: 'result',
           id: request.id,
           ok: true,
-          pngBase64: Buffer.from(`png:${request.viewId}`).toString('base64'),
+          imageBase64: Buffer.from(`${request.format ?? 'png'}:${request.viewId}`).toString('base64'),
         }) + '\n')
       }
     })
@@ -85,7 +87,7 @@ const command: LikeC4Command = {
   source: 'package',
 }
 
-type Request = PngExportIdentity & { viewId: string }
+type Request = ImageExportIdentity & { viewId: string; format?: 'png' | 'jpeg'; quality?: number }
 
 function params(overrides: Partial<Request> = {}): Request {
   return {
@@ -99,7 +101,7 @@ function params(overrides: Partial<Request> = {}): Request {
 
 describe('png export session', () => {
   const spawned: FakeCli[] = []
-  const oneShot = vi.fn<(request: Request) => Promise<PngExportResult>>(async request => ({
+  const oneShot = vi.fn<(request: Request) => Promise<ImageExportResult>>(async request => ({
     buffer: Buffer.from(`once:${request.viewId}`),
     cli: 'one-shot',
   }))
@@ -108,7 +110,7 @@ describe('png export session', () => {
   let client = createClient()
 
   function createClient() {
-    return createPngExportSessions<Request>({
+    return createImageExportSession<Request>({
       resolveCommand: async () => commandForRender,
       commandKey: () => 'node',
       describeCommand: (resolved) => ({
@@ -118,6 +120,8 @@ describe('png export session', () => {
       toCapture: (request) => ({
         viewId: request.viewId,
         theme: 'light',
+        format: request.format ?? 'png',
+        ...(request.quality !== undefined ? { quality: request.quality } : {}),
         sequence: false,
         notation: false,
         notationPosition: 'bottom-right',
@@ -140,6 +144,20 @@ describe('png export session', () => {
     commandForRender = command
     oneShot.mockClear()
     client = createClient()
+  })
+
+  it('reuses one process when a later request asks for JPEG', async () => {
+    const png = await client.render(params({ viewId: 'index', format: 'png' }))
+    const jpeg = await client.render(params({ viewId: 'index', format: 'jpeg', quality: 90 }))
+
+    expect(spawned).toHaveLength(1)
+    expect(png.buffer.toString()).toBe('png:index')
+    expect(jpeg.buffer.toString()).toBe('jpeg:index')
+    expect(spawned[0]?.requests).toEqual([
+      expect.objectContaining({ format: 'png', viewId: 'index' }),
+      expect.objectContaining({ format: 'jpeg', viewId: 'index', quality: 90 }),
+    ])
+    expect(oneShot).not.toHaveBeenCalled()
   })
 
   it('reuses one process for the next export of the same project', async () => {
@@ -207,7 +225,7 @@ describe('png export session', () => {
       expect(spawned).toHaveLength(1)
     })
     client.dispose()
-    await expect(pending).rejects.toThrow(/PNG export session/)
+    await expect(pending).rejects.toThrow(/image export session/)
     expect(spawned[0]?.killed).toBe(true)
   })
 

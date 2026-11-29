@@ -12,14 +12,22 @@ export const NotationTexts = ['short', 'full', 'kind'] as const
 export type NotationText = typeof NotationTexts[number]
 export const DEFAULT_NOTATION_TEXT: NotationText = 'short'
 
+/** Image written by one capture. A session accepts either format on any request. */
+export const ImageFormats = ['png', 'jpeg'] as const
+export type ImageFormat = typeof ImageFormats[number]
+
 /**
  * One capture requested by `likec4 export png --session` (one JSON line on stdin).
- * The CLI server and this client share the type.
+ * The CLI server and this client share the type. `format` chooses PNG or JPEG for
+ * this capture; the same process serves both.
  */
 export type ExportSessionRequest = {
   id: string
   viewId: string
   theme: 'light' | 'dark'
+  format: ImageFormat
+  /** JPEG quality from 1 to 100. Ignored for PNG. Defaults to 80 when omitted. */
+  quality?: number | undefined
   sequence: boolean
   notation: boolean
   notationPosition: NotationPosition
@@ -39,7 +47,7 @@ export class ExportSessionRequestError extends Error {
 
 export type ExportSessionMessage =
   | { type: 'ready' }
-  | { type: 'result'; id: string; ok: true; pngBase64: string }
+  | { type: 'result'; id: string; ok: true; imageBase64: string }
   | { type: 'result'; id: string; ok: false; error: string }
 
 export function encodeExportSessionMessage(message: ExportSessionMessage): string {
@@ -80,10 +88,17 @@ export function parseExportSessionRequest(line: string): ExportSessionRequest {
   if (notationText !== undefined && !isNotationText(notationText)) {
     throw new ExportSessionRequestError(id, 'Export session request has an unknown notationText')
   }
+  const format = parsed['format']
+  if (format !== undefined && !isImageFormat(format)) {
+    throw new ExportSessionRequestError(id, 'Export session request format must be "png" or "jpeg"')
+  }
+  const quality = readQuality(parsed['quality'], id)
   return {
     id,
     viewId,
     theme: theme === 'dark' ? 'dark' : 'light',
+    format: format === 'jpeg' ? 'jpeg' : 'png',
+    ...(quality !== undefined ? { quality } : {}),
     sequence: requiredBoolean(parsed['sequence'], 'sequence', id),
     notation: requiredBoolean(parsed['notation'], 'notation', id),
     notationPosition: isNotationPosition(notationPosition) ? notationPosition : DEFAULT_NOTATION_POSITION,
@@ -105,6 +120,21 @@ function requiredBoolean(value: unknown, name: string, id: string): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** Omitted quality uses the JPEG default. A supplied value is an integer from 1 to 100. */
+function readQuality(value: unknown, id: string): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 100) {
+    throw new ExportSessionRequestError(id, 'Export session request quality must be an integer from 1 to 100')
+  }
+  return value
+}
+
+function isImageFormat(value: unknown): value is ImageFormat {
+  return typeof value === 'string' && ImageFormats.some(format => format === value)
 }
 
 function isNotationPosition(value: unknown): value is NotationPosition {

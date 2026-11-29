@@ -5,6 +5,7 @@
 export type {
   ExportSessionMessage,
   ExportSessionRequest,
+  ImageFormat,
   NotationPosition,
   NotationText,
 } from './png/protocol'
@@ -16,16 +17,16 @@ export {
   parseExportSessionRequest,
 } from './png/protocol'
 export type {
+  ImageCapture,
+  ImageExportClient,
+  ImageExportClientDeps,
+  ImageExportIdentity,
+  ImageExportProcess,
+  ImageExportResult,
   LikeC4Command,
-  PngCapture,
-  PngExportClient,
-  PngExportClientDeps,
-  PngExportIdentity,
-  PngExportProcess,
-  PngExportResult,
 } from './png/session'
 export {
-  createPngExportSessions,
+  createImageExportSession,
   isUnknownSessionFlag,
   UnsupportedExportSessionError,
 } from './png/session'

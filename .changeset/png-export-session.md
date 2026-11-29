@@ -8,6 +8,6 @@
 
 The session client also resolves whether the LikeC4 CLI is installed in a project. The VS Code extension and the CLI share it, and it starts the project's own binary when one is installed.
 
-`likec4 export png --session` serves those repeated captures: one Vite server, one browser, and a JSON request per view on stdin. The process exits when stdin closes or `--idle-timeout` elapses.
+`likec4 export png --session` serves those repeated captures: one Vite server, one browser, and a JSON request per view on stdin. Each request chooses PNG or JPEG, so one session can serve both. The process exits when stdin closes or `--idle-timeout` elapses.
 
 `LikeC4.syncDocumentsFromDisk()` re-reads workspace sources from disk and returns a revision that changes when a document changes, so a long-lived process can capture what was just saved.

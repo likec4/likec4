@@ -106,7 +106,7 @@ export function pngCmd(yargs: Argv) {
           },
           'session': {
             boolean: true,
-            desc: 'keep the server and browser open and capture views from JSON requests on stdin',
+            desc: 'keep the server and browser open and capture PNG or JPEG from JSON requests on stdin',
             default: false,
           },
           'idle-timeout': {

@@ -17,18 +17,18 @@ It returns `null` when nothing is found. A global `likec4` on `PATH` is ignored,
 
 `resolveInstallCommands` returns the package-manager commands that install `likec4` and Playwright Chromium. `describeLikec4Cli` formats a resolved CLI for logs.
 
-## PNG export sessions
+## Image export sessions
 
-`createPngExportSessions` keeps one `likec4 export png --session` process open. Requests are serialized. Changing the workspace, project, timeout, or CLI replaces the process.
+`createImageExportSession` keeps one `likec4 export png --session` process open. Requests are serialized. Each request sets `format` to `png` or `jpeg`, and a later request in the same session can choose the other. JPEG requests may also set `quality` from 1 to 100. Changing the workspace, project, timeout, or CLI replaces the process.
 
 A `sessionTimeoutMinutes` of `0`, a missing CLI, or a CLI that does not know `--session` uses the host's one-shot export.
 
 The default launcher is `nano-spawn` with `preferLocal`, so a project-local `likec4` wins over a binary on `PATH`, including Windows `.cmd` shims.
 
 ```ts
-import { createPngExportSessions } from '@likec4/cli-services'
+import { createImageExportSession } from '@likec4/cli-services'
 
-const sessions = createPngExportSessions({
+const session = createImageExportSession({
   resolveCommand,
   commandKey,
   describeCommand,
@@ -36,8 +36,8 @@ const sessions = createPngExportSessions({
   oneShot,
 })
 
-const png = await sessions.render(request)
-sessions.dispose()
+const image = await session.render(request)
+session.dispose()
 ```
 
 The CLI speaks newline-delimited JSON on stdin and stdout. `encodeExportSessionMessage` and `parseExportSessionRequest` are the shared codec.

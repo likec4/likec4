@@ -4,7 +4,7 @@ import type { ExportViewPngParams } from './exportViewPng'
 import type { LikeC4Command } from '@likec4/cli-services'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createPngExportSessions } from '@likec4/cli-services'
+import { createImageExportSession } from '@likec4/cli-services'
 import { exportViewPng } from './exportViewPng'
 import { resolveLikec4Cli, resolveNodeBinary } from './resolveLikec4Cli'
 
@@ -18,7 +18,7 @@ export type SessionRenderParams = ExportViewPngParams & {
  * The process, protocol and fallback live in `@likec4/cli-services`,
  * so the MCP server can reuse the same client.
  */
-export const pngExportSessions = createPngExportSessions<SessionRenderParams>({
+export const pngExportSessions = createImageExportSession<SessionRenderParams>({
   resolveCommand: async (params) => {
     const searchFrom = params.projectFolder && params.projectFolder !== params.workspacePath
       ? [params.projectFolder, params.workspacePath]
@@ -68,6 +68,7 @@ export const pngExportSessions = createPngExportSessions<SessionRenderParams>({
     return {
       viewId: params.viewId,
       theme: params.theme,
+      format: 'png',
       sequence: false,
       notation: notation?.enabled === true,
       notationPosition: notation?.position ?? 'bottom-right',

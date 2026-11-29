@@ -1,9 +1,9 @@
-import type { LikeC4Command, PngExportIdentity, PngExportResult } from './session'
+import type { ImageExportIdentity, ImageExportResult, LikeC4Command } from './session'
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, delimiter, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { createPngExportSessions } from './session'
+import { createImageExportSession } from './session'
 
 const protocol = `#!/usr/bin/env node
 process.stdout.write(JSON.stringify({ type: 'ready' }) + '\\n')
@@ -23,7 +23,7 @@ process.stdin.on('data', (chunk) => {
       type: 'result',
       id: request.id,
       ok: true,
-      pngBase64: png,
+      imageBase64: png,
     }) + '\\n')
   }
 })
@@ -37,7 +37,7 @@ process.stderr.write('Unknown argument: session\\n')
 process.exit(1)
 `
 
-type Request = PngExportIdentity & { viewId: string }
+type Request = ImageExportIdentity & { viewId: string }
 
 describe('png export session launcher', () => {
   const roots: string[] = []
@@ -68,17 +68,18 @@ describe('png export session launcher', () => {
       args: [],
       cwd: root,
     }
-    const oneShot = async (): Promise<PngExportResult> => ({
+    const oneShot = async (): Promise<ImageExportResult> => ({
       buffer: Buffer.from('once'),
       cli: 'one-shot',
     })
-    const client = createPngExportSessions<Request>({
+    const client = createImageExportSession<Request>({
       resolveCommand: async () => command,
       commandKey: () => 'command',
       describeCommand: () => ({ cli: 'local likec4' }),
       toCapture: request => ({
         viewId: request.viewId,
         theme: 'light',
+        format: 'png',
         sequence: false,
         notation: false,
         notationPosition: 'bottom-right',
