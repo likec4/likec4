@@ -23,7 +23,7 @@ import {
 } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { type CSSProperties, type KeyboardEventHandler, memo, useEffect, useMemo, useRef } from 'react'
+import { type CSSProperties, type KeyboardEventHandler, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { last, mapToObj } from 'remeda'
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
@@ -50,6 +50,18 @@ export const ElementsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivE
 })
 
 const treeRootStyle = { '--level-offset': 'var(--mantine-spacing-md)' } as CSSProperties
+
+/** Position of each node among its siblings, as `[aria-posinset, aria-setsize]`. */
+function siblingPositions(
+  nodes: ReadonlyArray<LikeC4ModelTreeNodeData>,
+  into = new Map<string, [number, number]>(),
+): Map<string, [number, number]> {
+  nodes.forEach((node, i) => {
+    into.set(node.value, [i + 1, nodes.length])
+    siblingPositions(node.children, into)
+  })
+  return into
+}
 
 /**
  * The tree is flattened to the visible nodes (`flattenTreeData`) and virtualized, large models have thousands of elements.
@@ -83,6 +95,7 @@ function ElementsTree({
   }, [treeData])
 
   const rows = useMemo(() => flattenTreeData(treeData, tree.expandedState), [treeData, tree.expandedState])
+  const positions = useMemo(() => siblingPositions(treeData), [treeData])
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -96,6 +109,24 @@ function ElementsTree({
   useEffect(() => {
     virtualizer.scrollToOffset(0)
   }, [treeData, virtualizer])
+
+  // FlatTreeNode does not set these, and assistive technology cannot infer them from the rows in view
+  useLayoutEffect(() => {
+    ref.current?.querySelectorAll<HTMLElement>('[data-index] > [role=treeitem]').forEach(item => {
+      const row = rows[Number(item.parentElement?.dataset['index'])]
+      const position = row && positions.get(row.node.value)
+      if (!row || !position) {
+        return
+      }
+      item.setAttribute('aria-level', String(row.level))
+      item.setAttribute('aria-posinset', String(position[0]))
+      item.setAttribute('aria-setsize', String(position[1]))
+    })
+  })
+
+  const virtualItems = virtualizer.getVirtualItems()
+  // Row 0 unmounts when scrolled away, so the first mounted row keeps the tree in the Tab order
+  const tabStop = virtualItems[0]?.index
 
   const focusRow = (index: number) => focusVirtualRow(virtualizer, ref.current, index, '[role=treeitem]')
 
@@ -121,6 +152,12 @@ function ElementsTree({
         if (index < rows.length - 1) {
           focusRow(index + 1)
         }
+        return
+      }
+      case 'Home':
+      case 'End': {
+        stopAndPrevent(e)
+        focusRow(e.key === 'Home' ? 0 : rows.length - 1)
         return
       }
       case 'ArrowLeft': {
@@ -161,7 +198,7 @@ function ElementsTree({
       style={treeRootStyle}
       onKeyDownCapture={onKeyDownCapture}>
       <div ref={ref} className={virtualList} style={{ height: virtualizer.getTotalSize() }}>
-        {virtualizer.getVirtualItems().map(item => {
+        {virtualItems.map(item => {
           const row = rows[item.index]
           if (!row) {
             return null
@@ -180,7 +217,7 @@ function ElementsTree({
                 hasChildren={row.hasChildren}
                 expanded={row.expanded}
                 tree={tree}
-                tabIndex={item.index === 0 ? 0 : -1}
+                tabIndex={item.index === tabStop ? 0 : -1}
                 renderNode={p => <ElementTreeNode {...p} searchTerms={searchTerms} handleClick={handleClick} />}
               />
             </div>

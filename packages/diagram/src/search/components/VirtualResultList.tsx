@@ -67,6 +67,12 @@ export function VirtualResultList<T>({
         }
         return
       }
+      case 'Home':
+      case 'End': {
+        stopAndPrevent(e)
+        focusVirtualRow(virtualizer, ref.current, e.key === 'Home' ? 0 : items.length - 1)
+        return
+      }
       case 'ArrowLeft':
       case 'ArrowRight': {
         const columns = e.key === 'ArrowLeft' ? arrowLeft : arrowRight

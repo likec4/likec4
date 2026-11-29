@@ -59,11 +59,30 @@ export function focusToFirstFoundElement(from: HTMLElement | null | undefined) {
     return
   }
   column.closest('.mantine-ScrollArea-viewport')?.scrollTo({ top: 0 })
+  focusWhenRendered(
+    column,
+    () => column.querySelector<HTMLElement>(`[data-index="0"] :is([role=treeitem], .${focusable})`),
+  )
+}
+
+/**
+ * Focuses the element returned by `find`, retrying for a few frames until it renders.
+ * Gives up if the user moves focus elsewhere in the meantime. Focus lost because the focused row unmounted does not count.
+ */
+function focusWhenRendered(scope: HTMLElement, find: () => HTMLElement | null | undefined): void {
+  const root = scope.getRootNode() as Document | ShadowRoot
+  const doc = scope.ownerDocument
+  const requestedFrom = root.activeElement
+  const focusMovedElsewhere = () =>
+    !!doc.activeElement && doc.activeElement !== doc.body && root.activeElement !== requestedFrom
   let attempts = 0
   const tryFocus = () => {
-    const first = column.querySelector<HTMLElement>(`[data-index="0"] :is([role=treeitem], .${focusable})`)
-    if (first) {
-      first.focus({ preventScroll: true })
+    if (focusMovedElsewhere()) {
+      return
+    }
+    const target = find()
+    if (target) {
+      target.focus({ preventScroll: true })
       return
     }
     if (attempts++ < 5) {
@@ -125,19 +144,11 @@ export function focusVirtualRow(
   index: number,
   selector: string = `.${focusable}`,
 ): void {
-  virtualizer.scrollToIndex(index, { align: 'auto' })
-  let attempts = 0
-  const tryFocus = () => {
-    const target = root?.querySelector<HTMLElement>(`[data-index="${index}"] ${selector}`)
-    if (target) {
-      target.focus({ preventScroll: true })
-      return
-    }
-    if (attempts++ < 5) {
-      requestAnimationFrame(tryFocus)
-    }
+  if (!root) {
+    return
   }
-  tryFocus()
+  virtualizer.scrollToIndex(index, { align: 'auto' })
+  focusWhenRendered(root, () => root.querySelector<HTMLElement>(`[data-index="${index}"] ${selector}`))
 }
 
 /**
