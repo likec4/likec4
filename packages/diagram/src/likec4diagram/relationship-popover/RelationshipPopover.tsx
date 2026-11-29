@@ -461,6 +461,7 @@ const Relationship = forwardRef<
                   fontWeight: 'bold',
                   minWidth: '110px',
                   color: '#495057',
+                  overflowWrap: 'anywhere',
                 }}>
                 {key}:
               </span>
@@ -469,6 +470,7 @@ const Relationship = forwardRef<
                   color: '#212529',
                   wordBreak: 'break-word',
                   flex: 1,
+                  minWidth: '50%',
                 }}>
                 {displayValue}
               </span>
@@ -553,6 +555,7 @@ const Relationship = forwardRef<
           <Tooltip
             label={metadataTooltipLabel}
             w={350}
+            multiline
             position="right"
             offset={10}
             openDelay={300}
