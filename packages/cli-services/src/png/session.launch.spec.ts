@@ -45,7 +45,10 @@ describe('png export session launcher', () => {
 
   afterEach(async () => {
     process.env['PATH'] = previousPath
-    await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+    // Windows keeps the directory locked until the spawned CLI has fully exited.
+    await Promise.all(roots.splice(0).map(root =>
+      rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    ))
   })
 
   it('runs the project binary instead of an earlier likec4 on PATH', async () => {
