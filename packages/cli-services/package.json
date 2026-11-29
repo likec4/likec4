@@ -1,6 +1,7 @@
 {
   "name": "@likec4/cli-services",
   "version": "1.61.1",
+  "private": true,
   "description": "Node client for the LikeC4 CLI. Hosts such as the VS Code extension and the MCP server use it to run the CLI as an API.",
   "homepage": "https://likec4.dev",
   "bugs": "https://github.com/likec4/likec4/issues",
@@ -48,11 +49,5 @@
     "tsdown": "catalog:tsdown",
     "typescript": "catalog:",
     "vitest": "catalog:vitest"
-  },
-  "publishConfig": {
-    "registry": "https://registry.npmjs.org",
-    "access": "public",
-    "types": "dist/index.d.mts",
-    "module": "dist/index.mjs"
   }
 }

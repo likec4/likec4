@@ -13,7 +13,6 @@ allowBuilds:
 # ERR_PNPM_NO_MATCHING_VERSION. Overriding every one of them to its local tarball keeps the
 # whole closure resolving from the build instead of from npm.
 overrides:
-  "@likec4/cli-services": "file:../packages/cli-services/package.tgz"
   "@likec4/config": "file:../packages/config/package.tgz"
   "@likec4/generators": "file:../packages/generators/package.tgz"
   "@likec4/icons": "file:../packages/icons/package.tgz"

@@ -2087,9 +2087,6 @@ importers:
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
-      '@likec4/cli-services':
-        specifier: workspace:*
-        version: link:../cli-services
       '@likec4/icons':
         specifier: workspace:*
         version: link:../icons
@@ -2175,6 +2172,9 @@ importers:
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
         version: 5.3.0
+      '@likec4/cli-services':
+        specifier: workspace:*
+        version: link:../cli-services
       '@likec4/config':
         specifier: workspace:*
         version: link:../config
