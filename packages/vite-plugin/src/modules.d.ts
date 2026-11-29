@@ -264,6 +264,17 @@ declare module 'likec4:rpc' {
   export const isAIAvailable: boolean
 
   export const AIAdapter: string | undefined
+
+  /**
+   * Dev only: asks the dev server to open the project config in the editor
+   * (the server resolves the path by project id, see `enableOpenProjectInEditor`)
+   */
+  export const openProjectInEditor: ((projectId: string) => void) | null
+  /**
+   * Dev only: asks the dev server to open the source of an element, relation or view in the editor.
+   * Accepts the same params as `onOpenSource` of the diagram, plus `projectId`.
+   */
+  export const openSourceInEditor: ((params: Record<string, unknown>) => void) | null
 }
 
 declare module 'likec4:app-config' {

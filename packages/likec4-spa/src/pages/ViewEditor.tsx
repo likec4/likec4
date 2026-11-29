@@ -6,11 +6,10 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import { createLikeC4Editor, LikeC4Diagram, LikeC4EditorProvider } from '@likec4/diagram'
-import { openSourceInEditor } from '@likec4/vite-plugin/internal'
 import { useCallbackRef } from '@mantine/hooks'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { isDevelopment } from 'likec4:app-config'
-import { isAIAvailable, likec4rpc } from 'likec4:rpc'
+import { isAIAvailable, likec4rpc, openSourceInEditor } from 'likec4:rpc'
 import { useMemo } from 'react'
 import { LazyAIChat } from '../aichat'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
@@ -113,7 +112,7 @@ export function ViewEditor() {
             enableCompareWithLatest={!isComparing}
             dynamicViewVariant={dynamic}
             onNavigateTo={onNavigateTo}
-            onOpenSource={(params) => openSourceInEditor({ ...params, projectId })}
+            onOpenSource={openSourceInEditor ? (params) => openSourceInEditor!({ ...params, projectId }) : undefined}
             onLayoutTypeChange={setLayoutType}
             onLogoClick={() => {
               void navigate({

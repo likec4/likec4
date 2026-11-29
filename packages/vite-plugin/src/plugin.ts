@@ -114,6 +114,7 @@ export function LikeC4VitePlugin({
   let assetsDir: string
   let customizationFile: string | undefined
   let rpcEnabled = false
+  let openInEditor = pluginOpts.openInEditor ?? true
   let ai: AIOptions | undefined = undefined
 
   const virtuals = indexByName([
@@ -145,6 +146,7 @@ export function LikeC4VitePlugin({
     const isAIAvailable = !!ai
     return {
       rpcEnabled,
+      openInEditor,
       isAIAvailable,
       ai,
       assetsDir,
@@ -224,6 +226,11 @@ export function LikeC4VitePlugin({
 
     async configResolved(config) {
       const isDev = rpcEnabled = config.command === 'serve'
+
+      // Disable open-in-editor in build mode
+      if (config.command === 'build') {
+        openInEditor = false
+      }
 
       if (appOptions.customization) {
         customizationFile = resolve(config.root, appOptions.customization)
@@ -333,25 +340,26 @@ export function LikeC4VitePlugin({
 
     configureServer: {
       async handler(server) {
-        if (!rpcEnabled) {
-          return
+        if (openInEditor) {
+          enableOpenProjectInEditor(server, likec4)
         }
-        enableOpenProjectInEditor(server, likec4)
-        // Enable RPC via HMR
-        enablePluginRPC.call(
-          this,
-          moduleopts({ server }),
-        )
-
-        if (ai) {
-          logger.info(
-            k.dim('enabling') + ' ' + k.magenta('AI Chat'),
-          )
-          const { enableAIServer } = await import('./ai/enableServer')
-          enableAIServer.call(
+        if (rpcEnabled) {
+          // Enable RPC via HMR
+          enablePluginRPC.call(
             this,
             moduleopts({ server }),
           )
+
+          if (ai) {
+            logger.info(
+              k.dim('enabling') + ' ' + k.magenta('AI Chat'),
+            )
+            const { enableAIServer } = await import('./ai/enableServer')
+            enableAIServer.call(
+              this,
+              moduleopts({ server }),
+            )
+          }
         }
         // Call when server is ready
         return () => {

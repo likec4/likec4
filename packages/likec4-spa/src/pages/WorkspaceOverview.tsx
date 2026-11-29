@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { LikeC4ProjectsOverview, useChangeLikeC4Project } from '@likec4/diagram'
-import { openProjectInEditor, useStore } from '@likec4/vite-plugin/internal'
+import { useStore } from '@likec4/vite-plugin/internal'
 import { IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { isDevelopment } from 'likec4:app-config'
 import { $projects } from 'likec4:projects'
 import { $viewdata } from 'likec4:projects-overview'
+import { openProjectInEditor } from 'likec4:rpc'
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle'
 import { Metric, MetricsRow } from '../components/ui/Metric'
 import {
@@ -41,7 +42,7 @@ const MODES: ReadonlyArray<ViewModeOption<WorkspaceOverviewMode>> = [
 ]
 
 // project config opens in the editor only from the dev server
-const onOpenSource = isDevelopment ? openProjectInEditor : undefined
+const onOpenSource = openProjectInEditor ?? undefined
 
 const {
   $totals,

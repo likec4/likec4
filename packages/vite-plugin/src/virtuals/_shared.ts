@@ -31,6 +31,7 @@ export type VirtualModuleLoadResult = Rolldown.SourceDescription | string
 export type SharedVirtualModuleOptions =
   & {
     rpcEnabled: boolean
+    openInEditor: boolean
     logger: ViteLogger
     likec4: LikeC4LanguageServices
     assetsDir: string

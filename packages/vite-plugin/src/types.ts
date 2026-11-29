@@ -137,6 +137,12 @@ export type LikeC4VitePluginOptions =
   & LikeC4AppOptions
   & {
     /**
+     * Whether to enable/disable opening LikeC4 source files in editor via /__open-in-editor endpoint.
+     *
+     * @default true in development mode, false in build mode
+     */
+    openInEditor?: boolean
+    /**
      * AI configuration, by default enabled with automatic detection based on environment variables.
      * You can also provide explicit configuration.
      * Or set to `disabled` to disable AI.
