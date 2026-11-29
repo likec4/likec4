@@ -1,11 +1,12 @@
-import { type CompareViewMode, filterCompareView } from '@likec4/core/compute-view'
-import { type LayoutedView, type ViewId, DiffId } from '@likec4/core/types'
+import type { CompareViewMode } from '@likec4/core/compute-view'
+import { type ViewId, DiffId } from '@likec4/core/types'
 import { token } from '@likec4/styles/tokens'
 import { Box, Group, Paper, SegmentedControl, Select, Stack, Text } from '@mantine/core'
+import { useStore } from '@nanostores/react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useEffect, useMemo } from 'react'
-import { useModelDiffs, useProjectModel } from '../../hooks'
-import { selectCompareMode, selectDiff, useModelDiffState } from './state'
+import { memo, useEffect } from 'react'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
+import { useModelDiffState } from './state'
 
 const NoDiff = '__as-is__'
 
@@ -33,55 +34,55 @@ const legend = [
 ] as const
 
 /**
- * Compare view of the selected diff, to show instead of the view.
- * `null` for the model as is, or if the diff does not change the view.
- */
-export function useCompareView(viewId: ViewId | undefined): LayoutedView | null {
-  const { views } = useModelDiffs()
-  const { diffId, mode } = useModelDiffState()
-  const view = diffId && viewId ? views[diffId]?.[viewId] : undefined
-  return useMemo(() => view ? filterCompareView(view, mode) : null, [view, mode])
-}
-
-/**
  * A view that only a diff introduces opens with that diff selected,
  * if exactly one diff introduces it and no diff is selected yet.
+ * Call it only where the view has neither a saved view nor a compare view.
  */
-export function useSelectOwnerDiff(viewExists: boolean, viewId: ViewId) {
+export function useSelectOwnerDiff(owners: ReadonlyArray<DiffId>) {
   const navigate = useNavigate()
-  const { diff: diffParam } = useSearch({
+  const diffParam = useSearch({
     from: '__root__',
+    select: (search) => search.diff ?? null,
   })
-  const { diffs } = useModelDiffs()
+  const { selectDiff } = useLikeC4ProjectContext()
   const { diffId } = useModelDiffState()
+  const owner = owners.length === 1 ? owners[0] : undefined
   useEffect(() => {
-    if (viewExists || diffParam || diffId) {
+    if (!owner || diffParam || diffId) {
       return
     }
-    const owners = diffs.filter(diff => diff.views.some(item => item.id === viewId))
-    const owner = owners.length === 1 ? owners[0] : undefined
-    if (!owner) {
-      return
-    }
-    selectDiff(owner.id)
+    selectDiff(owner)
     void navigate({
       to: './',
       replace: true,
-      search: (prev) => ({ ...prev, diff: owner.id }),
+      search: (prev) => ({ ...prev, diff: owner }),
     })
-  }, [viewExists, diffParam, diffId, diffs, viewId, navigate])
+  }, [owner, diffParam, diffId, selectDiff, navigate])
 }
 
 /**
  * Model state selector (as-is or a diff) and compare mode.
  * Renders nothing if the project has no diffs.
  */
-export function ModelDiffPanel({ viewId }: { viewId: ViewId }) {
-  const { diffs, views } = useModelDiffs()
+export const ModelDiffPanel = memo(({ viewId }: { viewId: ViewId }) => {
+  const hasDiffs = useStore(useLikeC4ProjectContext().$hasDiffs)
+  if (!hasDiffs) {
+    return null
+  }
+  return <ModelDiffPanelContent viewId={viewId} />
+})
+ModelDiffPanel.displayName = 'ModelDiffPanel'
+
+function ModelDiffPanelContent({ viewId }: { viewId: ViewId }) {
+  const { selectDiff, selectCompareMode, $diffs, $diffViews, $viewmodel } = useLikeC4ProjectContext()
+  const diffs = useStore($diffs)
+  const diffViews = useStore($diffViews)
+  const viewModel = useStore($viewmodel(viewId))
   const { diffId, mode } = useModelDiffState()
   const navigate = useNavigate()
-  const model = useProjectModel()
-  const existsOnlyInDiff = diffId !== null && views[diffId]?.[viewId] !== undefined && model.findView(viewId) === null
+
+  const existsInDiff = !!diffViews?.[viewId]
+  const existsOnlyInDiff = existsInDiff && !viewModel
 
   const chooseDiff = (next: string | null) => {
     selectDiff(next ? DiffId(next) : null)
@@ -90,10 +91,6 @@ export function ModelDiffPanel({ viewId }: { viewId: ViewId }) {
       replace: true,
       search: (prev) => ({ ...prev, diff: next ?? undefined }),
     })
-  }
-
-  if (diffs.length === 0) {
-    return null
   }
 
   return (
@@ -130,7 +127,7 @@ export function ModelDiffPanel({ viewId }: { viewId: ViewId }) {
               </Group>
             )}
             <Text size="xs" c="dimmed">
-              {viewStatus(existsOnlyInDiff, views[diffId]?.[viewId] !== undefined)}
+              {viewStatus(existsOnlyInDiff, existsInDiff)}
             </Text>
           </>
         )}

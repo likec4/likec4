@@ -5,8 +5,8 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { NodeNotation, RichTextOrEmpty } from '@likec4/core'
 import type { CSSProperties } from 'react'
-import { type LayoutedView, type NodeNotation, type RichTextOrEmpty, RichText } from '@likec4/core'
 import { LikeC4Diagram, pickViewBounds, useLikeC4Styles } from '@likec4/diagram'
 import { ElementShape, Markdown } from '@likec4/diagram/custom'
 import { Box } from '@likec4/styles/jsx'
@@ -14,7 +14,7 @@ import { LoadingOverlay } from '@mantine/core'
 import { useSearch } from '@tanstack/react-router'
 import { useRef } from 'react'
 import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
-import { useCurrentView, useProjectModel, useTransparentBackground } from '../hooks'
+import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import {
   type ExportNotationText,
   DEFAULT_EXPORT_NOTATION_POSITION,
@@ -118,36 +118,25 @@ async function downloadAsJpeg({
  * Renders the single-view export page used by browser downloads and CLI screenshots.
  */
 export function ExportPage() {
-  const [diagram] = useCurrentView()
-  const { format } = useSearch({ strict: false })
-  const imageFormat = format ?? 'png'
-  const isJpeg = imageFormat === 'jpeg'
-
-  useTransparentBackground(!isJpeg)
-
-  if (!diagram) {
-    return <div>Loading...</div>
-  }
-
-  return <GuardedExportPage diagram={diagram} isJpeg={isJpeg} />
-}
-
-/**
- * Renders the measured export viewport for a loaded diagram.
- */
-function GuardedExportPage({ diagram, isJpeg }: { diagram: LayoutedView; isJpeg: boolean }) {
+  const viewmodel = useCurrentViewModel()
+  const diagram = viewmodel.$layouted
   const {
     padding = 20,
     download = false,
     description = false,
     quality,
     dynamic,
+    format = 'png',
     notation = false,
     notationPosition = DEFAULT_EXPORT_NOTATION_POSITION,
     notationText = DEFAULT_EXPORT_NOTATION_TEXT,
   } = useSearch({
     strict: false,
   })
+  const isJpeg = format === 'jpeg'
+
+  useTransparentBackground(!isJpeg)
+
   const viewportRef = useRef<HTMLDivElement>(null)
   const loadingOverlayRef = useRef<HTMLDivElement>(null)
 
@@ -155,9 +144,7 @@ function GuardedExportPage({ diagram, isJpeg }: { diagram: LayoutedView; isJpeg:
   const downloadedRef = useRef(false)
 
   const bounds = pickViewBounds(diagram, dynamic)
-  const model = useProjectModel()
-  // Resolve [[…]] links to titles, the layout measures the plain text
-  const viewDescription = RichText.from(diagram.description, model.resolveMarkdownRef)
+  const viewDescription = viewmodel.description
   const showDescription = isExportSearchFlagEnabled(description) && viewDescription.nonEmpty
   const viewTitle = diagram.title ?? diagram.id
   const notationEntries = diagram.notation?.nodes ?? []

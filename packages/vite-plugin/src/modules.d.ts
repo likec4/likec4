@@ -6,7 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 declare module 'likec4:projects' {
-  import type { ProjectId } from 'likec4/model'
+  import type { ProjectId } from 'likec4/core/types'
   import type { ProjectData, ReadableAtom } from 'likec4/vite-plugin/internal'
   export type Project = ProjectData
   export const isSingleProject: boolean
@@ -18,9 +18,12 @@ declare module 'likec4:projects' {
 }
 
 declare module 'likec4:projects-overview' {
-  import type { LayoutedProjectEdge, LayoutedProjectNode, LayoutedProjectsView } from 'likec4/model'
+  import type { ReadableAtom } from 'likec4/vite-plugin/internal'
+  import type { LayoutedProjectEdge, LayoutedProjectNode, LayoutedProjectsView } from 'likec4/core/compute-view'
+
   export type { LayoutedProjectEdge, LayoutedProjectNode, LayoutedProjectsView }
 
+  export const $viewdata: ReadableAtom<LayoutedProjectsView>
   export function useLikeC4ProjectsOverview(): LayoutedProjectsView
 }
 
@@ -39,7 +42,8 @@ declare module 'likec4:icons' {
 }
 
 declare module 'likec4:model' {
-  import type { DiagramView, LayoutedLikeC4ModelData, LikeC4Model, UnknownLayouted, ViewId } from 'likec4/model'
+  import type { LikeC4Model } from 'likec4/core/model'
+  import type { DiagramView, LayoutedLikeC4ModelData, UnknownLayouted, ViewId } from 'likec4/core/types'
   import type { Atom, ReadableAtom } from 'likec4/vite-plugin/internal'
 
   export type { Atom, DiagramView, LayoutedLikeC4ModelData, LikeC4Model, ReadableAtom, UnknownLayouted, ViewId }
@@ -55,14 +59,14 @@ declare module 'likec4:model' {
 }
 
 declare module 'likec4:single-project' {
+  import type { LikeC4Model } from 'likec4/core/model'
+  import type * as types from 'likec4/core/types'
   import type {
     DiagramView,
     LayoutedLikeC4ModelData,
-    LikeC4Model,
-    types,
     UnknownLayouted,
     ViewId,
-  } from 'likec4/model'
+  } from 'likec4/core/types'
   import type { Atom, ReadableAtom } from 'likec4/vite-plugin/internal'
   import type { ElementIconRenderer } from 'likec4:icons'
 
@@ -81,14 +85,14 @@ declare module 'likec4:single-project' {
 }
 
 declare module 'likec4:react' {
+  import type { LikeC4Model } from 'likec4/core/model'
   import type {
     aux,
     DiagramView,
     LayoutedLikeC4ModelData,
     LayoutedView,
-    LikeC4Model,
     UnknownLayouted,
-  } from 'likec4/model'
+  } from 'likec4/core/types'
   import type { ElementIconRendererProps, LikeC4ViewProps, ReactLikeC4Props } from 'likec4/react'
   import type { JSX, PropsWithChildren } from 'react'
   import type { Atom, ReadableAtom } from 'likec4/vite-plugin/internal'
@@ -143,7 +147,7 @@ declare module 'likec4:drawio' {
   }>
 }
 declare module 'likec4:diffs' {
-  import type { DiffSummary, LayoutedView } from 'likec4/model'
+  import type { DiffSummary, LayoutedView } from 'likec4/core/types'
   import type { Atom, ReadableAtom } from 'likec4/vite-plugin/internal'
 
   /**
@@ -169,14 +173,14 @@ declare module 'likec4:diffs/*' {
 }
 
 declare module 'likec4:model/*' {
+  import type { LikeC4Model } from 'likec4/core/model'
   import type {
     aux,
     DiagramView,
     LayoutedLikeC4ModelData,
     LayoutedView,
-    LikeC4Model,
     UnknownLayouted,
-  } from 'likec4/model'
+  } from 'likec4/core/types'
   import type { ElementIconRendererProps, LikeC4ViewProps, ReactLikeC4Props } from 'likec4/react'
   import type { Atom, ReadableAtom } from 'likec4/vite-plugin/internal'
 
@@ -205,14 +209,14 @@ declare module 'likec4:icons/*' {
 }
 
 declare module 'likec4:react/*' {
+  import type { LikeC4Model } from 'likec4/core/model'
   import type {
     aux,
     DiagramView,
     LayoutedLikeC4ModelData,
     LayoutedView,
-    LikeC4Model,
     UnknownLayouted,
-  } from 'likec4/model'
+  } from 'likec4/core/types'
   import type { ElementIconRendererProps, LikeC4ViewProps, ReactLikeC4Props } from 'likec4/react'
   import type { JSX, PropsWithChildren } from 'react'
   import type { ReadableAtom } from 'likec4/vite-plugin/internal'

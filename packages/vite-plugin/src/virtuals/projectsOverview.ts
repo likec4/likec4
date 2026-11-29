@@ -28,6 +28,9 @@ if (import.meta.hot) {
 `
 
 const noProjects = () => `
+import { atom } from 'likec4/vite-plugin/internal'
+export let $viewdata = atom(null)
+
 export function useLikeC4ProjectsOverview() {
   throw new Error('No projects overview available for this workspace: single project mode is enabled')
 }

@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react'
 import { LikeC4ProjectsOverview, useChangeLikeC4Project } from '@likec4/diagram'
-import { openProjectInEditor } from '@likec4/vite-plugin/internal'
+import { openProjectInEditor, useStore } from '@likec4/vite-plugin/internal'
 import { IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { isDevelopment } from 'likec4:app-config'
-import { useLikeC4Projects } from 'likec4:projects'
-import { useLikeC4ProjectsOverview } from 'likec4:projects-overview'
-import { type ReactNode, useMemo, useState } from 'react'
+import { $projects } from 'likec4:projects'
+import { $viewdata } from 'likec4:projects-overview'
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle'
 import { Metric, MetricsRow } from '../components/ui/Metric'
 import {
@@ -20,7 +20,7 @@ import {
   ToolbarSpacer,
 } from '../components/ui/Page'
 import { type SortOption, type ViewModeOption, SortMenu, ViewModeSwitch } from '../components/ui/Toolbar'
-import { type CatalogSort, buildProjectsCatalog, selectProjects } from '../components/workspace-overview/catalog'
+import { type CatalogSort, createWorkspaceCatalog } from '../components/workspace-overview/catalog'
 import { ProjectsCards } from '../components/workspace-overview/ProjectsCards'
 import { ProjectsTable } from '../components/workspace-overview/ProjectsTable'
 import { WorkspaceSearchTrigger } from '../components/workspace-search/SearchTrigger'
@@ -43,21 +43,19 @@ const MODES: ReadonlyArray<ViewModeOption<WorkspaceOverviewMode>> = [
 // project config opens in the editor only from the dev server
 const onOpenSource = isDevelopment ? openProjectInEditor : undefined
 
+const {
+  $totals,
+  $sort,
+  $visible,
+  setSort,
+} = createWorkspaceCatalog($projects, $viewdata)
+
 export function WorkspaceOverviewPage({ view, onViewChange }: {
   view: WorkspaceOverviewMode
   onViewChange: (view: WorkspaceOverviewMode) => void
 }) {
-  const changeProject = useChangeLikeC4Project()
-  const projectsOverview = useLikeC4ProjectsOverview()
-  const projectInfos = useLikeC4Projects()
-  const catalog = useMemo(
-    () => buildProjectsCatalog(projectsOverview, projectInfos),
-    [projectsOverview, projectInfos],
-  )
-
-  const [sort, setSort] = useState<CatalogSort>('name')
-  const visible = useMemo(() => selectProjects(catalog.projects, sort), [catalog, sort])
-  const { totals } = catalog
+  const totals = useStore($totals)
+  const visible = useStore($visible)
   const isMap = view === 'map'
 
   const top = (
@@ -76,7 +74,7 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
 
       <Toolbar role="toolbar" aria-label="Projects">
         <WorkspaceSearchTrigger />
-        {!isMap && <SortMenu options={SORT_OPTIONS} value={sort} onChange={setSort} label="Sort projects by" />}
+        {!isMap && <WorkspaceSortMenu />}
         <ToolbarSpacer />
         <ViewModeSwitch modes={MODES} value={view} onChange={onViewChange} />
         <ColorSchemeToggle />
@@ -91,11 +89,7 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
         <>
           {top}
           <PageCanvas>
-            <LikeC4ProjectsOverview
-              view={projectsOverview}
-              onNavigateToProject={changeProject}
-              hideNavigationPanel
-            />
+            <ProjectsOverviewMap />
           </PageCanvas>
         </>
       )
@@ -117,5 +111,22 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
     <WorkspaceSearchProvider>
       <Page>{page}</Page>
     </WorkspaceSearchProvider>
+  )
+}
+
+function WorkspaceSortMenu() {
+  const sort = useStore($sort)
+  return <SortMenu options={SORT_OPTIONS} value={sort} onChange={setSort} label="Sort projects by" />
+}
+
+function ProjectsOverviewMap() {
+  const changeProject = useChangeLikeC4Project()
+  const projectsOverview = useStore($viewdata)
+  return (
+    <LikeC4ProjectsOverview
+      view={projectsOverview}
+      onNavigateToProject={changeProject}
+      hideNavigationPanel
+    />
   )
 }

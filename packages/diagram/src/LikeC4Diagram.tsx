@@ -70,6 +70,7 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
     onRelationshipBrowserScopeChange,
     onInitialized,
     view,
+    projectId,
     className,
     controls = true,
     fitView = true,
@@ -120,6 +121,8 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
     !!onLayoutTypeChange &&
     !!optionalLikeC4Model &&
     !isEmptyish(optionalLikeC4Model.$data.manualLayouts)
+
+  projectId ??= optionalLikeC4Model?.projectId ?? 'default' as t.ProjectId
 
   const hasLikeC4Model = !!optionalLikeC4Model
   const editor = useOptionalLikeC4Editor()
@@ -218,6 +221,7 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
                       <DiagramActorProvider
                         id={id}
                         view={view}
+                        projectId={projectId}
                         zoomable={zoomable}
                         pannable={pannable}
                         fitView={fitView}

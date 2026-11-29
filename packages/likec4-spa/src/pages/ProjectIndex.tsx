@@ -1,4 +1,3 @@
-import { Burger } from '@mantine/core'
 import { useDocumentTitle } from '@mantine/hooks'
 import { IconLayoutGrid, IconList } from '@tabler/icons-react'
 import { pageTitle } from 'likec4:app-config'
@@ -12,8 +11,6 @@ import {
 } from '../components/project-index/ElementsInventory'
 import { ViewCards, ViewsTable } from '../components/project-index/ViewCards'
 import { type ViewSort, indexViews, sortViews } from '../components/project-index/views'
-import { SidebarDrawer } from '../components/sidebar/Drawer'
-import { SidebarDrawerOps } from '../components/sidebar/state'
 import { Metric, MetricsRow } from '../components/ui/Metric'
 import {
   Page,
@@ -94,11 +91,9 @@ export function ProjectIndexPage({ section, onSectionChange, mode, onModeChange 
   return (
     <WorkspaceSearchProvider>
       <Page>
-        <SidebarDrawer />
         <PageScroll>
           <PageHeader>
             <PageHeading>
-              <Burger size="sm" flex="none" onClick={SidebarDrawerOps.open} aria-label="Toggle navigation" />
               <PageLogo />
               <PageTitle>{title}</PageTitle>
             </PageHeading>

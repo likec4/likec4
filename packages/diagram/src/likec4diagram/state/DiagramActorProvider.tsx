@@ -5,7 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { DiagramView, DynamicViewDisplayVariant, WhereOperator } from '@likec4/core/types'
+import type { DiagramView, DynamicViewDisplayVariant, ProjectId, WhereOperator } from '@likec4/core/types'
 import type { RelationshipBrowserScope, ViewPaddings } from '../../LikeC4Diagram.props'
 import type { Types } from '../types'
 import { useActorRef } from '@xstate/react'
@@ -35,6 +35,7 @@ import { DiagramToggledFeaturesPersistence } from './persistence'
 
 export function DiagramActorProvider({
   id,
+  projectId = 'default' as ProjectId,
   view,
   zoomable,
   pannable,
@@ -51,6 +52,7 @@ export function DiagramActorProvider({
   relationshipBrowserScope,
 }: PropsWithChildren<{
   id: string
+  projectId?: ProjectId | undefined
   view: DiagramView
   zoomable: boolean
   pannable: boolean
@@ -83,6 +85,7 @@ export function DiagramActorProvider({
       input: {
         xystore,
         view,
+        projectId,
         zoomable,
         pannable,
         fitView,
@@ -143,8 +146,8 @@ export function DiagramActorProvider({
   }, [_defaultVariant])
 
   useEffect(
-    () => actor.send({ type: 'update.view', view, source: 'external' }),
-    [view],
+    () => actor.send({ type: 'update.view', view, source: 'external', projectId }),
+    [view, projectId],
   )
 
   return (

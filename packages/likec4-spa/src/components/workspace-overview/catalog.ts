@@ -1,5 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core'
 import type { ProjectId } from '@likec4/core/types'
+import { shallowEqual } from 'fast-equals'
+import { atom, batched, computed } from 'nanostores'
 
 /**
  * Cross-project link: how many relationships go to (or come from) another project
@@ -171,4 +173,32 @@ export function monogramColor(projectId: string): MonogramColor {
     hash = (hash * 31 + projectId.charCodeAt(i)) | 0
   }
   return MONOGRAM_COLORS[Math.abs(hash) % MONOGRAM_COLORS.length] ?? 'primary'
+}
+
+export function createWorkspaceCatalog(
+  $projects: typeof import('likec4:projects').$projects,
+  $viewdata: typeof import('likec4:projects-overview').$viewdata,
+) {
+  const $catalog = batched(
+    [$viewdata, $projects],
+    (projectsOverview, projectInfos) => buildProjectsCatalog(projectsOverview, projectInfos),
+  )
+
+  const $totals = computed($catalog, catalog => catalog.totals)
+  $totals.eq = shallowEqual
+
+  const $sort = atom<CatalogSort>('name')
+  const $visible = computed(
+    [$catalog, $sort],
+    (catalog, sort) => selectProjects(catalog.projects, sort),
+  )
+  $visible.eq = shallowEqual
+
+  return {
+    $catalog,
+    $totals,
+    $sort,
+    $visible,
+    setSort: (sort: CatalogSort) => $sort.set(sort),
+  }
 }
