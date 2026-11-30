@@ -153,8 +153,9 @@ export function buildModelData(
       return true
     }),
     map(rel => {
-      // Apply relation extends by matching source, target, kind, title, and directionality.
-      const matchKey = relationFingerprint(rel)
+      // Match the parsed relation: the converted one may carry a title from its kind
+      const parsed = parsedRelations.get(rel.id)
+      const matchKey = relationFingerprint(parsed ?? rel)
 
       // Find all extends that match this relation
       const relExtends = relationExtends.filter(ext => ext.id === matchKey)
@@ -165,7 +166,6 @@ export function buildModelData(
       // Mark these extends as matched
       relExtends.forEach(ext => matchedExtendIds.add(ext.astPath))
 
-      const parsed = parsedRelations.get(rel.id)
       const extended = parsed ? applySingleValues(rel, parsed, firstSingleValues(relExtends)) : rel
 
       // Merge all extends for this relation

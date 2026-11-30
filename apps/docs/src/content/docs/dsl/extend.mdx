@@ -151,6 +151,9 @@ This helps when the element comes from a generated file: the description is writ
 
 ```likec4
 // generated.c4
+specification {
+  element service
+}
 model {
   api = service 'API'
 }
@@ -347,6 +350,16 @@ model {
 The rules are the same as for elements: setting a field the relationship already defines, or that another `extend` sets, is an error.
 
 ```likec4
+specification {
+  element component
+}
+model {
+  component api
+  component database
+  api -> database "Queries data"
+}
+
+// In another file
 model {
   extend api -> database "Queries data" {
     description 'Reads from the replica'

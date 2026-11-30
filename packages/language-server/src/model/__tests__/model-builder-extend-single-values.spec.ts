@@ -137,6 +137,33 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(publishes.technology).toBe('RabbitMQ')
   })
 
+  it('matches a relationship whose title comes from its kind', async ({ expect }) => {
+    const { addDocument, buildLikeC4Model } = createTestServices()
+    await addDocument(`
+      specification {
+        element plain
+        tag hot
+        relationship publishes {
+          title 'publishes'
+        }
+      }
+      model {
+        plain api
+        plain queue
+        api -[publishes]-> queue
+        extend api -[publishes]-> queue {
+          #hot
+          technology 'RabbitMQ'
+        }
+      }
+    `)
+
+    const [rel] = [...(await buildLikeC4Model()).relationships()]
+    expect(rel!.title).toBe('publishes')
+    expect(rel!.tags).toEqual(['hot'])
+    expect(rel!.$relationship.technology).toBe('RabbitMQ')
+  })
+
   it('keeps what the relationship defines itself', async ({ expect }) => {
     const { addDocument, buildLikeC4Model } = createTestServices()
     await addDocument(`
