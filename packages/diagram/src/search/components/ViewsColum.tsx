@@ -79,12 +79,12 @@ export const ViewsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivElem
         estimateSize={73}
         arrowLeft={['relationships', 'elements']}
         arrowRight={['elements']}
-        renderRow={(view, index) => (
+        renderRow={(view, tabIndex) => (
           <ViewButton
             view={view}
             currentViewId={currentViewId ?? ''}
             search={search}
-            tabIndex={index === 0 ? 0 : -1}
+            tabIndex={tabIndex}
           />
         )}
       />

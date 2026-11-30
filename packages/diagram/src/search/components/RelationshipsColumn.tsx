@@ -49,11 +49,11 @@ export const RelationshipsColumn = memo(({ scrollElement }: { scrollElement: HTM
         estimateSize={73}
         arrowLeft={['elements']}
         arrowRight={['views']}
-        renderRow={(relationship, index) => (
+        renderRow={(relationship, tabIndex) => (
           <RelationshipButton
             relationship={relationship}
             highlight={highlight}
-            tabIndex={index === 0 ? 0 : -1}
+            tabIndex={tabIndex}
           />
         )}
       />

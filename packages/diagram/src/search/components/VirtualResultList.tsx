@@ -25,7 +25,8 @@ export function VirtualResultList<T>({
   estimateSize: number
   arrowLeft: ReadonlyArray<SearchColumn>
   arrowRight: ReadonlyArray<SearchColumn>
-  renderRow: (item: T, index: number) => ReactNode
+  /** `tabIndex` is 0 for the first rendered row, so the column stays in the Tab order when row 0 is scrolled away */
+  renderRow: (item: T, tabIndex: 0 | -1) => ReactNode
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const virtualizer = useVirtualizer({
@@ -84,6 +85,9 @@ export function VirtualResultList<T>({
     }
   })
 
+  const virtualItems = virtualizer.getVirtualItems()
+  const tabStop = virtualItems[0]?.index
+
   return (
     <div
       ref={ref}
@@ -91,7 +95,7 @@ export function VirtualResultList<T>({
       style={{ height: virtualizer.getTotalSize() }}
       {...{ [`data-likec4-search-${column}`]: true }}
       onKeyDownCapture={onKeyDownCapture}>
-      {virtualizer.getVirtualItems().map(row => {
+      {virtualItems.map(row => {
         const item = items[row.index]
         if (item === undefined) {
           return null
@@ -103,7 +107,7 @@ export function VirtualResultList<T>({
             ref={virtualizer.measureElement}
             className={virtualRow}
             style={{ transform: `translateY(${row.start}px)` }}>
-            {renderRow(item, row.index)}
+            {renderRow(item, row.index === tabStop ? 0 : -1)}
           </div>
         )
       })}
