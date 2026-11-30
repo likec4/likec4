@@ -197,8 +197,13 @@ ExtendElementBody:
 ;
 
 ExtendElementProperty:
+  ExtendElementStringProperty |
   LinkProperty |
   MetadataProperty;
+
+// `extend` can set these only when the element does not have them yet (see validation)
+ExtendElementStringProperty infers ElementStringProperty:
+  key=('description' | 'technology' | 'summary') ':'? value=MarkdownOrString ';'?;
 
 ExtendRelationBody:
   '{'
@@ -208,8 +213,13 @@ ExtendRelationBody:
 ;
 
 ExtendRelationProperty:
+  ExtendRelationStringProperty |
   LinkProperty |
   MetadataProperty;
+
+// `extend` can set these only when the relationship does not have them yet (see validation)
+ExtendRelationStringProperty infers RelationStringProperty:
+  key=('description' | 'technology') ':'? value=MarkdownOrString ';'?;
 
 // Hack, to strictly enforce resolution of model elements ONLY (in active scope)
 interface ElementRef {
@@ -896,7 +906,7 @@ ExtendDeployment:
 ExtendDeploymentBody:
   '{'
   tags=Tags?
-  props+=ExtendElementProperty*
+  props+=ExtendDeploymentProperty*
 
   elements+=(
     DeployedInstance |
@@ -906,6 +916,9 @@ ExtendDeploymentBody:
 '}'
 ;
 
+ExtendDeploymentProperty:
+  LinkProperty |
+  MetadataProperty;
 
 DeploymentRelation<isExplicit>:
   (<isExplicit> source=FqnRef | <!isExplicit> source=FqnRef?)

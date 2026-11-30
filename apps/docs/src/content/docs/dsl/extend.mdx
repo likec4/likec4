@@ -144,6 +144,34 @@ model {
 }
 ```
 
+#### Description, summary and technology
+
+`extend` can also set `description`, `summary` and `technology`, when the element does not have them yet.
+This helps when the element comes from a generated file: the description is written by hand in another file, and regenerating the model does not overwrite it.
+
+```likec4
+// generated.c4
+model {
+  api = service 'API'
+}
+
+// notes.c4
+model {
+  extend api {
+    summary 'Public API of the shop'
+    description 'Owned by the payments team'
+    technology 'Go'
+  }
+}
+```
+
+Each of these fields holds one value, so it has one source:
+
+- If the element already defines the field, setting it in `extend` is an error.
+- If several `extend` blocks of the element set the same field, each of them is reported.
+- A value the element gets from its kind in the specification is a default, and `extend` replaces it.
+- An `extend` inside a [diff](/dsl/diff/) cannot set these fields.
+
 #### Metadata merging
 
 When extending elements with metadata, duplicate keys from both the original element and the extension are merged into arrays.
@@ -309,6 +337,20 @@ model {
       latency_p95 '80ms'
       cache_enabled 'true'
     }
+  }
+}
+```
+
+### Description and technology
+
+`extend` can set the `description` and `technology` of a relationship that does not have them yet.
+The rules are the same as for elements: setting a field the relationship already defines, or that another `extend` sets, is an error.
+
+```likec4
+model {
+  extend api -> database "Queries data" {
+    description 'Reads from the replica'
+    technology 'SQL'
   }
 }
 ```

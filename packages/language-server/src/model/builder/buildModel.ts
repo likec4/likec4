@@ -50,7 +50,7 @@ import { logger } from '../../logger'
 import { relationFingerprint } from '../relationFingerprint'
 import { buildDiffs } from './buildDiffs'
 import { createDescriptionFileResolver } from './descriptionFileResolver'
-import { MergedExtends } from './MergedExtends'
+import { applySingleValues, firstSingleValues, MergedExtends } from './MergedExtends'
 import { MergedSpecification } from './MergedSpecification'
 
 export type BuildModelData = {
@@ -100,12 +100,18 @@ export function buildModelData(
     }
   }
 
+  for (const doc of docs) {
+    elementExtends.merge(doc.c4ExtendElements)
+  }
+
   const elements = pipe(
     docs,
-    flatMap(d => {
-      elementExtends.merge(d.c4ExtendElements)
-      return map(d.c4Elements, c4Specification.toModelElement)
-    }),
+    flatMap(d =>
+      map(d.c4Elements, parsed => {
+        const el = c4Specification.toModelElement(parsed)
+        return el && elementExtends.applySingleValues(el, parsed)
+      })
+    ),
     filter(isTruthy),
     // sort from root elements to nested, so that parent is always present
     // Import to preserve the order from the source
@@ -124,6 +130,8 @@ export function buildModelData(
       {} as c4.ParsedLikeC4ModelData['elements'],
     ),
   )
+
+  const parsedRelations = new Map(docs.flatMap(d => d.c4Relations).map(r => [r.id, r]))
 
   const relations = pipe(
     docs,
@@ -156,6 +164,9 @@ export function buildModelData(
 
       // Mark these extends as matched
       relExtends.forEach(ext => matchedExtendIds.add(ext.astPath))
+
+      const parsed = parsedRelations.get(rel.id)
+      const extended = parsed ? applySingleValues(rel, parsed, firstSingleValues(relExtends)) : rel
 
       // Merge all extends for this relation
       const tags = rel.tags ? [...rel.tags] : []
@@ -198,7 +209,7 @@ export function buildModelData(
       const uniqueLinks = links
 
       return {
-        ...rel,
+        ...extended,
         ...(hasAtLeast(uniqueTags, 1) && { tags: uniqueTags }),
         ...(hasAtLeast(uniqueLinks, 1) && { links: uniqueLinks }),
         ...(!isEmpty(metadata) && { metadata }),

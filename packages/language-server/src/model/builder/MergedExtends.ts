@@ -8,7 +8,59 @@ import {
   unique,
 } from 'remeda'
 
+/**
+ * Fields with a single value, that `extend` can set only when the element or relationship does not define them.
+ */
+export type SingleValues = {
+  summary?: c4.MarkdownOrString | null | undefined
+  description?: c4.MarkdownOrString | null | undefined
+  technology?: string | null | undefined
+}
+
+const singleValueFields = ['summary', 'description', 'technology'] as const
+
+/**
+ * The first value of each field, in document order.
+ * Validation reports the other `extend` blocks that set the same field.
+ */
+export function firstSingleValues(sources: ReadonlyArray<SingleValues>): SingleValues {
+  const result: SingleValues = {}
+  for (const source of sources) {
+    for (const field of singleValueFields) {
+      if (!result[field] && source[field]) {
+        Object.assign(result, { [field]: source[field] })
+      }
+    }
+  }
+  return result
+}
+
+/**
+ * Sets the values from `extend` where the parsed element or relationship (`own`) does not define the field.
+ * They replace values that come from the element kind, or the technology derived from the icon.
+ */
+export function applySingleValues<T extends SingleValues>(
+  target: T,
+  own: SingleValues & { descriptionFile?: unknown },
+  values: SingleValues,
+): T {
+  const definesOwn = {
+    summary: !!own.summary,
+    description: !!own.description || !!own.descriptionFile,
+    technology: !!own.technology,
+  }
+  const result = { ...target }
+  for (const field of singleValueFields) {
+    if (values[field] && !definesOwn[field]) {
+      Object.assign(result, { [field]: values[field] })
+    }
+  }
+  return result
+}
+
 export class MergedExtends {
+  private singleValues = new Map<string, SingleValues[]>()
+
   private mergedData = new Map<string, {
     links: c4.Link[]
     tags: c4.Tag[]
@@ -44,7 +96,12 @@ export class MergedExtends {
 
   merge(parsedExtends: ParsedAstExtend[]): void {
     for (const parsedExtend of parsedExtends) {
-      const { id, links, tags, metadata } = parsedExtend
+      const { id, links, tags, metadata, summary, description, technology } = parsedExtend
+      if (summary || description || technology) {
+        const values = this.singleValues.get(id) ?? []
+        values.push({ summary, description, technology })
+        this.singleValues.set(id, values)
+      }
       const existing = this.mergedData.get(id) ?? {
         links: [],
         tags: [],
@@ -64,6 +121,18 @@ export class MergedExtends {
       }
       this.mergedData.set(id, existing)
     }
+  }
+
+  /**
+   * Sets the single-value fields from `extend` on an element built from `parsed`,
+   * see {@link applySingleValues}.
+   */
+  applySingleValues<E extends SingleValues & { id: string }>(
+    el: E,
+    parsed: SingleValues & { descriptionFile?: unknown },
+  ): E {
+    const values = this.singleValues.get(el.id)
+    return values ? applySingleValues(el, parsed, firstSingleValues(values)) : el
   }
 
   applyExtended<
