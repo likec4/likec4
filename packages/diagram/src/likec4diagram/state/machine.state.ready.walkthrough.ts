@@ -47,9 +47,16 @@ const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'active
   const { width } = xystore.getState()
   return clamp(roundDpr(width * 0.3), {
     min: 240,
-    max: 500,
+    max: 800,
   })
 }
+
+/**
+ * Width of the outline panel resized by the user.
+ * No fixed upper limit, only the share of the canvas the panel is allowed to cover (its CSS `maxWidth`).
+ */
+const resizedOutlinePanelWidth = (width: number, { xystore }: Pick<Context, 'xystore'>) =>
+  roundDpr(Math.min(Math.max(width, 240), xystore.getState().width * 0.85))
 
 const guardContext = (context: Context) => {
   const { activeWalkthrough, view } = context
@@ -280,6 +287,24 @@ export const walkthrough = machine.createStateConfig({
         collapseOrExpandSequenceFlow(),
         resetLastClickedNode(),
         checkIfActiveStepCollapsed(),
+      ],
+    },
+    'walkthrough.resizePanel': {
+      actions: [
+        assign(({ context, event }) => {
+          const activeWalkthrough = nonNullable(
+            context.activeWalkthrough,
+            'walkthrough.resizePanel: activeWalkthrough is null',
+          )
+          return {
+            activeWalkthrough: {
+              ...activeWalkthrough,
+              outlinePanelWidth: resizedOutlinePanelWidth(event.width, context),
+            },
+          }
+        }),
+        // Keep the active step next to the panel while it is being dragged
+        fitFocusedBounds({ duration: 0 }),
       ],
     },
     'walkthrough.step': {
