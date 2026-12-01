@@ -1,16 +1,9 @@
+import type { OverviewBundle, OverviewHighlight } from './derive'
+import { ZIndexes } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { Stack, Text, Tooltip } from '@mantine/core'
 import { useStore, ViewportPortal } from '@xyflow/react'
-import { ZIndexes } from '../base/const'
-import type { ProjectsOverviewSnapshot } from './actor'
-import { useProjectsOverviewActor } from './context'
-import type { OverviewBundle } from './derive'
-import { useProjectsOverviewState } from './hooks'
-
-const selectBundles = (state: ProjectsOverviewSnapshot) => ({
-  bundles: state.context.bundles,
-  highlight: state.context.filter.highlight,
-})
+import { useMapDispatch } from './MapContext'
 
 const badge = css({
   position: 'absolute',
@@ -38,9 +31,11 @@ const badge = css({
  * Badges with the edge count of each frame-to-frame bundle.
  * Click a badge to highlight its edges. Hover to list the project pairs.
  */
-export function BundleBadges() {
-  const actor = useProjectsOverviewActor()
-  const { bundles, highlight } = useProjectsOverviewState(selectBundles)
+export function BundleBadges({ bundles, highlight }: {
+  bundles: ReadonlyArray<OverviewBundle>
+  highlight: OverviewHighlight
+}) {
+  const dispatch = useMapDispatch()
   const inverseZoom = 1 / useStore(state => state.transform[2])
 
   return (
@@ -71,7 +66,7 @@ export function BundleBadges() {
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation()
-                actor.send(
+                dispatch(
                   active
                     ? { type: 'highlight.clear' }
                     : { type: 'highlight.set', highlight: { kind: 'bundle', key: bundle.key } },

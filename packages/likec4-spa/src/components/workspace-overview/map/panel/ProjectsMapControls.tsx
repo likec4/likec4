@@ -1,11 +1,14 @@
+import type { ProjectsOverviewLegend } from '@likec4/core'
+import type { ProjectsOverviewExports } from 'likec4:projects-overview'
+import type { OverviewBundle, OverviewFilter } from '../derive'
+import type { ProjectsMapExportFormat } from '../exports'
+import type { ProjectsMapTypes } from '../types'
 import { css } from '@likec4/styles/css'
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
+import { useReactFlow, useStoreApi } from '@xyflow/react'
 import { useEffect, useState } from 'react'
-import type { ProjectsOverviewSnapshot } from '../actor'
-import { useProjectsOverviewActor } from '../context'
-import type { ProjectsOverviewExportFormat, ProjectsOverviewExports } from '../exports'
-import { useProjectsOverviewState, useProjectsOverviewXYFlow, useProjectsOverviewXYStoreApi } from '../hooks'
+import { useMapDispatch } from '../MapContext'
 import { BundleList } from './BundleList'
 import { ColorLegend } from './ColorLegend'
 import { downloadText, exportOverviewAsImage } from './exportImage'
@@ -14,13 +17,6 @@ import { FrameFilter } from './FrameFilter'
 import { ProjectSearch } from './ProjectSearch'
 
 const FILENAME = 'projects-overview'
-
-const selectControls = (state: ProjectsOverviewSnapshot) => ({
-  view: state.context.view,
-  filter: state.context.filter,
-  bundles: state.context.bundles,
-  nodes: state.context.xynodes,
-})
 
 const panel = css({
   position: 'absolute',
@@ -41,20 +37,25 @@ const section = css({
 /**
  * Side panel with the reader's controls: frames, search, edge bundles, legend, reset and export.
  */
-export function ProjectsOverviewControls({ exports }: { exports: ProjectsOverviewExports }) {
-  const actor = useProjectsOverviewActor()
-  const xystore = useProjectsOverviewXYStoreApi()
-  const xyflow = useProjectsOverviewXYFlow()
-  const { view, filter, bundles, nodes } = useProjectsOverviewState(selectControls)
+export function ProjectsMapControls({ exports, legend, filter, bundles, nodes }: {
+  exports: ProjectsOverviewExports
+  legend: ProjectsOverviewLegend | undefined
+  filter: OverviewFilter
+  bundles: ReadonlyArray<OverviewBundle>
+  nodes: ReadonlyArray<ProjectsMapTypes.Node>
+}) {
+  const dispatch = useMapDispatch()
+  const xystore = useStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
+  const xyflow = useReactFlow<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
 
   const focusedFrame = filter.focusFrame === null
     ? null
     : nodes.find(node => node.id === filter.focusFrame)
   const hasHighlight = filter.highlight !== null
 
-  const [failedImageFormat, setFailedImageFormat] = useState<ProjectsOverviewExportFormat | null>(null)
+  const [failedImageFormat, setFailedImageFormat] = useState<ProjectsMapExportFormat | null>(null)
 
-  const onExport = (format: ProjectsOverviewExportFormat) => {
+  const onExport = (format: ProjectsMapExportFormat) => {
     setFailedImageFormat(null)
     switch (format) {
       case 'png':
@@ -79,11 +80,15 @@ export function ProjectsOverviewControls({ exports }: { exports: ProjectsOvervie
         }
         return
       }
-      default: {
+      case 'dot':
+      case 'd2':
+      case 'mmd':
+      case 'puml': {
         const source = exports[format]
         if (source) {
           downloadText(source, `${FILENAME}.${format}`)
         }
+        return
       }
     }
   }
@@ -94,14 +99,14 @@ export function ProjectsOverviewControls({ exports }: { exports: ProjectsOvervie
         return
       }
       if (hasHighlight) {
-        actor.send({ type: 'highlight.clear' })
+        dispatch({ type: 'highlight.clear' })
       } else if (filter.focusFrame !== null) {
-        actor.send({ type: 'frame.back' })
+        dispatch({ type: 'frame.back' })
       }
     }
     window.addEventListener('keydown', onEscape)
     return () => window.removeEventListener('keydown', onEscape)
-  }, [actor, hasHighlight, filter.focusFrame])
+  }, [dispatch, hasHighlight, filter.focusFrame])
 
   return (
     <Paper shadow="md" withBorder p="sm" radius="md" className={panel}>
@@ -112,7 +117,7 @@ export function ProjectsOverviewControls({ exports }: { exports: ProjectsOvervie
               size="xs"
               variant="subtle"
               leftSection={<IconArrowLeft size={14} />}
-              onClick={() => actor.send({ type: 'frame.back' })}
+              onClick={() => dispatch({ type: 'frame.back' })}
             >
               All projects
             </Button>
@@ -128,10 +133,10 @@ export function ProjectsOverviewControls({ exports }: { exports: ProjectsOvervie
           <Text size="xs" fw={700} c="dimmed" tt="uppercase">Edge bundles</Text>
           <BundleList bundles={bundles} highlight={filter.highlight} />
         </div>
-        {view.legend && (
+        {legend && (
           <div className={section}>
             <Text size="xs" fw={700} c="dimmed" tt="uppercase">Legend</Text>
-            <ColorLegend legend={view.legend} />
+            <ColorLegend legend={legend} />
           </div>
         )}
         {failedImageFormat && (
@@ -150,7 +155,7 @@ export function ProjectsOverviewControls({ exports }: { exports: ProjectsOvervie
           </Alert>
         )}
         <Group gap="xs">
-          <Button size="xs" variant="default" onClick={() => actor.send({ type: 'group.showAll' })}>
+          <Button size="xs" variant="default" onClick={() => dispatch({ type: 'group.showAll' })}>
             Reset
           </Button>
           <ExportMenu exports={exports} onExport={onExport} />

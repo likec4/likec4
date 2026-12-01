@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LikeC4ProjectsOverview, useChangeLikeC4Project } from '@likec4/diagram'
+import { useChangeLikeC4Project } from '@likec4/diagram'
 import { useStore } from '@likec4/vite-plugin/internal'
 import { IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { isDevelopment } from 'likec4:app-config'
@@ -22,6 +22,7 @@ import {
 } from '../components/ui/Page'
 import { type SortOption, type ViewModeOption, SortMenu, ViewModeSwitch } from '../components/ui/Toolbar'
 import { type CatalogSort, createWorkspaceCatalog } from '../components/workspace-overview/catalog'
+import { ProjectsMap } from '../components/workspace-overview/map/ProjectsMap'
 import { ProjectsCards } from '../components/workspace-overview/ProjectsCards'
 import { ProjectsTable } from '../components/workspace-overview/ProjectsTable'
 import { WorkspaceSearchTrigger } from '../components/workspace-search/SearchTrigger'
@@ -125,11 +126,10 @@ function ProjectsOverviewMap() {
   const projectsOverview = useStore($viewdata)
   const overviewExports = useStore($exports)
   return (
-    <LikeC4ProjectsOverview
+    <ProjectsMap
       view={projectsOverview}
       exports={overviewExports}
       onNavigateToProject={changeProject}
-      hideNavigationPanel
     />
   )
 }

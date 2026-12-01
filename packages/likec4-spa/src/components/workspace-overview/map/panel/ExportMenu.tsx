@@ -1,12 +1,12 @@
+import type { ProjectsOverviewExports } from 'likec4:projects-overview'
+import type { ReactNode } from 'react'
 import { Button, Menu } from '@mantine/core'
 import { IconChevronDown, IconDownload } from '@tabler/icons-react'
-import type { ReactNode } from 'react'
-import { useMantinePortalProps } from '../../hooks/useMantinePortalProps'
-import { type ProjectsOverviewExportFormat, type ProjectsOverviewExports, availableExportFormats } from '../exports'
+import { type ProjectsMapExportFormat, availableExportFormats } from '../exports'
 
 type FormatEntry = {
   readonly label: string
-  readonly action: ProjectsOverviewExportFormat
+  readonly action: ProjectsMapExportFormat
 }
 
 const entries: readonly FormatEntry[] = [
@@ -25,15 +25,14 @@ const entries: readonly FormatEntry[] = [
  */
 export function ExportMenu({ exports, onExport }: {
   exports: ProjectsOverviewExports
-  onExport: (format: ProjectsOverviewExportFormat) => void
+  onExport: (format: ProjectsMapExportFormat) => void
 }): ReactNode {
-  const portalProps = useMantinePortalProps()
   const available = new Set(availableExportFormats(exports))
   if (available.size === 0) {
     return null
   }
   return (
-    <Menu shadow="md" width={200} position="top-start" {...portalProps}>
+    <Menu shadow="md" width={200} position="top-start">
       <Menu.Target>
         <Button
           size="xs"

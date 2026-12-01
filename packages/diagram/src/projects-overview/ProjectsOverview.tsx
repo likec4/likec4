@@ -8,8 +8,6 @@ import { LayoutGroup } from 'motion/react'
 import { useEffect, useRef } from 'react'
 import { projectOverviewLogic } from './actor'
 import { ProjectsOverviewActorContextProvider } from './context'
-import { type ProjectsOverviewExports, defaultOverviewExports } from './exports'
-import { ProjectsOverviewControls } from './panel/ProjectsOverviewControls'
 import { ProjectsOverviewPanel } from './panel/ProjectsOverviewPanel'
 import { type ProjectsOverviewXYProps, ProjectsOverviewXY } from './ProjectsOverviewXY'
 
@@ -28,12 +26,6 @@ export type ProjectsOverviewProps = {
    * @default false
    */
   hideNavigationPanel?: boolean | undefined
-
-  /**
-   * Formats the overview can be exported to, with their sources.
-   * By default, only PNG and JPG are offered, as they work in the browser.
-   */
-  exports?: ProjectsOverviewExports | undefined
 } & ProjectsOverviewXYProps
 
 type ReactFlowProviderProps = Omit<Parameters<typeof ReactFlowProvider>[0], 'children'>
@@ -45,11 +37,9 @@ export function ProjectsOverview({
     top: '50px',
     bottom: '32px',
     left: '32px',
-    // Keeps the side panel clear of the diagram
-    right: '340px',
+    right: '32px',
   },
   hideNavigationPanel,
-  exports = defaultOverviewExports,
   ...props
 }: ProjectsOverviewProps) {
   const actorRef = useActorRef(
@@ -92,7 +82,6 @@ export function ProjectsOverview({
           <ProjectsOverviewXY {...props} />
         </LayoutGroup>
         {hideNavigationPanel !== true && <ProjectsOverviewPanel />}
-        <ProjectsOverviewControls exports={exports} />
       </ReactFlowProvider>
     </ProjectsOverviewActorContextProvider>
   )

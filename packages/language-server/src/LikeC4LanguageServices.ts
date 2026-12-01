@@ -15,7 +15,12 @@ import {
   type UnknownLayouted,
   nonexhaustive,
 } from '@likec4/core'
-import { type ComputedProjectsView, type LayoutedProjectsView, computeProjectsView } from '@likec4/core/compute-view'
+import {
+  type ComputedProjectsView,
+  type LayoutedProjectsView,
+  type ProjectsOverviewOptions,
+  computeProjectsView,
+} from '@likec4/core/compute-view'
 import { LikeC4Model } from '@likec4/core/model'
 import { loggable } from '@likec4/log'
 import { TextDocument, URI } from 'langium'
@@ -23,7 +28,6 @@ import { filter, flatMap, hasAtLeast, indexBy, map, pipe, prop } from 'remeda'
 import { DiagnosticSeverity } from 'vscode-languageserver-types'
 import { type LikeC4LangiumDocument, isLikeC4LangiumDocument } from './ast'
 import { logger as mainLogger } from './logger'
-import { selectProjectsOverview } from './projects-overview/selectProjectsOverview'
 import { type LikeC4WorkspaceManager, ProjectsManager } from './workspace'
 
 const logger = mainLogger.getChild('LanguageServices')
@@ -86,12 +90,12 @@ export interface LikeC4LanguageServices {
    * Computes and layouts projects overview - a special diagram
    * that shows all projects and their relationships
    */
-  projectsOverview(cancelToken?: CancellationToken): Promise<LayoutedProjectsView>
+  projectsOverview(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<LayoutedProjectsView>
 
   /**
    * Returns the Graphviz DOT source of the projects overview
    */
-  projectsOverviewDot(cancelToken?: CancellationToken): Promise<string>
+  projectsOverviewDot(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<string>
 
   /**
    * Returns {@link LikeC4Model} of the specified project, with computed views {@link ComputedView}
@@ -350,15 +354,21 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     })
   }
 
-  async projectsOverview(cancelToken?: CancellationToken): Promise<LayoutedProjectsView> {
-    return await this.views.layouter.layoutProjectsView(await this.computeProjectsOverview(cancelToken))
+  async projectsOverview(
+    options?: ProjectsOverviewOptions,
+    cancelToken?: CancellationToken,
+  ): Promise<LayoutedProjectsView> {
+    return await this.views.layouter.layoutProjectsView(await this.computeProjectsOverview(options, cancelToken))
   }
 
-  async projectsOverviewDot(cancelToken?: CancellationToken): Promise<string> {
-    return await this.views.layouter.dotProjectsView(await this.computeProjectsOverview(cancelToken))
+  async projectsOverviewDot(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<string> {
+    return await this.views.layouter.dotProjectsView(await this.computeProjectsOverview(options, cancelToken))
   }
 
-  private async computeProjectsOverview(cancelToken?: CancellationToken): Promise<ComputedProjectsView> {
+  private async computeProjectsOverview(
+    options: ProjectsOverviewOptions | undefined,
+    cancelToken?: CancellationToken,
+  ): Promise<ComputedProjectsView> {
     const allProjects = this.services.shared.workspace.ProjectsManager.all
     const models = [] as LikeC4Model[]
     for (const project of allProjects) {
@@ -375,26 +385,9 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     if (!hasAtLeast(models, 1)) {
       throw new Error('No models found')
     }
-    const manager = this.services.shared.workspace.ProjectsManager
-    const selected = selectProjectsOverview(
-      manager.all.flatMap(id => {
-        const overview = manager.getProject(id).config.projectsOverview
-        if (!overview) {
-          return []
-        }
-        return [{
-          id,
-          folder: manager.getProject(id).folder,
-          overview,
-        }]
-      }),
-    )
-    if (selected.warning) {
-      logger.warn(selected.warning)
-    }
-    const projectsView = computeProjectsView(models, selected.options)
+    const projectsView = computeProjectsView(models, options)
     if (projectsView.nodes.length === 0) {
-      throw new Error('No projects left in the overview. Check projectsOverview.exclude')
+      throw new Error('No projects left in the overview. Check the exclude option of projectsOverview')
     }
     return projectsView
   }

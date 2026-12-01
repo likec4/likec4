@@ -189,7 +189,7 @@ describe('projects-view', () => {
         withMeta('ledger', { domain: 'payments' }),
         withMeta('catalog', { domain: 'shop' }),
         withMeta('shared', {}),
-      ], { groupBy: { key: 'domain' } })
+      ], { groupBy: { by: 'domain' } })
 
       expect(result.nodes.map(node => [node.kind, node.title, node.parent])).toEqual([
         ['@group', 'payments', null],
@@ -209,7 +209,7 @@ describe('projects-view', () => {
         withMeta('batch', { domain: 'payments' }),
         withMeta('auth', { team: 'platform' }),
       ], {
-        groupBy: { key: 'domain', thenBy: { key: 'team' } },
+        groupBy: { by: 'domain', thenBy: { by: 'team' } },
       })
 
       const payments = result.nodes.find(node => node.kind === '@group' && node.title === 'payments')
@@ -235,7 +235,7 @@ describe('projects-view', () => {
         withMeta('flagged', { domain: true }),
         withMeta('blank', { domain: '   ' }),
         withMeta('listed', { domain: ['payments'] }),
-      ], { groupBy: { key: 'domain' } })
+      ], { groupBy: { by: 'domain' } })
 
       expect(result.nodes.filter(node => node.kind === '@group').map(node => node.title)).toEqual([
         '1',
@@ -255,8 +255,8 @@ describe('projects-view', () => {
         withMeta('vendor', { domain: 'payments', sourcing: 'unknown' }),
         withMeta('shared', {}),
       ], {
-        groupBy: { key: 'domain' },
-        colorBy: { key: 'sourcing', colors: { build: 'green', buy: 'blue' } },
+        groupBy: { by: 'domain' },
+        colorBy: { by: 'sourcing', colors: { build: 'green', buy: 'blue' } },
       })
       expect(result.nodes.find(node => node.title === 'api')?.color).toBe('green')
       expect(result.nodes.find(node => node.title === 'vendor')?.color).toBe('primary')
@@ -288,7 +288,7 @@ describe('projects-view', () => {
         shown,
         withMeta('hidden', { kind: 'metamodel' }),
         withMeta('kept', { kind: 'system' }),
-      ], { exclude: { key: 'kind', values: ['metamodel'] } })
+      ], { exclude: { by: 'kind', values: ['metamodel'] } })
 
       expect(result.nodes.map(node => node.title).sort()).toEqual(['kept', 'shown'])
       expect(result.edges).toHaveLength(1)
@@ -300,7 +300,7 @@ describe('projects-view', () => {
         withMeta('flagged', { kind: ' metamodel ' }),
         withMeta('plain', {}),
         withMeta('other', { kind: 'system' }),
-      ], { exclude: { key: 'kind', values: ['metamodel'] } })
+      ], { exclude: { by: 'kind', values: ['metamodel'] } })
 
       expect(result.nodes.map(node => node.title).sort()).toEqual(['other', 'plain'])
     })
@@ -308,7 +308,7 @@ describe('projects-view', () => {
     it('returns no nodes when every project is excluded', ({ expect }) => {
       const models = [withMeta('a', { kind: 'metamodel' }), withMeta('b', { kind: 'metamodel' })]
       invariant(hasAtLeast(models, 2))
-      expect(computeProjectsView(models, { exclude: { key: 'kind', values: ['metamodel'] } }).nodes).toEqual([])
+      expect(computeProjectsView(models, { exclude: { by: 'kind', values: ['metamodel'] } }).nodes).toEqual([])
     })
 
     it('lists the colorBy values of the shown projects with their colors and counts', ({ expect }) => {
@@ -319,13 +319,13 @@ describe('projects-view', () => {
         withMeta('vendor', { sourcing: 'buy' }),
         withMeta('gone', { sourcing: 'build', kind: 'metamodel' }),
       ], {
-        colorBy: { key: 'sourcing', colors: { build: 'green', retire: 'muted' } },
-        exclude: { key: 'kind', values: ['metamodel'] },
+        colorBy: { by: 'sourcing', colors: { build: 'green', retire: 'muted' } },
+        exclude: { by: 'kind', values: ['metamodel'] },
       })
 
       expect(result.legend).toEqual({
         colorBy: {
-          key: 'sourcing',
+          title: 'sourcing',
           entries: [
             { value: 'build', color: 'green', count: 2 },
             { value: 'buy', color: 'primary', count: 1 },
@@ -337,7 +337,7 @@ describe('projects-view', () => {
 
     it('omits the legend when the overview has no colorBy', ({ expect }) => {
       const result = computeProjectsView([withMeta('a', { sourcing: 'build' }), withMeta('b', {})], {
-        groupBy: { key: 'sourcing' },
+        groupBy: { by: 'sourcing' },
       })
       expect(result.legend).toBeUndefined()
     })
@@ -349,9 +349,9 @@ describe('projects-view', () => {
         withMeta('odd', { domain: 'constructor' }),
       ], {
         groupBy: {
-          key: 'domain',
+          by: 'domain',
           colors: { payments: 'amber' },
-          thenBy: { key: 'team', colors: { checkout: 'green' } },
+          thenBy: { by: 'team', colors: { checkout: 'green' } },
         },
       })
 
@@ -371,7 +371,7 @@ describe('projects-view', () => {
         withMeta('plat', { domain: 'platform' }),
         withMeta('shop', { domain: 'shop' }),
         withMeta('archive', { domain: 'archive' }),
-      ], { groupBy: { key: 'domain' }, order: ['payments', 'platform'] })
+      ], { groupBy: { by: 'domain' }, order: ['payments', 'platform'] })
 
       expect(result.nodes.filter(node => node.kind === '@group').map(node => node.title)).toEqual([
         'payments',
@@ -389,12 +389,12 @@ describe('projects-view', () => {
       ]
       invariant(hasAtLeast(models, 2))
       const ordered = computeProjectsView(models, {
-        groupBy: { key: 'domain', thenBy: { key: 'team' } },
+        groupBy: { by: 'domain', thenBy: { by: 'team' } },
         order: ['shop'],
       })
       const titleOf = (id: string) => ordered.nodes.find(node => node.id === id)?.title
       expect(ordered.layers?.map(titleOf)).toEqual(['shop', 'payments'])
-      expect(computeProjectsView(models, { groupBy: { key: 'domain' } }).layers).toBeUndefined()
+      expect(computeProjectsView(models, { groupBy: { by: 'domain' } }).layers).toBeUndefined()
     })
 
     it('ranks only the first groupBy level', ({ expect }) => {
@@ -402,7 +402,7 @@ describe('projects-view', () => {
         withMeta('api', { domain: 'payments', team: 'checkout' }),
         withMeta('batch', { domain: 'payments', team: 'billing' }),
       ], {
-        groupBy: { key: 'domain', thenBy: { key: 'team' } },
+        groupBy: { by: 'domain', thenBy: { by: 'team' } },
         order: ['payments'],
       })
 
@@ -416,11 +416,102 @@ describe('projects-view', () => {
     it('keeps group ids when the project order changes', ({ expect }) => {
       const first = withMeta('a', { domain: 'payments' })
       const second = withMeta('b', { domain: 'shop' })
-      const forward = computeProjectsView([first, second], { groupBy: { key: 'domain' } })
-      const reverse = computeProjectsView([second, first], { groupBy: { key: 'domain' } })
+      const forward = computeProjectsView([first, second], { groupBy: { by: 'domain' } })
+      const reverse = computeProjectsView([second, first], { groupBy: { by: 'domain' } })
       const groupIds = (nodes: typeof forward.nodes) =>
         nodes.filter(node => node.kind === '@group').map(node => [node.title, node.id])
       expect(groupIds(reverse.nodes)).toEqual(groupIds(forward.nodes))
+    })
+
+    it('groups by a function of the project', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('payments-api', {}),
+        withMeta('payments-web', {}),
+        withMeta('catalog-api', {}),
+      ], { groupBy: project => project.id.split('-')[0] })
+      expect(result.nodes.filter(node => node.kind === '@group').map(node => node.title)).toEqual([
+        'catalog',
+        'payments',
+      ])
+    })
+
+    it('passes id, title and metadata to a function', ({ expect }) => {
+      const seen: unknown[] = []
+      computeProjectsView([withMeta('checkout', { team: 'checkout' })], {
+        groupBy: project => {
+          seen.push({ id: project.id, title: project.title, metadata: project.metadata })
+          return undefined
+        },
+      })
+      expect(seen).toEqual([{ id: 'checkout', title: 'checkout', metadata: { team: 'checkout' } }])
+    })
+
+    it('colors groups and projects by a color function', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('a', { domain: 'payments', sourcing: 'build' }),
+        withMeta('b', { domain: 'shop', sourcing: 'buy' }),
+      ], {
+        groupBy: { by: 'domain', colors: value => value === 'payments' ? 'amber' : undefined },
+        colorBy: { by: 'sourcing', colors: value => value === 'build' ? 'green' : null },
+      })
+      const colorOf = (title: string) => result.nodes.find(node => node.title === title)?.color
+      expect(colorOf('payments')).toBe('amber')
+      expect(colorOf('shop')).toBe('gray')
+      expect(colorOf('a')).toBe('green')
+      expect(colorOf('b')).toBe('primary')
+    })
+
+    it('excludes projects by a predicate', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('shared-spec', { kind: 'metamodel' }),
+        withMeta('checkout', {}),
+      ], { exclude: project => project.id.startsWith('shared') })
+      expect(result.nodes.map(node => node.title)).toEqual(['checkout'])
+    })
+
+    it('orders top-level groups by a comparator', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('a', { domain: 'alpha' }),
+        withMeta('b', { domain: 'beta' }),
+        withMeta('c', { domain: 'gamma' }),
+      ], {
+        groupBy: { by: 'domain' },
+        order: (left, right) => right.localeCompare(left),
+      })
+      expect(result.nodes.filter(node => node.kind === '@group').map(node => node.title)).toEqual([
+        'gamma',
+        'beta',
+        'alpha',
+      ])
+      expect(result.layers).toHaveLength(3)
+    })
+
+    it('trims function values and ignores empty ones', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('a', {}),
+        withMeta('b', {}),
+      ], { groupBy: project => project.id === 'a' ? '  shop  ' : '   ' })
+      expect(result.nodes.filter(node => node.kind === '@group').map(node => node.title)).toEqual(['shop'])
+    })
+
+    it('rejects order without groupBy', ({ expect }) => {
+      expect(() => computeProjectsView([withMeta('a', {})], { order: ['a'] })).toThrow(
+        'projectsOverview.order needs groupBy',
+      )
+    })
+
+    it('rejects a repeated groupBy key', ({ expect }) => {
+      expect(() =>
+        computeProjectsView([withMeta('a', {})], {
+          groupBy: { by: 'domain', thenBy: { by: 'domain' } },
+        })
+      ).toThrow('projectsOverview.groupBy key "domain" is repeated')
+    })
+
+    it('rejects a repeated order value', ({ expect }) => {
+      expect(() => computeProjectsView([withMeta('a', {})], { groupBy: { by: 'domain' }, order: ['x', 'x'] })).toThrow(
+        'projectsOverview.order value "x" is repeated',
+      )
     })
   })
 })

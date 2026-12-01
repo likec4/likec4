@@ -1,8 +1,8 @@
+import type { ProjectsMapTypes } from './types'
 import { BBox, nonNullable } from '@likec4/core'
-import type { ProjectsOverviewTypes } from './_types'
 
-type Node = ProjectsOverviewTypes.Node
-type Edge = ProjectsOverviewTypes.Edge
+type Node = ProjectsMapTypes.Node
+type Edge = ProjectsMapTypes.Edge
 
 /**
  * What the reader points at: one project and its neighbors, or one bundle of edges between two frames.

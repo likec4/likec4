@@ -27,7 +27,7 @@ and an edge for each pair of projects that have relationships between their elem
 alone does not create an edge. LikeC4 generates this diagram, and nothing configures it.
 With many projects the diagram is a flat grid of equal boxes and crossing curves.
 
-This RFC adds an optional `projectsOverview` configuration with these settings:
+This RFC adds an optional `projectsOverview` setting, in the app config (`likec4.app.config.ts`), with these settings:
 
 - `exclude`: hide projects by a metadata value, for example projects that only describe the metamodel.
 - `groupBy`: put projects into nested frames by the values of project metadata keys.
@@ -93,38 +93,41 @@ Each project describes itself with metadata in its own config. Metadata exists t
 
 ### Configure the overview
 
-One config configures the overview for the workspace (decision D1).
+The app config sets the overview for the workspace. The project configs only describe the projects (decision D1).
 
-```json title="likec4.config.json"
-{
-  "name": "landscape",
-  "projectsOverview": {
-    "groupBy": {
-      "key": "domain",
-      "colors": { "payments": "amber", "shop": "sky" },
-      "thenBy": { "key": "team" }
+```ts title="likec4.app.config.ts"
+import { defineAppConfig } from 'likec4/config'
+
+export default defineAppConfig({
+  projectsOverview: {
+    groupBy: {
+      by: 'domain',
+      colors: { payments: 'amber', shop: 'sky' },
+      thenBy: { by: 'team' },
     },
-    "colorBy": {
-      "key": "sourcing",
-      "colors": { "build": "green", "buy": "blue", "retire": "muted" }
+    colorBy: {
+      by: 'sourcing',
+      colors: { build: 'green', buy: 'blue', retire: 'muted' },
     },
-    "routing": "ortho",
-    "exclude": { "key": "kind", "values": ["metamodel"] }
-  }
-}
+    routing: 'ortho',
+    exclude: { by: 'kind', values: ['metamodel'] },
+  },
+})
 ```
+
+`by` takes a metadata key, or a function that returns the value of a project (decision D17).
 
 ### Exclusion rules
 
-- `exclude` has one metadata `key` and a list of `values`.
-- A project is hidden when its value for the key (section 4.2) equals one of the listed values.
+- `exclude` has one metadata `by` source and a list of `values`, or a function that returns `true` for the projects to hide.
+- A project is hidden when its value for the `by` source (section 4.2) equals one of the listed values.
   A project without a value is never hidden.
 - A hidden project has no node and no edge. Edges to and from it are dropped, and the other projects stay.
 - Exclusion runs before grouping, ordering and coloring. A hidden project does not create a frame.
 
 ### Grouping rules
 
-`groupBy` is a chain. Each level has one metadata `key`. `thenBy` is the next level, with the same shape.
+`groupBy` is a chain. Each level has one `by` source: a metadata key, or a function of the project. `thenBy` is the next level, with the same shape.
 
 | Project metadata                     | Position in the overview                 |
 | ------------------------------------ | ---------------------------------------- |
@@ -148,7 +151,7 @@ One config configures the overview for the workspace (decision D1).
 
 ### Coloring rules
 
-- A project gets the color that `colors` maps to its value of `key`.
+- A project gets the color that `colors` maps to its value of `by`.
 - A project without a value, or with a value that `colors` does not map, keeps the color `primary`.
 - Frames do not take a color from `colorBy`. Frame colors come from `colors` of the `groupBy` level.
 
@@ -161,42 +164,29 @@ One config configures the overview for the workspace (decision D1).
 
 ### 4.1 Configuration schema
 
-In `packages/config/src/schema.ts`, an optional key of the project config:
+The option is a TypeScript type, not JSON. `ProjectsOverviewOptions` in `packages/core/src/compute-view/projects-view/_types.ts`
+defines it. The app config schema (`packages/vite-plugin/src/app-options.ts`) accepts it as `z.custom<ProjectsOverviewOptions>`.
+The project config schema does not change, and `packages/config/schema.json` does not change.
 
 ```ts
-const GroupBySchema: z.ZodType<GroupBy> = z.lazy(() =>
-  z.strictObject({
-    key: z.string().trim().nonempty(),
-    colors: z.record(z.string().nonempty(), z.enum(ThemeColors)).optional(),
-    thenBy: GroupBySchema.optional(),
-  })
-)
+export type ProjectsOverviewSource = string | ((project: ProjectsOverviewProject) => string | null | undefined)
 
-export const ProjectsOverviewSchema = z.strictObject({
-  exclude: z.strictObject({
-    key: z.string().trim().nonempty(),
-    values: z.array(z.string().trim().nonempty()).min(1),
-  }).optional(),
-  groupBy: GroupBySchema.optional(),
-  order: z.array(z.string().trim().nonempty()).optional(),
-  colorBy: z.strictObject({
-    key: z.string().trim().nonempty(),
-    colors: z.record(z.string().nonempty(), z.enum(ThemeColors)),
-  }).optional(),
-  routing: z.enum(['spline', 'ortho']).optional(),
-})
+export interface ProjectsOverviewOptions {
+  readonly exclude?: ProjectsOverviewExclude | undefined
+  readonly groupBy?: ProjectsOverviewGroupBy | undefined
+  readonly order?: readonly string[] | ((a: string, b: string) => number) | undefined
+  readonly colorBy?: ProjectsOverviewColorBy | undefined
+  readonly routing?: EdgeRouting | undefined
+}
 ```
 
-Validation errors:
+`computeProjectsView` checks the options and throws for:
 
-- an empty `key`, in `groupBy`, `colorBy` or `exclude`;
-- an `exclude` without values, or with an empty value;
-- the same `key` twice in one `groupBy` chain (it makes frames with one child frame only);
 - an `order` without `groupBy`, or a value that appears twice in `order`;
-- a color that is not a theme color, in `colorBy` or in `groupBy.colors` (`amber`, `blue`, `gray`, `slate`, `green`, `indigo`, `muted`, `primary`, `red`,
-  `secondary`, `sky`). The overview uses the default theme, so custom colors of one project do not apply.
+- the same `by` key twice in one `groupBy` chain (it makes frames with one child frame only).
 
-`packages/config/schema.json` is generated again with `pnpm generate`.
+Colors must be theme colors (`amber`, `blue`, `gray`, `slate`, `green`, `indigo`, `muted`, `primary`, `red`,
+`secondary`, `sky`), in `colorBy` or in `groupBy.colors`. The overview uses the default theme, so custom colors of one project do not apply.
 
 ### 4.2 Metadata values
 
@@ -237,8 +227,9 @@ that names `projectsOverview.exclude`.
 
 ### 4.4 Owner of the configuration
 
-The language server finds the config that has `projectsOverview` (decision D1) and passes its options to
-`computeProjectsView` in `LikeC4LanguageServices.projectsOverview`. This is the only call site.
+The app config provides the options (decision D1). The CLI (`likec4 serve`, `likec4 build`) and the Vite plugin pass them
+to `LikeC4LanguageServices.projectsOverview`, which calls `computeProjectsView`. This is the only call site.
+Functions run in the same Node process, so they need no serialization.
 The Vite plugin (`likec4:projects-overview`), the static build and the VS Code preview all use this method,
 so they need no change for data.
 
@@ -336,29 +327,29 @@ Design:
 
 ### 4.7 Architecture fit
 
-| Package              | Role in this design                                                                     |
-| -------------------- | --------------------------------------------------------------------------------------- |
-| `config`             | `projectsOverview` schema and validation                                                |
-| `core`               | `ProjectsOverviewOptions` type; grouping, coloring and routing in `computeProjectsView` |
-| `language-server`    | Find the owner config, pass the options, report a conflict (D1)                         |
-| `diagram`            | `group` node type, routed edge path, reader controls, image export, `exports` prop      |
-| `layouts`            | `ProjectsViewPrinter` stacks `view.layers` as ranks; `dotProjectsView` prints DOT       |
-| `generators`         | `generateProjectsOverviewSources`: D2, Mermaid, PlantUML, Draw.io URL                   |
-| `vite-plugin`        | `useLikeC4ProjectsOverviewExports` in `likec4:projects-overview`; format filter         |
-| `likec4-spa`         | The overview page passes the exports to the diagram                                     |
-| `vscode-preview`     | Not changed (image export only, no `exports` prop)                                      |
-| `core/manual-layout` | Not changed: the projects overview is not saved as a manual layout                      |
+| Package              | Role in this design                                                                             |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `config`             | Not changed: the project config has no overview setting                                         |
+| `core`               | `ProjectsOverviewOptions` type; grouping, coloring and routing in `computeProjectsView`         |
+| `language-server`    | Pass the app config options to `computeProjectsView`                                            |
+| `diagram`            | Not changed. The map is a component of `likec4-spa` (D18)                                       |
+| `layouts`            | `ProjectsViewPrinter` stacks `view.layers` as ranks; `dotProjectsView` prints DOT               |
+| `generators`         | `generateProjectsOverviewSources`: D2, Mermaid, PlantUML, Draw.io URL                           |
+| `vite-plugin`        | `projectsOverview` app option; `useLikeC4ProjectsOverviewExports` in `likec4:projects-overview` |
+| `likec4-spa`         | The map (`components/workspace-overview/map`): frames, bundles, search, export, navigation      |
+| `vscode-preview`     | Not changed (image export only, no `exports` prop)                                              |
+| `core/manual-layout` | Not changed: the projects overview is not saved as a manual layout                              |
 
 ### 4.8 Public surface
 
-| Area   | Addition                                                                                                                                       |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Config | `projectsOverview.groupBy`, `.order`, `.colorBy`, `.routing`, `.exclude`                                                                       |
-| Core   | `ProjectsOverviewOptions`; optional second argument of `computeProjectsView`                                                                   |
-| Model  | `LayoutedProjectsView` can contain `@group` nodes, `routing` and `legend`; `ComputedProjectsView.layers`                                       |
-| Export | `generateProjectsOverviewSources` (`@likec4/generators`); `LikeC4LanguageServices.projectsOverviewDot()`; `GraphvizLayouter.dotProjectsView()` |
-| Module | `likec4:projects-overview` exports `useLikeC4ProjectsOverviewExports()` and the type `ProjectsOverviewExports`                                 |
-| UI     | `LikeC4ProjectsOverview` accepts an optional `exports` prop (`ProjectsOverviewExports`)                                                        |
+| Area       | Addition                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App config | `projectsOverview` in `likec4.app.config.ts`: `groupBy`, `order`, `colorBy`, `routing`, `exclude`. `by`, `colors`, `exclude` and `order` accept functions |
+| Core       | `ProjectsOverviewOptions`; optional second argument of `computeProjectsView`                                                                              |
+| Model      | `LayoutedProjectsView` can contain `@group` nodes, `routing` and `legend`; `ComputedProjectsView.layers`                                                  |
+| Export     | `generateProjectsOverviewSources` (`@likec4/generators`); `LikeC4LanguageServices.projectsOverviewDot()`; `GraphvizLayouter.dotProjectsView()`            |
+| Module     | `likec4:projects-overview` exports `useLikeC4ProjectsOverviewExports()` and the type `ProjectsOverviewExports`                                            |
+| UI         | None. The map is part of the web app; the diagram package is unchanged                                                                                    |
 
 All additions are optional. No existing API changes.
 
@@ -393,8 +384,8 @@ All additions are optional. No existing API changes.
 
 ## 8. Testing and validation
 
-- `config`: valid chains of one, two and three levels; empty key; same key twice in a chain; unknown color;
-  unknown property; no `projectsOverview`; `exclude` with key and values, without values, with an empty key.
+- `vite-plugin`: `projectsOverview` in the app config reaches the language server unchanged, with functions.
+- `core` option validation: `order` without `groupBy`, repeated `order` value, same `by` key twice in a chain.
 - `core` (`compute.spec.ts`):
   - one level, nested levels;
   - a project without a value stays in its parent, on the canvas and inside a frame;
@@ -425,7 +416,7 @@ All additions are optional. No existing API changes.
 
 ## 9. Drawbacks
 
-- Under D1, option A, a project config holds a setting for the whole workspace.
+- Functions work only in TypeScript config. A JSON file cannot hold them.
 - Groups come only from config metadata, not from the DSL.
 - Only the 11 default theme colors are available.
 - A frame with one project takes more space than the project alone.
@@ -463,29 +454,33 @@ The options:
 - **A**: the `projectsOverview` key in any project config. If two configs set it with different values, the language
   server reports a warning, and the project with the shortest folder path (then by name) wins.
   No new file, no new discovery. A project config holds a setting for the whole workspace.
+- **D (chosen)**: the `projectsOverview` option of `likec4.app.config.ts`. One file for the workspace, and the file
+  already exists. It is TypeScript, so the options can use functions.
 - **B**: a new workspace file (for example `likec4.workspace.json`) at the workspace root. Clear ownership.
   Needs a new file name, discovery, schema and file watcher.
 - **C**: tool options (CLI flag, Vite plugin option, VS Code setting). No config change. Three places to keep equal,
   and the static site and the editor can show different overviews.
 
-| #   | Decision                                                                                                                              | Recommendation                                            |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| D1  | Owner of the overview configuration: option A, B or C                                                                                 | **A**; change to B if more workspace settings are planned |
-| D2  | `groupBy` is a chain `{ key, thenBy? }`. Keys in one chain are unique                                                                 | **Accept**                                                |
-| D3  | A project without a value stays in its parent. No "Unspecified" frame. `thenBy` applies only inside frames                            | **Accept**                                                |
-| D4  | Values: trimmed strings, numbers and booleans (`String(value)`); other values count as no value                                       | **Accept**                                                |
-| D5  | `colorBy` maps values to default theme colors; unmapped values keep `primary`; frames do not take `colorBy`                           | **Accept**                                                |
-| D6  | `routing` option for the overview, default `spline`. Project defaults (`styles.defaults.view.routing`) do not apply to the overview   | **Accept**                                                |
-| D7  | Delivery in one PR with a linked issue (section 13)                                                                                   | **Accept**                                                |
-| D8  | `order` stacks the frames of the first `groupBy` key from top to bottom, one row each. Unlisted values follow, alphabetically         | **Accept**                                                |
-| D9  | `exclude` hides projects by one metadata key and a list of values. Their edges are dropped. A project without a value is never hidden | **Accept**                                                |
-| D10 | `groupBy.colors` tints the frames of one level by value. Unmapped frames stay gray. Frames do not take `colorBy`                      | **Accept**                                                |
-| D11 | Reader controls (frames, focus, search, highlight, bundles, legend) live in the browser only. They are not saved in the config        | **Accept**                                                |
-| D12 | Hidden frames keep their place in the layout. The overview is not re-laid out when a frame is hidden                                  | **Accept**                                                |
-| D13 | Edge bundles group the edges between two top-level frames. Nested frames do not make their own bundle                                 | **Accept**                                                |
-| D14 | The overview exports to the same formats as other views (`png`, `jpg`, `dot`, `d2`, `mmd`, `puml`, `drawio`)                          | **Accept**                                                |
-| D15 | A format is offered only when every project enables it in `webapp.exportFormats`                                                      | **Accept**                                                |
-| D16 | Images follow the reader's choices. Text sources always describe the full overview                                                    | **Accept**                                                |
+| #   | Decision                                                                                                                              | Recommendation     |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| D1  | Owner of the overview configuration: option A, B, C or D                                                                              | **D** (app config) |
+| D2  | `groupBy` is a chain `{ by, thenBy? }`. `by` is a key or a function. Keys in one chain are unique                                     | **Accept**         |
+| D3  | A project without a value stays in its parent. No "Unspecified" frame. `thenBy` applies only inside frames                            | **Accept**         |
+| D4  | Values: trimmed strings, numbers and booleans (`String(value)`); other values count as no value                                       | **Accept**         |
+| D5  | `colorBy` maps values to default theme colors; unmapped values keep `primary`; frames do not take `colorBy`                           | **Accept**         |
+| D6  | `routing` option for the overview, default `spline`. Project defaults (`styles.defaults.view.routing`) do not apply to the overview   | **Accept**         |
+| D7  | Delivery in one PR with a linked issue (section 13)                                                                                   | **Accept**         |
+| D8  | `order` stacks the frames of the first `groupBy` key from top to bottom, one row each. Unlisted values follow, alphabetically         | **Accept**         |
+| D9  | `exclude` hides projects by one metadata key and a list of values. Their edges are dropped. A project without a value is never hidden | **Accept**         |
+| D10 | `groupBy.colors` tints the frames of one level by value. Unmapped frames stay gray. Frames do not take `colorBy`                      | **Accept**         |
+| D11 | Reader controls (frames, focus, search, highlight, bundles, legend) live in the browser only. They are not saved in the config        | **Accept**         |
+| D12 | Hidden frames keep their place in the layout. The overview is not re-laid out when a frame is hidden                                  | **Accept**         |
+| D13 | Edge bundles group the edges between two top-level frames. Nested frames do not make their own bundle                                 | **Accept**         |
+| D14 | The overview exports to the same formats as other views (`png`, `jpg`, `dot`, `d2`, `mmd`, `puml`, `drawio`)                          | **Accept**         |
+| D15 | A format is offered only when every project enables it in `webapp.exportFormats`                                                      | **Accept**         |
+| D16 | Images follow the reader's choices. Text sources always describe the full overview                                                    | **Accept**         |
+| D17 | `by`, `colors`, `exclude` and `order` accept functions. Functions run in the language server of the same process                      | **Accept**         |
+| D18 | The map is a web app component (`likec4-spa`), not a diagram component. `@likec4/diagram` keeps no overview state                     | **Accept**         |
 
 Out of scope, possible later work:
 
@@ -498,7 +493,7 @@ Out of scope, possible later work:
 
 ## 13. Rollout
 
-The configuration is opt-in: it has an effect only when a config has `projectsOverview`. The reader controls and the
+The configuration is opt-in: it has an effect only when the app config has `projectsOverview`. The reader controls and the
 export menu are always on. No feature flag is needed.
 
 One PR with docs and a `patch` changeset, linked to an issue that describes the features. Reviewers can ask to split

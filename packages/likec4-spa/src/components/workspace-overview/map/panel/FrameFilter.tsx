@@ -1,17 +1,17 @@
+import type { ProjectsMapTypes } from '../types'
 import { ActionIcon, Checkbox, Group } from '@mantine/core'
 import { IconFocusCentered } from '@tabler/icons-react'
-import type { ProjectsOverviewTypes } from '../_types'
-import { useProjectsOverviewActor } from '../context'
+import { useMapDispatch } from '../MapContext'
 
 /**
  * Frames as a tree. A checked frame is shown. Its projects and edges hide with it.
  */
 export function FrameFilter({ nodes, hiddenGroups }: {
-  nodes: ReadonlyArray<ProjectsOverviewTypes.Node>
+  nodes: ReadonlyArray<ProjectsMapTypes.Node>
   hiddenGroups: ReadonlyArray<string>
 }) {
-  const actor = useProjectsOverviewActor()
-  const frames = nodes.filter((node): node is ProjectsOverviewTypes.GroupNode => node.type === 'project-group')
+  const dispatch = useMapDispatch()
+  const frames = nodes.filter((node): node is ProjectsMapTypes.GroupNode => node.type === 'project-group')
 
   return (
     <>
@@ -21,13 +21,13 @@ export function FrameFilter({ nodes, hiddenGroups }: {
             size="xs"
             label={frame.data.title}
             checked={!hiddenGroups.includes(frame.id)}
-            onChange={() => actor.send({ type: 'group.toggle', frameId: frame.id })}
+            onChange={() => dispatch({ type: 'group.toggle', frameId: frame.id })}
           />
           <ActionIcon
             size="xs"
             variant="subtle"
             aria-label={`Show only ${frame.data.title}`}
-            onClick={() => actor.send({ type: 'frame.focus', frameId: frame.id })}
+            onClick={() => dispatch({ type: 'frame.focus', frameId: frame.id })}
           >
             <IconFocusCentered size={12} />
           </ActionIcon>

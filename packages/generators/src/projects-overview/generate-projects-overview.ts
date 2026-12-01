@@ -1,6 +1,6 @@
 import type { LayoutedProjectsView } from '@likec4/core/compute-view'
-import { type LikeC4ViewModel, LikeC4Model } from '@likec4/core/model'
 import type { aux, LayoutedElementView, LayoutedLikeC4ModelData, scalar } from '@likec4/core/types'
+import { type LikeC4ViewModel, LikeC4Model } from '@likec4/core/model'
 import { generateD2 } from '../d2/generate-d2'
 import { generateDrawio, generateDrawioEditUrl } from '../drawio/generate-drawio'
 import { generateMermaid } from '../mmd/generate-mmd'

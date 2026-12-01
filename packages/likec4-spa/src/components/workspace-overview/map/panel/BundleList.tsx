@@ -1,7 +1,7 @@
+import type { OverviewBundle, OverviewHighlight } from '../derive'
 import { Badge, Checkbox, Group, Stack, Text, Tooltip, UnstyledButton } from '@mantine/core'
 import { BundleProjects } from '../BundleBadges'
-import { useProjectsOverviewActor } from '../context'
-import type { OverviewBundle, OverviewHighlight } from '../derive'
+import { useMapDispatch } from '../MapContext'
 
 /**
  * Edge bundles between frames. A checked bundle is shown. Click a bundle name to highlight its edges.
@@ -10,7 +10,7 @@ export function BundleList({ bundles, highlight }: {
   bundles: ReadonlyArray<OverviewBundle>
   highlight: OverviewHighlight
 }) {
-  const actor = useProjectsOverviewActor()
+  const dispatch = useMapDispatch()
   if (bundles.length === 0) {
     return <Text size="xs" c="dimmed">No edges between frames</Text>
   }
@@ -24,7 +24,7 @@ export function BundleList({ bundles, highlight }: {
               size="xs"
               aria-label={`Show edges between ${bundle.frameTitles[0]} and ${bundle.frameTitles[1]}`}
               checked={!bundle.hidden}
-              onChange={() => actor.send({ type: 'bundle.toggle', key: bundle.key })}
+              onChange={() => dispatch({ type: 'bundle.toggle', key: bundle.key })}
             />
             <Tooltip
               multiline
@@ -38,7 +38,7 @@ export function BundleList({ bundles, highlight }: {
                 data-active={active || undefined}
                 disabled={bundle.hidden}
                 onClick={() =>
-                  actor.send(
+                  dispatch(
                     active
                       ? { type: 'highlight.clear' }
                       : { type: 'highlight.set', highlight: { kind: 'bundle', key: bundle.key } },

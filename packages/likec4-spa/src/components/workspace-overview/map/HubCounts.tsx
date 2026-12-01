@@ -1,6 +1,6 @@
 import type { Color } from '@likec4/core/types'
+import { useLikeC4Styles } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
-import { useLikeC4Styles } from '../../hooks/useLikeC4Styles'
 
 const hubCounts = css({
   position: 'absolute',

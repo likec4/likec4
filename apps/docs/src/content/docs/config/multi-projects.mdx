@@ -138,25 +138,26 @@ The `include` configuration is generally preferred over symlinks as it's more po
 
 A workspace with more than one project opens on the projects overview: one box per project, and an edge where an element of one project has a relationship with an element that it imports from another. An import without a relationship does not create an edge.
 
-`projectsOverview` in a project config changes that diagram for the whole workspace. Put it on one project. If two projects set different values, LikeC4 reports a warning and uses the project with the shortest folder path.
+Set the overview in the [app config](/tooling/app-config/), under `projectsOverview`. The setting applies to the whole workspace. The project configs only describe the projects, with their `metadata`.
 
-```json title="landscape/likec4.config.json"
-{
-  "name": "landscape",
-  "projectsOverview": {
-    "groupBy": {
-      "key": "domain",
-      "colors": { "payments": "amber", "shop": "sky" },
-      "thenBy": { "key": "team" }
+```ts title="likec4.app.config.ts"
+import { defineAppConfig } from 'likec4/config'
+
+export default defineAppConfig({
+  projectsOverview: {
+    groupBy: {
+      by: 'domain',
+      colors: { payments: 'amber', shop: 'sky' },
+      thenBy: { by: 'team' },
     },
-    "colorBy": {
-      "key": "sourcing",
-      "colors": { "build": "green", "buy": "blue", "retire": "muted" }
+    colorBy: {
+      by: 'sourcing',
+      colors: { build: 'green', buy: 'blue', retire: 'muted' },
     },
-    "routing": "ortho",
-    "exclude": { "key": "kind", "values": ["metamodel"] }
-  }
-}
+    routing: 'ortho',
+    exclude: { by: 'kind', values: ['metamodel'] },
+  },
+})
 ```
 
 ```json title="payments-api/likec4.config.json"
@@ -171,13 +172,35 @@ A workspace with more than one project opens on the projects overview: one box p
 }
 ```
 
-- `exclude` hides the projects whose metadata `key` has one of the listed `values`, together with their edges. A project without the key is never hidden. Use it for projects that only hold shared definitions or people. It runs first, so a hidden project creates no frame.
+- `exclude` hides the projects whose metadata `by` key has one of the listed `values`, together with their edges. A project without the key is never hidden. Use it for projects that only hold shared definitions or people. It runs first, so a hidden project creates no frame.
 - `groupBy` draws a frame for each metadata value. `thenBy` draws a frame inside that frame. `colors` on a level tints the frames of that level by value, with a theme color (same list as `colorBy`). A frame without a mapping stays gray. A project without the key stays in its current parent, on the canvas or inside the outer frame. There is no frame for a missing value.
 - `order` stacks the frames of the `groupBy` key from top to bottom, one row each, like layers. Values in the list come first, in list order. Other values follow, alphabetically. `order` needs `groupBy`, and it ranks the first level only. All projects of a frame, also those in an inner frame, share one row. Without `order`, the layout engine places the frames, and their order is not defined.
-- `colorBy` colors a project from one metadata value. The color is a theme color (`primary`, `secondary`, `muted`, `amber`, `blue`, `gray`, `slate`, `green`, `indigo`, `red`, `sky`). A value without a mapping keeps `primary`. Frames take their color from `groupBy`, not from `colorBy`.
+- `colorBy` colors a project from one metadata value. The color is a theme color (`primary`, `secondary`, `muted`, `amber`, `blue`, `gray`, `slate`, `green`, `indigo`, `red`, `sky`). A value without a mapping keeps `primary`. Frames take their color from `groupBy`, not from `colorBy`. The legend of the overview lists the colors. `colorBy.title` names the legend.
 - `routing` is `spline` (the default) or `ortho` for right-angle edges.
 
-- Metadata values are read as text. A string is trimmed. A number or a boolean becomes text (`1`, `true`). An empty string, an array or an object is ignored.
+Metadata values are read as text. A string is trimmed. A number or a boolean becomes text (`1`, `true`). An empty string, an array or an object is ignored.
+
+#### Functions
+
+`by` accepts a function instead of a metadata key. The function gets each project as `{ id, title, metadata }` and returns the value as text, or `null` or `undefined` for no value. `colors` accepts a function of the value too. Use functions to combine keys:
+
+```ts title="likec4.app.config.ts"
+export default defineAppConfig({
+  projectsOverview: {
+    groupBy: {
+      by: project => project.metadata?.domain && project.metadata?.team
+        ? `${project.metadata.domain}/${project.metadata.team}`
+        : null,
+      colors: value => value.startsWith('payments') ? 'amber' : undefined,
+    },
+    exclude: project => project.metadata?.kind === 'metamodel',
+    order: (a, b) => a.localeCompare(b),
+  },
+})
+```
+
+- `exclude` takes a function that returns `true` for the projects to hide.
+- `order` takes a comparator, as `Array.prototype.sort` does. It sorts all values of the first level. A list still works and puts its values first.
 
 ### Explore the overview
 

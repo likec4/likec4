@@ -23,29 +23,73 @@ export interface ProjectMetrics {
   readonly views: number
 }
 
-export interface ProjectsOverviewGroupBy {
-  readonly key: string
+/**
+ * Project as a projects overview option sees it.
+ */
+export interface ProjectsOverviewProject {
+  readonly id: string
+  readonly title: string
+  readonly metadata: Readonly<Record<string, unknown>> | undefined
+}
+
+/**
+ * Reads one value of a project: the name of a metadata key, or a function that returns the value.
+ * Empty and missing values are ignored.
+ */
+export type ProjectsOverviewSource =
+  | string
+  | ((project: ProjectsOverviewProject) => string | null | undefined)
+
+/**
+ * Maps values to theme colors: a record by value, or a function of the value.
+ * Values without a color use the default color of the option.
+ */
+export type ProjectsOverviewColors =
+  | Readonly<Record<string, ThemeColor>>
+  | ((value: string) => ThemeColor | null | undefined)
+
+/**
+ * One level of nested frames.
+ */
+export interface ProjectsOverviewGroupLevel {
+  readonly by: ProjectsOverviewSource
   /** Colors the frames of this level by value. Unmapped values stay gray. */
-  readonly colors?: Readonly<Record<string, ThemeColor>> | undefined
+  readonly colors?: ProjectsOverviewColors | undefined
+  /** Nested frames inside the frames of this level */
   readonly thenBy?: ProjectsOverviewGroupBy | undefined
 }
 
+/**
+ * A source alone groups by its value. A level adds colors and nested frames.
+ */
+export type ProjectsOverviewGroupBy = ProjectsOverviewSource | ProjectsOverviewGroupLevel
+
 export interface ProjectsOverviewColorBy {
-  readonly key: string
-  readonly colors: Readonly<Record<string, ThemeColor>>
+  readonly by: ProjectsOverviewSource
+  readonly colors: ProjectsOverviewColors
+  /** Title of the legend. Defaults to the metadata key, if `by` is a key. */
+  readonly title?: string | undefined
 }
 
-export interface ProjectsOverviewExclude {
-  readonly key: string
-  readonly values: readonly string[]
-}
+/**
+ * Hides projects. A record hides the projects whose value is one of `values`.
+ */
+export type ProjectsOverviewExclude =
+  | {
+    readonly by: ProjectsOverviewSource
+    readonly values: readonly string[]
+  }
+  | ((project: ProjectsOverviewProject) => boolean)
 
 export interface ProjectsOverviewOptions {
-  /** Hides the projects whose metadata `key` has one of the `values`. Edges to hidden projects are dropped. */
+  /** Hides projects, together with their edges. */
   readonly exclude?: ProjectsOverviewExclude | undefined
   readonly groupBy?: ProjectsOverviewGroupBy | undefined
-  /** Stacks the groups of the first `groupBy` key top to bottom. Unlisted values follow, alphabetically. */
-  readonly order?: readonly string[] | undefined
+  /**
+   * Stacks the groups of the first `groupBy` level top to bottom.
+   * A list puts its values first, in list order. A comparator sorts all values.
+   */
+  readonly order?: readonly string[] | ((a: string, b: string) => number) | undefined
   readonly colorBy?: ProjectsOverviewColorBy | undefined
   readonly routing?: EdgeRouting | undefined
 }
@@ -61,7 +105,7 @@ export interface ProjectsOverviewLegendEntry {
 /** Explains the colors of the overview. Set when the overview has `colorBy`. */
 export interface ProjectsOverviewLegend {
   readonly colorBy: {
-    readonly key: string
+    readonly title: string
     readonly entries: ReadonlyArray<ProjectsOverviewLegendEntry>
   }
 }

@@ -98,7 +98,7 @@ describe('ProjectsViewPrinter', () => {
     const payments = builder.toLikeC4Model({ id: 'payments', metadata: { domain: 'shop', team: 'checkout' } })
     const catalog = builder.toLikeC4Model({ id: 'catalog', metadata: { domain: 'shop' } })
     const view = computeProjectsView([payments, catalog], {
-      groupBy: { key: 'domain', thenBy: { key: 'team' } },
+      groupBy: { by: 'domain', thenBy: { by: 'team' } },
       routing: 'ortho',
     })
     const dot = ProjectsViewPrinter.toDot(view)
@@ -116,7 +116,7 @@ describe('ProjectsViewPrinter', () => {
     ]
     invariant(hasAtLeast(models, 1), 'at least one model is required')
     const view = computeProjectsView(models, {
-      groupBy: { key: 'domain' },
+      groupBy: { by: 'domain' },
       order: ['shop', 'payments', 'platform'],
     })
     const dot = ProjectsViewPrinter.toDot(view)
@@ -132,7 +132,7 @@ describe('ProjectsViewPrinter', () => {
       builder.toLikeC4Model({ id: 'identity', metadata: { domain: 'platform' } }),
     ]
     invariant(hasAtLeast(models, 1), 'at least one model is required')
-    const dot = ProjectsViewPrinter.toDot(computeProjectsView(models, { groupBy: { key: 'domain' } }))
+    const dot = ProjectsViewPrinter.toDot(computeProjectsView(models, { groupBy: { by: 'domain' } }))
     expect(dot).not.toContain('rank = "same"')
     expect(dot).not.toContain('newrank')
   })

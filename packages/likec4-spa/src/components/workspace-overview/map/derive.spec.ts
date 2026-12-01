@@ -1,6 +1,6 @@
+import type { ProjectsMapTypes } from './types'
 import { scalar } from '@likec4/core'
 import { describe, it } from 'vitest'
-import type { ProjectsOverviewTypes } from './_types'
 import { absoluteBoundsOf, deriveOverview, focusFrameFilter, noOverviewFilter, visibleBoundsOf } from './derive'
 
 const noFilter = noOverviewFilter
@@ -9,7 +9,7 @@ function parentOf(parentId: string | undefined): { parentId?: string } {
   return parentId === undefined ? {} : { parentId }
 }
 
-function frame(id: string, parentId?: string): ProjectsOverviewTypes.GroupNode {
+function frame(id: string, parentId?: string): ProjectsMapTypes.GroupNode {
   return {
     id: scalar.NodeId(id),
     type: 'project-group',
@@ -29,7 +29,7 @@ function frame(id: string, parentId?: string): ProjectsOverviewTypes.GroupNode {
   }
 }
 
-function project(id: string, parentId?: string): ProjectsOverviewTypes.ProjectNode {
+function project(id: string, parentId?: string): ProjectsMapTypes.ProjectNode {
   return {
     id: scalar.NodeId(id),
     type: 'project',
@@ -54,8 +54,8 @@ function edge(
   id: string,
   source: string,
   target: string,
-  points: ProjectsOverviewTypes.Edge['data']['points'] = [[0, 0], [10, 10], [20, 20]],
-): ProjectsOverviewTypes.Edge {
+  points: ProjectsMapTypes.Edge['data']['points'] = [[0, 0], [10, 10], [20, 20]],
+): ProjectsMapTypes.Edge {
   return {
     id: scalar.EdgeId(id),
     source: scalar.NodeId(source),

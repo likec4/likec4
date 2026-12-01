@@ -1,9 +1,25 @@
 import type { ElementModel } from '../../model'
+import type { ThemeColor } from '../../styles/types'
+import type {
+  ComputedProjectEdge,
+  ComputedProjectGroupNode,
+  ComputedProjectNode,
+  ComputedProjectsNode,
+  ComputedProjectsView,
+  ProjectsOverviewColors,
+  ProjectsOverviewExclude,
+  ProjectsOverviewGroupBy,
+  ProjectsOverviewGroupLevel,
+  ProjectsOverviewLegend,
+  ProjectsOverviewLegendEntry,
+  ProjectsOverviewOptions,
+  ProjectsOverviewProject,
+  ProjectsOverviewSource,
+} from './_types'
 import { entries, flatMap, hasAtLeast, isEmpty, keys, map, only, prop, unique } from 'remeda'
 import { LikeC4Model } from '../../model/LikeC4Model'
 import { RelationshipModel } from '../../model/RelationModel'
 import { styleDefaults } from '../../styles/defaults'
-import type { ThemeColor } from '../../styles/types'
 import {
   type Any,
   type EdgeId,
@@ -20,17 +36,6 @@ import { invariant, nonNullable, stringHash } from '../../utils'
 import { DefaultMap } from '../../utils/mnemonist'
 import { linkNodesWithEdges } from '../utils/link-nodes-with-edges'
 import { topologicalSort } from '../utils/topological-sort'
-import type {
-  ComputedProjectEdge,
-  ComputedProjectGroupNode,
-  ComputedProjectNode,
-  ComputedProjectsNode,
-  ComputedProjectsView,
-  ProjectsOverviewGroupBy,
-  ProjectsOverviewLegend,
-  ProjectsOverviewLegendEntry,
-  ProjectsOverviewOptions,
-} from './_types'
 
 const keysCount = (object: Record<string, unknown>): number => keys(object).length
 
@@ -43,14 +48,17 @@ export function computeProjectsView(
   likec4models: NonEmptyArray<LikeC4Model>,
   options?: ProjectsOverviewOptions,
 ): ComputedProjectsView {
+  validateProjectsOverviewOptions(options)
+  const projectsById = new Map<ProjectId, ProjectsOverviewProject>(
+    likec4models.map(model => [ProjectId(model.projectId), toOverviewProject(model)]),
+  )
   const excludedProjects = new Set<ProjectId>(
     likec4models
-      .filter(model => isExcludedProject(model.project.metadata, options))
-      .map(model => ProjectId(model.projectId)),
+      .map(model => ProjectId(model.projectId))
+      .filter(projectId => isExcludedProject(projectsById.get(projectId)!, options?.exclude)),
   )
   const shownModels = likec4models.filter(model => !excludedProjects.has(ProjectId(model.projectId)))
-  const metadataByProject = new Map<ProjectId, Record<string, unknown> | undefined>()
-  const nodesMap = buildNodesForEachModel(shownModels, metadataByProject, options)
+  const nodesMap = buildNodesForEachModel(shownModels, projectsById, options)
 
   const key = (from: string, to: string): string => `${from}->${to}`
   const relationships = new DefaultMap<string, {
@@ -158,7 +166,7 @@ export function computeProjectsView(
     edges,
   })
   const nodes = options?.groupBy
-    ? groupProjects(sorted.nodes, metadataByProject, options.groupBy, options.order ?? [])
+    ? groupProjects(sorted.nodes, projectsById, options.groupBy, options.order)
     : sorted.nodes
 
   return {
@@ -173,24 +181,88 @@ export function computeProjectsView(
       direction: 'TB',
     },
     ...(options?.routing === 'ortho' ? { routing: 'ortho' as const } : {}),
-    ...(options?.order?.length ? { layers: topLevelGroupIds(nodes) } : {}),
-    ...(options?.colorBy ? { legend: colorLegend(options.colorBy, nodes, metadataByProject) } : {}),
+    ...(hasOrder(options?.order) ? { layers: topLevelGroupIds(nodes) } : {}),
+    ...(options?.colorBy ? { legend: colorLegend(options.colorBy, nodes, projectsById) } : {}),
     nodes,
     edges: sorted.edges,
   }
 }
 
+function toOverviewProject(model: LikeC4Model): ProjectsOverviewProject {
+  return {
+    id: model.projectId,
+    title: model.project.title ?? model.projectId,
+    metadata: model.project.metadata,
+  }
+}
+
+/**
+ * Rejects option combinations that cannot produce a frame layout.
+ */
+function validateProjectsOverviewOptions(options: ProjectsOverviewOptions | undefined): void {
+  if (options?.order !== undefined && options.groupBy === undefined) {
+    throw new Error('projectsOverview.order needs groupBy')
+  }
+  if (Array.isArray(options?.order)) {
+    const duplicate = firstDuplicate(options.order)
+    if (duplicate !== null) {
+      throw new Error(`projectsOverview.order value "${duplicate}" is repeated`)
+    }
+  }
+  const repeated = repeatedGroupKey(options?.groupBy)
+  if (repeated !== null) {
+    throw new Error(`projectsOverview.groupBy key "${repeated}" is repeated`)
+  }
+}
+
+function repeatedGroupKey(groupBy: ProjectsOverviewGroupBy | undefined): string | null {
+  const seen = new Set<string>()
+  let current = groupBy === undefined ? undefined : asLevel(groupBy)
+  while (current) {
+    if (typeof current.by === 'string') {
+      if (seen.has(current.by)) {
+        return current.by
+      }
+      seen.add(current.by)
+    }
+    current = current.thenBy === undefined ? undefined : asLevel(current.thenBy)
+  }
+  return null
+}
+
+function firstDuplicate(values: readonly string[]): string | null {
+  const seen = new Set<string>()
+  for (const value of values) {
+    if (seen.has(value)) {
+      return value
+    }
+    seen.add(value)
+  }
+  return null
+}
+
+/**
+ * A source alone is a level without colors or nested frames.
+ */
+function asLevel(groupBy: ProjectsOverviewGroupBy): ProjectsOverviewGroupLevel {
+  return typeof groupBy === 'object' ? groupBy : { by: groupBy }
+}
+
+function hasOrder(order: ProjectsOverviewOptions['order']): boolean {
+  return typeof order === 'function' || (order !== undefined && order.length > 0)
+}
+
 function colorLegend(
   colorBy: NonNullable<ProjectsOverviewOptions['colorBy']>,
   nodes: ReadonlyArray<ComputedProjectsNode>,
-  metadataByProject: ReadonlyMap<ProjectId, Record<string, unknown> | undefined>,
+  projectsById: ReadonlyMap<ProjectId, ProjectsOverviewProject>,
 ): ProjectsOverviewLegend {
   const counts = new Map<string, number>()
   for (const node of nodes) {
     if (node.kind !== '@project') {
       continue
     }
-    const value = projectsOverviewValue(metadataByProject.get(node.projectId), colorBy.key)
+    const value = projectsOverviewValue(projectsById.get(node.projectId), colorBy.by)
     if (value !== null) {
       counts.set(value, (counts.get(value) ?? 0) + 1)
     }
@@ -200,24 +272,30 @@ function colorLegend(
     color: mappedColor(colorBy.colors, value) ?? 'primary',
     count: counts.get(value)!,
   }))
-  return { colorBy: { key: colorBy.key, entries } }
+  return { colorBy: { title: colorBy.title ?? defaultLegendTitle(colorBy.by), entries } }
+}
+
+function defaultLegendTitle(by: ProjectsOverviewSource): string {
+  return typeof by === 'string' ? by : ''
 }
 
 function isExcludedProject(
-  metadata: Record<string, unknown> | undefined,
-  options: ProjectsOverviewOptions | undefined,
+  project: ProjectsOverviewProject,
+  exclude: ProjectsOverviewExclude | undefined,
 ): boolean {
-  const exclude = options?.exclude
-  if (!exclude) {
+  if (exclude === undefined) {
     return false
   }
-  const value = projectsOverviewValue(metadata, exclude.key)
+  if (typeof exclude === 'function') {
+    return exclude(project)
+  }
+  const value = projectsOverviewValue(project, exclude.by)
   return value !== null && exclude.values.includes(value)
 }
 
 function buildNodesForEachModel(
   likec4models: ReadonlyArray<LikeC4Model<Any>>,
-  metadataByProject: Map<ProjectId, Record<string, unknown> | undefined>,
+  projectsById: ReadonlyMap<ProjectId, ProjectsOverviewProject>,
   options: ProjectsOverviewOptions | undefined,
 ): Map<NodeId, ComputedProjectNode> {
   const nodesMap = new Map<NodeId, ComputedProjectNode>()
@@ -228,8 +306,6 @@ function buildNodesForEachModel(
       relationships: keysCount(model.$data.relations),
       views: keysCount(model.$data.views),
     }
-    const metadata = model.project.metadata
-    metadataByProject.set(projectId, metadata)
     const node: ComputedProjectNode = {
       id: nodeId(projectId),
       kind: '@project',
@@ -247,7 +323,7 @@ function buildNodesForEachModel(
       children: [],
       inEdges: [],
       outEdges: [],
-      color: projectColor(metadata, options),
+      color: projectColor(projectsById.get(projectId), options),
       level: 0,
       style: {},
       tags: [],
@@ -259,17 +335,25 @@ function buildNodesForEachModel(
 }
 
 /**
- * A metadata value used for grouping and coloring.
+ * Reads a value of a project. A key reads the project metadata. A function receives the project.
  * Strings are trimmed. Numbers and booleans become their text. Other values are ignored.
  */
 export function projectsOverviewValue(
-  metadata: Record<string, unknown> | undefined,
-  key: string,
+  project: ProjectsOverviewProject | undefined,
+  source: ProjectsOverviewSource,
 ): string | null {
-  if (metadata == null || !Object.hasOwn(metadata, key)) {
+  if (project === undefined) {
     return null
   }
-  const value = metadata[key]
+  const raw = typeof source === 'function'
+    ? source(project)
+    : project.metadata !== undefined && Object.hasOwn(project.metadata, source)
+    ? project.metadata[source]
+    : undefined
+  return textValue(raw)
+}
+
+function textValue(value: unknown): string | null {
   if (typeof value === 'string') {
     const trimmed = value.trim()
     return trimmed.length > 0 ? trimmed : null
@@ -284,25 +368,31 @@ export function projectsOverviewValue(
 }
 
 function projectColor(
-  metadata: Record<string, unknown> | undefined,
+  project: ProjectsOverviewProject | undefined,
   options: ProjectsOverviewOptions | undefined,
 ): ThemeColor {
   const colorBy = options?.colorBy
   if (!colorBy) {
     return 'primary'
   }
-  const value = projectsOverviewValue(metadata, colorBy.key)
-  if (value == null) {
+  const value = projectsOverviewValue(project, colorBy.by)
+  if (value === null) {
     return 'primary'
   }
   return mappedColor(colorBy.colors, value) ?? 'primary'
 }
 
 function mappedColor(
-  colors: Readonly<Record<string, ThemeColor>> | undefined,
+  colors: ProjectsOverviewColors | undefined,
   value: string,
 ): ThemeColor | undefined {
-  return colors && Object.hasOwn(colors, value) ? colors[value] : undefined
+  if (colors === undefined) {
+    return undefined
+  }
+  if (typeof colors === 'function') {
+    return colors(value) ?? undefined
+  }
+  return Object.hasOwn(colors, value) ? colors[value] : undefined
 }
 
 function topLevelGroupIds(nodes: ReadonlyArray<ComputedProjectsNode>): NodeId[] {
@@ -320,36 +410,48 @@ function compareByOrder(order: readonly string[]): (a: string, b: string) => num
   return (a, b) => rankOf(a) - rankOf(b) || compareText(a, b)
 }
 
+function compareTopLevel(order: ProjectsOverviewOptions['order']): (a: string, b: string) => number {
+  if (typeof order === 'function') {
+    return order
+  }
+  return compareByOrder(order ?? [])
+}
+
 function groupProjects(
   projects: ReadonlyArray<ComputedProjectNode>,
-  metadataByProject: ReadonlyMap<ProjectId, Record<string, unknown> | undefined>,
+  projectsById: ReadonlyMap<ProjectId, ProjectsOverviewProject>,
   groupBy: ProjectsOverviewGroupBy,
-  order: readonly string[],
+  order: ProjectsOverviewOptions['order'],
 ): ComputedProjectsNode[] {
   const projectNodes = projects.filter((node): node is ComputedProjectNode => node.kind === '@project')
   const groups: ComputedProjectGroupNode[] = []
 
   const visit = (
     members: readonly ComputedProjectNode[],
-    level: ProjectsOverviewGroupBy | undefined,
+    groupLevel: ProjectsOverviewGroupBy | undefined,
     parentId: NodeId | null,
     parentLevel: number,
     path: readonly string[],
-    seen: ReadonlySet<string>,
+    seen: ReadonlySet<ProjectsOverviewSource>,
   ) => {
     for (const member of members) {
       member.parent = parentId
       member.level = parentLevel
     }
-    if (!level || seen.has(level.key)) {
+    if (groupLevel === undefined) {
+      return
+    }
+    const level = asLevel(groupLevel)
+    if (seen.has(level.by)) {
       return
     }
     const nextSeen = new Set(seen)
-    nextSeen.add(level.key)
+    nextSeen.add(level.by)
+    const sourceName = typeof level.by === 'string' ? level.by : `#${parentLevel}`
     const buckets = new Map<string, ComputedProjectNode[]>()
     for (const member of members) {
-      const value = projectsOverviewValue(metadataByProject.get(member.projectId), level.key)
-      if (value == null) {
+      const value = projectsOverviewValue(projectsById.get(member.projectId), level.by)
+      if (value === null) {
         continue
       }
       const bucket = buckets.get(value)
@@ -359,10 +461,10 @@ function groupProjects(
         buckets.set(value, [member])
       }
     }
-    const compareValues = parentId === null ? compareByOrder(order) : compareText
+    const compareValues = parentId === null ? compareTopLevel(order) : compareText
     for (const value of [...buckets.keys()].sort(compareValues)) {
       const bucket = buckets.get(value)!
-      const id = stringHash(JSON.stringify(['@group', ...path, level.key, value])) as unknown as NodeId
+      const id = stringHash(JSON.stringify(['@group', ...path, sourceName, value])) as unknown as NodeId
       const group: ComputedProjectGroupNode = {
         id,
         kind: '@group',
@@ -383,7 +485,7 @@ function groupProjects(
         tags: [],
       }
       groups.push(group)
-      visit(bucket, level.thenBy, id, parentLevel + 1, [...path, level.key, value], nextSeen)
+      visit(bucket, level.thenBy, id, parentLevel + 1, [...path, sourceName, value], nextSeen)
       group.children = [
         ...groups.filter(child => child.parent === id).map(child => child.id),
         ...bucket.filter(member => member.parent === id).map(member => member.id),

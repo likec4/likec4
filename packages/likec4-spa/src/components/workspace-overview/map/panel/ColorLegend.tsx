@@ -1,6 +1,6 @@
 import type { ProjectsOverviewLegend } from '@likec4/core'
+import { useLikeC4Styles } from '@likec4/diagram'
 import { Group, Stack, Text } from '@mantine/core'
-import { useLikeC4Styles } from '../../hooks/useLikeC4Styles'
 
 /**
  * Swatches and project counts for the `colorBy` values of the overview.

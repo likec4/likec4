@@ -1,6 +1,5 @@
 import type { JSX } from 'react/jsx-runtime'
 import type { Simplify } from 'type-fest'
-import { LARGE_VIEW_AREA } from './base'
 import { RootContainer } from './components/RootContainer'
 import {
   EnsureMantine,
@@ -30,13 +29,11 @@ export function LikeC4ProjectsOverview({
   // If no onSelectProject is provided, try from the context
   onNavigateToProject ??= onChangeLikeC4Project
 
-  const reduceGraphics = view.bounds.width * view.bounds.height > LARGE_VIEW_AREA
-
   return (
     <EnsureMantine>
-      <FramerMotionConfig reducedMotion={reduceGraphics ? 'always' : undefined}>
+      <FramerMotionConfig>
         <LikeC4Styles rootSelector={`#${id}`} />
-        <RootContainer id={id} className={className} reduceGraphics={reduceGraphics}>
+        <RootContainer id={id} className={className}>
           <ProjectsOverview
             view={view}
             onNavigateToProject={onNavigateToProject}

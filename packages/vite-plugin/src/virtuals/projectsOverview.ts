@@ -53,12 +53,15 @@ export function useLikeC4ProjectsOverviewExports() {
 export const projectsOverviewModule = {
   name: 'projects-overview',
   hmr: true,
-  async load({ projects, likec4 }) {
+  async load({ projects, likec4, projectsOverview }) {
     if (projects.length < 2) {
       return noProjects()
     }
     logGenerating('projects-overview')
-    const [view, dot] = await Promise.all([likec4.projectsOverview(), likec4.projectsOverviewDot()])
+    const [view, dot] = await Promise.all([
+      likec4.projectsOverview(projectsOverview),
+      likec4.projectsOverviewDot(projectsOverview),
+    ])
     const exports = buildProjectsOverviewExports({ view, dot, projects: projects.map(({ config }) => config) })
     return {
       code: code(view, exports),
