@@ -50,6 +50,7 @@ import { projectsOverviewModule } from './virtuals/projectsOverview'
 import { projectPumlModule, pumlModule } from './virtuals/puml'
 import { projectReactModule, singleProjectReactModule } from './virtuals/react'
 import { rpcModule } from './virtuals/rpc'
+import { projectSearchIndexModule, searchIndexModule } from './virtuals/search'
 import { singleProjectModule } from './virtuals/single-project'
 import { projectWebcomponentsModule } from './virtuals/webcomponents'
 
@@ -59,6 +60,7 @@ export type { AIOptions, LikeC4VitePluginOptions }
  */
 const projectVirtuals = indexByName<ProjectVirtualModule>([
   projectModelModule,
+  projectSearchIndexModule,
   projectDiffsModule,
   projectIconsModule,
   projectD2Module,
@@ -76,6 +78,7 @@ const projectVirtuals = indexByName<ProjectVirtualModule>([
 const globalVirtuals: ReadonlyArray<VirtualModule> = [
   projectsModule,
   modelModule,
+  searchIndexModule,
   projectsOverviewModule,
   singleProjectModule,
   singleProjectReactModule,

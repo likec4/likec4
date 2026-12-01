@@ -58,6 +58,48 @@ declare module 'likec4:model' {
   }>
 }
 
+declare module 'likec4:search' {
+  import type { Fqn, ProjectId, ViewId } from 'likec4/core/types'
+  import type { LikeC4Model } from 'likec4/core/model'
+  import type { Atom } from 'likec4/vite-plugin/internal'
+
+  export interface SearchIndexElement {
+    readonly type: 'element'
+    readonly id: Fqn
+    readonly name: string
+    readonly title: string
+    readonly kind: string
+    readonly shape: string
+    readonly summary: string
+    readonly tags: ReadonlyArray<string>
+    readonly metadata: LikeC4Model.Element['metadata']
+    readonly views: ReadonlyArray<{
+      readonly id: ViewId
+      readonly title: string
+      readonly _type: LikeC4Model.View['_type']
+    }>
+  }
+
+  export interface SearchIndexView {
+    readonly type: 'view'
+    readonly id: ViewId
+    readonly title: string
+    readonly folder: string[]
+    readonly description: string
+    readonly tags: ReadonlyArray<string>
+    readonly viewType: LikeC4Model.View['_type']
+  }
+
+  export interface SearchIndexData {
+    readonly elements: ReadonlyArray<SearchIndexElement>
+    readonly views: ReadonlyArray<SearchIndexView>
+  }
+
+  export function loadSearchIndex(projectId: string): Promise<{
+    $searchIndex: Atom<SearchIndexData>
+  }>
+}
+
 declare module 'likec4:single-project' {
   import type { LikeC4Model } from 'likec4/core/model'
   import type * as types from 'likec4/core/types'

@@ -2,6 +2,7 @@ import type { ProjectId } from '@likec4/core/types'
 import { batch, computed, deepEqual, map as mapAtom, onMount, useStore } from '@likec4/vite-plugin/internal'
 import { type LikeC4Model, type ReadableAtom, loadModel } from 'likec4:model'
 import { $projectIds, $projects } from 'likec4:projects'
+import { type SearchIndexData, loadSearchIndex } from 'likec4:search'
 import { use, useMemo } from 'react'
 import { map } from 'remeda'
 import {
@@ -27,26 +28,29 @@ const loadIndex = async ($projectIds: ReadableAtom<ReadonlyArray<ProjectId>>) =>
   }>({})
   $models.eqKey = deepEqual
 
-  // Model subscriptions, by project
-  const modelAtoms = new Map<ProjectId, ReadableAtom<LikeC4Model.Layouted>>()
+  // Search data subscriptions, by project
+  const searchSources = new Map<
+    ProjectId,
+    | { type: 'model'; atom: ReadableAtom<LikeC4Model.Layouted> }
+    | { type: 'search'; atom: ReadableAtom<SearchIndexData> }
+  >()
   let disposed = false
 
   const loadProject = async (projectId: ProjectId) => {
-    if (modelAtoms.has(projectId)) {
+    if (searchSources.has(projectId)) {
       return
     }
     try {
-      const { $likec4model } = await loadModel(projectId)
+      const source = import.meta.env.DEV
+        ? { type: 'model' as const, atom: (await loadModel(projectId)).$likec4model }
+        : { type: 'search' as const, atom: (await loadSearchIndex(projectId)).$searchIndex }
       // Index was disposed or the project was removed while loading
       if (disposed) {
         return
       }
-      modelAtoms.set(
-        projectId,
-        $likec4model,
-      )
+      searchSources.set(projectId, source)
     } catch (error) {
-      console.error('Failed to load model for project', projectId, error)
+      console.error('Failed to load search data for project', projectId, error)
     }
   }
 
@@ -56,12 +60,18 @@ const loadIndex = async ($projectIds: ReadableAtom<ReadonlyArray<ProjectId>>) =>
 
   const subscribeProjects = (projectIds: ReadonlyArray<ProjectId>) => {
     return projectIds.map(projectId => {
-      const $model = modelAtoms.get(projectId)
-      if ($model) {
-        return $model.subscribe((layoutedModel) => {
+      const source = searchSources.get(projectId)
+      if (source?.type === 'model') {
+        return source.atom.subscribe((model) => {
+          $models.setKey(projectId, { status: 'loaded', ...indexModel(projectId, model) })
+        })
+      }
+      if (source?.type === 'search') {
+        return source.atom.subscribe((data) => {
           $models.setKey(projectId, {
             status: 'loaded',
-            ...indexModel(projectId, layoutedModel),
+            elements: data.elements.map(element => ({ ...element, projectId })),
+            views: data.views.map(view => ({ ...view, projectId })),
           })
         })
       }
@@ -144,8 +154,8 @@ const loadIndexPromise = ($projectIds: ReadableAtom<ReadonlyArray<ProjectId>>) =
   _loadIndexPromise ??= loadIndex($projectIds)
 
 /**
- * Loads the model of every project (lazily, on first use) and indexes them for search.
- * Subscribes to the model atoms, so the index follows model updates in dev mode.
+ * Lazily loads the lightweight search index for every project in production.
+ * In dev mode it subscribes to model atoms so the index follows live updates.
  */
 export function useWorkspaceIndex(): WorkspaceIndexState {
   const { $indexData } = use(loadIndexPromise($projectIds))
