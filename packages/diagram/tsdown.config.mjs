@@ -1,7 +1,8 @@
-import postcssPanda from '@pandacss/dev/postcss'
 import { execSync } from 'node:child_process'
 import { glob, readFile, writeFile } from 'node:fs/promises'
 import { basename } from 'node:path'
+import postcssPanda from '@pandacss/dev/postcss'
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
@@ -14,17 +15,12 @@ export default defineConfig({
     'src/styles.css',
   ],
   unbundle: true,
-  platform: 'neutral',
-  inputOptions: {
-    resolve: {
-      mainFields: ['module', 'main'],
-    },
+  platform: 'browser',
+  dts: {
+    generator: 'tsrs',
   },
   minify: false,
-  outputOptions: {
-    keepNames: true,
-    entryFileNames: '[name].mjs',
-  },
+  fixedExtension: true,
   css: {
     minify: true,
     transformer: 'postcss',
@@ -46,7 +42,7 @@ export default defineConfig({
     'build:done': async (ctx) => {
       const { logger } = ctx.options
       logger.info('shipping panda')
-      execSync('pnpm pandacss ship --outfile ./panda.buildinfo.json', {
+      execSync('pnpm pandacss buildinfo --outfile ./panda.buildinfo.json', {
         stdio: 'inherit',
         cwd: process.cwd(),
       })
@@ -63,7 +59,7 @@ export default defineConfig({
       }
     },
   },
-  // outputOptions: {
-  //   entryFileNames: '[name].mjs',
-  // },
+  plugins: [
+    react(),
+  ],
 })

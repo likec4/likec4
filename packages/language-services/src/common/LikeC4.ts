@@ -1,8 +1,6 @@
-import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import type { AnyTypes, BuilderMode, BuilderSpecification, Types } from '@likec4/core/builder'
 import type { LikeC4Model } from '@likec4/core/model'
 import type { LayoutedView, NonEmptyArray, ProjectId } from '@likec4/core/types'
-import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
 import type {
   FormatOptions,
   LikeC4LanguageServices,
@@ -15,10 +13,13 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
+import type { URI } from 'vscode-uri'
+import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
+import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
 import { type Logger, rootLogger } from '@likec4/log'
+import { type LangiumDocument, DocumentState } from 'langium'
 import { flatMap, hasAtLeast, join, map, pipe, prop } from 'remeda'
 import k from 'tinyrainbow'
-import type { URI } from 'vscode-uri'
 
 export interface LikeC4Langium {
   shared: LikeC4SharedServices
@@ -54,17 +55,39 @@ export interface LikeC4Diagnostic {
   sourceFsPath: string
 }
 
+/**
+ * Options for {@link LikeC4.getErrors}, {@link LikeC4.getWarnings} and {@link LikeC4.hasErrors}
+ */
+export interface LikeC4DiagnosticsOptions {
+  /**
+   * Which documents to check:
+   * - `'workspace'` (default) - all documents of the workspace
+   * - `'included'` - only documents of the projects this instance is limited to
+   *   (see {@link FromWorkspaceOptions.includeProjects}), including the files these projects include.
+   *   Same as `'workspace'` if the instance is not limited.
+   */
+  scope?: 'workspace' | 'included' | undefined
+}
+
 export class LikeC4 {
   protected readonly langium: LikeC4Langium
 
   protected readonly logger: Logger
 
+  /**
+   * Projects this instance is limited to, `undefined` if all projects are available.
+   * See {@link FromWorkspaceOptions.includeProjects}
+   */
+  protected readonly includedProjects: ReadonlyArray<ProjectId> | undefined
+
   constructor(
     langium: LikeC4Langium,
     logger: Logger = rootLogger,
+    includedProjects?: ReadonlyArray<ProjectId>,
   ) {
     this.langium = langium
     this.logger = logger
+    this.includedProjects = includedProjects
   }
 
   /**
@@ -130,6 +153,13 @@ export class LikeC4 {
   }
 
   ensureSingleProject(): void {
+    if (this.includedProjects) {
+      if (this.includedProjects.length > 1) {
+        this.logger.error(`Multiple projects included: [${this.includedProjects.join(', ')}]`)
+        throw new Error(`Multiple projects found`)
+      }
+      return
+    }
     const projects = this.languageServices.projects()
     if (projects.length > 1) {
       this.logger.error(`Multiple projects found:
@@ -138,6 +168,33 @@ ${projects.map(p => `  - ${p.folder.fsPath}`).join('\n')}
 Please specify a project folder`)
       throw new Error(`Multiple projects found`)
     }
+  }
+
+  /**
+   * Resolves the project to work with.
+   *
+   * - If `project` is given, checks that it is registered (and included, see {@link FromWorkspaceOptions.includeProjects})
+   * - If not, returns the only available project, or throws if there are several
+   *
+   * @throws if the project cannot be resolved
+   */
+  ensureProjectId(project?: string | undefined): ProjectId {
+    const included = this.includedProjects
+    if (!included) {
+      return this.projectsManager.ensureProjectId(project as ProjectId | undefined)
+    }
+    if (!project) {
+      const [first, ...rest] = included
+      if (first && rest.length === 0) {
+        return first
+      }
+      throw new Error(`Specify exact project, included: [${included.join(', ')}]`)
+    }
+    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    if (!included.includes(projectId)) {
+      throw new Error(`Project "${project}" is not included, included: [${included.join(', ')}]`)
+    }
+    return projectId
   }
 
   /**
@@ -153,7 +210,7 @@ Please specify a project folder`)
    * ```
    */
   async diagrams(project?: string | undefined): Promise<LayoutedView[]> {
-    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    const projectId = this.ensureProjectId(project)
     return await this.viewsService.diagrams(projectId as ProjectId)
   }
 
@@ -166,7 +223,7 @@ Please specify a project folder`)
    * Use {@link computedModel} for a version that includes manual layouts
    */
   syncComputedModel(project?: string | undefined): LikeC4Model.Computed {
-    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    const projectId = this.ensureProjectId(project)
     return this.modelBuilder.unsafeSyncComputeModel(projectId)
   }
 
@@ -176,7 +233,7 @@ Please specify a project folder`)
    * Not ready for rendering, but enough to traverse
    */
   async computedModel(project?: string | undefined): Promise<LikeC4Model.Computed> {
-    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    const projectId = this.ensureProjectId(project)
     return await this.modelBuilder.computeModel(projectId)
   }
 
@@ -188,7 +245,7 @@ Please specify a project folder`)
    * {@link toBuilder} for programmatic enrichment.
    */
   async parsedModel(project?: string | undefined): Promise<LikeC4Model.Parsed> {
-    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    const projectId = this.ensureProjectId(project)
     const parsed = await this.modelBuilder.parseModel(projectId)
     if (!parsed) {
       throw new Error(`Failed to parse model for project "${projectId}"`)
@@ -302,7 +359,19 @@ Please specify a project folder`)
     return generateLikeC4Source(parsed.$data)
   }
 
+  /**
+   * Returns ids of the available projects.
+   * If the instance is limited with {@link FromWorkspaceOptions.includeProjects}, returns only those (still registered).
+   */
   projects(): NonEmptyArray<ProjectId> {
+    if (this.includedProjects) {
+      const registered = new Set<ProjectId>(this.projectsManager.all)
+      const projects = this.includedProjects.filter(id => registered.has(id))
+      if (!hasAtLeast(projects, 1)) {
+        throw new Error(`None of the included projects are registered: [${this.includedProjects.join(', ')}]`)
+      }
+      return projects
+    }
     return map(this.languageServices.projects(), prop('id'))
   }
 
@@ -332,28 +401,48 @@ Please specify a project folder`)
    * ```
    */
   async layoutedModel(project?: string | undefined): Promise<LikeC4Model.Layouted> {
-    const projectId = this.projectsManager.ensureProjectId(project as ProjectId)
+    const projectId = this.ensureProjectId(project)
     return await this.languageServices.layoutedModel(projectId)
   }
 
   /**
-   * Returns validation errors of all documents in the workspace
+   * Returns validation errors of all documents in the workspace,
+   * or of the included projects only, see {@link LikeC4DiagnosticsOptions.scope}
    */
-  getErrors(): LikeC4Diagnostic[] {
-    return this.collectDiagnostics(isErrorDiagnostic)
+  getErrors(options?: LikeC4DiagnosticsOptions): LikeC4Diagnostic[] {
+    return this.collectDiagnostics(isErrorDiagnostic, options)
   }
 
   /**
-   * Returns validation warnings of all documents in the workspace.
+   * Returns validation warnings of all documents in the workspace,
+   * or of the included projects only, see {@link LikeC4DiagnosticsOptions.scope}.
    * Warnings do not make the model invalid, see {@link getErrors}
    */
-  getWarnings(): LikeC4Diagnostic[] {
-    return this.collectDiagnostics(isWarningDiagnostic)
+  getWarnings(options?: LikeC4DiagnosticsOptions): LikeC4Diagnostic[] {
+    return this.collectDiagnostics(isWarningDiagnostic, options)
   }
 
-  private collectDiagnostics(predicate: (diagnostic: { severity?: number }) => boolean): LikeC4Diagnostic[] {
-    const docs = [...this.LangiumDocuments.userDocuments]
-    return docs.flatMap(doc => {
+  /**
+   * Documents to check for diagnostics, see {@link LikeC4DiagnosticsOptions.scope}
+   */
+  private diagnosticDocuments(options?: LikeC4DiagnosticsOptions) {
+    const docs = this.LangiumDocuments.userDocuments.toArray()
+    const included = this.includedProjects
+    if (options?.scope !== 'included' || !included) {
+      return docs
+    }
+    const projectsManager = this.projectsManager
+    // skip projects that are no longer registered (e.g. removed config)
+    const registered = new Set<ProjectId>(projectsManager.all)
+    const projectIds = included.filter(id => registered.has(id))
+    return docs.filter(doc => projectIds.some(projectId => projectsManager.isIncluded(projectId, doc)))
+  }
+
+  private collectDiagnostics(
+    predicate: (diagnostic: { severity?: number }) => boolean,
+    options?: LikeC4DiagnosticsOptions,
+  ): LikeC4Diagnostic[] {
+    return this.diagnosticDocuments(options).flatMap(doc => {
       const diagnostics = doc.diagnostics?.filter(predicate) ?? []
       return diagnostics.map(({ message, range }) => ({
         message: typeof message === 'string' ? message : message.value,
@@ -364,17 +453,24 @@ Please specify a project folder`)
     })
   }
 
-  hasErrors(): boolean {
-    return this.LangiumDocuments.userDocuments.some(doc => {
+  /**
+   * Checks if there are validation errors in the workspace,
+   * or in the included projects only, see {@link LikeC4DiagnosticsOptions.scope}
+   */
+  hasErrors(options?: LikeC4DiagnosticsOptions): boolean {
+    return this.diagnosticDocuments(options).some(doc => {
       return doc.diagnostics && doc.diagnostics.some(isErrorDiagnostic)
     })
   }
+
   /**
+   * Prints validation errors of all documents in the workspace,
+   * or of the included projects only, see {@link LikeC4DiagnosticsOptions.scope}
    * @returns true if there are errors
    */
-  printErrors(): boolean {
+  printErrors(options?: LikeC4DiagnosticsOptions): boolean {
     let hasErrors = false
-    for (const doc of this.LangiumDocuments.userDocuments) {
+    for (const doc of this.diagnosticDocuments(options)) {
       const errors = doc.diagnostics?.filter(isErrorDiagnostic) ?? []
       if (!hasAtLeast(errors, 1)) {
         continue
@@ -421,6 +517,147 @@ Please specify a project folder`)
   }
 
   /**
+   * Re-reads workspace documents from disk and waits until the model is rebuilt.
+   *
+   * Returns a revision of the sources afterwards. It changes when a document's text changed,
+   * including when a file watcher already applied the edit before this call.
+   * Callers that serve a cached model (the PNG export session) compare revisions
+   * and refresh that cache when the revision changes.
+   *
+   * No-op when every file document already matches disk: the returned revision is unchanged.
+   */
+  async syncDocumentsFromDisk(): Promise<string> {
+    const workspace = this.langium.shared.workspace
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { changed, deleted } = await this.documentsOutOfDate()
+      if (changed.length === 0 && deleted.length === 0) {
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
+      }
+      let cancelled = false
+      try {
+        await workspace.WorkspaceLock.write(async (token) => {
+          if (token.isCancellationRequested) {
+            cancelled = true
+            return
+          }
+          try {
+            await workspace.DocumentBuilder.update(changed, deleted, token)
+          } catch (error) {
+            if (token.isCancellationRequested) {
+              cancelled = true
+              return
+            }
+            throw error
+          }
+          cancelled = token.isCancellationRequested
+        })
+      } catch (error) {
+        if (attempt === 2) {
+          throw error
+        }
+        continue
+      }
+      if (!cancelled) {
+        await this.ensureFileDocumentsValidated()
+        return await this.sourceRevision()
+      }
+    }
+    const remaining = await this.documentsOutOfDate()
+    if (remaining.changed.length > 0 || remaining.deleted.length > 0) {
+      throw new Error('Workspace sources still differ from disk after the sync attempts were cancelled.')
+    }
+    await this.ensureFileDocumentsValidated()
+    return await this.sourceRevision()
+  }
+
+  /**
+   * File documents in the workspace.
+   */
+  private fileDocuments(): LangiumDocument[] {
+    return [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+  }
+
+  /**
+   * Waits until every file document has been built.
+   * A cancelled update can leave new text in a document whose build is still behind.
+   */
+  private async ensureFileDocumentsValidated(): Promise<void> {
+    const workspace = this.langium.shared.workspace
+    const builder = workspace.DocumentBuilder
+    const pending = () => this.fileDocuments().filter(doc => doc.state < DocumentState.Validated)
+    if (pending().length === 0) {
+      return
+    }
+    const phase = builderPhase(builder) ?? DocumentState.Validated
+    if (phase < DocumentState.Validated) {
+      await builder.waitUntil(DocumentState.Validated)
+    }
+    const left = pending()
+    if (left.length === 0) {
+      return
+    }
+    await workspace.WorkspaceLock.write(async (token) => {
+      const still = pending()
+      if (still.length === 0 || token.isCancellationRequested) {
+        return
+      }
+      await builder.build(still, builder.updateBuildOptions, token)
+    })
+  }
+
+  /**
+   * File documents whose in-memory text differs from disk, and documents whose files are gone.
+   */
+  private async documentsOutOfDate(): Promise<{ changed: URI[]; deleted: URI[] }> {
+    const fileSystem = this.langium.shared.workspace.FileSystemProvider
+    const changed: URI[] = []
+    const deleted: URI[] = []
+    for (const doc of this.LangiumDocuments.userDocuments) {
+      if (doc.uri.scheme !== 'file') {
+        continue
+      }
+      // The workspace provider turns a missing file into an empty string.
+      // An empty read of a path that no longer exists is a deletion.
+      if (!(await fileSystem.exists(doc.uri))) {
+        deleted.push(doc.uri)
+        continue
+      }
+      let disk: string
+      try {
+        disk = await fileSystem.readFile(doc.uri)
+      } catch (error) {
+        if (isNotFound(error)) {
+          deleted.push(doc.uri)
+          continue
+        }
+        throw error
+      }
+      if (normalizeNewlines(disk) !== normalizeNewlines(documentText(doc))) {
+        changed.push(doc.uri)
+      }
+    }
+    return { changed, deleted }
+  }
+
+  /**
+   * Digest of the in-memory text of file documents. Changes when a source changes.
+   * URI and text are length-framed so distinct sources cannot share a revision.
+   */
+  private async sourceRevision(): Promise<string> {
+    const docs = this.fileDocuments()
+    docs.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
+    const framed = docs.map((doc) => {
+      const uri = doc.uri.toString()
+      const text = documentText(doc)
+      return `${uri.length}:${uri}\n${text.length}:${text}\n`
+    }).join('')
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(framed))
+    const hex = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+    return `${docs.length}:${hex}`
+  }
+
+  /**
    * Subscribe to model updates
    * @param listener Function called when the model is updated - receives the project ID that was updated
    * @returns A function to dispose the listener
@@ -446,7 +683,7 @@ Please specify a project folder`)
     const formatOptions: FormatOptions = {
       ...rest,
       ...(projects && {
-        projectIds: projects.map(p => this.projectsManager.ensureProjectId(p as ProjectId)),
+        projectIds: projects.map(p => this.ensureProjectId(p)),
       }),
     }
     return await this.languageServices.format(formatOptions)
@@ -481,4 +718,20 @@ export interface LikeC4FormatOptions {
   insertFinalNewline?: boolean
   /** Trim all newlines after the final newline at the end of the file. */
   trimFinalNewlines?: boolean
+}
+
+function builderPhase(builder: { currentPhase?: unknown }): number | undefined {
+  return typeof builder.currentPhase === 'number' ? builder.currentPhase : undefined
+}
+
+function documentText(doc: LangiumDocument): string {
+  return doc.textDocument.getText()
+}
+
+function normalizeNewlines(text: string): string {
+  return text.replaceAll('\r\n', '\n')
+}
+
+function isNotFound(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }

@@ -5,10 +5,10 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import isInsideContainer from 'is-inside-container'
-import { resolve } from 'node:path'
-import { env, isDevelopment } from 'std-env'
 import type { Options, PositionalOptions } from 'yargs'
+import { resolve } from 'node:path'
+import isInsideContainer from 'is-inside-container'
+import { env, isDevelopment } from 'std-env'
 
 export const path = {
   type: 'string',
@@ -37,7 +37,7 @@ export const appConfig = {
 
 export const customization = {
   string: true,
-  desc: 'file with UI customizations, default-exports `defineCustomComponents` from likec4/react',
+  desc: 'file with UI customizations, default-exports `createCustomization` from likec4/react',
   normalize: true,
   nargs: 1,
   coerce: resolve,
@@ -148,7 +148,7 @@ export const port = {
 export const hmrPort = {
   number: true,
   desc:
-    'port number for the HMR WebSocket server (default is auto-discovered from 24678-24690, or HMR_PORT environment variable)',
+    'port number for a separate HMR WebSocket server (default is the dev server port, or HMR_PORT environment variable)',
   nargs: 1,
 } as const satisfies Options
 

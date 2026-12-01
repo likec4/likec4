@@ -1,15 +1,15 @@
 import type { LikeC4ProjectJsonConfig } from '@likec4/config'
 import type { ComputedLikeC4ModelData, ProjectId } from '@likec4/core'
 import type { LikeC4Model } from '@likec4/core/model'
+import type { LiteralUnion } from 'type-fest'
+import type { LikeC4LangiumDocument } from '../ast'
+import * as assert from 'node:assert'
 import { configureLogger, getNoopSink } from '@likec4/log'
 import { type LangiumDocument, DocumentState, TextDocument, UriUtils } from 'langium'
-import * as assert from 'node:assert'
 import { entries, flatMap, join, once, pipe } from 'remeda'
 import stripIndent from 'strip-indent'
-import type { LiteralUnion } from 'type-fest'
 import { DiagnosticSeverity } from 'vscode-languageserver-types'
 import { URI, Utils } from 'vscode-uri'
-import type { LikeC4LangiumDocument } from '../ast'
 import { isNotLikeC4Builtin } from '../likec4lib'
 import { type LanguageServicesContext, createLanguageServices } from '../module'
 
@@ -252,6 +252,7 @@ export function createTestServices(options?: {
  */
 export async function createMultiProjectTestServices<const Projects extends Record<string, Record<string, string>>>(
   data: Projects,
+  context?: Partial<LanguageServicesContext>,
 ) {
   const workspace = 'file:///test/workspace'
   const {
@@ -260,7 +261,7 @@ export async function createMultiProjectTestServices<const Projects extends Reco
     addDocument,
     validateAll,
     resetState,
-  } = createTestServices({ workspace })
+  } = createTestServices({ workspace, ...(context && { context }) })
 
   await initialize()
 

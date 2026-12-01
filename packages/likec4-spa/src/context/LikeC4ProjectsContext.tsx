@@ -1,9 +1,8 @@
 import type { ProjectId } from '@likec4/core'
-import { LikeC4ProjectsProvider } from '@likec4/diagram'
-import { useCallbackRef } from '@mantine/hooks'
+import type { PropsWithChildren } from 'react'
+import { LikeC4ProjectsProvider, useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 import { useLikeC4Projects } from 'likec4:projects'
-import type { PropsWithChildren } from 'react'
 
 export function LikeC4ProjectsContext({ children }: PropsWithChildren) {
   const projects = useLikeC4Projects()
@@ -14,6 +13,9 @@ export function LikeC4ProjectsContext({ children }: PropsWithChildren) {
       params: { projectId },
     }).catch(console.error)
   })
+  if (projects.length < 2) {
+    return <>{children}</>
+  }
   return (
     <LikeC4ProjectsProvider
       projects={projects}

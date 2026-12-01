@@ -6,34 +6,42 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ProjectId } from '@likec4/core/types'
-import type { LikeC4LanguageServices } from '@likec4/language-services'
-import { fromWorkspace } from '@likec4/language-services/node'
-import { loggable } from '@likec4/log'
-import { existsSync } from 'node:fs'
-import pDebounce from 'p-debounce'
-import { resolve } from 'pathe'
-import { funnel, hasAtLeast, isBoolean, isDeepEqual, map } from 'remeda'
+import type { LikeC4, LikeC4LanguageServices } from '@likec4/language-services'
 import type {
   Plugin,
   PluginOption,
 } from 'vite'
+import type { AIOptions, LikeC4VitePluginOptions } from './types'
+import { existsSync } from 'node:fs'
+import { fromWorkspace } from '@likec4/language-services/node'
+import { loggable } from '@likec4/log'
+import { limitFunction } from 'p-limit'
+import { resolve } from 'pathe'
+import { funnel, isBoolean, map } from 'remeda'
 import { detectAI } from './ai/detect-ai'
 import { resolveAppOptions } from './app-options'
 import { iconBundlePlugin } from './icon-bundle-plugin'
 import { logger } from './logger'
+import { enableOpenProjectInEditor } from './openProjectInEditor'
+import { codeHash, codeHashMeta, hasOutdatedModule, isModuleImported, reloadModuleInEnvironments } from './reloadModule'
 import { enablePluginRPC } from './rpc'
-import { splitErrorMessage } from './rpc/sendError'
-import type { AIOptions, LikeC4VitePluginOptions } from './types'
-
-export type { AIOptions, LikeC4VitePluginOptions }
-import { type ProjectData, type SharedVirtualModuleOptions, k } from './virtuals/_shared'
+import { firstValidationError } from './validationError'
+import {
+  type ProjectVirtualModule,
+  type SharedVirtualModuleOptions,
+  type VirtualModule,
+  type VirtualModuleLoadResult,
+  indexByName,
+  k,
+  parseModuleId,
+  toVirtualId,
+} from './virtuals/_shared'
 import { createAppConfigModule } from './virtuals/app-config'
 import { customizationModule } from './virtuals/customization'
 import { d2Module, projectD2Module } from './virtuals/d2'
 import { diffsModule, projectDiffsModule } from './virtuals/diffs'
 import { dotModule, projectDotSourcesModule } from './virtuals/dot'
 import { drawioModule, projectDrawioModule } from './virtuals/drawio'
-import { effectiveWebappExportFormats } from './virtuals/export-formats'
 import { iconsModule, projectIconsModule } from './virtuals/icons'
 import { mmdModule, projectMmdSourcesModule } from './virtuals/mmd'
 import { modelModule, projectModelModule } from './virtuals/model'
@@ -45,10 +53,11 @@ import { rpcModule } from './virtuals/rpc'
 import { singleProjectModule } from './virtuals/single-project'
 import { projectWebcomponentsModule } from './virtuals/webcomponents'
 
+export type { AIOptions, LikeC4VitePluginOptions }
 /**
- * Virtual modules per LikeC4 project that should trigger HMR when model changes
+ * Virtual modules per LikeC4 project, imported as `likec4:<name>/<projectId>`
  */
-const hmrProjectVirtuals = [
+const projectVirtuals = indexByName<ProjectVirtualModule>([
   projectModelModule,
   projectDiffsModule,
   projectIconsModule,
@@ -57,36 +66,25 @@ const hmrProjectVirtuals = [
   projectMmdSourcesModule,
   projectPumlModule,
   projectDrawioModule,
-]
+  projectReactModule,
+  projectWebcomponentsModule,
+])
 
 /**
- * Root virtual modules that cache project-level export capability maps.
+ * Global virtual modules, imported as `likec4:<name>`
  */
-const hmrProjectListVirtuals = [
+const globalVirtuals: ReadonlyArray<VirtualModule> = [
+  projectsModule,
+  modelModule,
+  projectsOverviewModule,
+  singleProjectModule,
+  singleProjectReactModule,
   diffsModule,
   d2Module,
   dotModule,
   mmdModule,
   pumlModule,
   drawioModule,
-]
-
-/**
- * All virtual modules per LikeC4 project ()
- */
-const projectVirtuals = [
-  ...hmrProjectVirtuals,
-  projectReactModule,
-  projectWebcomponentsModule,
-]
-
-const _virtuals = [
-  projectsModule,
-  modelModule,
-  projectsOverviewModule,
-  singleProjectModule,
-  singleProjectReactModule,
-  ...hmrProjectListVirtuals,
   iconsModule,
   rpcModule,
   customizationModule,
@@ -108,16 +106,21 @@ export function LikeC4VitePlugin({
   const appOptions = resolveAppOptions({ title, theme, useHashHistory, webcomponentPrefix, customization }, appConfig)
 
   let likec4: LikeC4LanguageServices
+  /**
+   * LikeC4 instance, if available (not provided with deprecated `languageServices` option).
+   * Defines the projects the plugin works with.
+   */
+  let instance: LikeC4 | undefined
   let assetsDir: string
   let customizationFile: string | undefined
   let rpcEnabled = false
+  let openInEditor = pluginOpts.openInEditor ?? true
   let ai: AIOptions | undefined = undefined
-  let shouldDisposeOnStop = pluginOpts.watch ?? false
 
-  const virtuals = [
-    ..._virtuals,
+  const virtuals = indexByName([
+    ...globalVirtuals,
     createAppConfigModule(appOptions),
-  ]
+  ])
 
   const initAI = async () => {
     if (isBoolean(_ai)) {
@@ -143,6 +146,7 @@ export function LikeC4VitePlugin({
     const isAIAvailable = !!ai
     return {
       rpcEnabled,
+      openInEditor,
       isAIAvailable,
       ai,
       assetsDir,
@@ -153,31 +157,63 @@ export function LikeC4VitePlugin({
     }
   }
 
-  /**
-   * Returns a function that detects changes in the projects data
-   * @returns true if the projects data has changed, false otherwise
-   */
-  const projectsChangeDetector = () => {
-    const selectDataToCompare = map((p) => ({
-      id: p.id,
-      title: p.title,
-      path: p.path,
-      folder: p.folder.toString(),
-      landingPage: p.config.landingPage,
-      exportFormats: effectiveWebappExportFormats(p.config),
-    })) satisfies (data: ProjectData[]) => any
-    let _last: any
-    return <T extends ProjectData[]>(update: T): boolean => {
-      const _next = selectDataToCompare(update)
-      // Initialize _last on first call
-      _last ??= _next
-      if (isDeepEqual(_last, _next)) {
-        return false
-      }
-      _last = _next
-      return true
-    }
+  const disposables: (() => Promise<void> | void)[] = []
+  type Disposable = { dispose: () => void } | (() => void)
+  const disposeOnStop = (...disposablesToAdd: Disposable[]) => {
+    disposables.push(
+      ...disposablesToAdd.map((d) => {
+        if ('dispose' in d) {
+          return () => d.dispose()
+        }
+        return () => d()
+      }),
+    )
   }
+
+  /**
+   * Generates code of the virtual module by its resolved id
+   */
+  async function generate(id: string): Promise<VirtualModuleLoadResult | null> {
+    const parsed = parseModuleId(id)
+    if (!parsed) {
+      return null
+    }
+    const { name, projectId } = parsed
+
+    // Project scoped virtual modules
+    if (projectId) {
+      const module = projectVirtuals.get(name)
+      if (!module) {
+        return null
+      }
+      return await module.load(
+        moduleopts({ project: likec4.project(instance?.ensureProjectId(projectId) ?? projectId) }),
+      )
+    }
+
+    // Global virtual modules
+    const module = virtuals.get(name)
+    if (!module) {
+      return null
+    }
+    // Only projects with documents, or the fallback default project if the workspace is empty
+    // (modules like `likec4:app-config` must still load)
+    const projects = instance
+      ? map(instance.projects(), id => likec4.project(id))
+      : likec4.projects()
+    return await module.load(moduleopts({ projects }))
+  }
+
+  /**
+   * Dev server only: results generated while checking for changes,
+   * served by the next `load` instead of generating again.
+   *
+   * `epoch` is the model generation the result was built from. A newer
+   * {@link LikeC4.onModelUpdate} makes the result stale: `load` regenerates
+   * instead of serving an update that finished after a newer one.
+   */
+  const pendingResults = new Map<string, { result: VirtualModuleLoadResult; epoch: number }>()
+  let modelEpoch = 0
 
   const mainPlugin: Plugin = {
     name: VITE_PLUGIN_LIKEC4,
@@ -191,6 +227,11 @@ export function LikeC4VitePlugin({
     async configResolved(config) {
       const isDev = rpcEnabled = config.command === 'serve'
 
+      // Disable open-in-editor in build mode
+      if (config.command === 'build') {
+        openInEditor = false
+      }
+
       if (appOptions.customization) {
         customizationFile = resolve(config.root, appOptions.customization)
         if (!existsSync(customizationFile)) {
@@ -198,12 +239,20 @@ export function LikeC4VitePlugin({
         }
       }
 
-      if (pluginOpts.languageServices) {
+      if (pluginOpts.likec4) {
+        instance = pluginOpts.likec4
+        likec4 = instance.languageServices
+      } else if (pluginOpts.languageServices) {
         likec4 = pluginOpts.languageServices
       } else {
-        const watch = shouldDisposeOnStop = isDev && (pluginOpts.watch ?? true)
+        let cacheDir = pluginOpts.cacheDir
+        if (cacheDir === undefined && config.cacheDir) {
+          cacheDir = resolve(config.cacheDir, 'likec4-cache')
+        }
+        const watch = isDev && (pluginOpts.watch ?? true)
 
-        const instance = await fromWorkspace(pluginOpts.workspace ?? config.root, {
+        instance = await fromWorkspace(pluginOpts.workspace ?? config.root, {
+          includeProjects: pluginOpts.includeProjects,
           manualLayouts: true,
           graphviz: pluginOpts.graphviz ?? 'wasm',
           configureLogger: 'console',
@@ -211,7 +260,14 @@ export function LikeC4VitePlugin({
           printErrors: pluginOpts.printErrors ?? true,
           throwIfInvalid: pluginOpts.throwIfInvalid ?? false,
           watch,
+          cacheDir: cacheDir ?? undefined,
         })
+        // Dispose only the watching instance (dev server).
+        // During a build the plugin is shared between environments (`sharedDuringBuild`),
+        // and `buildEnd` runs per environment, so the instance must outlive the first one.
+        if (watch) {
+          disposeOnStop(instance)
+        }
 
         likec4 = instance.languageServices
       }
@@ -225,169 +281,198 @@ export function LikeC4VitePlugin({
 
     resolveId: {
       filter: {
-        id: /^likec4:/,
+        // Resolved ids are matched too, as plugins may inject self-imports (e.g. react-refresh)
+        id: /^\0?likec4:/,
       },
       handler(id) {
-        for (const module of projectVirtuals) {
-          const projectId = module.matches(id)
-          if (projectId) {
-            return module.virtualId(projectId)
-          }
+        const parsed = parseModuleId(id)
+        if (!parsed) {
+          return
         }
-        for (const module of virtuals) {
-          if (module.id === id) {
-            return module.virtualId
-          }
+        const { name, projectId } = parsed
+        const registry = projectId ? projectVirtuals : virtuals
+        if (!registry.has(name)) {
+          return
         }
-        return null
+        return {
+          id: toVirtualId(name, projectId),
+        }
       },
     },
 
     load: {
       filter: {
-        id: /likec4:plugin/,
+        id: /^\0likec4:/,
       },
       async handler(id) {
-        for (const module of projectVirtuals) {
-          const projectId = module.matches(id)
-          if (projectId) {
-            const project = likec4.project(projectId)
-            return await module.load.call(
-              this,
-              moduleopts({ project }),
-            )
+        const pending = pendingResults.get(id)
+        if (pending) {
+          pendingResults.delete(id)
+        }
+        let result: VirtualModuleLoadResult | undefined
+        if (pending && pending.epoch === modelEpoch) {
+          result = pending.result
+        } else {
+          // A model update during generate() makes that result stale. Retry while the epoch moves.
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const epoch = modelEpoch
+            result = await generate(id) ?? undefined
+            if (!result || epoch === modelEpoch) {
+              break
+            }
           }
         }
-        const projects = likec4.projects()
-        // Early return if no projects
-        if (!hasAtLeast(projects, 1)) {
+        if (!result) {
           return null
         }
-        for (const module of virtuals) {
-          if (module.virtualId === id) {
-            return await module.load.call(
-              this,
-              moduleopts({ projects }),
-            )
+        if (rpcEnabled) {
+          // The hash of the served code is kept in the module graph of the environment,
+          // HMR skips environments that already have the same code
+          const code = codeOf(result)
+          return {
+            ...(typeof result === 'string' ? { code } : result),
+            meta: codeHashMeta(code),
           }
         }
-        return null
+        return result
       },
     },
 
-    async configureServer(server) {
-      if (!rpcEnabled) {
-        return
-      }
-      // Enable RPC via HMR
-      enablePluginRPC.call(
-        this,
-        moduleopts({ server }),
-      )
-
-      if (ai) {
-        logger.info(
-          k.dim('enabling') + ' ' + k.magenta('AI Chat'),
-        )
-        const { enableAIServer } = await import('./ai/enableServer')
-        enableAIServer.call(
-          this,
-          moduleopts({ server }),
-        )
-      }
-      // Call when server is ready
-      return () => {
-        const hotChannel = server.hot
-
-        const isProjectsChange = projectsChangeDetector()
-
-        const reloadModule = async (id: string): Promise<boolean> => {
-          const md = server.moduleGraph.getModuleById(id)
-          if (!md || md.importers.size === 0) {
-            return false
-          }
-          try {
-            await server.reloadModule(md)
-            return true
-          } catch (err) {
-            logger.error(loggable(err))
-            return false
-          }
+    configureServer: {
+      async handler(server) {
+        if (openInEditor) {
+          enableOpenProjectInEditor(server, likec4)
         }
+        if (rpcEnabled) {
+          // Enable RPC via HMR
+          enablePluginRPC.call(
+            this,
+            moduleopts({ server }),
+          )
 
-        const hasErrors = () => {
-          const [error] = likec4.getErrors()
-          if (!error) {
-            return false
-          }
-          try {
-            hotChannel.send({
-              type: 'error',
-              err: {
-                name: 'LikeC4ValidationError',
-                ...splitErrorMessage(error.message),
-                plugin: 'vite-plugin-likec4',
-                loc: {
-                  file: error.sourceFsPath,
-                  line: error.line,
-                  column: error.range.start.character + 1,
-                },
-              },
-            })
-            logger.trace(
-              k.dim('sent LikeC4ValidationError'),
+          if (ai) {
+            logger.info(
+              k.dim('enabling') + ' ' + k.magenta('AI Chat'),
             )
-          } catch (err) {
-            logger.error(loggable(err))
+            const { enableAIServer } = await import('./ai/enableServer')
+            enableAIServer.call(
+              this,
+              moduleopts({ server }),
+            )
           }
-          return true
         }
+        // Call when server is ready
+        return () => {
+          const hotChannel = server.hot
 
-        const reloadProjects = async () => {
-          const projects = likec4.projects()
-          // Update on project data change?
-          if (isProjectsChange(projects)) {
+          /**
+           * Reloads the module in every environment that imports it,
+           * but only where the served code differs from the generated one
+           */
+          const reloadModule = async (id: string): Promise<boolean> => {
+            if (!isModuleImported(server, id)) {
+              return false
+            }
+            const epoch = modelEpoch
+            try {
+              const result = await generate(id)
+              if (!result || epoch !== modelEpoch) {
+                pendingResults.delete(id)
+                return false
+              }
+              const hash = codeHash(codeOf(result))
+              if (!hasOutdatedModule(server, id, hash)) {
+                // drop the result of a change that was reverted before the module was loaded
+                pendingResults.delete(id)
+                logger.trace(k.dim('unchanged ') + id.slice(1))
+                return false
+              }
+              pendingResults.set(id, { result, epoch })
+              return await reloadModuleInEnvironments(server, id, hash)
+            } catch (err) {
+              pendingResults.delete(id)
+              logger.error(loggable(err))
+              return false
+            }
+          }
+
+          const hasErrors = () => {
+            // errors of the projects excluded by `includeProjects` do not block hot reload
+            const err = firstValidationError(instance ?? likec4)
+            if (!err) {
+              return false
+            }
+            try {
+              hotChannel.send({ type: 'error', err })
+              logger.trace(
+                k.dim('sent LikeC4ValidationError'),
+              )
+            } catch (err) {
+              logger.error(loggable(err))
+            }
+            return true
+          }
+
+          const reloadAllProjects = limitFunction(async () => {
+            if (hasErrors()) {
+              return
+            }
             logger.trace(
               k.dim('onProjectsUpdate - change detected'),
             )
-            await reloadModule(projectsModule.virtualId)
-            await reloadModule(iconsModule.virtualId)
-            await reloadModule(modelModule.virtualId)
-            for (const module of hmrProjectListVirtuals) {
-              await reloadModule(module.virtualId)
+            for (const module of virtuals.values()) {
+              if (module.hmr) {
+                await reloadModule(toVirtualId(module.name))
+              }
             }
-            if (projects.length > 1) {
-              await reloadModule(projectsOverviewModule.virtualId)
-            }
-          } else {
-            logger.trace(
-              k.dim('onProjectsUpdate - no change'),
-            )
-          }
-        }
-        likec4.projectsManager.onProjectsUpdate(
-          pDebounce(reloadProjects, 50),
-        )
+          }, { concurrency: 1 })
 
-        likec4.builder.onModelParsed(onModelParsedBatched(async (projects) => {
-          if (hasErrors()) {
-            return
-          }
-          for (const projectId of projects) {
-            logger.trace(
-              k.dim('onModelParsed project') + ' ' + k.cyan(projectId),
-            )
-            for (const projectModule of hmrProjectVirtuals) {
-              await reloadModule(projectModule.virtualId(projectId))
+          const reloadModels = limitFunction(async (projects: ReadonlySet<ProjectId>) => {
+            if (hasErrors()) {
+              return
             }
-          }
-        }))
-      }
+            for (const projectId of projects) {
+              logger.trace(
+                k.dim('onModelParsed project') + ' ' + k.cyan(projectId),
+              )
+              for (const module of projectVirtuals.values()) {
+                if (module.hmr) {
+                  await reloadModule(toVirtualId(module.name, projectId))
+                }
+              }
+            }
+          }, { concurrency: 1 })
+
+          disposeOnStop(
+            () => {
+              reloadAllProjects.clearQueue()
+              reloadModels.clearQueue()
+            },
+            likec4.projectsManager.onProjectsUpdate(() => {
+              modelEpoch++
+            }),
+            likec4.projectsManager.onProjectsUpdate(
+              onProjectsUpdateBatched(reloadAllProjects),
+            ),
+            likec4.builder.onModelParsed(() => {
+              modelEpoch++
+            }),
+            likec4.builder.onModelParsed(
+              onModelParsedBatched(reloadModels),
+            ),
+          )
+        }
+      },
     },
 
     async buildEnd() {
-      if (shouldDisposeOnStop) {
-        await likec4.dispose()
+      // splice empties the list, so disposables added while disposing are kept for the next run
+      for (const disposable of disposables.splice(0)) {
+        try {
+          await disposable()
+        } catch (error) {
+          logger.error(loggable(error))
+        }
       }
     },
   }
@@ -395,10 +480,26 @@ export function LikeC4VitePlugin({
   return [
     iconBundlePlugin({
       environments: environments ? [environments].flat() : undefined,
-      workspace: pluginOpts.workspace ?? pluginOpts.languageServices?.workspacePath,
+      workspace: pluginOpts.workspace ?? pluginOpts.likec4?.workspace ?? pluginOpts.languageServices?.workspacePath,
     }),
     mainPlugin,
   ]
+}
+
+function onProjectsUpdateBatched(
+  callback: () => Promise<void>,
+): () => void {
+  return funnel(
+    () => {
+      callback().catch((error) => {
+        logger.error(loggable(error))
+      })
+    },
+    {
+      minGapMs: 300,
+      triggerAt: 'both',
+    },
+  ).call
 }
 
 function onModelParsedBatched(
@@ -417,8 +518,12 @@ function onModelParsedBatched(
         return accumulator
       },
       triggerAt: 'end',
-      minQuietPeriodMs: 100,
-      maxBurstDurationMs: 500,
+      minQuietPeriodMs: 50,
+      maxBurstDurationMs: 300,
     },
   ).call
+}
+
+function codeOf(result: VirtualModuleLoadResult): string {
+  return typeof result === 'string' ? result : result.code
 }

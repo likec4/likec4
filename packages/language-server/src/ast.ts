@@ -6,20 +6,20 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type * as c4 from '@likec4/core'
-import { MultiMap, nonexhaustive } from '@likec4/core/utils'
 import type { AstNode, AstNodeDescription, DiagnosticInfo, LangiumDocument, URI } from 'langium'
+import type { ConditionalPick, MergeExclusive, Simplify, ValueOf, Writable } from 'type-fest'
+import type { LikeC4Grammar } from './generated/ast'
+import type { DocumentParser } from './model/model-parser'
+import type { IsValidFn } from './validation'
+import { MultiMap, nonexhaustive } from '@likec4/core/utils'
 import { AstUtils, DocumentState, UriUtils } from 'langium'
 import { clamp, filter, isEmptyish, isNullish, isTruthy, map, pipe, reduce } from 'remeda'
-import type { ConditionalPick, MergeExclusive, Simplify, ValueOf, Writable } from 'type-fest'
 import { hasProtocol } from 'ufo'
 import { Diagnostic, DiagnosticSeverity } from 'vscode-languageserver-types'
-import type { LikeC4Grammar } from './generated/ast'
 import * as ast from './generated/ast'
 import { LikeC4LanguageMetaData } from './generated/module'
 import { isNotLikeC4Builtin } from './likec4lib'
-import type { DocumentParser } from './model/model-parser'
 import { stringHash } from './utils'
-import type { IsValidFn } from './validation'
 
 export { ast }
 
@@ -193,6 +193,11 @@ export interface ParsedAstDiff {
   elements: ParsedAstElement[]
   relations: ParsedAstRelation[]
   extendElements: ParsedAstExtend[]
+  docUri: string
+  /**
+   * Dynamic views introduced by this diff. They are not part of the model until the diff is applied.
+   */
+  views: ParsedAstDynamicView[]
 }
 
 // Alias for refactoring
@@ -552,6 +557,7 @@ export function toAutoLayout(
 ): c4.ViewRuleAutoLayout {
   const rankSep = rule.rankSep
   const nodeSep = rule.nodeSep
+  const compoundSep = rule.compoundSep
 
   let direction: c4.ViewRuleAutoLayout['direction']
   switch (rule.direction) {
@@ -579,6 +585,7 @@ export function toAutoLayout(
     direction,
     ...(nodeSep && { nodeSep }),
     ...(rankSep && { rankSep }),
+    ...(compoundSep && { compoundSep }),
   }
 }
 
@@ -614,7 +621,7 @@ const _isModel = (astNode: AstNode) => {
     ast.isModelDiff(astNode) ||
     ast.isElementBody(astNode) ||
     ast.isExtendElementBody(astNode) ||
-    ast.isElementViewBody(astNode) ||
+    ast.isElementView(astNode) ||
     ast.isDynamicViewBody(astNode) ||
     ast.isElementRef(astNode)
 }
@@ -627,52 +634,60 @@ const _isDeployment = (astNode: AstNode) => {
     ast.isDeployedInstanceBody(astNode)
 }
 
+/**
+ * Returns `true` if the node is inside `global { }` or among view-independent rules of `views { }`
+ * (e.g. `style` outside of a view), where both model and deployment elements can be referenced.
+ *
+ * Rules inside a view do not count, they belong to the view.
+ */
 export function isFqnRefInsideGlobals(astNode: AstNode): boolean {
-  while (true) {
-    if (_isDeployment(astNode) || _isModel(astNode)) {
+  let node: AstNode | undefined = astNode
+  while (node) {
+    if (ast.isModel(node) || ast.isModelDeployments(node) || ast.isLikeC4View(node)) {
       return false
     }
-    if (ast.isGlobals(astNode) || ast.isModelViews(astNode)) {
+    if (ast.isGlobals(node) || ast.isModelViews(node)) {
       return true
     }
-    if (astNode.$container) {
-      astNode = astNode.$container
-    } else {
-      return false
-    }
+    node = node.$container
   }
+  return false
 }
 
+/**
+ * Returns `true` if the closest enclosing context of the node is model
+ * (model, element body, element or dynamic view, `ElementRef`), where only model elements can be referenced.
+ */
 export function isFqnRefInsideModel(astNode: AstNode): boolean {
-  while (true) {
-    if (_isDeployment(astNode)) {
+  let node: AstNode | undefined = astNode
+  while (node) {
+    if (_isDeployment(node)) {
       return false
     }
-    if (_isModel(astNode)) {
+    if (_isModel(node)) {
       return true
     }
-    if (astNode.$container) {
-      astNode = astNode.$container
-    } else {
-      return false
-    }
+    node = node.$container
   }
+  return false
 }
 
+/**
+ * Returns `true` if the closest enclosing context of the node is deployment
+ * (deployment model, deployment node or instance body, deployment view).
+ */
 export function isFqnRefInsideDeployment(astNode: AstNode): boolean {
-  while (true) {
-    if (_isModel(astNode)) {
+  let node: AstNode | undefined = astNode
+  while (node) {
+    if (_isModel(node)) {
       return false
     }
-    if (_isDeployment(astNode)) {
+    if (_isDeployment(node)) {
       return true
     }
-    if (astNode.$container) {
-      astNode = astNode.$container
-    } else {
-      return false
-    }
+    node = node.$container
   }
+  return false
 }
 
 /**

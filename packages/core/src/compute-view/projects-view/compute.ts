@@ -1,5 +1,6 @@
-import { entries, flatMap, hasAtLeast, isEmpty, keys, map, only, prop, unique } from 'remeda'
 import type { ElementModel } from '../../model'
+import type { ComputedProjectEdge, ComputedProjectNode, ComputedProjectsView } from './_types'
+import { entries, flatMap, hasAtLeast, isEmpty, keys, map, only, prop, unique } from 'remeda'
 import { LikeC4Model } from '../../model/LikeC4Model'
 import { RelationshipModel } from '../../model/RelationModel'
 import {
@@ -18,7 +19,6 @@ import { invariant, nonNullable, stringHash } from '../../utils'
 import { DefaultMap } from '../../utils/mnemonist'
 import { linkNodesWithEdges } from '../utils/link-nodes-with-edges'
 import { topologicalSort } from '../utils/topological-sort'
-import type { ComputedProjectEdge, ComputedProjectNode, ComputedProjectsView } from './_types'
 
 const keysCount = (object: Record<string, unknown>): number => keys(object).length
 
@@ -153,6 +153,11 @@ function buildNodesForEachModel(likec4models: NonEmptyArray<LikeC4Model<Any>>): 
   const nodesMap = new Map<NodeId, ComputedProjectNode>()
   for (const model of likec4models) {
     const projectId = ProjectId(model.projectId)
+    const metrics = {
+      elements: keysCount(model.$data.elements),
+      relationships: keysCount(model.$data.relations),
+      views: keysCount(model.$data.views),
+    }
     const node: ComputedProjectNode = {
       id: nodeId(projectId),
       kind: '@project',
@@ -161,9 +166,9 @@ function buildNodesForEachModel(likec4models: NonEmptyArray<LikeC4Model<Any>>): 
       title: model.project.title ?? model.project.id,
       description: {
         txt: [
-          `Elements: ${keysCount(model.$data.elements)}`,
-          `Relationships: ${keysCount(model.$data.relations)}`,
-          `Views: ${keysCount(model.$data.views)}`,
+          `Elements: ${metrics.elements}`,
+          `Relationships: ${metrics.relationships}`,
+          `Views: ${metrics.views}`,
         ].join('\n'),
       },
       shape: 'rectangle',
@@ -174,6 +179,7 @@ function buildNodesForEachModel(likec4models: NonEmptyArray<LikeC4Model<Any>>): 
       level: 0,
       style: {},
       tags: [],
+      metrics,
     }
     nodesMap.set(node.id, node)
   }

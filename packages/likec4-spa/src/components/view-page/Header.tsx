@@ -5,7 +5,6 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import { useLikeC4Projects } from '@likec4/diagram'
 import {
   Button,
   Divider,
@@ -17,10 +16,12 @@ import {
   useMantineTheme,
 } from '@mantine/core'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useStore } from '@nanostores/react'
 import { IconChevronDown, IconShare } from '@tabler/icons-react'
 import {
   Link,
   useMatches,
+  useRouteContext,
 } from '@tanstack/react-router'
 import { AnimatePresence } from 'motion/react'
 import { memo, useCallback, useState } from 'react'
@@ -33,7 +34,8 @@ import { ShareModal } from './ShareModal'
 import { useHeaderVisible } from './state'
 
 export const Header = memo(() => {
-  const projects = useLikeC4Projects()
+  const { $projects } = useRouteContext({ from: '__root__' })
+  const projects = useStore($projects)
   const isReactDiagramRoute = useMatches({
     select(matches) {
       return matches.some(({ routeId }) => routeId === '/project/$projectId/view/$viewId/')
@@ -228,16 +230,14 @@ function ExportButton() {
         {enabledFormats.has('drawio') && (
           <MenuItem disabled={isDrawioLoading} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
         )}
-        {
-          /*
+        {/*
           <MenuItem disabled>Export to Miro</MenuItem>
         <MenuItem disabled>Export to Notion</MenuItem>
         <MenuDivider />
         <MenuLabel>All views</MenuLabel>
         <MenuItem disabled>
           Download as ZIP
-        </MenuItem> */
-        }
+        </MenuItem> */}
       </MenuDropdown>
     </Menu>
   )

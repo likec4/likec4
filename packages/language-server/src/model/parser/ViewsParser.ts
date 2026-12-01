@@ -5,10 +5,12 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { Except, Writable } from 'type-fest'
+import type { WithDeploymentView } from './DeploymentViewParser'
+import type { WithPredicates } from './PredicatesParser'
 import * as c4 from '@likec4/core'
 import { type ModelFqnExpr, exact, invariant, isNonEmptyArray, nonexhaustive } from '@likec4/core'
 import { filter, find, isDefined, isEmpty, isNumber, isTruthy, last, mapToObj, pipe } from 'remeda'
-import type { Except, Writable } from 'type-fest'
 import {
   type ParsedAstDynamicView,
   type ParsedAstElementView,
@@ -21,8 +23,6 @@ import {
 } from '../../ast'
 import { safeCall, stringHash } from '../../utils'
 import { parseTitleKeepingEscapedSlash, parseViewOrder, parseViewRouting, removeIndent, toSingleLine } from './Base'
-import type { WithDeploymentView } from './DeploymentViewParser'
-import type { WithPredicates } from './PredicatesParser'
 
 export type WithViewsParser = ReturnType<typeof ViewsParser>
 
@@ -72,6 +72,33 @@ export function ViewsParser<TBase extends WithPredicates & WithDeploymentView>(B
             }
           } catch (e) {
             this.logError(e, view, 'views')
+          }
+        }
+      }
+      this.parseDiffViews()
+    }
+
+    /**
+     * Parses dynamic views written inside a diff. They stay on the diff until it is applied.
+     */
+    parseDiffViews() {
+      let index = 0
+      for (const diffAst of this.doc.parseResult.value.diffs) {
+        const parsed = this.doc.c4Diffs[index]
+        if (!parsed || parsed.id !== diffAst.name) {
+          continue
+        }
+        index += 1
+        for (const block of diffAst.viewBlocks) {
+          for (const view of block.views) {
+            if (!this.isValid(view)) {
+              continue
+            }
+            try {
+              parsed.views.push(this.parseDynamicElementView(view, []))
+            } catch (e) {
+              this.logError(e, view, 'diff')
+            }
           }
         }
       }

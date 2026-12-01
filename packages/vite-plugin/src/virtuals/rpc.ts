@@ -1,17 +1,42 @@
-import { logGenerating } from '../logger'
 import type { SharedVirtualModuleOptions, VirtualModule } from './_shared'
+import { logGenerating } from '../logger'
 
-const code = ({ isAIAvailable, ai, rpcEnabled }: SharedVirtualModuleOptions) =>
-  ` 
+const openInEditorCode = (openInEditor: boolean) => {
+  if (openInEditor) {
+    return `
+export { openProjectInEditor, openSourceInEditor } from 'likec4/vite-plugin/internal'
+`
+  }
+  return `
+export const openProjectInEditor = null
+export const openSourceInEditor = null
+`
+}
+
+const rpcCode = ({ isAIAvailable, ai, rpcEnabled, openInEditor }: SharedVirtualModuleOptions) => ` 
 import { createRpc } from 'likec4/vite-plugin/internal'
 
-export const isRpcAvailable = !!import.meta.hot && ${rpcEnabled}
+export const isRpcAvailable = import.meta.hot && ${rpcEnabled}
 export const isAIAvailable = isRpcAvailable && ${isAIAvailable}
 export const AIAdapter = ${JSON.stringify(ai?.adapter.name)}
 
-let rpc 
-if (isRpcAvailable) {
-  rpc = createRpc({
+${openInEditorCode(openInEditor)}
+
+export let likec4rpc = {
+  applySemanticLayout: () => {
+    throw new Error('likec4rpc.applySemanticLayout is not available in production')
+  },
+  updateView: () => {
+    throw new Error('likec4rpc.updateView is not available in production')
+  },
+  calcAdhocView: () => {
+    throw new Error('likec4rpc.calcAdhocView is not available in production')
+  },
+}
+
+
+if (import.meta.hot) {
+  likec4rpc = createRpc({
     send: (event, data) => {
       import.meta.hot.send(event, data)
     },
@@ -19,11 +44,20 @@ if (isRpcAvailable) {
       import.meta.hot.on(event, fn)
     }
   })
-
   import.meta.hot.accept()
 }
 
-export const likec4rpc = rpc ?? {
+
+`
+
+const nonRpcCode = ({ openInEditor }: SharedVirtualModuleOptions) => ` 
+export const isRpcAvailable = false
+export const isAIAvailable = false
+export const AIAdapter = undefined
+
+${openInEditorCode(openInEditor)}
+
+export const likec4rpc = {
   applySemanticLayout: () => {
     throw new Error('likec4rpc.applySemanticLayout is not available in production')
   },
@@ -37,14 +71,20 @@ export const likec4rpc = rpc ?? {
 `
 
 export const rpcModule: VirtualModule = {
-  id: 'likec4:rpc',
-  virtualId: 'likec4:plugin/rpc.js',
+  name: 'rpc',
   async load(opts) {
-    logGenerating('rpc')
+    if (opts.rpcEnabled) {
+      logGenerating('rpc')
+      return {
+        code: rpcCode(opts),
+        moduleType: 'js',
+        moduleSideEffects: false,
+      }
+    }
     return {
-      code: code(opts),
+      code: nonRpcCode(opts),
       moduleType: 'js',
-      moduleSideEffects: 'no-treeshake',
+      moduleSideEffects: false,
     }
   },
 }

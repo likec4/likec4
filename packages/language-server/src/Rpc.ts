@@ -1,5 +1,3 @@
-import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
-import { logger as rootLogger } from './logger'
 import type { LikeC4Services } from './module'
 
 import {
@@ -10,7 +8,9 @@ import {
 } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
 import { Disposable, interruptAndCheck, URI, UriUtils } from 'langium'
+import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
 import { DiagnosticSeverity } from 'vscode-languageserver-protocol'
+import { logger as rootLogger } from './logger'
 import {
   ApplyModelEdit,
   BuildDocuments,
@@ -32,7 +32,6 @@ import {
   LayoutView,
   Locate,
   PreviewModelEdit,
-  RegisterProject,
   ReloadProjects,
   RollbackModelEdit,
   ValidateLayout,
@@ -214,19 +213,6 @@ export class Rpc extends ADisposable {
         workspace.ManualLayouts.clearCaches()
         await workspace.ProjectsManager.reloadProjects(cancelToken)
         return
-      }),
-      // ----------
-      connection.onRequest(RegisterProject.req, async (params, cancelToken) => {
-        logger.debug`received request ${'RegisterProject'}`
-        workspace.ManualLayouts.clearCaches()
-        let project
-        if ('configUri' in params) {
-          project = await workspace.ProjectsManager.registerConfigFile(URI.parse(params.configUri), cancelToken)
-        } else {
-          project = await workspace.ProjectsManager.registerProject(params, cancelToken)
-        }
-
-        return { id: project.id }
       }),
       // ----------
       connection.onRequest(FetchViewsFromAllProjects.req, async (cancelToken) => {

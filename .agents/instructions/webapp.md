@@ -7,7 +7,7 @@ Canonical task guidance referenced by root AGENTS.md. Read the sections that app
 The webapp talks to the Language Server through three layered packages. When extending the flow, pick the right layer:
 
 - `packages/diagram` is the UI contract. It renders diagrams from a `LikeC4Model`, defines the consumer contract via `LikeC4ModelProvider` in `packages/diagram/src/LikeC4ModelProvider.tsx`, and exposes `useLikeC4Model`-style hooks. It must not know how data is fetched, stored, or mutated.
-- `packages/likec4-spa` is the UI host. It materializes the diagram into a runnable app, imports `likec4:*` virtual modules, wraps them in nanostores for HMR reactivity, and mounts `LikeC4ModelProvider`. See `packages/likec4-spa/src/context/LikeC4ModelContext.tsx`.
+- `packages/likec4-spa` is the UI host. It materializes the diagram into a runnable app, imports `likec4:*` virtual modules, wraps them in nanostores for HMR reactivity, and mounts `LikeC4ModelProvider` around the diagrams. See `packages/likec4-spa/src/context/`.
 - `packages/vite-plugin` is the data and RPC bridge. It owns the `likec4:*` virtual modules in `packages/vite-plugin/src/virtuals/` and the birpc channel between SPA and Language Server over Vite HMR in `packages/vite-plugin/src/rpc/rpc.ts` and `packages/vite-plugin/src/virtuals/rpc.ts`.
 
 Dev-mode flow: `SPA → likec4:rpc (birpc over import.meta.hot) → vite-plugin (server.hot.on) → @likec4/language-services → updated likec4:model → HMR → SPA nanostore → diagram re-renders`.
@@ -25,18 +25,32 @@ In production builds (`likec4 build`), RPC is absent and virtual modules are inl
 
 The app is not pre-bundled into one artifact. Each layer is built as a library, and Vite produces the final bundle on the user's machine when `likec4 start`, `build`, `export png|jpg`, `gen react` or `gen webcomponent` runs.
 
-- `packages/react` (`@likec4/react`, private) bundles `packages/diagram` (the root and `./custom`) with its styles into one module. The packages in its `dependencies` stay external: `react`, `react-dom`, `@likec4/core`, Mantine, `motion` and others.
-- `packages/likec4-spa` is built by `vite build` in library mode (`vite.config.ts`): unminified ES modules, one entry per route, page, component and context, plus `src/main`, `codegen/react`, `codegen/webcomponent` and the CSS. Its `dependencies`, `likec4/*` and `likec4:*` are external. `@likec4/diagram` and `@likec4/diagram/custom` are aliased to `likec4/react`.
+- `packages/react` (`@likec4/react`, private) bundles `packages/diagram` (the root and `./custom`) with its styles into one module. The packages in its `dependencies` stay external: `react`, `react-dom`, Mantine, `motion` and others. `@likec4/core/*` is rewritten to the external `likec4/core/*` by an alias in `tsdown.config.mjs`; `@likec4/core` is only a devDependency, for types.
+- `packages/likec4-spa` is built by `vite build` in library mode (`vite.config.ts`): unminified ES modules, one entry per route, page, component and context, plus `src/main`, `codegen/react`, `codegen/webcomponent` and the CSS. Its `dependencies`, `likec4/*` and `likec4:*` are external. `@likec4/diagram` and `@likec4/diagram/custom` are aliased to `likec4/react`, `@likec4/core` to `likec4/core`.
 - `packages/likec4` copies both outputs in the `build:done` hook of `tsdown.config.mts`: `packages/react/dist` becomes `packages/likec4/react/` (the `likec4/react` export) and `packages/likec4-spa/dist` becomes `packages/likec4/__app__/`. Both folders are git-ignored build output.
-- At run time `packages/likec4/src/vite/config-*.ts` use `__app__` as the Vite root. `src/vite/aliases.ts` points `likec4/react`, `likec4/model` and `likec4/vite-plugin/internal` to the files of the installed `likec4` package. Third-party packages resolve from the `dependencies` of `likec4`.
+- The app is run by the Node API of `packages/likec4-spa` (`@likec4/spa/vite`, see "packages/likec4-spa"). The CLI passes `appFromPackage()` from `packages/likec4/src/vite/app-from-package.ts`: `__app__` is the Vite root, and the aliases point `likec4/react`, `likec4/model` and `likec4/vite-plugin/internal` to the files of the installed `likec4` package. Third-party packages resolve from the `dependencies` of `likec4`.
+
+### Bundled core
+
+`@likec4/core` is a devDependency of `likec4` and ships inside it as `likec4/core`, `likec4/core/builder`, `/geometry`, `/compute-view`, `/model`, `/styles`, `/types` and `/utils`. The mirror has the same subpaths as `@likec4/core`, except `utils/graphology`, which is internal (`@likec4/layouts` bundles its own `graphology`).
+
+- `packages/likec4/src/core/*.ts` are one-line `export * from '@likec4/core/...'` files. They are the entries of a separate `tsdown` build in `packages/likec4/tsdown.config.mts` that writes `dist/core/` for any platform (`platform: 'neutral'`, node polyfills, like the build of `packages/core`).
+- The other `likec4` builds (CLI, `vite-plugin`, `model`, `config`, `vite-plugin/internal`) rewrite `@likec4/core/*` to the external `likec4/core/*` with the `aliasCore` plugin. This keeps one copy of the core. Do not add core entries to the `platform: 'node'` build: Node-only imports (`node:module`, `node:crypto`) would leak into browser chunks.
+- `likec4/layouts` mirrors the root of `@likec4/layouts` (`src/layouts/index.ts`). It has its own neutral build with the same `aliasCore` plugin and node polyfills (graphology needs `events`), so its types use the core copy of `likec4`. Docs examples must use it together with `likec4/model*` and `likec4/react`; `@likec4/layouts` has its own core declarations, and TypeScript rejects mixing them because `LikeC4Model` has protected members.
+- To add a core export: add it to `packages/core/package.json`, then add a wrapper in `packages/likec4/src/core/`, an entry in the core build and an `exports` item in `packages/likec4/package.json`.
+- Packages inside the monorepo still import `@likec4/core`; only the bundled outputs are rewritten.
+- `@likec4/core` stays published. A project that imports both `likec4` and `@likec4/core` gets two copies, so `instanceof` between them fails. Docs and examples use `likec4/core/*`.
+- The e2e workspace installs only `likec4`, `@likec4/icons` and `@likec4/mcp` tarballs. After a change to `dependencies` of `likec4`, check `pnpm pack` output and `e2e/pnpm-workspace.yaml` `overrides`.
 
 Rules that follow from this:
 
+- There is one copy of `@likec4/core` at run time, `likec4/core/*`. The app, `likec4/react`, `likec4/model` and `likec4/vite-plugin/internal` all import it, so classes like `LikeC4Model` pass `instanceof` between them. Never bundle core into another entry; see "Bundled core" below.
 - There is one copy of the diagram at run time, `likec4/react`. The app, the generated `likec4:*` modules and the user's customization file all import it, so contexts and registries such as `CustomizationProvider` and `customizable` are shared. Do not bundle `@likec4/diagram` into the SPA, into the codegen entries or into generated code.
 - In `packages/likec4-spa` import the diagram only from `@likec4/diagram` and `@likec4/diagram/custom`. Deep imports do not survive the alias; export what you need from `packages/diagram/src/index.ts` or `packages/diagram/src/custom/index.ts`.
 - Code generated by `packages/vite-plugin` reaches LikeC4 code only through `likec4/react`, `likec4/vite-plugin/internal` and `likec4:*`.
 - A new runtime dependency of the diagram or of the SPA must be declared with the same spec in `packages/likec4-spa`, `packages/react` and `packages/likec4`. `pnpm check:react-bundle-deps` verifies this and runs in CI.
 - `packages/likec4` reads some entries of `__app__` by path: `index.html`, `src/main.mjs`, `src/style.css`, `src/fonts.css`, `codegen/react.mjs`, `codegen/webcomponent.mjs`. They come from `lib.entry` in `packages/likec4-spa/vite.config.ts`; keep both sides in sync.
+- A consumer that loads `packages/react/dist` from outside the `likec4` package (for example `apps/docs`) cannot resolve `likec4/core/*` and needs an alias to `packages/likec4/dist/core/*`, see `vite.resolve.alias` in `apps/docs/astro.config.mjs`.
 - A change in `packages/diagram` or `packages/likec4-spa` reaches the built CLI only after the chain is rebuilt (`pnpm build`). For development use `pnpm dev` in `packages/likec4-spa`, which runs from sources.
 
 ## Package-specific instructions
@@ -76,23 +90,25 @@ This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagra
 - `src/routes/` contains TanStack Router route definitions. `routeTree.gen.ts` is generated by the TanStack Router Vite plugin during dev/build; do not edit it.
 - `src/pages/` contains page-level components, one per route. It owns async data wiring. Import from `src/context/` and `likec4:*` virtual modules. Do not import sibling pages.
 - `src/components/` contains reusable UI. Pages may import components, but components must not import pages.
-- `src/context/` contains React providers that bridge `likec4:*` virtual modules into `@likec4/diagram`. `LikeC4ModelContext.tsx` is where the diagram's `LikeC4ModelProvider` contract is fulfilled. `LikeC4CustomizationContext.tsx` feeds the overrides from `likec4:customization` into the diagram's `CustomizationProvider`. New context that adapts virtual-module data goes here.
-- `src/main.tsx` and `src/router.tsx` are entrypoints. `start-dev.ts` is the dev-server bootstrap invoked by `pnpm dev`.
+- `src/context/` contains React providers that bridge `likec4:*` virtual modules into `@likec4/diagram`. `LikeC4ProjectContext.tsx` provides the project the user is in as atoms (model, diffs) and `LikeC4ViewContext.tsx` the view inside it (view id, layout type, view model, view); hooks in `src/hooks.ts` subscribe to the atoms they need. `LikeC4ModelContext.tsx` fulfills the diagram's `LikeC4ModelProvider` contract and is placed right around a diagram, not around pages (on view pages `CompareModelProvider` does it). `LikeC4CustomizationContext.tsx` feeds the overrides from `likec4:customization` into the diagram's `CustomizationProvider`. New context that adapts virtual-module data goes here.
+- `src/main.tsx` and `src/router.tsx` are entrypoints. `start-dev.ts` is the dev-server bootstrap invoked by `pnpm dev`: it reads the app config and calls `startDev` with `appFromSources()`, the same way `likec4 start` does.
+- `vite/` is the Node API of the app, `@likec4/spa/vite`: `startDev`, `startPreview`, `buildApp`, `buildReact`, `buildWebcomponent` and the app config (`likec4.app.config.*`, `resolveAppConfig`). It is not part of the browser build; `likec4` bundles it into its CLI with tsdown. Every function takes an `AppSource`: where the app is (Vite root, entries) and how Vite resolves it. `@likec4/spa/vite/sources` (`appFromSources()`) is for development only, the CLI uses `appFromPackage()`. `@likec4/spa/vite/define` is the type-only part behind `defineAppConfig` of `likec4/config`.
 - `codegen/` contains the entries for `likec4 gen react` and `likec4 gen webcomponent` (`react.tsx`, `webcomponent.tsx`) and the pages to try them in dev.
 - `lib/` and `dist/` are build output; `dist/` is copied to `packages/likec4/__app__/`. Do not edit them by hand.
 
 State management:
 
-- `nanostores` are this package's primary reactive primitive. Use atoms for state that crosses route boundaries or needs to survive HMR, such as the model atom in `context/LikeC4ModelContext.tsx` or the sidebar drawer in `components/sidebar/state.ts`.
+- `nanostores` are this package's primary reactive primitive. Use atoms for state that crosses route boundaries or needs to survive HMR, such as the model atom in `context/LikeC4ProjectContext.tsx` or the sidebar drawer in `components/sidebar/state.ts`.
 - Keep atom modules small and HMR-friendly.
 - Use React `useState` and `useReducer` only for local UI state inside a single page or component.
 - No XState in `packages/likec4-spa`. Diagram-side state machines live in `@likec4/diagram`; do not add machines here.
 
 Public API and contracts:
 
-- `package.json` is `private: true`; this is an app, not a library, so there are no stable exports.
-- Talk to the Language Server only through `likec4:rpc` from `@likec4/vite-plugin`.
-- Do not import `@likec4/language-server` or `@likec4/vite-plugin` source directly.
+- `package.json` is `private: true`; this is an app, not a library. Its only exports are the Node API `./vite*`, consumed by `likec4` and `start-dev.ts`.
+- The browser app (`src/`, `codegen/`) talks to the Language Server only through `likec4:rpc` from `@likec4/vite-plugin`.
+- The browser app must not import `@likec4/language-server`, `@likec4/language-services` or `@likec4/vite-plugin` source directly. The Node API in `vite/` composes `@likec4/vite-plugin` and takes a `LikeC4` instance from `@likec4/language-services`.
+- `tsconfig.json` references `tsconfig.app.json` (browser: `src/`, `codegen/`, `shims/`) and `tsconfig.vite.json` (Node: `vite/`, `start-dev.ts`, `vite.config.ts`); `packages/likec4` references the latter.
 - Model, project, app-config, icon, RPC, and export-format data should come from `likec4:*` virtual modules. Dev-only integrations such as AI chat or external renderers may use their documented endpoints.
 - Adding new model-backed data means adding a virtual module in `@likec4/vite-plugin`, not fetching language-server data here.
 - New routes require `routeTree.gen.ts` to be regenerated by the TanStack Router Vite plugin.

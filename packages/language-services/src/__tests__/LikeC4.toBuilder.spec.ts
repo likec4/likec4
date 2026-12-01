@@ -1,5 +1,5 @@
-import { vol } from 'memfs'
 import { join } from 'node:path'
+import { vol } from 'memfs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fromSource, writeDSL } from '../node/index'
 
@@ -250,6 +250,58 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     const reloadedModel = await reloaded.computedModel()
     expect(reloadedModel.element('cloud.frontend').id).toBe('cloud.frontend')
     expect(reloadedModel.view('index').id).toBe('index')
+  })
+
+  it('round-trips backslashes and quotes in generated strings', async () => {
+    const source = String.raw`
+      specification {
+        element system
+      }
+      model {
+        a = system 'C:\\Program Files\\App\\' {
+          technology 'regex \\d+ isn\'t \\n'
+          description '''
+            Run C:\\tools\\run.bat
+          '''
+        }
+        b = system 'B'
+      }
+    `
+    const original = (await fromSource(source, { throwIfInvalid: true })).syncComputedModel().element('a')
+    expect(original.title).toBe('C:\\Program Files\\App\\')
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+    const a = reloaded.element('a')
+
+    expect(a.title).toBe(original.title)
+    expect(a.technology).toBe(original.technology)
+    expect(a.description.$source).toEqual(original.description.$source)
+    expect(reloaded.element('b').title).toBe('B')
+  })
+
+  it('round-trips compoundSep with an unset nodeSep', async () => {
+    const source = `
+      specification {
+        element system
+      }
+      model {
+        a = system 'A'
+      }
+      views {
+        view index {
+          include *
+          autoLayout TopBottom 120 0 150
+        }
+      }
+    `
+    const original = (await fromSource(source, { throwIfInvalid: true })).syncComputedModel()
+    expect(original.view('index').$view.autoLayout).toEqual({ direction: 'TB', rankSep: 120, compoundSep: 150 })
+
+    const dsl = await (await fromSource(source)).toDSL()
+    expect(dsl).toContain('autoLayout TopBottom 120 0 150')
+    const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+    expect(reloaded.view('index').$view.autoLayout).toEqual(original.view('index').$view.autoLayout)
   })
 
   describe('writeDSL', () => {

@@ -1,3 +1,4 @@
+import type { PublishPayload } from './payload'
 /**
  * Fast unit coverage of the orchestration: git provenance wiring, payload keys, transport
  * and error reporting. The language services are faked here - `handler.integration.spec.ts`
@@ -10,9 +11,7 @@ import { platform } from 'node:process'
 import { pathToFileURL } from 'node:url'
 import { gunzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { clearLogs, createGitRunner, fromWorkspace, logs, useRealWorkspace } from './__doubles__'
 import { publishHandler } from './handler'
-import type { PublishPayload } from './payload'
 
 type MockModelData = {
   _stage: 'layouted'
@@ -26,6 +25,7 @@ type MockLikeC4 = {
   projectsManager: {
     all: string[]
     getProject: (id: string) => { folderUri: { fsPath: string } }
+    ensureProjectId: (id: string) => string
   }
   languageServices: {
     projects: () => Array<{ id: string; folder: { fsPath: string } }>
@@ -47,27 +47,52 @@ function modelWithNodes(id: string, nodeCount: number): MockModelData {
   }
 }
 
-// The doubles live in `./__doubles__` because this suite runs with `--no-isolate` and shares
-// its module registry with `handler.integration.spec.ts` - see that module's header.
-vi.mock('@likec4/language-services/node', async importOriginal => {
-  const actual = await importOriginal<typeof import('@likec4/language-services/node')>()
-  const doubles = await import('./__doubles__')
-  doubles.rememberRealWorkspace(actual.fromWorkspace)
-  return { ...actual, fromWorkspace: doubles.fromWorkspace }
+const { logs, fakeLogger, createGitRunner, fromWorkspace } = vi.hoisted(() => {
+  /** Lines captured from the faked `createLikeC4Logger` */
+  const logs = {
+    info: [] as string[],
+    warn: [] as string[],
+    error: [] as string[],
+  }
+  const fakeLogger = () => ({
+    info: (msg: string) => void logs.info.push(msg),
+    debug: () => {},
+    warn: (msg: unknown) => void logs.warn.push(String(msg)),
+    warnOnce: (msg: string) => void logs.warn.push(msg),
+    error: (msg: unknown) => void logs.error.push(String(msg)),
+    clearScreen: () => {},
+    hasErrorLogged: () => false,
+    hasWarned: false,
+  })
+  return {
+    logs,
+    fromWorkspace: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
+    fakeLogger,
+    createGitRunner: vi.fn<() => (args: readonly string[]) => Promise<string>>(),
+  }
 })
+
+function clearLogs(): void {
+  logs.info.length = 0
+  logs.warn.length = 0
+  logs.error.length = 0
+}
+
+vi.mock('@likec4/language-services/node', async importOriginal => ({
+  ...(await importOriginal<typeof import('@likec4/language-services/node')>()),
+  fromWorkspace,
+}))
 
 // `readGitProvenance`, `parseGitOrigin` etc. stay real - only spawning `git` is faked
-vi.mock('./git', async importOriginal => {
-  const actual = await importOriginal<typeof import('./git')>()
-  const doubles = await import('./__doubles__')
-  return { ...actual, createGitRunner: doubles.createGitRunner }
-})
+vi.mock('./git', async importOriginal => ({
+  ...(await importOriginal<typeof import('./git')>()),
+  createGitRunner,
+}))
 
-vi.mock('../../logger', async importOriginal => {
-  const actual = await importOriginal<typeof import('../../logger')>()
-  const doubles = await import('./__doubles__')
-  return { ...actual, createLikeC4Logger: doubles.fakeLogger }
-})
+vi.mock('../../logger', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../logger')>()),
+  createLikeC4Logger: fakeLogger,
+}))
 
 /** A runner that behaves as if `git` is not installed, or this is not a repository. */
 function noGitRunner() {
@@ -113,8 +138,6 @@ describe('publish handler', () => {
     process.exitCode = previousExitCode
     await rm(tmp, { recursive: true, force: true })
     vi.clearAllMocks()
-    // the double is shared with `handler.integration.spec.ts`, which needs the real thing
-    useRealWorkspace()
   })
 
   /**
@@ -122,8 +145,8 @@ describe('publish handler', () => {
    * says otherwise.
    *
    * Mirrors the real `ProjectsManager`: `all` additionally carries the synthetic `default`
-   * entry pointing at the workspace root, while `languageServices.projects()` lists only
-   * the projects that own source documents.
+   * entry pointing at the workspace root, which resolves to the only named project when there
+   * is one, while `languageServices.projects()` lists only the projects that own source documents.
    */
   function mockWorkspace(
     projects: Record<string, string>,
@@ -141,6 +164,10 @@ describe('publish handler', () => {
       projectsManager: {
         all: [...folders.keys()],
         getProject: (id: string) => ({ folderUri: { fsPath: folders.get(id)! } }),
+        ensureProjectId: (id: string) => {
+          const named = [...folders.keys()].filter(key => key !== 'default')
+          return id === 'default' && named.length === 1 ? named[0]! : id
+        },
       },
       languageServices: {
         projects: () => documentOwners.map(id => ({ id, folder: { fsPath: folders.get(id)! } })),
@@ -271,13 +298,24 @@ describe('publish handler', () => {
 
     it('keeps the default project when it owns stray sources outside every other project', async () => {
       mockWorkspace(
+        { alpha: join(workspace, 'alpha'), beta: join(workspace, 'beta') },
+        { defaultOwnsDocuments: true },
+      )
+
+      await publishHandler({ ...baseArgs, path: workspace, origin: undefined, sha: undefined })
+
+      expect(Object.keys(sentPayload().projects).sort()).toEqual(['workspace', 'workspace/alpha', 'workspace/beta'])
+    })
+
+    it('skips stray sources when the default project resolves to the only named one', async () => {
+      mockWorkspace(
         { alpha: join(workspace, 'alpha') },
         { defaultOwnsDocuments: true },
       )
 
       await publishHandler({ ...baseArgs, path: workspace, origin: undefined, sha: undefined })
 
-      expect(Object.keys(sentPayload().projects).sort()).toEqual(['workspace', 'workspace/alpha'])
+      expect(Object.keys(sentPayload().projects)).toEqual(['workspace/alpha'])
     })
 
     it('does not warn about the working tree when git reports it clean', async () => {

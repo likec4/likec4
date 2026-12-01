@@ -1,7 +1,7 @@
 import type { Expression, FqnExpr, ViewId, WhereOperator } from '@likec4/core'
+import type { schemas } from '../schemas'
 import { dedent } from 'strip-indent'
 import { type Assertion, describe, expect as viExpect, it } from 'vitest'
-import type { schemas } from '../schemas'
 import {
   materialize,
   withctx,
@@ -66,6 +66,16 @@ describe('whereOperator', () => {
     expectWhereOperator({
       metadata: { key: 'environment', value: { neq: 'staging' } },
     }).toBe('metadata.environment is not "staging"')
+  })
+
+  it('should escape quotes and backslashes in metadata values', () => {
+    expectWhereOperator({
+      metadata: { key: 'label', value: 'say "hi"' },
+    }).toBe('metadata.label is "say \\"hi\\""')
+
+    expectWhereOperator({
+      metadata: { key: 'path', value: { neq: 'C:\\temp\\' } },
+    }).toBe('metadata.path is not "C:\\\\temp\\\\"')
   })
 
   it('should print metadata boolean value', () => {

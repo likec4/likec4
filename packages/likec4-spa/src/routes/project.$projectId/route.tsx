@@ -1,49 +1,63 @@
 import type { ProjectId } from '@likec4/core/types'
 import { Button, Container, Stack, Title } from '@mantine/core'
-import { createFileRoute, Link, notFound, Outlet, redirect } from '@tanstack/react-router'
+import { createFileRoute, Link, notFound, Outlet } from '@tanstack/react-router'
+import { pageTitle } from 'likec4:app-config'
 import { loadDiffs } from 'likec4:diffs'
+import { loadProjectIcons } from 'likec4:icons'
 import { loadModel } from 'likec4:model'
+import { atom } from 'nanostores'
+import { prop } from 'remeda'
 import { z } from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
 import { ViewOutlet } from '../../components/ViewOutlet'
-import { LikeC4IconRendererContext } from '../../context/LikeC4IconRendererContext'
-import { LikeC4ModelContext } from '../../context/LikeC4ModelContext'
-import { ModelDiffsContext } from '../../context/ModelDiffsContext'
+import { LikeC4ProjectContext } from '../../context/LikeC4ProjectContext'
 
 export const Route = createFileRoute('/project/$projectId')({
-  staleTime: Infinity,
   params: z.object({
     projectId: z.string().transform((v) => v as ProjectId),
   }),
-  beforeLoad: ({ params }) => ({
-    projectId: params.projectId,
-  }),
-  loader: async ({ params }) => {
-    const projectId = params.projectId
-    const [likec4model, { $diffs }] = await Promise.all([
-      loadModel(projectId).catch((error) => {
+  beforeLoad: ({ params, context: { $projects } }) => {
+    const project = $projects.get().find((p) => p.id === params.projectId)
+    if (!project) {
+      throw notFound()
+    }
+    return ({
+      projectId: params.projectId,
+    })
+  },
+  loader: async ({ context }) => {
+    const projectId = context.projectId
+    const [$likec4model, $diffs, IconRenderer] = await Promise.all([
+      loadModel(projectId).then(prop('$likec4model')).catch((error) => {
         console.error(`Failed to load model for project ${projectId}`, error)
         throw notFound()
       }),
-      loadDiffs(projectId),
+      loadDiffs(projectId).then(prop('$diffs')).catch((error) => {
+        console.error(`Failed to load diffs for project ${projectId}`, error)
+        // Return empty diffs and views to avoid breaking the UI
+        return atom({ diffs: [], views: {} })
+      }),
+      loadProjectIcons(projectId).catch((error) => {
+        console.error(`Failed to load icons for project ${projectId}`, error)
+        return null
+      }),
     ])
-    const data = likec4model.$likec4data.value
-    if (!data) {
-      throw notFound()
+    return {
+      $model: $likec4model,
+      $diffs,
+      IconRenderer,
+      projectId,
     }
-    if (data.projectId !== projectId) {
-      throw redirect({
-        to: '/project/$projectId/',
-        search: true,
-        params: {
-          projectId: data.projectId as ProjectId,
-        },
-      })
+  },
+  head: ({ loaderData }) => {
+    const projectTitle = loaderData?.$model.get().project.title
+    if (!projectTitle) {
+      return {}
     }
     return {
-      $likec4model: likec4model.$likec4model,
-      $diffs,
-      projectId,
+      meta: [
+        { title: `${projectTitle} - ${pageTitle}` },
+      ],
     }
   },
   component: RouteComponent,
@@ -61,16 +75,12 @@ export const Route = createFileRoute('/project/$projectId')({
 })
 
 function RouteComponent() {
-  const { $likec4model, $diffs, projectId } = Route.useLoaderData()
+  const data = Route.useLoaderData()
   return (
     <ViewOutlet>
-      <LikeC4IconRendererContext projectId={projectId}>
-        <LikeC4ModelContext likec4model={$likec4model}>
-          <ModelDiffsContext diffs={$diffs}>
-            <Outlet />
-          </ModelDiffsContext>
-        </LikeC4ModelContext>
-      </LikeC4IconRendererContext>
+      <LikeC4ProjectContext {...data}>
+        <Outlet />
+      </LikeC4ProjectContext>
     </ViewOutlet>
   )
 }

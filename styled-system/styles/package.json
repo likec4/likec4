@@ -1,6 +1,6 @@
 {
   "name": "@likec4/styles",
-  "version": "1.60.0",
+  "version": "1.61.1",
   "description": "Shared PandaCSS preset and generated styles, used in LikeC4",
   "homepage": "https://likec4.dev",
   "bugs": "https://github.com/likec4/likec4/issues",
@@ -50,7 +50,6 @@
   ],
   "scripts": {
     "sources": "pandacss codegen --clean",
-    "emit-pkg": "pandacss emit-pkg --base dist",
     "clean": "likec4ops clean",
     "prepack": "likec4ops prepack",
     "build": "",
@@ -59,7 +58,8 @@
     "lint:package": "pnpx publint ./package.tgz"
   },
   "dependencies": {
-    "@likec4/style-preset": "workspace:*"
+    "@likec4/style-preset": "workspace:*",
+    "@pandacss/preset-base": "catalog:css"
   },
   "devDependencies": {
     "@likec4/devops": "workspace:*",

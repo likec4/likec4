@@ -1,4 +1,3 @@
-import { nonexhaustive } from '@likec4/core'
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type {
   aux,
@@ -12,6 +11,7 @@ import type {
   RelationshipColorValues,
   ThemeColor,
 } from '@likec4/core/types'
+import { nonexhaustive } from '@likec4/core'
 import { RichText } from '@likec4/core/types'
 import { CompositeGeneratorNode, joinToNode } from 'langium/generate'
 import { isEmptyish, isNullish as isNil } from 'remeda'
@@ -117,7 +117,8 @@ export function generatePuml(viewmodel: LikeC4ViewModel<aux.Unknown>) {
 
   const printHeader = () => {
     return new CompositeGeneratorNode()
-      .append('title "', viewmodel.titleOrId, '"', NL)
+      // escaped like element titles, so a title with a line break stays on one line
+      .append('title "', escapeLabel(viewmodel.titleOrId) ?? '', '"', NL)
       .append(pumlDirection(view), ' direction', NL)
   }
 

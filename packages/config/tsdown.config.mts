@@ -7,7 +7,17 @@ export default defineConfig({
     'src/node/index.ts',
     'src/webapp-export-formats.ts',
   ],
-  platform: 'node',
+  unbundle: true,
+  minify: false,
+  deps: {
+    neverBundle: [
+      '@logtape/logtape',
+      /^node:/,
+    ],
+  },
+  dts: {
+    generator: 'tsrs',
+  },
   hooks: {
     'build:done': async () => {
       await spawn('pnpm', ['run', 'generate'], {

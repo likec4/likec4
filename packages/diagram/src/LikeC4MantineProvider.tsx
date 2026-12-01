@@ -1,5 +1,5 @@
+import type { Token, Tokens } from '@likec4/styles/types'
 import { css } from '@likec4/styles/css'
-import type { Token, TokenCategory, Tokens } from '@likec4/styles/tokens'
 import { token } from '@likec4/styles/tokens'
 import {
   type CSSVariablesResolver,
@@ -32,7 +32,7 @@ const tshirts = ['xs', 'sm', 'md', 'lg', 'xl'] as const
 type TShirtSize = (typeof tshirts)[number]
 type WithTShirtSize = {
   [K in keyof Tokens]: TShirtSize extends Tokens[K] ? K : never
-}[TokenCategory]
+}[keyof Tokens]
 
 const sizes = (tokenCategory: WithTShirtSize) => {
   return Object.fromEntries(tshirts.map((size) => [

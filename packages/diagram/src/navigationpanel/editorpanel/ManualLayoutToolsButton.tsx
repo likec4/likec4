@@ -1,3 +1,4 @@
+import type { MouseEventHandler, ReactNode } from 'react'
 import { css } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
@@ -16,10 +17,13 @@ import {
   IconLayoutAlignTop,
   IconLayoutBoardSplit,
   IconLayoutCollage,
+  IconLayoutDistributeHorizontal,
+  IconLayoutDistributeVertical,
   IconRouteOff,
+  IconRulerMeasure,
+  IconRulerMeasure2,
 } from '@tabler/icons-react'
 import { memo, useState } from 'react'
-import type { MouseEventHandler, ReactNode } from 'react'
 import { useDiagram } from '../../hooks/useDiagram'
 import { useMantinePortalProps } from '../../hooks/useMantinePortalProps'
 import { PanelActionIcon } from '../_common'
@@ -141,6 +145,34 @@ export const ManualLayoutToolsButton = memo(() => {
           onClick={e => {
             e.stopPropagation()
             diagram.align('Bottom')
+          }} />
+        <Action
+          label="Distribute horizontally"
+          icon={<IconLayoutDistributeHorizontal />}
+          onClick={e => {
+            e.stopPropagation()
+            diagram.distribute('Horizontal')
+          }} />
+        <Action
+          label="Distribute vertically"
+          icon={<IconLayoutDistributeVertical />}
+          onClick={e => {
+            e.stopPropagation()
+            diagram.distribute('Vertical')
+          }} />
+        <Action
+          label="Make same width"
+          icon={<IconRulerMeasure />}
+          onClick={e => {
+            e.stopPropagation()
+            diagram.resize('Width')
+          }} />
+        <Action
+          label="Make same height"
+          icon={<IconRulerMeasure2 />}
+          onClick={e => {
+            e.stopPropagation()
+            diagram.resize('Height')
           }} />
         <Action
           label="Reset all control points"

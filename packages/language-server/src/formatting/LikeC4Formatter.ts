@@ -5,6 +5,8 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { FormattingOptions as LSFormattingOptions, Range, TextEdit } from 'vscode-languageserver-types'
+import type { LikeC4Services } from '../module'
 import { isAnyOf, nonexhaustive } from '@likec4/core'
 import {
   type AstNode,
@@ -15,10 +17,8 @@ import {
 } from 'langium'
 import { type NodeFormatter, AbstractFormatter, Formatting, FormattingRegion } from 'langium/lsp'
 import { filter, isTruthy } from 'remeda'
-import type { FormattingOptions as LSFormattingOptions, Range, TextEdit } from 'vscode-languageserver-types'
 import * as ast from '../generated/ast'
 import { logger } from '../logger'
-import type { LikeC4Services } from '../module'
 import * as utils from './utils'
 import { isMultiline } from './utils'
 
@@ -404,11 +404,16 @@ export class LikeC4Formatter extends AbstractFormatter {
 
   protected formatLinkProperty(node: AstNode) {
     this.on(node, ast.isLinkProperty, (n, f) => {
-      f.keyword('link').append(FormattingOptions.oneSpace)
+      // Only one rule may own the gap after `link`, or `link:` and `link :` keep flipping
+      const colon = f.keyword(':')
+      if (colon.nodes.length === 0) {
+        f.keyword('link').append(FormattingOptions.oneSpace)
+      } else {
+        colon
+          .prepend(FormattingOptions.noSpace)
+          .append(FormattingOptions.oneSpace)
+      }
       f.property('value').append(FormattingOptions.oneSpace)
-      f.keyword(':')
-        .prepend(FormattingOptions.noSpace)
-        .append(FormattingOptions.oneSpace)
 
       f.keyword(';')
         .prepend(FormattingOptions.noSpace)
@@ -445,16 +450,21 @@ export class LikeC4Formatter extends AbstractFormatter {
       f.keyword('autoLayout').append(FormattingOptions.oneSpace)
       f.property('rankSep').prepend(FormattingOptions.oneSpace)
       f.property('nodeSep').prepend(FormattingOptions.oneSpace)
+      f.property('compoundSep').prepend(FormattingOptions.oneSpace)
       f.property('routing').prepend(FormattingOptions.oneSpace)
     })
   }
 
   protected formatMetadataProperty(node: AstNode) {
     this.on(node, ast.isMetadataAttribute, (n, f) => {
-      f.property('key').append(FormattingOptions.oneSpace)
-      f.keyword(':')
-        .prepend(FormattingOptions.noSpace)
-        .append(FormattingOptions.oneSpace)
+      const colon = f.keyword(':')
+      if (colon.nodes.length === 0) {
+        f.property('key').append(FormattingOptions.oneSpace)
+      } else {
+        colon
+          .prepend(FormattingOptions.noSpace)
+          .append(FormattingOptions.oneSpace)
+      }
       f.keyword(';')
         .prepend(FormattingOptions.noSpace)
         .append(FormattingOptions.newLine)

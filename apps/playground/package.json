@@ -1,6 +1,6 @@
 {
   "name": "@likec4/playground",
-  "version": "1.60.0",
+  "version": "1.61.1",
   "private": true,
   "sideEffects": false,
   "type": "module",
@@ -122,7 +122,6 @@
     "typescript": "catalog:",
     "ufo": "catalog:utils",
     "vite": "catalog:vite",
-    "vite-plugin-node-polyfills": "catalog:vite",
     "vscode": "npm:@codingame/monaco-vscode-extension-api@37.3.11",
     "vscode-jsonrpc": "catalog:vscode",
     "vscode-languageclient": "catalog:vscode",

@@ -2,6 +2,7 @@ import type { LikeC4Styles } from '@likec4/core/styles'
 import type {
   AnyFqn,
   ComputedNode,
+  ComputedRankConstraint,
   ComputedView,
   DeploymentFqn,
   EdgeId,
@@ -12,6 +13,7 @@ import type {
   RelationshipColorValues,
   RelationshipLineType,
 } from '@likec4/core/types'
+import type { DotSource } from './types'
 import {
   compareFqnHierarchically,
   DefaultMap,
@@ -20,8 +22,8 @@ import {
   nameFromFqn,
   nonNullable,
 } from '@likec4/core/utils'
-import { Graph } from '@likec4/core/utils/graphology'
 import { createLogger } from '@likec4/log'
+import Graph from 'graphology'
 
 import {
   concat,
@@ -54,7 +56,6 @@ import {
 } from 'ts-graphviz'
 import { compoundLabel, nodeLabel } from './dot-labels'
 import { type ElementNodeBox, elementNodeBox } from './text-metrics'
-import type { DotSource } from './types'
 import { compoundColor, compoundLabelColor, isCompound, pxToInch, pxToPoints } from './utils'
 
 export const DefaultEdgeStyle = 'dashed' satisfies RelationshipLineType
@@ -62,6 +63,7 @@ export const DefaultEdgeStyle = 'dashed' satisfies RelationshipLineType
 const FontName = 'Arial'
 
 const logger = createLogger('dot')
+const rankLogger = createLogger('dot.rank')
 
 type ViewToPrint = Pick<ComputedView, 'id' | 'nodes' | 'edges' | 'autoLayout' | 'routing'>
 type NodeOf<V extends ViewToPrint> = V['nodes'][number]
@@ -81,7 +83,15 @@ type GraphologyEdgeAttributes<V extends ViewToPrint> = {
   hierarchyDistance: number
 }
 
-// space around clusters, but SVG output requires hack
+/**
+ * Root graph `margin` of a view without `compoundSep`.
+ *
+ * Graphviz reads the root graph margin twice: as the gap between top-level clusters
+ * and their neighbours on the same rank (in points), and as the canvas margin of SVG output (in inches).
+ * The layouter removes the root margin from every DOT it returns, and removes this default
+ * value before the layout too, so views without `compoundSep` keep their layout.
+ * The fraction tells it apart from a `compoundSep` margin, which is always an integer.
+ */
 export const GraphClusterSpace = 50.1
 
 export abstract class DotPrinter<V extends ViewToPrint> {
@@ -294,6 +304,29 @@ export abstract class DotPrinter<V extends ViewToPrint> {
     }) as DotSource
   }
 
+  /**
+   * Adds a rank subgraph per constraint. Compound nodes are clusters, Graphviz can't rank them, so they are skipped.
+   */
+  protected applyExplicitRankBlocks(ranks: ReadonlyArray<ComputedRankConstraint>): this {
+    let applied = 0
+    for (const constraint of ranks) {
+      const nodes = [...new Set(constraint.nodes)]
+        .map(id => this.getGraphNode(id))
+        .filter((node): node is NodeModel => Boolean(node))
+      if (nodes.length === 0) {
+        continue
+      }
+      const rankSubgraph = this.G.createSubgraph({ [_.rank]: constraint.type })
+      nodes.forEach(node => rankSubgraph.node(node.id))
+      applied += 1
+      rankLogger.trace`rank ${constraint.type} => ${nodes.map(node => node.id).join(', ')}`
+    }
+    if (applied > 0) {
+      this.G.set('likec4_rankBlocks' as any, applied)
+    }
+    return this
+  }
+
   protected enableNewRankIfNeeded(): this {
     if (this.G.subgraphs.some(s => !!s.get(_.rank))) {
       this.G.set(_.newrank, true)
@@ -337,7 +370,7 @@ export abstract class DotPrinter<V extends ViewToPrint> {
       [_.fontsize]: pxToPoints(this.styles.fontSize()),
       [_.labeljust]: direction === 'RL' ? 'r' : 'l',
       [_.labelloc]: direction === 'BT' ? 'b' : 't',
-      [_.margin]: GraphClusterSpace,
+      [_.margin]: autoLayout.compoundSep ? pxToPoints(autoLayout.compoundSep) : GraphClusterSpace,
     })
 
     return G

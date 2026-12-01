@@ -6,6 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ElementShape } from '@likec4/core'
+import type { ElementIconRenderer, ElementIconRendererProps } from '../LikeC4Diagram.props'
 import { cx as clsx } from '@likec4/styles/css'
 import {
   type IconProps,
@@ -25,10 +26,10 @@ import {
   type ReactNode,
   type RefAttributes,
   createContext,
+  use,
   useContext,
   useMemo,
 } from 'react'
-import type { ElementIconRenderer, ElementIconRendererProps } from '../LikeC4Diagram.props'
 
 const IconRendererContext = createContext<ElementIconRenderer | null>(null)
 
@@ -50,9 +51,16 @@ export function IconRendererProvider({
   value,
   children,
 }: PropsWithChildren<{ value: ElementIconRenderer | null }>) {
-  const outerScope = useContext(IconRendererContext)
-  if (outerScope) {
+  if (!value) {
     return <>{children}</>
+  }
+  const outerScope = use(IconRendererContext)
+  if (outerScope) {
+    const _value = value
+    // Chain the renderers: outerScope -> _value
+    value = (props: ElementIconRendererProps) => {
+      return _value(props) ?? outerScope(props)
+    }
   }
   return (
     <IconRendererContext.Provider value={value}>

@@ -123,8 +123,7 @@ A seguir, algumas maneiras de preparar o modelo:
   ```tsx copy collapse={8-53}
   import { LikeC4ModelProvider } from 'likec4/react'
   import { Builder } from "likec4/model/builder"
-  // O mecanismo de layout é um pacote separado
-  import { layoutLikeC4Model } from "@likec4/layouts"
+  import { layoutLikeC4Model } from "likec4/layouts"
 
   const computedModel = Builder
     .specification({
@@ -193,8 +192,10 @@ A seguir, algumas maneiras de preparar o modelo:
 :::tip
 O pacote `likec4` é tudo de que você precisa para estes exemplos:
 - `likec4/react`: componentes e hooks React
-- `likec4/model`: a API do modelo e os tipos (o mesmo que `@likec4/core/model` e `@likec4/core/types`)
-- `likec4/model/builder`: o construtor de modelos (o mesmo que `@likec4/core/builder`)
+- `likec4/model`: a API do modelo e os tipos
+- `likec4/model/builder`: o construtor de modelos
+- `likec4/layouts`: o mecanismo de layout (`layoutLikeC4Model`)
+- `likec4/core`: a API de baixo nível do core, com `likec4/core/model`, `likec4/core/types`, `likec4/core/builder`, `likec4/core/compute-view`, `likec4/core/geometry`, `likec4/core/styles` e `likec4/core/utils`
 :::
 
 Nos exemplos a seguir, `likec4model` é o modelo preparado de uma das formas acima.
@@ -463,10 +464,10 @@ const App = () => {
 ## Biblioteca
 
 Se quiser utilizar o pacote como biblioteca com seu bundler, será necessário gerenciar o CSS.  
-Para isso, adicione [`@likec4/core`](https://www.npmjs.com/package/%40likec4%2Fcore) e [`@likec4/diagram`](https://www.npmjs.com/package/%40likec4%2Fdiagram) em vez de `likec4`:
+Para isso, adicione [`@likec4/diagram`](https://www.npmjs.com/package/%40likec4%2Fdiagram) em vez de `likec4`:
 
 <PackageManagers
-    pkg="@likec4/core @likec4/diagram"
+    pkg="@likec4/diagram"
     pkgManagers={['npm', 'pnpm', 'yarn', 'bun']}
     frame="none"
   />
@@ -520,10 +521,10 @@ Confira as opções:
 ### Com PandaCSS
 
 Consulte a [documentação do PandaCSS](https://panda-css.com) para obter as instruções completas de configuração.  
-O LikeC4 disponibiliza um preset.
+O LikeC4 disponibiliza um preset. O preset exige Panda CSS 2. Se você usa Panda CSS 1, atualize para o Panda CSS 2 antes de adicioná-lo.
 
 <PackageManagers
-    pkg="@likec4/styles @likec4/style-preset"
+    pkg="@likec4/styles @likec4/style-preset @pandacss/preset-base"
     pkgManagers={['npm', 'pnpm', 'yarn', 'bun']}
     frame="none"
   />
@@ -544,6 +545,7 @@ export default defineConfig({
     '@likec4/styles',
   ],
   presets: [
+    '@pandacss/preset-base',
     '@likec4/style-preset',
   ],
   theme: {
@@ -611,7 +613,7 @@ esses atalhos controlam o zoom do diagrama, e não o zoom da página do navegado
 ### Slots de UI (experimental)
 
 :::caution[Experimental]
-Substitua ou envolva partes da UI (`LikeC4Diagram`, logos, …) com `CustomizationProvider`.
+Substitua ou envolva partes da UI (`LikeC4Diagram`, logos, …) com o provider de `createCustomization`.
 Esta API pode mudar; os nomes dos slots podem crescer, mas trate os helpers como experimentais por enquanto.
 :::
 
@@ -622,26 +624,28 @@ Há duas camadas de personalização:
 
 ```tsx
 import {
-  CustomizationProvider,
-  defineCustomComponents,
+  createCustomization,
+  customizeComponents,
   LikeC4ModelProvider,
   LikeC4View,
 } from 'likec4/react'
 
-const components = defineCustomComponents(({ wrap }) => ({
-  LogoSvg: (props) => <svg {...props}><text>Brand</text></svg>,
-  LikeC4View: wrap(({ Original, ...props }) => (
-    <Original {...props} pannable={false} />
-  )),
-}))
+const Customization = createCustomization({
+  components: customizeComponents(({ wrap }) => ({
+    Logo: (props) => <svg {...props}><text>Brand</text></svg>,
+    LikeC4View: wrap(({ Original, ...props }) => (
+      <Original {...props} pannable={false} />
+    )),
+  })),
+})
 
 function App() {
   return (
-    <CustomizationProvider components={components}>
+    <Customization>
       <LikeC4ModelProvider likec4model={likec4model}>
         <LikeC4View viewId="index" />
       </LikeC4ModelProvider>
-    </CustomizationProvider>
+    </Customization>
   )
 }
 ```
@@ -649,7 +653,7 @@ function App() {
 - **replace** — passe um componente com as mesmas props do slot
 - **wrap** — use `wrap`; o componente recebe `{ Original, ...props }`
 
-Coloque `CustomizationProvider` acima da árvore do diagrama. A ordem em relação a `LikeC4ModelProvider` não importa. Prefira uma constante `components` no escopo do módulo para manter os overrides amigáveis ao HMR.
+Coloque o provider acima da árvore do diagrama. A ordem em relação a `LikeC4ModelProvider` não importa. Chame `createCustomization` no escopo do módulo, não durante a renderização.
 
 Com `@likec4/diagram`, importe os mesmos helpers de `@likec4/diagram/custom`.
 

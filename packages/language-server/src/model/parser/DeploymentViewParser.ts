@@ -1,3 +1,5 @@
+import type { WithDeploymentModel } from './DeploymentModelParser'
+import type { WithExpressionV2 } from './FqnRefParser'
 import * as c4 from '@likec4/core'
 import { exact, invariant, isNonEmptyArray, nonexhaustive } from '@likec4/core'
 import { filter, isNonNullish, mapToObj, pipe } from 'remeda'
@@ -5,8 +7,6 @@ import { type ParsedAstDeploymentView, ast, parseMarkdownAsString, toAutoLayout,
 import { logWarnError } from '../../logger'
 import { stringHash } from '../../utils'
 import { parseTitleKeepingEscapedSlash, parseViewOrder, parseViewRouting, removeIndent, toSingleLine } from './Base'
-import type { WithDeploymentModel } from './DeploymentModelParser'
-import type { WithExpressionV2 } from './FqnRefParser'
 
 export type WithDeploymentView = ReturnType<typeof DeploymentViewParser>
 
@@ -79,6 +79,9 @@ export function DeploymentViewParser<TBase extends WithExpressionV2 & WithDeploy
       if (ast.isDeploymentViewRuleStyle(astRule)) {
         return this.parseDeploymentViewRuleStyle(astRule)
       }
+      if (ast.isViewRuleRank(astRule)) {
+        return this.parseDeploymentViewRuleRank(astRule)
+      }
       nonexhaustive(astRule)
     }
 
@@ -108,6 +111,13 @@ export function DeploymentViewParser<TBase extends WithExpressionV2 & WithDeploy
         iterator = iterator.prev
       }
       return astRule.isInclude ? { include: exprs } : { exclude: exprs }
+    }
+
+    parseDeploymentViewRuleRank(astRule: ast.ViewRuleRank): c4.DeploymentViewRuleRank {
+      return {
+        rank: astRule.value ?? 'same',
+        targets: this.parseFqnExpressions(astRule.targets),
+      }
     }
 
     parseDeploymentViewRuleStyle(astRule: ast.DeploymentViewRuleStyle): c4.DeploymentViewRuleStyle {

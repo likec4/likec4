@@ -22,6 +22,9 @@
   ],
   "references": [
     {
+      "path": "../cli-services/"
+    },
+    {
       "path": "../core/"
     },
     {
@@ -44,6 +47,9 @@
     },
     {
       "path": "../mcp/"
+    },
+    {
+      "path": "../../devops/"
     }
   ]
 }

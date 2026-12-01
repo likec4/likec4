@@ -1,6 +1,6 @@
 {
   "name": "@likec4/generators",
-  "version": "1.60.0",
+  "version": "1.61.1",
   "description": "Converts LikeC4 Model to other formats, like Mermaid, PlantUML, SVG, etc. Also generates typings for Model API and React",
   "homepage": "https://likec4.dev",
   "bugs": "https://github.com/likec4/likec4/issues",
@@ -71,6 +71,7 @@
     "@types/node": "catalog:",
     "@types/pako": "catalog:",
     "tsdown": "catalog:tsdown",
+    "tsrs": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:vitest"
   },

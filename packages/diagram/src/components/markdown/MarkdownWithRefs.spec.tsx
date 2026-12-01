@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react'
 import { Builder } from '@likec4/core/builder'
 import { RichText } from '@likec4/core/types'
+import { unsafePartial } from '@likec4/core/utils'
 import { MantineProvider } from '@mantine/core'
 import { atom } from 'nanostores'
-import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { type EnabledFeatures, DiagramFeatures } from '../../context/DiagramFeatures'
@@ -38,13 +39,13 @@ const allFeatures: Partial<EnabledFeatures> = {
   enableNavigateTo: true,
 }
 
-const rootContainer: RootContainerContextType = {
+const rootContainer = unsafePartial<RootContainerContextType>({
   id: 'root',
   selector: '#root',
   ref: { current: null },
   $panning: atom(false),
   reducedGraphics: false,
-}
+})
 
 function renderWithoutModel(children: ReactNode) {
   return renderToStaticMarkup(

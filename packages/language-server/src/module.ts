@@ -1,7 +1,4 @@
-import { type GraphvizPort, QueueGraphvizLayoter } from '@likec4/layouts'
-import { loggable } from '@likec4/log'
 import type { Module } from 'langium'
-import { DocumentState, inject, WorkspaceCache } from 'langium'
 import type {
   DefaultSharedModuleContext,
   LangiumServices,
@@ -9,8 +6,6 @@ import type {
   PartialLangiumServices,
   PartialLangiumSharedServices,
 } from 'langium/lsp'
-import { createDefaultModule, createDefaultSharedModule } from 'langium/lsp'
-import { LikeC4DocumentationProvider } from './documentation'
 import type {
   FileSystemModuleContext,
   FileSystemProvider,
@@ -18,6 +13,12 @@ import type {
   LikeC4ManualLayouts,
   LikeC4ManualLayoutsModuleContext,
 } from './filesystem'
+import type { LikeC4Views, LikeC4ViewsModuleContext } from './views'
+import { type GraphvizPort, QueueGraphvizLayoter } from '@likec4/layouts'
+import { loggable } from '@likec4/log'
+import { DocumentState, inject, WorkspaceCache } from 'langium'
+import { createDefaultModule, createDefaultSharedModule } from 'langium/lsp'
+import { LikeC4DocumentationProvider } from './documentation'
 import { NoFileSystem, NoLikeC4ManualLayouts, NoopFileSystemProvider } from './filesystem/noop'
 import { LikeC4Formatter } from './formatting/LikeC4Formatter'
 import {
@@ -63,13 +64,15 @@ import {
   WorkspaceSymbolProvider,
 } from './shared'
 import { LikeC4DocumentValidator, registerValidationChecks } from './validation'
-import type { LikeC4Views, LikeC4ViewsModuleContext } from './views'
 import { DefaultLikeC4Views, WithWasmGraphviz } from './views'
 import {
+  type Unstorage,
+  type UnstorageModuleContext,
   IndexManager,
   LangiumDocuments,
   LikeC4DocumentBuilder,
   LikeC4WorkspaceManager,
+  MemoryUnstorage,
   ProjectsManager,
 } from './workspace'
 
@@ -97,14 +100,34 @@ interface LikeC4AddedSharedServices {
     FileSystemProvider: FileSystemProvider
     FileSystemWatcher: FileSystemWatcher
     ManualLayouts: LikeC4ManualLayouts
+    Unstorage: Unstorage
   }
 }
 
 export type LikeC4SharedServices = LangiumSharedServices & LikeC4AddedSharedServices
+/**
+ * Workspace settings, known before the workspace is initialized
+ */
+export interface WorkspaceSettings {
+  /**
+   * Projects (by id) the consumer works with.
+   * The whole workspace is still parsed, for now the filter only picks the default project:
+   * if there is a single project, it owns documents outside of every project,
+   * and is used when no project is specified.
+   */
+  includeProjects?: ReadonlyArray<string> | undefined
+}
+
+export type WorkspaceSettingsModuleContext = {
+  workspaceSettings?: WorkspaceSettings | undefined
+}
+
 export type LikeC4SharedModuleContext =
   & Omit<DefaultSharedModuleContext, 'fileSystemProvider'>
   & FileSystemModuleContext
   & LikeC4ManualLayoutsModuleContext
+  & UnstorageModuleContext
+  & WorkspaceSettingsModuleContext
 
 function createLikeC4SharedModule(context: LikeC4SharedModuleContext): Module<
   LikeC4SharedServices,
@@ -121,12 +144,13 @@ function createLikeC4SharedModule(context: LikeC4SharedModuleContext): Module<
       Cache: services => new WorkspaceCache(services, DocumentState.Validated),
       IndexManager: services => new IndexManager(services),
       LangiumDocuments: services => new LangiumDocuments(services),
-      ProjectsManager: services => new ProjectsManager(services),
+      ProjectsManager: services => new ProjectsManager(services, context.workspaceSettings),
       WorkspaceManager: services => new LikeC4WorkspaceManager(services),
       DocumentBuilder: services => new LikeC4DocumentBuilder(services),
       FileSystemProvider: services => context.fileSystemProvider(services),
       FileSystemWatcher: services => context.fileSystemWatcher(services),
       ManualLayouts: services => context.manualLayouts(services),
+      Unstorage: services => context.unstorage(services),
     },
   })
 }
@@ -337,6 +361,7 @@ export function createSharedServices(context: Partial<LanguageServicesContext> =
   const moduleContext = {
     ...NoFileSystem,
     ...NoLikeC4ManualLayouts,
+    ...MemoryUnstorage,
     ...context,
   }
   return inject(

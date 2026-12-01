@@ -1,6 +1,6 @@
 {
   "name": "@likec4/layouts",
-  "version": "1.60.0",
+  "version": "1.61.1",
   "description": "Layout algorithms for LikeC4 views",
   "homepage": "https://likec4.dev",
   "bugs": "https://github.com/likec4/likec4/issues",
@@ -58,7 +58,7 @@
   ],
   "scripts": {
     "typecheck": "tsc -b --verbose",
-    "generate": "tsx scripts/generate.ts",
+    "generate": "node scripts/generate.ts",
     "build": "tsdown",
     "lint": "run -T eslint src/ --fix",
     "lint:package": "pnpx publint ./package.tgz",
@@ -99,8 +99,10 @@
     "@types/fontkit": "catalog:",
     "@types/node": "catalog:",
     "@types/which": "^3.0.4",
+    "graphology": "catalog:",
+    "graphology-types": "catalog:",
     "tsdown": "catalog:tsdown",
-    "tsx": "catalog:",
+    "tsrs": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:vitest",

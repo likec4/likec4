@@ -16,7 +16,6 @@ import type {
   ViewId,
 } from '@likec4/core'
 import type { AILayoutHints } from '@likec4/layouts/ai'
-import { NotificationType, NotificationType0, RequestType, RequestType0 } from 'vscode-jsonrpc'
 import type { DiagnosticSeverity, DocumentUri, Location, Position, Range, URI } from 'vscode-languageserver-types'
 import type {
   ApplyEditsResult,
@@ -25,6 +24,7 @@ import type {
   ModelEditResult,
   RemovalImpactReport,
 } from './model-diff'
+import { NotificationType, NotificationType0, RequestType, RequestType0 } from 'vscode-jsonrpc'
 
 export type {
   ApplyEditsResult,
@@ -208,28 +208,6 @@ export namespace FetchProjects {
   }
 
   export const req = new RequestType0<Res, void>('likec4/fetch-projects')
-  export type Req = typeof req
-}
-
-/**
- * Request from the client to register a project.
- */
-export namespace RegisterProject {
-  export type Params = {
-    folderUri: URI
-    config: LikeC4ProjectJsonConfig
-    configUri?: never
-  } | {
-    configUri: URI
-    folderUri?: never
-    config?: never
-  }
-
-  export type Res = {
-    id: ProjectId
-  }
-
-  export const req = new RequestType<Params, Res, void>('likec4/register-project')
   export type Req = typeof req
 }
 

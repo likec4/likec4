@@ -6,12 +6,14 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ProjectId } from '@likec4/core/types'
+import type { $projects } from 'likec4:projects'
+import type { PropsWithChildren } from 'react'
 import { FramerMotionConfig, LikeC4MantineProvider } from '@likec4/diagram'
-import { createRootRouteWithContext, Outlet, stripSearchParams } from '@tanstack/react-router'
-import { defaultTheme } from 'likec4:app-config'
-import { map } from 'remeda'
-import { ErrorBoundary } from '../components/ErrorComponent'
-import { LikeC4CustomizationContext } from '../context/LikeC4CustomizationContext'
+import { createRootRouteWithContext, HeadContent, stripSearchParams } from '@tanstack/react-router'
+import { defaultTheme, pageTitle as title } from 'likec4:app-config'
+import { CustomizationProvider } from 'likec4:customization'
+import { ErrorComponent } from '../components/ErrorComponent'
+import { LikeC4ProjectsContext } from '../context/LikeC4ProjectsContext'
 import { resolveForceColorScheme, searchParamsSchema } from '../searchParams'
 
 export type Context = {
@@ -23,7 +25,7 @@ export type Context = {
   /**
    * All projects
    */
-  projects: readonly [ProjectId, ...ProjectId[]]
+  $projects: typeof $projects
 }
 
 export const Route = createRootRouteWithContext<Context>()({
@@ -34,15 +36,23 @@ export const Route = createRootRouteWithContext<Context>()({
         padding: 20,
         theme: undefined,
         dynamic: undefined,
+        diff: undefined,
         relationships: undefined,
         focusOnElement: undefined,
       }),
     ],
   },
-  component: RootComponent,
+
+  head: () => ({
+    meta: [
+      { title },
+    ],
+  }),
+  errorComponent: ErrorComponent,
+  shellComponent: RootShellComponent,
 })
 
-function RootComponent() {
+function RootShellComponent({ children }: PropsWithChildren) {
   const theme = Route.useSearch({
     select: (search) => search.theme,
   })
@@ -54,17 +64,18 @@ function RootComponent() {
   // the build default is light or dark.
   const defaultColorScheme = theme === 'auto' ? 'auto' : defaultTheme
   return (
-    <LikeC4CustomizationContext>
-      <LikeC4MantineProvider
-        defaultColorScheme={defaultColorScheme}
-        {...(forceColorScheme && { forceColorScheme })}
-      >
-        <FramerMotionConfig>
-          <ErrorBoundary>
-            <Outlet />
-          </ErrorBoundary>
-        </FramerMotionConfig>
-      </LikeC4MantineProvider>
-    </LikeC4CustomizationContext>
+    <LikeC4MantineProvider
+      defaultColorScheme={defaultColorScheme}
+      {...(forceColorScheme && { forceColorScheme })}
+    >
+      <HeadContent />
+      <FramerMotionConfig>
+        <CustomizationProvider>
+          <LikeC4ProjectsContext>
+            {children}
+          </LikeC4ProjectsContext>
+        </CustomizationProvider>
+      </FramerMotionConfig>
+    </LikeC4MantineProvider>
   )
 }

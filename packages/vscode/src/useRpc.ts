@@ -1,3 +1,5 @@
+import type { Location } from 'vscode'
+import type { DocumentUri } from 'vscode-languageserver-types'
 import {
   BuildDocuments,
   ChangeView,
@@ -12,13 +14,10 @@ import {
   GetDocumentTags,
   LayoutView,
   Locate,
-  RegisterProject,
   ReloadProjects,
   ValidateLayout,
 } from '@likec4/language-server/protocol'
 import { defineService, useDisposable } from 'reactive-vscode'
-import type { Location } from 'vscode'
-import type { DocumentUri } from 'vscode-languageserver-types'
 import { useExtensionLogger } from './useExtensionLogger'
 import { whenExtensionActive } from './useIsActivated'
 import { useLanguageClient } from './useLanguageClient'
@@ -144,11 +143,6 @@ export const useRpc = defineService(() => {
 
     async reloadProjects() {
       await queue(() => client.sendRequest(ReloadProjects.req))
-    },
-
-    async registerProject(params: RegisterProject.Params) {
-      const { id } = await queue(() => client.sendRequest(RegisterProject.req, params))
-      return id
     },
 
     async fetchProjects() {

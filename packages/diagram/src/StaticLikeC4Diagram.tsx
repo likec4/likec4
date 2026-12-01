@@ -6,14 +6,15 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { Any, UnknownLayouted } from '@likec4/core/types'
-import { cx } from '@likec4/styles/css'
 import type { JSX } from 'react/jsx-runtime'
-import { LikeC4Diagram } from './LikeC4Diagram'
 import type { LikeC4DiagramProperties } from './LikeC4Diagram.props'
+import { cx } from '@likec4/styles/css'
+import { LikeC4Diagram } from './LikeC4Diagram'
 
 export type StaticLikeC4DiagramProps<A extends Any> = Pick<
   LikeC4DiagramProperties<A>,
   | 'view'
+  | 'projectId'
   | 'className'
   | 'fitView'
   | 'fitViewPadding'
@@ -43,6 +44,7 @@ export type StaticLikeC4DiagramProps<A extends Any> = Pick<
  */
 export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
   view,
+  projectId,
   fitView = true,
   fitViewPadding = '8px',
   enableRelationshipDetails = false,
@@ -54,6 +56,7 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
   return (
     <LikeC4Diagram
       view={view}
+      projectId={projectId}
       className={cx(className, 'likec4-static-view')}
       fitView={fitView}
       fitViewPadding={fitViewPadding}

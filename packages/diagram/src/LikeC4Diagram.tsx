@@ -6,6 +6,14 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type * as t from '@likec4/core/types'
+import type {
+  LikeC4DiagramEventHandlers,
+  LikeC4DiagramProperties,
+  PaddingWithUnit,
+  ViewPadding,
+  ViewPaddings,
+} from './LikeC4Diagram.props'
+import type { Types } from './likec4diagram/types'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { type FitViewOptions, ReactFlowProvider as XYFlowProvider } from '@xyflow/react'
 import { deepEqual } from 'fast-equals'
@@ -26,18 +34,10 @@ import { customizable } from './customization/customizable'
 import { useOptionalLikeC4Editor } from './editor'
 import { useId } from './hooks/useId'
 import { useOptionalLikeC4Model } from './hooks/useLikeC4Model'
-import type {
-  LikeC4DiagramEventHandlers,
-  LikeC4DiagramProperties,
-  PaddingWithUnit,
-  ViewPadding,
-  ViewPaddings,
-} from './LikeC4Diagram.props'
 import { convertToXYFlow } from './likec4diagram/convert-to-xyflow'
 import { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
 import { LikeC4DiagramXYFlow } from './likec4diagram/DiagramXYFlow'
 import { DiagramActorProvider } from './likec4diagram/state/DiagramActorProvider'
-import type { Types } from './likec4diagram/types'
 import { LikeC4Styles } from './LikeC4Styles'
 import { pickViewBounds } from './utils/view-bounds'
 
@@ -70,6 +70,7 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
     onRelationshipBrowserScopeChange,
     onInitialized,
     view,
+    projectId,
     className,
     controls = true,
     fitView = true,
@@ -120,6 +121,8 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
     !!onLayoutTypeChange &&
     !!optionalLikeC4Model &&
     !isEmptyish(optionalLikeC4Model.$data.manualLayouts)
+
+  projectId ??= optionalLikeC4Model?.projectId ?? 'default' as t.ProjectId
 
   const hasLikeC4Model = !!optionalLikeC4Model
   const editor = useOptionalLikeC4Editor()
@@ -218,6 +221,7 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
                       <DiagramActorProvider
                         id={id}
                         view={view}
+                        projectId={projectId}
                         zoomable={zoomable}
                         pannable={pannable}
                         fitView={fitView}

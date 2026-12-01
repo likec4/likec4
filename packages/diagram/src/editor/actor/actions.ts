@@ -1,12 +1,12 @@
 import type * as t from '@likec4/core/types'
+import type { DiagramContext } from '../../likec4diagram/state/types'
+import type { Types } from '../../likec4diagram/types'
+import type { Snapshot, SyncOp } from './types'
 import { filter, isNot, omit } from 'remeda'
 import { type ActorSystem, assertEvent } from 'xstate'
 import { createViewChange } from '../../likec4diagram/state/createViewChange'
-import type { DiagramContext } from '../../likec4diagram/state/types'
 import { typedSystem } from '../../likec4diagram/state/utils'
-import type { Types } from '../../likec4diagram/types'
 import { machine } from './setup'
-import type { Snapshot, SyncOp } from './types'
 
 /**
  * Actually this is DiagramActorRef
@@ -91,6 +91,8 @@ export const pushHistory = () =>
           tail: context.history,
         },
         redo: null,
+        unsynced: true,
+        unsyncedRevision: context.unsyncedRevision + 1,
       })
       enqueue(scheduleSync())
     }
@@ -105,7 +107,8 @@ export const reschedule = (delay = 300) =>
   }, { delay })
 
 export const undo = () =>
-  machine.enqueueActions(({ context: { history, redo }, system, enqueue }) => {
+  machine.enqueueActions(({ context, system, enqueue }) => {
+    const { history, redo } = context
     if (!history) {
       return
     }
@@ -118,6 +121,8 @@ export const undo = () =>
         head: makeSnapshot(system),
         tail: redo,
       },
+      unsynced: true,
+      unsyncedRevision: context.unsyncedRevision + 1,
     })
     enqueue(cancelSync())
     enqueue(scheduleSync(100))
@@ -131,7 +136,8 @@ export const undo = () =>
   })
 
 export const redo = () =>
-  machine.enqueueActions(({ context: { history, redo }, system, enqueue }) => {
+  machine.enqueueActions(({ context, system, enqueue }) => {
+    const { history, redo } = context
     if (!redo) {
       return
     }
@@ -144,6 +150,8 @@ export const redo = () =>
         tail: history,
       },
       redo: redo.tail,
+      unsynced: true,
+      unsyncedRevision: context.unsyncedRevision + 1,
     })
     enqueue(cancelSync())
     enqueue(scheduleSync(100))
@@ -184,6 +192,8 @@ export const deleteNodesAndEdges = () =>
         tail: context.history,
       },
       redo: null,
+      unsynced: true,
+      unsyncedRevision: context.unsyncedRevision + 1,
     })
 
     const cleanupNode = <N extends t.DiagramNode>(node: N): N => {
@@ -275,4 +285,5 @@ export const clearQueue = () =>
   machine.assign({
     syncQueue: [],
     processing: null,
+    processingRevision: null,
   })

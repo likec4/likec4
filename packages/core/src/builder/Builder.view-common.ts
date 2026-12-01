@@ -1,4 +1,3 @@
-import { isArray, isString, map } from 'remeda'
 import type { LiteralUnion, Simplify } from 'type-fest'
 import type {
   Any,
@@ -12,9 +11,20 @@ import type {
   Step,
   WhereOperator,
 } from '../types'
-import { FqnExpr } from '../types'
 import type { Participant, ParticipantOperator } from '../types/operators'
 import type { AnyTypes, Types } from './_types'
+import { isArray, isString, map } from 'remeda'
+import { FqnExpr } from '../types'
+
+/**
+ * Spacing of `autoLayout`: `rank` and `node` set rankSep and nodeSep,
+ * `compound` sets the space between top-level compound nodes and their neighbours on the same rank.
+ */
+export interface AutoLayoutMargins {
+  rank: number
+  node: number
+  compound?: number
+}
 
 export interface LikeC4ViewBuilder<
   Types extends AnyTypes,
@@ -33,7 +43,7 @@ export interface LikeC4ViewBuilder<
   exclude(...exprs: TypedExpr[]): this
   style(rule: ViewRuleStyle<any>): this
   step(step: Omit<Step.Any, 'id'>): this
-  autoLayout(layout: AutoLayoutDirection, margins: { rank: number; node: number } | undefined): this
+  autoLayout(layout: AutoLayoutDirection, margins: AutoLayoutMargins | undefined): this
 }
 
 export namespace ViewPredicate {
@@ -66,7 +76,8 @@ export namespace ViewPredicate {
   export type WhereKind<Kind extends string> = `kind ${'is' | 'is not'} ${Kind}`
   export type WhereParticipant<Types extends AnyTypes> = `${Participant}.${
     | WhereTag<Types['Tag']>
-    | WhereKind<Types['ElementKind']>}`
+    | WhereKind<Types['ElementKind']>
+  }`
 
   export type WhereEq<Types extends AnyTypes> =
     | ViewPredicate.WhereTag<Types['Tag']>
@@ -274,7 +285,7 @@ function $style<B extends LikeC4ViewBuilder<any, any, any>>(
 
 function $autoLayout<B extends LikeC4ViewBuilder<any, any, any>>(
   layout: AutoLayoutDirection,
-  margins?: { rank: number; node: number },
+  margins?: AutoLayoutMargins,
 ): (b: B) => B {
   return (b) => b.autoLayout(layout, margins)
 }

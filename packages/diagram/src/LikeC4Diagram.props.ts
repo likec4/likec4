@@ -110,6 +110,12 @@ export type ViewPadding = PaddingWithUnit | ViewPaddings
 export interface LikeC4DiagramProperties<A extends Any = Unknown> {
   view: LayoutedView<A>
 
+  /**
+   * Project this view belongs to
+   * @default 'default'
+   */
+  projectId?: t.ProjectId | undefined
+
   className?: string | undefined
 
   /**

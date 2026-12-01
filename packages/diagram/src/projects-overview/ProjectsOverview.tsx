@@ -1,11 +1,11 @@
 import type { ProjectId } from '@likec4/core'
 import type { LayoutedProjectsView } from '@likec4/core/compute-view'
+import type { ViewPadding } from '../LikeC4Diagram.props'
 import { useSyncedRef } from '@react-hookz/web'
 import { useActorRef } from '@xstate/react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useRef } from 'react'
-import type { ViewPadding } from '../LikeC4Diagram.props'
 import { projectOverviewLogic } from './actor'
 import { ProjectsOverviewActorContextProvider } from './context'
 import { ProjectsOverviewPanel } from './panel/ProjectsOverviewPanel'
@@ -20,6 +20,12 @@ export type ProjectsOverviewProps = {
   onNavigateToProject?: undefined | ((projectId: ProjectId) => void)
 
   fitViewPadding?: ViewPadding | undefined
+
+  /**
+   * Whether to hide the navigation panel
+   * @default false
+   */
+  hideNavigationPanel?: boolean | undefined
 } & ProjectsOverviewXYProps
 
 type ReactFlowProviderProps = Omit<Parameters<typeof ReactFlowProvider>[0], 'children'>
@@ -33,6 +39,7 @@ export function ProjectsOverview({
     left: '32px',
     right: '32px',
   },
+  hideNavigationPanel,
   ...props
 }: ProjectsOverviewProps) {
   const actorRef = useActorRef(
@@ -74,7 +81,7 @@ export function ProjectsOverview({
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <ProjectsOverviewXY {...props} />
         </LayoutGroup>
-        <ProjectsOverviewPanel />
+        {hideNavigationPanel !== true && <ProjectsOverviewPanel />}
       </ReactFlowProvider>
     </ProjectsOverviewActorContextProvider>
   )

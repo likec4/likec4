@@ -1,6 +1,6 @@
 {
   "name": "@likec4/language-server",
-  "version": "1.60.0",
+  "version": "1.61.1",
   "description": "LikeC4 Language Server",
   "homepage": "https://likec4.dev",
   "bugs": "https://github.com/likec4/likec4/issues",
@@ -178,6 +178,7 @@
     "memfs": "catalog:",
     "oxlint": "catalog:",
     "tsdown": "catalog:tsdown",
+    "tsrs": "catalog:",
     "tsx": "catalog:",
     "turbo": "catalog:",
     "typescript": "catalog:",
@@ -190,9 +191,6 @@
     "jiti": {
       "optional": true
     }
-  },
-  "engines": {
-    "node": ">=22.23.3"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

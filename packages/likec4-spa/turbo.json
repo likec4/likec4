@@ -7,7 +7,9 @@
     "typecheck": {
       "inputs": [
         "$TURBO_EXTENDS$",
-        "codegen/**"
+        "shims/**",
+        "codegen/**",
+        "vite/**"
       ]
     }
   }

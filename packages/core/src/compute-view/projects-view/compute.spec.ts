@@ -1,9 +1,9 @@
+import type { NTuple } from '../../types'
+import type { ComputedProjectNode } from './_types'
 import { hasAtLeast } from 'remeda'
 import { describe, it } from 'vitest'
 import { Builder } from '../../builder'
-import type { NTuple } from '../../types'
 import { invariant } from '../../utils'
-import type { ComputedProjectNode } from './_types'
 import { computeProjectsView } from './compute'
 
 const builder = Builder
@@ -39,6 +39,11 @@ describe('projects-view', () => {
           "inEdges": [],
           "kind": "@project",
           "level": 0,
+          "metrics": {
+            "elements": 2,
+            "relationships": 0,
+            "views": 0,
+          },
           "outEdges": [],
           "parent": null,
           "projectId": "projectA",
@@ -59,6 +64,11 @@ describe('projects-view', () => {
           "inEdges": [],
           "kind": "@project",
           "level": 0,
+          "metrics": {
+            "elements": 2,
+            "relationships": 0,
+            "views": 0,
+          },
           "outEdges": [],
           "parent": null,
           "projectId": "projectB",

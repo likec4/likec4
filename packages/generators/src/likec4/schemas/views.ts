@@ -1,5 +1,3 @@
-import z from 'zod'
-
 import type {
   AnyViewRuleStyle,
   FqnExpr,
@@ -8,6 +6,7 @@ import type {
   ViewRuleRank,
 } from '@likec4/core/types'
 import { isNonNullish, keys, pickBy, values } from 'remeda'
+import z from 'zod'
 import * as common from './common'
 import * as schemas from './expression'
 
@@ -38,6 +37,7 @@ export const viewRuleAutoLayout = z
     direction: autoLayoutDirection,
     nodeSep: z.number().nullish(),
     rankSep: z.number().nullish(),
+    compoundSep: z.number().nullish(),
   })
 
 export const deploymentViewRuleIncludeAncestors = z
@@ -203,6 +203,7 @@ export const deploymentViewRule = z
     viewRuleGlobalStyle,
     viewRuleGlobalPredicate,
     deploymentViewRuleIncludeAncestors,
+    viewRuleRank,
     viewRuleGroup,
   ])
 

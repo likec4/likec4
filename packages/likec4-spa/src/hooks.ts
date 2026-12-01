@@ -1,11 +1,11 @@
-import type { LayoutedView, LayoutType, ViewId } from '@likec4/core/types'
-import { useUpdateEffect } from '@likec4/diagram'
+import type { LikeC4Model } from '@likec4/core/model'
+import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
+import type { Project } from 'likec4:projects'
+import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
-import { type MakeRouteMatchUnion, useMatches, useParams } from '@tanstack/react-router'
-import { deepEqual } from 'fast-equals'
-import { type Project, useLikeC4Projects } from 'likec4:projects'
-import { useEffect, useState } from 'react'
-import { useLikeC4ModelAtom } from './context/safeCtx'
+import { notFound } from '@tanstack/react-router'
+import { useMemo } from 'react'
+import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
 // To get the transparent background
 // We need to add a class to the HTML element
@@ -22,79 +22,74 @@ export function useTransparentBackground(enabled = true) {
   }, [enabled])
 }
 
+/**
+ * Returns the model of the current project.
+ * Re-renders on every change of the model: prefer a narrower atom where possible.
+ */
+export function useProjectModel(): LikeC4Model.Layouted {
+  return useStore(useLikeC4ProjectContext().$model)
+}
+
 export function useLikeC4Views(): ReadonlyArray<LayoutedView> {
-  const $likec4model = useLikeC4ModelAtom()
-  const [views, setViews] = useState([] as LayoutedView[])
-  useEffect(() => {
-    return $likec4model.subscribe((next) => {
-      setViews([...next.views()].map(v => v.$layouted))
-    })
-  }, [$likec4model])
-  return views
+  const model = useProjectModel()
+  return useMemo(() => [...model.views()].map(v => v.$layouted), [model])
 }
 
 export function useCurrentViewId(): ViewId {
-  const viewId = useParams({
-    select: params => params.viewId,
-    strict: false,
-  })
-  return (viewId ?? 'index') as ViewId
+  return useStore(useLikeC4ViewContext().$viewId)
 }
 
 /**
  * Returns the current view and a function to set the layout type.
  */
-export function useCurrentView(): [LayoutedView | null, (layoutType: LayoutType) => void] {
-  const viewId = useCurrentViewId()
-  const $likec4model = useLikeC4ModelAtom()
-  const [layoutType, setLayoutType] = useState<LayoutType>('manual')
+export function useCurrentViewModel(): LikeC4Model.View<UnknownLayouted> {
+  const viewModel = useStore(useLikeC4ViewContext().$viewmodel)
+  if (!viewModel) {
+    throw notFound({ data: 'View not found' })
+  }
+  return viewModel
+}
 
-  useUpdateEffect(() => {
-    setLayoutType('manual')
-  }, [viewId])
-
-  const [view, setView] = useState(() => $likec4model.get().findView(viewId)?.$layouted ?? null)
-  useEffect(
-    () =>
-      $likec4model.subscribe((next) => {
-        setView(current => {
-          const vm = next.findView(viewId)
-          if (!vm) {
-            // If the view is not found, but it's the current view, keep it
-            return current?.id === viewId ? current : null
-          }
-          const nextView = layoutType === 'auto' ? vm.$view : vm.$layouted
-          if (
-            // Fail fast
-            current &&
-            current.id === nextView.id &&
-            current._layout === nextView._layout &&
-            current.hash === nextView.hash &&
-            // Check if the view actually changed
-            deepEqual(current, nextView)
-          ) {
-            return current
-          }
-          return nextView
-        })
-      }),
-    [$likec4model, viewId, layoutType],
-  )
-
-  return [view, setLayoutType] as const
+export function useCurrentProjectId(): ProjectId {
+  return useStore(useLikeC4ProjectContext().$projectId)
 }
 
 export function useCurrentProject(): Project {
-  const projects = useLikeC4Projects()
-  const projectId = useMatches({
-    select: selectProjectIdFromContext,
-    structuralSharing: false,
-  })
-  return (projectId && projects.find(p => p.id === projectId)) || projects[0]
+  const { $project } = useLikeC4ProjectContext()
+  return useStore($project)
 }
 
-function selectProjectIdFromContext(matches: Array<MakeRouteMatchUnion>) {
-  return matches.find(m => m.routeId === '/project/$projectId')?.params?.projectId
-    ?? matches.at(-1)?.context.projectId
-    ?? undefined
+/**
+ * Returns the current view and a function to set the layout type.
+ */
+export function useViewContext() {
+  const projectCtx = useLikeC4ProjectContext()
+  const { $viewId, $view, setLayoutType } = useLikeC4ViewContext()
+
+  const projectId = useStore(projectCtx.$projectId)
+  const viewId = useStore($viewId)
+  const layoutedView = useStore($view)
+  const compareView = useStore(projectCtx.$compareView(viewId))
+
+  const base = {
+    projectId,
+    viewId,
+    setLayoutType,
+    $likec4model: projectCtx.$model,
+  }
+
+  if (compareView) {
+    return {
+      ...base,
+      view: compareView,
+      compareView,
+      isComparing: true,
+    } as const
+  }
+  return {
+    ...base,
+    view: layoutedView,
+    compareView: null,
+    isComparing: false,
+  } as const
 }

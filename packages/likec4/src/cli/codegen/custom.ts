@@ -1,4 +1,10 @@
 import type { GeneratorFn } from '@likec4/config'
+import type { Locate } from '@likec4/language-server/protocol'
+import type { Logger } from '@likec4/log'
+import type { LikeC4 } from '../../LikeC4'
+import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { nonexhaustive } from '@likec4/core'
 import {
   type AnyLikeC4Model,
@@ -8,18 +14,11 @@ import {
   isLikeC4ViewModel,
   isRelationModel,
 } from '@likec4/core/model'
-import type { Locate } from '@likec4/language-server/protocol'
-import { fromWorkspace } from '@likec4/language-services/node'
-import type { Logger } from '@likec4/log'
 import { UriUtils } from 'langium'
-import { existsSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
 import k from 'tinyrainbow'
 import { URI } from 'vscode-uri'
-import type { LikeC4 } from '../../LikeC4'
 import { logger as cliLogger, startTimer } from '../../logger'
-import { ensureProject } from '../utils'
+import { ensureProject, initLikeC4 } from '../utils'
 
 const logger = cliLogger.getChild('generator')
 
@@ -33,11 +32,8 @@ type HandlerParams = {
 /** Runs a custom generator by name from project config (generators[name]). */
 export async function customHandler({ name, path, useDotBin, project }: HandlerParams) {
   const timer = startTimer(logger)
-  await using likec4 = await fromWorkspace(path, {
-    graphviz: useDotBin ? 'binary' : 'wasm',
-    watch: false,
-  })
-  const { projectId, config } = ensureProject(likec4, project)
+  await using likec4 = await initLikeC4({ path: path, project: project, useDotBin: useDotBin })
+  const { projectId, config } = ensureProject(likec4)
 
   if (project) {
     logger.info(`${k.dim('project')} ${k.green(projectId)}`)
