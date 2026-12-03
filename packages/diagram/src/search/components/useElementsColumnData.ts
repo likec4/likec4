@@ -20,6 +20,7 @@ import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { createFuzzySearch } from '../fuzzy'
 import { useNormalizedSearch } from '../hooks'
 import { matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '../metadata-search'
+import { limitSearchResults } from './utils'
 
 export interface LikeC4ModelTreeNodeData extends TreeNodeData {
   label: string
@@ -99,7 +100,7 @@ function dfs(model: LikeC4Model) {
      * @param visibleElements - The visible elements
      * @returns The filtered tree data and lookup function
      */
-    filterTree: (visibleElements: LikeC4ModelTreeNodeData[]) => {
+    filterTree: (visibleElements: readonly LikeC4ModelTreeNodeData[]) => {
       if (visibleElements.length === 0) {
         return { treeData: [], lookup, expanded: null }
       }
@@ -203,8 +204,10 @@ export function useElementsColumnData() {
     } else {
       elements = fuzzy(search)
     }
+    const { shown, remaining } = limitSearchResults(elements)
     return {
-      ...filterTree(elements),
+      ...filterTree(shown),
+      remaining,
       searchTerms: hasAtLeast(searchTerms, 1) ? searchTerms : [search] as NonEmptyArray<string>,
     }
   }, [allNodes, fuzzy, search, filterTree])

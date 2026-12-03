@@ -8,7 +8,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
-import { Box } from '@likec4/styles/jsx'
+import { Box, Txt } from '@likec4/styles/jsx'
 import { vstack } from '@likec4/styles/patterns'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
@@ -30,7 +30,7 @@ import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useNormalizedSearch } from '../hooks'
 import { METADATA_SEARCH_PREFIX } from '../metadata-search'
 import { useSearchContext } from '../SearchContext'
-import { createViewSearch, focusColumn, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
+import { createViewSearch, focusColumn, limitSearchResults, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
 import * as styles from './ViewsColumn.css'
 
 export const NothingFound = () => (
@@ -64,6 +64,7 @@ const useFoundViews = () => {
 export const ViewsColumn = memo(() => {
   const ref = useRef<HTMLDivElement>(null)
   const [views, search, currentViewId] = useFoundViews()
+  const { shown, remaining } = limitSearchResults(views)
 
   if (views.length === 0) {
     return <NothingFound key="nothing-found" />
@@ -97,7 +98,7 @@ export const ViewsColumn = memo(() => {
             }} />
         </VisuallyHidden>
       )}
-      {views.map((view, i) => (
+      {shown.map((view, i) => (
         <m.div layout="position" key={`@view${view.id}`}>
           <ViewButton
             view={view}
@@ -107,6 +108,11 @@ export const ViewsColumn = memo(() => {
           />
         </m.div>
       ))}
+      {remaining > 0 && (
+        <Txt size="xs" color="text.dimmed" px="3">
+          {remaining} more, refine the search to see them
+        </Txt>
+      )}
     </m.div>
   )
 })

@@ -51,6 +51,16 @@ export function focusToFirstFoundElement(from: HTMLElement | null | undefined) {
 
 export type SearchColumn = 'elements' | 'relationships' | 'views'
 
+const MAX_SEARCH_RESULTS = 100
+
+export function limitSearchResults<T>(items: readonly T[]) {
+  const shown = items.length > MAX_SEARCH_RESULTS ? items.slice(0, MAX_SEARCH_RESULTS) : items
+  return {
+    shown,
+    remaining: items.length - shown.length,
+  }
+}
+
 export function queryAllFocusable(
   from: HTMLElement | null | undefined,
   where: SearchColumn,

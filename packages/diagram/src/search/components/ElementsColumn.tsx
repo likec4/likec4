@@ -44,7 +44,16 @@ export const ElementsColumn = memo(() => {
     return <NothingFound />
   }
 
-  return <ElementsTree data={data} handleClick={handleClick} />
+  return (
+    <>
+      <ElementsTree data={data} handleClick={handleClick} />
+      {data.remaining > 0 && (
+        <Txt size="xs" color="text.dimmed" px="3" mt="2">
+          {data.remaining} more, refine the search to see them
+        </Txt>
+      )}
+    </>
+  )
 })
 
 function ElementsTree({
