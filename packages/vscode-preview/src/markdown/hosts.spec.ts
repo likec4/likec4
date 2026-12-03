@@ -2,6 +2,7 @@ import type { HostOptions } from '../../markdown-protocol.ts'
 // @vitest-environment jsdom
 import morphdom from 'morphdom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { showStartupError } from './bootstrap.ts'
 import { HostManager, isReady, markReady, unmarkReady } from './hosts.ts'
 
 function morphContent(doc: Document, container: Element, nextHtml: string): void {
@@ -157,5 +158,46 @@ describe('HostManager', () => {
     )
     manager.scan()
     expect(renderedMessages).toEqual(['model.c4:3: syntax error', 'LikeC4 language server is not ready.'])
+  })
+})
+
+describe('showStartupError', () => {
+  it('replaces loading notice, preserves stale warnings, skips error hosts, and avoids duplicates', () => {
+    document.body.innerHTML = [
+      `<div class="likec4-view" id="h-loading"><script type="application/json">${
+        JSON.stringify({ hash: 'loading', state: 'loading', message: 'Loading LikeC4 model…' })
+      }</script><div class="likec4-notice likec4-notice-info" role="status">Loading LikeC4 model…</div></div>`,
+      `<div class="likec4-view" id="h-stale"><script type="application/json">${
+        JSON.stringify({ hash: 'stale', state: 'stale', staleKind: 'last-valid', message: 'syntax error' })
+      }</script><div class="likec4-notice likec4-notice-warning">Showing the last valid version. syntax error</div><svg class="likec4-static"></svg></div>`,
+      `<div class="likec4-view" id="h-error"><script type="application/json">${
+        JSON.stringify({ hash: 'err', state: 'error', message: 'View "x" not found' })
+      }</script><div class="likec4-notice likec4-notice-error" role="alert">View "x" not found</div></div>`,
+      `<div class="likec4-view" id="h-ready" data-likec4-ready="true"><script type="application/json">${
+        JSON.stringify({ hash: 'ok', state: 'ok' })
+      }</script></div>`,
+    ].join('')
+
+    showStartupError(document, 'Failed to load interactive LikeC4 preview.')
+    showStartupError(document, 'Failed to load interactive LikeC4 preview.')
+
+    const hLoading = document.getElementById('h-loading')!
+    expect(hLoading.querySelector('.likec4-notice')?.textContent).toBe('Failed to load interactive LikeC4 preview.')
+    expect(hLoading.querySelectorAll('.likec4-notice').length).toBe(1)
+
+    const hStale = document.getElementById('h-stale')!
+    const staleNotices = [...hStale.querySelectorAll('.likec4-notice')].map((n) => n.textContent)
+    expect(staleNotices).toEqual([
+      'Failed to load interactive LikeC4 preview.',
+      'Showing the last valid version. syntax error',
+    ])
+    expect(hStale.querySelector('svg.likec4-static')).not.toBeNull()
+
+    const hError = document.getElementById('h-error')!
+    expect(hError.querySelectorAll('.likec4-notice').length).toBe(1)
+    expect(hError.querySelector('.likec4-notice')?.textContent).toBe('View "x" not found')
+
+    const hReady = document.getElementById('h-ready')!
+    expect(hReady.querySelector('.likec4-notice')).toBeNull()
   })
 })

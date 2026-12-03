@@ -1,21 +1,8 @@
-import { createRuntimeStarter, installMarkdownBootstrap } from './bootstrap.ts'
+import { createRuntimeStarter, installMarkdownBootstrap, showStartupError } from './bootstrap.ts'
 import { documentKey, positionSnapshots, previewDiagnostics, startFrameTrace } from './viewport.ts'
 
 const diag = previewDiagnostics()
 diag.marks['scriptStart'] ??= Math.round(performance.now())
-
-function showStartupError(message: string): void {
-  for (const host of document.querySelectorAll('.likec4-view:not([data-likec4-ready])')) {
-    if (host.querySelector(':scope > .likec4-notice')) {
-      continue
-    }
-    const notice = document.createElement('div')
-    notice.className = 'likec4-notice likec4-notice-error'
-    notice.setAttribute('role', 'alert')
-    notice.textContent = message
-    host.prepend(notice)
-  }
-}
 
 const starter = createRuntimeStarter({
   doc: document,
@@ -31,7 +18,7 @@ const starter = createRuntimeStarter({
     console.error('Failed to start LikeC4 markdown preview runtime', err)
   },
   onExhausted() {
-    showStartupError('Failed to load interactive LikeC4 preview.')
+    showStartupError(document, 'Failed to load interactive LikeC4 preview.')
   },
 })
 

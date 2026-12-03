@@ -28,6 +28,48 @@ export function hasLikeC4Host(doc: Pick<Document, 'querySelector'>): boolean {
 }
 
 /**
+ * Renders a visible startup-failure notice onto unready hosts without hiding model diagnostics.
+ * Replaces transient "loading" notices, skips hosts already showing a model/view error,
+ * and prepends alongside stale warnings or static SVGs.
+ */
+export function showStartupError(
+  doc: Pick<Document, 'querySelectorAll' | 'createElement'>,
+  message: string,
+): void {
+  for (const host of doc.querySelectorAll('.likec4-view:not([data-likec4-ready])')) {
+    if (host.querySelector(':scope > [data-likec4-startup-error]')) {
+      continue
+    }
+    let state: string | undefined
+    const script = host.querySelector(':scope > script[type="application/json"]')
+    if (script?.textContent) {
+      try {
+        const parsed = JSON.parse(script.textContent) as { state?: unknown }
+        if (typeof parsed.state === 'string') {
+          state = parsed.state
+        }
+      } catch {
+        state = undefined
+      }
+    }
+    if (state === 'error') {
+      continue
+    }
+    if (state === 'loading') {
+      for (const existing of host.querySelectorAll(':scope > .likec4-notice')) {
+        existing.remove()
+      }
+    }
+    const notice = doc.createElement('div')
+    notice.className = 'likec4-notice likec4-notice-error'
+    notice.setAttribute('role', 'alert')
+    notice.setAttribute('data-likec4-startup-error', 'true')
+    notice.textContent = message
+    host.prepend(notice)
+  }
+}
+
+/**
  * Delays activating the markdown preview runtime until at least one `.likec4-view`
  * host exists in the document so unrelated Markdown previews do zero work.
  */
@@ -56,8 +98,9 @@ export function installMarkdownBootstrap({ doc, win, hasStarted, activate }: Boo
 
 /**
  * Coordinates runtime dynamic import/start with bounded backoff retries and persistent
- * content-update recovery so removing all `.likec4-view` hosts during a failed start
- * still recovers cleanly if a later update reintroduces a host.
+ * content-update recovery so removing `.likec4-view` hosts before or during a failed
+ * start still recovers cleanly when hosts reappear, without letting continuous edits
+ * while hosts stay present bypass retry backoff.
  */
 export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
   const retryDelays = deps.retryDelaysMs ?? [500, 1500]
@@ -67,6 +110,8 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
   let started = false
   let starting = false
   let disposed = false
+  let hostsWereAbsent = false
+  let exhausted = false
   let retryAttempt = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let recoveryArmed = false
@@ -91,8 +136,16 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     if (!hasLikeC4Host(deps.doc)) {
+      hostsWereAbsent = true
+      exhausted = false
+      clearRetry()
       return
     }
+    if (!hostsWereAbsent) {
+      return
+    }
+    hostsWereAbsent = false
+    exhausted = false
     clearRetry()
     retryAttempt = 0
     start()
@@ -107,9 +160,17 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
   }
 
   function start(): void {
-    if (disposed || started || starting || !hasLikeC4Host(deps.doc)) {
+    if (disposed || started || starting) {
       return
     }
+    if (!hasLikeC4Host(deps.doc)) {
+      hostsWereAbsent = true
+      exhausted = false
+      clearRetry()
+      armRecovery()
+      return
+    }
+    hostsWereAbsent = false
     starting = true
     clearRetry()
     void deps.loadAndStart().then(
@@ -119,6 +180,8 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
           return
         }
         started = true
+        hostsWereAbsent = false
+        exhausted = false
         retryAttempt = 0
         disarmRecovery()
         deps.onStarted()
@@ -131,6 +194,8 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
         deps.onError?.(err)
         armRecovery()
         if (!hasLikeC4Host(deps.doc)) {
+          hostsWereAbsent = true
+          exhausted = false
           return
         }
         const delay = retryDelays[retryAttempt]
@@ -142,7 +207,10 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
           }, delay)
           return
         }
-        deps.onExhausted?.()
+        if (!exhausted) {
+          exhausted = true
+          deps.onExhausted?.()
+        }
       },
     )
   }

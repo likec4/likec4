@@ -159,4 +159,112 @@ describe('createRuntimeStarter', () => {
       vi.useRealTimers()
     }
   })
+
+  it('recovers when all blocks are removed before scheduled first start and then re-added later', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const loadAndStart = vi.fn<() => Promise<void>>(async () => {})
+      const onStarted = vi.fn<() => void>()
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        loadAndStart,
+        onStarted,
+      })
+
+      installMarkdownBootstrap({
+        doc: env.doc,
+        win: env.win,
+        hasStarted: () => starter.isStarted(),
+        activate: () => {
+          setTimeout(() => starter.start(), 0)
+        },
+      })
+
+      // Hosts removed before the scheduled first start callback executes (no exception thrown)
+      env.setHasHost(false)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(loadAndStart).not.toHaveBeenCalled()
+      expect(starter.isStarted()).toBe(false)
+
+      // Plain Markdown update keeps runtime idle
+      env.emit('vscode.markdown.updateContent')
+      await vi.advanceTimersByTimeAsync(500)
+      expect(loadAndStart).not.toHaveBeenCalled()
+      expect(starter.isStarted()).toBe(false)
+
+      // Re-adding a block + content update starts interactive runtime cleanly
+      env.setHasHost(true)
+      env.emit('vscode.markdown.updateContent')
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+      expect(starter.isStarted()).toBe(true)
+      expect(onStarted).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('does not let continuous updates while blocks stay present bypass retry backoff or exhaustion', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const onExhausted = vi.fn<() => void>()
+      let fail = true
+      const loadAndStart = vi.fn<() => Promise<void>>(async () => {
+        if (fail) {
+          throw new Error('persistent failure')
+        }
+      })
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        retryDelaysMs: [500, 1500],
+        loadAndStart,
+        onStarted: () => {},
+        onExhausted,
+      })
+
+      starter.start()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+
+      // 15 rapid content updates spaced 10ms apart while hosts remain present
+      for (let i = 0; i < 15; i++) {
+        await vi.advanceTimersByTimeAsync(10)
+        env.emit('vscode.markdown.updateContent')
+      }
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+      expect(onExhausted).not.toHaveBeenCalled()
+
+      // First retry after 500ms total
+      await vi.advanceTimersByTimeAsync(350)
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(2)
+      expect(onExhausted).not.toHaveBeenCalled()
+
+      // Second (final) retry after 1500ms -> exhausted called once
+      await vi.advanceTimersByTimeAsync(1500)
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(3)
+      expect(onExhausted).toHaveBeenCalledTimes(1)
+
+      // Removing all blocks then re-adding starts a fresh recovery round
+      fail = false
+      env.setHasHost(false)
+      env.emit('vscode.markdown.updateContent')
+      env.setHasHost(true)
+      env.emit('vscode.markdown.updateContent')
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(4)
+      expect(starter.isStarted()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
