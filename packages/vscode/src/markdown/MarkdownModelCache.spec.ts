@@ -16,6 +16,7 @@ const mockState = vi.hoisted(() => {
     | undefined
   let modelChangeListener: ((e: { projectId: ProjectId }) => void) | undefined
   let projectsChangeListener: (() => void) | undefined
+  let tabGroupsListener: (() => void) | undefined
   const disposables: Array<{ dispose: () => void }> = []
 
   const executeCommand = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {})
@@ -75,12 +76,19 @@ const mockState = vi.hoisted(() => {
     setProjectsChangeListener(fn: typeof projectsChangeListener) {
       projectsChangeListener = fn
     },
+    get tabGroupsListener() {
+      return tabGroupsListener
+    },
+    setTabGroupsListener(fn: typeof tabGroupsListener) {
+      tabGroupsListener = fn
+    },
     reset() {
       stateChangeListener = undefined
       closeDocListener = undefined
       diagnosticsListener = undefined
       modelChangeListener = undefined
       projectsChangeListener = undefined
+      tabGroupsListener = undefined
       while (disposables.length > 0) {
         disposables.pop()?.dispose()
       }
@@ -109,6 +117,10 @@ vi.mock('vscode', () => ({
         all: mockState.hasOpenPreviewTab
           ? [{ tabs: [{ input: { viewType: 'markdown.preview' } }] }]
           : [],
+        onDidChangeTabs: (cb: NonNullable<typeof mockState.tabGroupsListener>) => {
+          mockState.setTabGroupsListener(cb)
+          return { dispose: () => {} }
+        },
       }
     },
   },
@@ -743,5 +755,27 @@ describe('useMarkdownModelCache', () => {
     expect(fallback?.state).toBe('stale')
     expect(fallback?.staleKind).toBe('last-valid')
     expect(fallback?.data?.project.title).toBe('valid-v2')
+  })
+
+  it('defers no-workspace-sources refresh until the markdown preview tab appears', async () => {
+    mockState.isActivated.value = false
+    mockState.hasOpenPreviewTab = false
+
+    const cache = useMarkdownModelCache()
+
+    expect(cache.resolve(DOC_DIR, undefined)).toBe('pending')
+    cache.markPendingDiscovery(DOC_URI)
+
+    // Workspace scan finishes while the preview tab is not yet present in tabGroups
+    cache.setWorkspaceHasSources(false)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Once the markdown preview tab opens, the deferred forced refresh fires
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+    expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
   })
 })

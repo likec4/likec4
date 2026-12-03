@@ -63,6 +63,7 @@ export const useMarkdownModelCache = defineService(() => {
   let pendingProjectsReason = ''
   let projectsRetryTimer: ReturnType<typeof setTimeout> | undefined
   let projectsRetryAttempt = 0
+  let deferredNoPreviewReason: string | null = null
   let disposed = false
 
   const snapshots = new Map<string, ProjectSnapshot>()
@@ -91,8 +92,14 @@ export const useMarkdownModelCache = defineService(() => {
         || vscode.workspace.textDocuments.some((doc) => documentUriOf(doc.uri) === docUri)
     },
     refresh(reason) {
+      deferredNoPreviewReason = null
       logger.debug`refresh markdown preview (${reason})`
       return vscode.commands.executeCommand('markdown.preview.refresh')
+    },
+    onSkippedNoPreview(reason, force) {
+      if (force && enabled) {
+        deferredNoPreviewReason = reason
+      }
     },
     onLoopSuppressed(reason) {
       logger.warn('Suppressed rapid markdown preview refresh loop', { reason })
@@ -102,6 +109,7 @@ export const useMarkdownModelCache = defineService(() => {
   useDisposable({
     dispose() {
       disposed = true
+      deferredNoPreviewReason = null
       resetInflightSession(true)
       scheduler.dispose()
       docRefs.clear()
@@ -109,6 +117,22 @@ export const useMarkdownModelCache = defineService(() => {
       docToProject.clear()
     },
   })
+
+  if (typeof vscode.window.tabGroups?.onDidChangeTabs === 'function') {
+    useDisposable(
+      vscode.window.tabGroups.onDidChangeTabs(() => {
+        if (
+          deferredNoPreviewReason !== null
+          && enabled
+          && hasOpenTabWithViewType((vt) => /markdown\.preview/i.test(vt))
+        ) {
+          const reason = deferredNoPreviewReason
+          deferredNoPreviewReason = null
+          scheduler.refreshAll(reason, { force: true })
+        }
+      }),
+    )
+  }
 
   function clearProjectsRetry(): void {
     if (projectsRetryTimer !== undefined) {
@@ -589,6 +613,7 @@ export const useMarkdownModelCache = defineService(() => {
       return
     }
     resetInflightSession(true)
+    deferredNoPreviewReason = null
     projectsError = null
     const hadTracked = docRefs.size > 0 || pendingDiscoveryDocs.size > 0
     docRefs.clear()
@@ -679,7 +704,12 @@ export const useMarkdownModelCache = defineService(() => {
     clearDocument,
     markPendingDiscovery,
     beginRender: () => scheduler.beginRender(),
-    endRender: () => scheduler.endRender(),
+    endRender: () => {
+      scheduler.endRender()
+      if (pendingDiscoveryDocs.size === 0) {
+        deferredNoPreviewReason = null
+      }
+    },
     refreshAllPreviews,
   }
 })

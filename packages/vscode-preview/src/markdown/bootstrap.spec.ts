@@ -311,4 +311,98 @@ describe('createRuntimeStarter', () => {
       vi.useRealTimers()
     }
   })
+
+  it('recovers and retries when loadAndStart throws synchronously', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const onStarted = vi.fn<() => void>()
+      const onError = vi.fn<(err: unknown) => void>()
+      let attempt = 0
+      const loadAndStart = vi.fn<() => Promise<void>>(() => {
+        attempt++
+        if (attempt === 1) {
+          throw new Error('sync boom')
+        }
+        return Promise.resolve()
+      })
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        retryDelaysMs: [500],
+        loadAndStart,
+        onStarted,
+        onError,
+      })
+
+      starter.start()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(starter.isStarted()).toBe(false)
+
+      await vi.advanceTimersByTimeAsync(500)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(2)
+      expect(starter.isStarted()).toBe(true)
+      expect(onStarted).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('starts a fresh recovery round if blocks are removed and re-added while loadAndStart is pending', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const onStarted = vi.fn<() => void>()
+      const onExhausted = vi.fn<() => void>()
+      let rejectPending: ((err: Error) => void) | undefined
+      let calls = 0
+      const loadAndStart = vi.fn<() => Promise<void>>(() => {
+        calls++
+        if (calls === 1) {
+          return new Promise<void>((_, reject) => {
+            rejectPending = reject
+          })
+        }
+        return Promise.resolve()
+      })
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        retryDelaysMs: [500, 1500],
+        loadAndStart,
+        onStarted,
+        onExhausted,
+      })
+
+      starter.start()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+
+      // Remove and re-add hosts while the initial loadAndStart promise is still pending
+      env.setHasHost(false)
+      env.emit('vscode.markdown.updateContent')
+      env.setHasHost(true)
+      env.emit('vscode.markdown.updateContent')
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+
+      // Rejecting the initial promise must immediately trigger a fresh recovery attempt without backoff wait
+      rejectPending?.(new Error('stale pending failure'))
+      await Promise.resolve()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(2)
+      expect(starter.isStarted()).toBe(true)
+      expect(onStarted).toHaveBeenCalledTimes(1)
+      expect(onExhausted).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

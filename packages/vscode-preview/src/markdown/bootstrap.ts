@@ -111,6 +111,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
   let starting = false
   let disposed = false
   let hostsWereAbsent = false
+  let hostsCycledWhileStarting = false
   let exhausted = false
   let retryAttempt = 0
   let retryTimer: ReturnType<typeof setTimeout> | undefined
@@ -135,8 +136,23 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       disarmRecovery()
       return
     }
+    if (starting) {
+      if (!hasLikeC4Host(deps.doc)) {
+        hostsWereAbsent = true
+        hostsCycledWhileStarting = false
+        exhausted = false
+        return
+      }
+      if (hostsWereAbsent) {
+        hostsWereAbsent = false
+        exhausted = false
+        hostsCycledWhileStarting = true
+      }
+      return
+    }
     if (!hasLikeC4Host(deps.doc)) {
       hostsWereAbsent = true
+      hostsCycledWhileStarting = false
       exhausted = false
       clearRetry()
       return
@@ -148,6 +164,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     hostsWereAbsent = false
+    hostsCycledWhileStarting = false
     exhausted = false
     clearRetry()
     retryAttempt = 0
@@ -174,9 +191,17 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     hostsWereAbsent = false
+    hostsCycledWhileStarting = false
     starting = true
     clearRetry()
-    void deps.loadAndStart().then(
+    armRecovery()
+    void (() => {
+      try {
+        return deps.loadAndStart()
+      } catch (err) {
+        return Promise.reject(err)
+      }
+    })().then(
       () => {
         starting = false
         if (disposed) {
@@ -184,6 +209,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
         }
         started = true
         hostsWereAbsent = false
+        hostsCycledWhileStarting = false
         exhausted = false
         retryAttempt = 0
         disarmRecovery()
@@ -198,7 +224,16 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
         armRecovery()
         if (!hasLikeC4Host(deps.doc)) {
           hostsWereAbsent = true
+          hostsCycledWhileStarting = false
           exhausted = false
+          return
+        }
+        if (hostsCycledWhileStarting) {
+          hostsCycledWhileStarting = false
+          hostsWereAbsent = false
+          exhausted = false
+          retryAttempt = 0
+          start()
           return
         }
         const delay = retryDelays[retryAttempt]

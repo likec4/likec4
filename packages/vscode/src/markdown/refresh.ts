@@ -9,6 +9,7 @@ export interface RefreshHost {
   hasTrackedDocuments?(): boolean
   isDocumentOpen(docUri: string): boolean
   refresh(reason: string): void | PromiseLike<unknown>
+  onSkippedNoPreview?(reason: string, force: boolean): void
   onLoopSuppressed?(reason: string): void
 }
 
@@ -111,7 +112,14 @@ export class RefreshScheduler {
     this.reasons = []
     this.forceAll = false
 
-    if (keys.length === 0 || !this.host.hasOpenPreview()) {
+    if (keys.length === 0) {
+      return
+    }
+    if (!this.host.hasOpenPreview()) {
+      if (force || !keys.includes('*') || !this.host.hasTrackedDocuments || this.host.hasTrackedDocuments()) {
+        const reasonSummary = [...new Set(reasons)].join('; ')
+        this.host.onSkippedNoPreview?.(reasonSummary, force)
+      }
       return
     }
     if (keys.includes('*')) {

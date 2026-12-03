@@ -280,4 +280,33 @@ describe('RefreshScheduler', () => {
       nowSpy.mockRestore()
     }
   })
+
+  it('notifies onSkippedNoPreview when flush skips due to missing preview tab', () => {
+    const refresh = vi.fn<(reason: string) => void>()
+    const onSkippedNoPreview = vi.fn<(reason: string, force: boolean) => void>()
+    const scheduler = new RefreshScheduler(
+      {
+        documentsReferencing: () => ['file:///ws/README.md'],
+        hasOpenPreview: () => false,
+        hasTrackedDocuments: () => false,
+        isDocumentOpen: () => true,
+        refresh,
+        onSkippedNoPreview,
+      },
+      5,
+    )
+
+    // Unforced refreshAll with no tracked documents is ignored cleanly
+    scheduler.refreshAll('untracked')
+    vi.advanceTimersByTime(5)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(onSkippedNoPreview).not.toHaveBeenCalled()
+
+    // Forced refresh when no preview is open notifies onSkippedNoPreview
+    scheduler.refreshAll('no workspace sources', { force: true })
+    vi.advanceTimersByTime(5)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(onSkippedNoPreview).toHaveBeenCalledTimes(1)
+    expect(onSkippedNoPreview).toHaveBeenCalledWith('no workspace sources', true)
+  })
 })
