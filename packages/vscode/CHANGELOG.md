@@ -1,5 +1,19 @@
 # likec4-vscode
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3630](https://github.com/likec4/likec4/pull/3630) [`8e14d01`](https://github.com/likec4/likec4/commit/8e14d01f06d4323b5a0339d4223a77981c3df41c) Thanks [@hanoii](https://github.com/hanoii)! - Add an optional third number to `autoLayout` that sets the space between top-level compounds, `autoLayout TopBottom 120 110 150`. A compound is an element shown with its children, a deployment node with its children, or a group. The space applies next to other compounds and elements on the same level, in element, dynamic and deployment views; compounds nested in another compound keep their spacing. Views without it keep their layout. Changing the layout direction or spacing in the diagram keeps a compound distance written in the source.
+
+- [#3643](https://github.com/likec4/likec4/pull/3643) [`d48102b`](https://github.com/likec4/likec4/commit/d48102bdd185ccd5a384d9eda5cc1be6940b1e03) Thanks [@davydkov](https://github.com/davydkov)! - **Save as PNG** and **Copy as PNG** keep the LikeC4 CLI and browser open between exports, so the next diagram does not pay for startup again. `likec4.export.sessionTimeout` sets how many minutes to keep them (default 10). `0` closes the process after every export.
+  
+  The session client also resolves whether the LikeC4 CLI is installed in a project. The VS Code extension and the CLI share it, and it starts the project's own binary when one is installed.
+  
+  `likec4 export png --session` serves those repeated captures: one Vite server, one browser, and a JSON request per view on stdin. Each request chooses PNG or JPEG, so one session can serve both. The process exits when stdin closes or `--idle-timeout` elapses.
+  
+  `LikeC4.syncDocumentsFromDisk()` re-reads workspace sources from disk and returns a revision that changes when a document changes, so a long-lived process can capture what was just saved.
+
 ## 1.61.1
 
 ### Patch Changes
