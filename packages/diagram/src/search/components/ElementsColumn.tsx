@@ -5,7 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { Fqn, NonEmptyArray } from '@likec4/core/types'
+import type { NonEmptyArray } from '@likec4/core/types'
 import {
   nameFromFqn,
 } from '@likec4/core/utils'
@@ -15,27 +15,29 @@ import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type RenderTreeNodePayload,
   ActionIcon,
+  flattenTreeData,
+  FlatTreeNode,
   Highlight,
   Tooltip,
-  Tree,
   useTree,
 } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
-import * as m from 'motion/react-m'
-import { type KeyboardEventHandler, memo, useEffect } from 'react'
+import { useVirtualizer } from '@tanstack/react-virtual'
+import { type CSSProperties, type KeyboardEventHandler, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { last, mapToObj } from 'remeda'
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useSearchContext } from '../SearchContext'
+import { virtualList, virtualRow } from './_shared.css'
 import * as styles from './ElementsColumn.css'
 import { ElementTitleAndId } from './ElementsColumn.css'
 import { type ElementsColumnData, type LikeC4ModelTreeNodeData, useElementsColumnData } from './useElementsColumnData'
-import { focusColumn, moveFocusToSearchInput, stopAndPrevent } from './utils'
+import { focusColumn, focusVirtualRow, moveFocusToSearchInput, stopAndPrevent } from './utils'
 import { NothingFound } from './ViewsColum'
 
 const btn = searchOverlay()
 
-export const ElementsColumn = memo(() => {
+export const ElementsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivElement | null }) => {
   const data = useElementsColumnData()
 
   const handleClick = useHandleElementSelection()
@@ -44,21 +46,40 @@ export const ElementsColumn = memo(() => {
     return <NothingFound />
   }
 
-  return <ElementsTree data={data} handleClick={handleClick} />
+  return <ElementsTree data={data} handleClick={handleClick} scrollElement={scrollElement} />
 })
 
+const treeRootStyle = { '--level-offset': 'var(--mantine-spacing-md)' } as CSSProperties
+
+/** Position of each node among its siblings, as `[aria-posinset, aria-setsize]`. */
+function siblingPositions(
+  nodes: ReadonlyArray<LikeC4ModelTreeNodeData>,
+  into = new Map<string, [number, number]>(),
+): Map<string, [number, number]> {
+  nodes.forEach((node, i) => {
+    into.set(node.value, [i + 1, nodes.length])
+    siblingPositions(node.children, into)
+  })
+  return into
+}
+
+/**
+ * The tree is flattened to the visible nodes (`flattenTreeData`) and virtualized, large models have thousands of elements.
+ */
 function ElementsTree({
   data: {
     searchTerms,
     treeData,
-    lookup,
     expanded,
   },
   handleClick,
+  scrollElement,
 }: {
   data: ElementsColumnData
   handleClick: (element: LikeC4ModelTreeNodeData) => void
+  scrollElement: HTMLDivElement | null
 }) {
+  const ref = useRef<HTMLDivElement>(null)
   const tree = useTree({
     multiple: false,
   })
@@ -73,54 +94,137 @@ function ElementsTree({
     tree.setExpandedState(mapToObj(expanded, (id) => [id, true]))
   }, [treeData])
 
-  const onKeyDownCapture: KeyboardEventHandler = useCallbackRef((e) => {
-    const target = e.target as HTMLElement
-    const id = target.getAttribute('data-value')
-    const node = !!id && lookup(id as Fqn)
-    if (!node) return
-    if (e.key === 'ArrowUp') {
-      if (id === treeData[0]?.value) {
-        stopAndPrevent(e)
-        moveFocusToSearchInput(target)
-      }
-      return
-    }
-    if (e.key === 'ArrowRight') {
-      const hasChildren = node.children.length > 0
-      if (hasChildren && tree.expandedState[id] !== true) {
+  const rows = useMemo(() => flattenTreeData(treeData, tree.expandedState), [treeData, tree.expandedState])
+  const positions = useMemo(() => siblingPositions(treeData), [treeData])
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollElement,
+    getItemKey: index => rows[index]?.node.value ?? index,
+    estimateSize: () => 89,
+    overscan: 8,
+  })
+
+  // new results start from the top
+  useEffect(() => {
+    virtualizer.scrollToOffset(0)
+  }, [treeData, virtualizer])
+
+  // FlatTreeNode does not set these, and assistive technology cannot infer them from the rows in view
+  useLayoutEffect(() => {
+    ref.current?.querySelectorAll<HTMLElement>('[data-index] > [role=treeitem]').forEach(item => {
+      const row = rows[Number(item.parentElement?.dataset['index'])]
+      const position = row && positions.get(row.node.value)
+      if (!row || !position) {
         return
       }
-      const label = (e.target as HTMLLIElement).querySelector<HTMLLIElement>('.mantine-Tree-label') ?? target
-      if (focusColumn(target, label.getBoundingClientRect().y, ['relationships', 'views'])) {
-        stopAndPrevent(e)
-      }
+      item.setAttribute('aria-level', String(row.level))
+      item.setAttribute('aria-posinset', String(position[0]))
+      item.setAttribute('aria-setsize', String(position[1]))
+    })
+  })
+
+  const virtualItems = virtualizer.getVirtualItems()
+  // Row 0 unmounts when scrolled away, so the first mounted row keeps the tree in the Tab order
+  const tabStop = virtualItems[0]?.index
+
+  const focusRow = (index: number) => focusVirtualRow(virtualizer, ref.current, index, '[role=treeitem]')
+
+  const onKeyDownCapture: KeyboardEventHandler = useCallbackRef((e) => {
+    const target = e.target as HTMLElement
+    const index = Number(target.closest<HTMLElement>('[data-index]')?.dataset['index'] ?? -1)
+    const row = rows[index]
+    if (!row) {
       return
     }
-    if (e.key === ' ' || e.key === 'Enter') {
-      stopAndPrevent(e)
-      handleClick(node)
-      return
+    switch (e.key) {
+      case 'ArrowUp': {
+        stopAndPrevent(e)
+        if (index === 0) {
+          moveFocusToSearchInput(target)
+          return
+        }
+        focusRow(index - 1)
+        return
+      }
+      case 'ArrowDown': {
+        stopAndPrevent(e)
+        if (index < rows.length - 1) {
+          focusRow(index + 1)
+        }
+        return
+      }
+      case 'Home':
+      case 'End': {
+        stopAndPrevent(e)
+        focusRow(e.key === 'Home' ? 0 : rows.length - 1)
+        return
+      }
+      case 'ArrowLeft': {
+        // collapsing is left to the tree node
+        if ((row.hasChildren && row.expanded) || !row.parent) {
+          return
+        }
+        stopAndPrevent(e)
+        focusRow(rows.findIndex(r => r.node.value === row.parent))
+        return
+      }
+      case 'ArrowRight': {
+        // expanding is left to the tree node
+        if (row.hasChildren && !row.expanded) {
+          return
+        }
+        const label = target.querySelector<HTMLElement>('.mantine-Tree-label') ?? target
+        if (focusColumn(target, label.getBoundingClientRect().y, ['relationships', 'views'])) {
+          stopAndPrevent(e)
+        }
+        return
+      }
+      case ' ':
+      case 'Enter': {
+        stopAndPrevent(e)
+        handleClick(row.node as LikeC4ModelTreeNodeData)
+        return
+      }
     }
   })
 
   return (
-    <Tree
+    <div
+      role="tree"
+      data-tree-root
       data-likec4-search-elements
-      allowRangeSelection={false}
-      clearSelectionOnOutsideClick
-      selectOnClick={false}
-      tree={tree}
-      data={treeData}
-      levelOffset={'md'}
-      classNames={{
-        root: styles.treeRoot,
-        node: cx(styles.focusable, styles.treeNode),
-        label: styles.treeLabel,
-        subtree: styles.treeSubtree,
-      }}
-      onKeyDownCapture={onKeyDownCapture}
-      renderNode={p => <ElementTreeNode {...p} searchTerms={searchTerms} handleClick={handleClick} />}
-    />
+      className={styles.treeRoot}
+      style={treeRootStyle}
+      onKeyDownCapture={onKeyDownCapture}>
+      <div ref={ref} className={virtualList} style={{ height: virtualizer.getTotalSize() }}>
+        {virtualItems.map(item => {
+          const row = rows[item.index]
+          if (!row) {
+            return null
+          }
+          return (
+            <div
+              key={item.key}
+              data-index={item.index}
+              ref={virtualizer.measureElement}
+              className={virtualRow}
+              style={{ transform: `translateY(${item.start}px)` }}>
+              <FlatTreeNode
+                node={row.node}
+                level={row.level}
+                parent={row.parent}
+                hasChildren={row.hasChildren}
+                expanded={row.expanded}
+                tree={tree}
+                tabIndex={item.index === tabStop ? 0 : -1}
+                renderNode={p => <ElementTreeNode {...p} searchTerms={searchTerms} handleClick={handleClick} />}
+              />
+            </div>
+          )
+        })}
+      </div>
+    </div>
   )
 }
 
@@ -133,13 +237,12 @@ function ElementTreeNode(
   const node = fromNode as LikeC4ModelTreeNodeData
   const { label, element } = node
   const { viewsCount } = element
-  const key = `@tree.${node.value}`
 
   return (
-    <m.div layout="position" layoutId={key} {...elementProps as any}>
+    <div {...elementProps} className={cx(elementProps.className, 'mantine-Tree-label', styles.treeLabel)}>
       <ElementExpandIcon expanded={expanded} hasChildren={node.hasChildren ?? false} />
-      <m.button
-        layout
+      <button
+        type="button"
         tabIndex={-1}
         data-value={element.id}
         className={clsx(btn.button, 'group', 'likec4-element-button')}
@@ -169,8 +272,8 @@ function ElementTreeNode(
           </Highlight>
         </Box>
         <ElementViewCount viewsCount={viewsCount} />
-      </m.button>
-    </m.div>
+      </button>
+    </div>
   )
 }
 
