@@ -15,25 +15,7 @@ import { useExtensionLogger } from './useExtensionLogger'
 import { whenExtensionActive } from './useIsActivated'
 import { useLanguageClient } from './useLanguageClient'
 import { useRpc } from './useRpc'
-import { isLikeC4Source, performanceMark } from './utils'
-
-function hasOpenLikeC4Tab(): boolean {
-  for (const group of vscode.window.tabGroups.all) {
-    for (const tab of group.tabs) {
-      const input = tab.input
-      if (
-        input
-        && typeof input === 'object'
-        && 'viewType' in input
-        && typeof input.viewType === 'string'
-        && input.viewType.includes(ViewType)
-      ) {
-        return true
-      }
-    }
-  }
-  return false
-}
+import { hasOpenTabWithViewType, isLikeC4Source, performanceMark } from './utils'
 
 export function activateExtension(extensionKind: 'node' | 'web') {
   const m = performanceMark()
@@ -67,7 +49,7 @@ export function activateExtension(extensionKind: 'node' | 'web') {
     (doc) => doc.languageId === languageId || isLikeC4Source(doc.uri.path),
   )
 
-  if (hasOpenLikeC4Document || hasOpenLikeC4Tab() || preview.visible.value) {
+  if (hasOpenLikeC4Document || hasOpenTabWithViewType((vt) => vt.includes(ViewType)) || preview.visible.value) {
     ensureLanguageServer('active LikeC4 document or preview panel')
   } else {
     let discoveryTimer: ReturnType<typeof setTimeout> | undefined

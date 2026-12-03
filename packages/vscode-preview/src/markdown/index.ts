@@ -1,3 +1,4 @@
+import { installMarkdownBootstrap } from './bootstrap.ts'
 import { documentKey, positionSnapshots, previewDiagnostics, startFrameTrace } from './viewport.ts'
 
 const diag = previewDiagnostics()
@@ -13,7 +14,7 @@ function startApp(): void {
   })
 }
 
-function onReady(): void {
+function activatePreview(): void {
   positionSnapshots(documentKey())
   diag.marks['snapshotsPositioned'] ??= Math.round(performance.now())
   startFrameTrace()
@@ -26,6 +27,15 @@ function onReady(): void {
     setTimeout(startApp, 0)
   }, { once: true })
   setTimeout(startApp, 250)
+}
+
+function onReady(): void {
+  installMarkdownBootstrap({
+    doc: document,
+    win: window,
+    hasStarted: () => Boolean(diag.started),
+    activate: activatePreview,
+  })
 }
 
 if (document.readyState === 'loading') {

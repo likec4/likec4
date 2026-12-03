@@ -3,10 +3,12 @@ import { loggable } from '@likec4/log'
 import { posix } from 'pathe'
 import { defineService, useDisposable, watch } from 'reactive-vscode'
 import * as vscode from 'vscode'
+import { State } from 'vscode-languageclient'
+import { config } from '../config.ts'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
 import { useIsActivated } from '../useIsActivated.ts'
 import { useRpc } from '../useRpc.ts'
-import { isLikeC4Source } from '../utils.ts'
+import { hasOpenTabWithViewType, isLikeC4Source } from '../utils.ts'
 import { jsonForScript } from './html.ts'
 import { projectKey } from './markdownItPlugin.ts'
 import { RefreshScheduler } from './refresh.ts'
@@ -25,8 +27,7 @@ import { sha1Hex } from './sha1.ts'
 import type { ProjectSnapshot } from './types.ts'
 
 const textEncoder = new TextEncoder()
-const MAX_PROJECTS_FETCH_RETRIES = 4
-const PROJECTS_RETRY_BASE_MS = 250
+const SERVER_NOT_READY_MESSAGE = 'LikeC4 language server is not ready.'
 
 function uriLocationKey(loc: UriLocation): string {
   return `${loc.scheme}://${loc.authority}${loc.path}`
@@ -36,22 +37,13 @@ function projectsSignature(list: ReadonlyArray<ResolvedProject>): string {
   return list.map((p) => `${projectKey(p)}@${p.folderUri}`).sort().join('|')
 }
 
-function hasMarkdownPreviewTab(): boolean {
-  for (const group of vscode.window.tabGroups.all) {
-    for (const tab of group.tabs) {
-      const input = tab.input
-      if (
-        input
-        && typeof input === 'object'
-        && 'viewType' in input
-        && typeof input.viewType === 'string'
-        && /markdown\.preview/i.test(input.viewType)
-      ) {
-        return true
-      }
-    }
+function makeErrorSnapshot(message: string): ProjectSnapshot {
+  return {
+    hash: sha1Hex(`error:${message}`),
+    state: 'error',
+    message,
+    viewIds: new Set(),
   }
-  return false
 }
 
 export const useMarkdownModelCache = defineService(() => {
@@ -59,30 +51,25 @@ export const useMarkdownModelCache = defineService(() => {
   const rpc = useRpc()
   const isActivated = useIsActivated()
 
+  let enabled = config.markdownPreview.enabled === true
   let workspaceHasSources: boolean | null = null
+  let serverUnavailable = false
+  let serverEpoch = 0
+  let projectsError: string | null = null
   let projects: ResolvedProject[] | null = null
-  let projectsFetchInFlight = false
+  let activeProjectsFetchEpoch: number | null = null
   let projectsDirty = false
   let pendingProjectsReason = ''
   let disposed = false
-  let projectsRetryCount = 0
-  let projectsRetryTimer: ReturnType<typeof setTimeout> | undefined
 
   const snapshots = new Map<string, ProjectSnapshot>()
   const lastValid = new Map<string, { snap: ProjectSnapshot; prev?: ProjectSnapshot | undefined; okAt: number }>()
-  const inflightModels = new Set<string>()
+  const inflightModels = new Map<string, number>()
   const dirtyModels = new Set<string>()
   const diagTimers = new Map<string, ReturnType<typeof setTimeout>>()
   const docRefs = new Map<string, Set<string>>()
   const pendingDiscoveryDocs = new Set<string>()
   const docToProject = new Map<string, ResolvedProject>()
-
-  function clearProjectsRetryTimer(): void {
-    if (projectsRetryTimer !== undefined) {
-      clearTimeout(projectsRetryTimer)
-      projectsRetryTimer = undefined
-    }
-  }
 
   const scheduler = new RefreshScheduler({
     documentsReferencing(keys) {
@@ -94,33 +81,52 @@ export const useMarkdownModelCache = defineService(() => {
       }
       return result
     },
-    hasOpenPreview: hasMarkdownPreviewTab,
+    hasOpenPreview: () => hasOpenTabWithViewType((vt) => /markdown\.preview/i.test(vt)),
+    hasTrackedDocuments: () => docRefs.size > 0 || pendingDiscoveryDocs.size > 0,
     isDocumentOpen(docUri) {
       return pendingDiscoveryDocs.has(docUri)
         || vscode.workspace.textDocuments.some((doc) => documentUriOf(doc.uri) === docUri)
     },
     refresh(reason) {
       logger.debug`refresh markdown preview (${reason})`
-      void vscode.commands.executeCommand('markdown.preview.refresh')
+      return vscode.commands.executeCommand('markdown.preview.refresh')
+    },
+    onLoopSuppressed(reason) {
+      logger.warn('Suppressed rapid markdown preview refresh loop', { reason })
     },
   })
 
   useDisposable({
     dispose() {
       disposed = true
-      clearProjectsRetryTimer()
-      for (const timer of diagTimers.values()) {
-        clearTimeout(timer)
-      }
-      diagTimers.clear()
+      resetInflightSession(true)
       scheduler.dispose()
-      snapshots.clear()
-      lastValid.clear()
       docRefs.clear()
       pendingDiscoveryDocs.clear()
       docToProject.clear()
     },
   })
+
+  function resetInflightSession(clearSnapshots = false): void {
+    serverEpoch++
+    activeProjectsFetchEpoch = null
+    projectsDirty = false
+    pendingProjectsReason = ''
+    inflightModels.clear()
+    dirtyModels.clear()
+    if (clearSnapshots) {
+      for (const timer of diagTimers.values()) {
+        clearTimeout(timer)
+      }
+      diagTimers.clear()
+      snapshots.clear()
+      lastValid.clear()
+    }
+  }
+
+  function isStaleEpoch(epoch: number): boolean {
+    return disposed || !enabled || serverUnavailable || epoch !== serverEpoch
+  }
 
   function hasReferencingDocument(key: string): boolean {
     for (const referenced of docRefs.values()) {
@@ -129,6 +135,22 @@ export const useMarkdownModelCache = defineService(() => {
       }
     }
     return false
+  }
+
+  function pruneUnreferencedProjects(candidateKeys: Iterable<string>): void {
+    for (const key of candidateKeys) {
+      if (hasReferencingDocument(key)) {
+        continue
+      }
+      snapshots.delete(key)
+      lastValid.delete(key)
+      dirtyModels.delete(key)
+      const timer = diagTimers.get(key)
+      if (timer) {
+        clearTimeout(timer)
+        diagTimers.delete(key)
+      }
+    }
   }
 
   function diagnosticOwnerProject(uri: vscode.Uri): ResolvedProject | undefined {
@@ -199,35 +221,36 @@ export const useMarkdownModelCache = defineService(() => {
         message,
       }
     }
-    return {
-      hash: sha1Hex(`error:${message}`),
-      state: 'error',
-      message,
-      viewIds: new Set(),
-    }
+    return makeErrorSnapshot(message)
   }
 
   async function fetchProjectModel(projectId: ProjectId, reason: string): Promise<void> {
-    if (!isActivated.value) {
+    if (disposed || !enabled || !isActivated.value || serverUnavailable) {
       return
     }
     const key = projectId
-    if (inflightModels.has(key)) {
+    const epoch = serverEpoch
+    if (inflightModels.get(key) === epoch) {
       dirtyModels.add(key)
       return
     }
-    inflightModels.add(key)
+    inflightModels.set(key, epoch)
     try {
       const diagError = projectDiagnosticError(projectId)
       const fromDiagnostics = reason === 'diagnostics changed'
-      let next: ProjectSnapshot
+      let next: ProjectSnapshot | undefined
+      let validToSave: { snap: ProjectSnapshot; prev?: ProjectSnapshot | undefined; okAt: number } | undefined
 
       if (diagError && fromDiagnostics && lastValid.has(key)) {
         next = buildStaleOrErrorSnapshot(projectId, diagError, true)
       } else {
         try {
           const { model } = await rpc.fetchLayoutedModel(projectId)
+          if (isStaleEpoch(epoch) || !hasReferencingDocument(key)) {
+            return
+          }
           if (!model) {
+            logger.warn`layouted model is empty for project "${projectId}" (${reason})`
             next = buildStaleOrErrorSnapshot(
               projectId,
               diagError ?? `Failed to load layouted model for project "${projectId}".`,
@@ -253,12 +276,7 @@ export const useMarkdownModelCache = defineService(() => {
                   modelBytes,
                 }
               } else {
-                next = {
-                  hash: sha1Hex(`error:${diagError}`),
-                  state: 'error',
-                  message: diagError,
-                  viewIds: new Set(),
-                }
+                next = makeErrorSnapshot(diagError)
               }
             } else {
               next = {
@@ -270,57 +288,68 @@ export const useMarkdownModelCache = defineService(() => {
                 modelBytes,
               }
               const prevValid = lastValid.get(key)?.snap
-              lastValid.set(key, {
+              validToSave = {
                 snap: next,
                 prev: prevValid && prevValid.hash !== next.hash ? prevValid : lastValid.get(key)?.prev,
                 okAt: Date.now(),
-              })
+              }
             }
           }
         } catch (err) {
+          if (isStaleEpoch(epoch) || !hasReferencingDocument(key)) {
+            return
+          }
           const caught = err instanceof Error ? err.message : loggable(err)
-          logger.debug`failed to fetch layouted model for ${projectId}: ${caught}`
+          logger.warn('Failed to fetch layouted model for project {projectId}', { projectId, reason, error: err })
           next = buildStaleOrErrorSnapshot(projectId, diagError ?? caught, false)
         }
       }
 
+      if (isStaleEpoch(epoch) || !hasReferencingDocument(key) || !next) {
+        return
+      }
+      if (validToSave) {
+        lastValid.set(key, validToSave)
+      }
       const prev = snapshots.get(key)
       if (!prev || prev.hash !== next.hash || prev.state !== next.state || prev.message !== next.message) {
         snapshots.set(key, next)
         scheduler.projectsChanged([key], reason)
       }
     } finally {
-      inflightModels.delete(key)
-      if (dirtyModels.delete(key)) {
-        void fetchProjectModel(projectId, 'coalesced update')
+      if (inflightModels.get(key) === epoch) {
+        inflightModels.delete(key)
+        if (dirtyModels.delete(key) && isActivated.value && !isStaleEpoch(epoch) && hasReferencingDocument(key)) {
+          void fetchProjectModel(projectId, 'coalesced update')
+        }
       }
     }
   }
 
   async function refreshProjects(reason: string): Promise<void> {
-    if (disposed || !isActivated.value) {
-      clearProjectsRetryTimer()
+    if (disposed || !enabled || !isActivated.value || serverUnavailable) {
       return
     }
-    if (projectsFetchInFlight) {
+    const epoch = serverEpoch
+    if (activeProjectsFetchEpoch === epoch) {
       projectsDirty = true
       pendingProjectsReason = reason
       return
     }
-    clearProjectsRetryTimer()
-    projectsFetchInFlight = true
+    activeProjectsFetchEpoch = epoch
     try {
       const raw = await rpc.fetchProjects()
-      if (disposed || !isActivated.value) {
+      if (!isActivated.value || isStaleEpoch(epoch)) {
         return
       }
       const next = fromRpcProjects(raw)
-      projectsRetryCount = 0
+      projectsError = null
       const prevProjects = projects ?? []
       const prevIds = new Set(prevProjects.map((p) => projectKey(p)))
       const nextIds = new Set(next.map((p) => projectKey(p)))
       const layoutChanged = projects === null || projectsSignature(prevProjects) !== projectsSignature(next)
       projects = next
+      logger.info`loaded ${next.length} LikeC4 project(s) for markdown preview (${reason})`
 
       docToProject.clear()
       for (const project of next) {
@@ -348,62 +377,110 @@ export const useMarkdownModelCache = defineService(() => {
         scheduler.projectsChanged(removed, reason)
       }
       if (hadPendingDocs || (layoutChanged && docRefs.size > 0)) {
-        scheduler.refreshAll(reason)
+        scheduler.refreshAll(reason, { force: hadPendingDocs })
       }
 
       for (const project of next) {
         const key = projectKey(project)
-        if (snapshots.has(key) || hasReferencingDocument(key)) {
+        if (hasReferencingDocument(key)) {
           void fetchProjectModel(project.id, reason)
         }
       }
     } catch (err) {
-      logger.warn('Failed to fetch LikeC4 projects for markdown preview', { error: err })
-      if (!disposed && isActivated.value && !projectsDirty && projectsRetryCount < MAX_PROJECTS_FETCH_RETRIES) {
-        const attempt = ++projectsRetryCount
-        const delay = PROJECTS_RETRY_BASE_MS * (2 ** (attempt - 1))
-        projectsRetryTimer = setTimeout(() => {
-          projectsRetryTimer = undefined
-          if (!disposed && isActivated.value) {
-            void refreshProjects(`retry #${attempt} after fetch failure`)
-          }
-        }, delay)
+      if (isStaleEpoch(epoch)) {
+        return
+      }
+      const caught = err instanceof Error ? err.message : loggable(err)
+      logger.warn('Failed to fetch LikeC4 projects for markdown preview', { reason, error: err })
+      if (projects === null) {
+        projectsError = `Failed to load LikeC4 projects: ${caught}`
+        if (pendingDiscoveryDocs.size > 0 || docRefs.size > 0) {
+          scheduler.refreshAll('project fetch failed')
+        }
       }
     } finally {
-      projectsFetchInFlight = false
-      if (projectsDirty && !disposed && isActivated.value) {
-        const nextReason = pendingProjectsReason || 'projects changed'
-        projectsDirty = false
-        pendingProjectsReason = ''
-        void refreshProjects(nextReason)
+      if (activeProjectsFetchEpoch === epoch) {
+        activeProjectsFetchEpoch = null
+        if (projectsDirty && isActivated.value && !isStaleEpoch(epoch)) {
+          const nextReason = pendingProjectsReason || 'projects changed'
+          projectsDirty = false
+          pendingProjectsReason = ''
+          void refreshProjects(nextReason)
+        }
       }
     }
   }
+
+  useDisposable(
+    rpc.client.onDidChangeState(({ oldState, newState }) => {
+      if (disposed) {
+        return
+      }
+      if (newState === State.Running) {
+        serverEpoch++
+        const wasUnavailable = serverUnavailable || projectsError !== null
+        serverUnavailable = false
+        projectsError = null
+        if (enabled && isActivated.value && (projects === null || wasUnavailable)) {
+          void refreshProjects('language server ready')
+        }
+        return
+      }
+      if (
+        newState === State.StartFailed
+        || (newState === State.Stopped && (oldState === State.Starting || oldState === State.Running))
+      ) {
+        serverUnavailable = true
+        resetInflightSession()
+        for (const [key, snap] of snapshots.entries()) {
+          snapshots.set(
+            key,
+            snap.data
+              ? { ...snap, state: 'stale', message: SERVER_NOT_READY_MESSAGE }
+              : makeErrorSnapshot(SERVER_NOT_READY_MESSAGE),
+          )
+        }
+        if (enabled) {
+          logger.warn('LikeC4 language server is not ready for markdown preview', { oldState, newState })
+          if (pendingDiscoveryDocs.size > 0 || docRefs.size > 0) {
+            scheduler.refreshAll('language server not ready')
+          }
+        }
+      }
+    }),
+  )
 
   watch(
     () => isActivated.value,
     (active) => {
       if (active) {
         workspaceHasSources = true
-        projectsRetryCount = 0
-        void refreshProjects('language server ready')
-      } else {
-        clearProjectsRetryTimer()
+        serverUnavailable = false
+        projectsError = null
+        if (enabled) {
+          void refreshProjects('language server ready')
+        }
       }
     },
     { immediate: true },
   )
 
   rpc.onDidChangeProjects(() => {
+    if (!enabled) {
+      return
+    }
+    projectsError = null
     void refreshProjects('projects changed')
   })
 
   rpc.onDidChangeModel(({ projectId }) => {
-    if (!isActivated.value) {
+    if (!enabled || !isActivated.value || serverUnavailable) {
       return
     }
-    if (snapshots.has(projectId) || hasReferencingDocument(projectId)) {
+    if (hasReferencingDocument(projectId)) {
       void fetchProjectModel(projectId, 'model changed')
+    } else {
+      pruneUnreferencedProjects([projectId])
     }
   })
 
@@ -416,11 +493,13 @@ export const useMarkdownModelCache = defineService(() => {
       projectId,
       setTimeout(() => {
         diagTimers.delete(projectId)
-        if (!isActivated.value) {
+        if (!enabled || !isActivated.value || serverUnavailable) {
           return
         }
-        if (snapshots.has(projectId) || hasReferencingDocument(projectId)) {
+        if (hasReferencingDocument(projectId)) {
           void fetchProjectModel(projectId, 'diagnostics changed')
+        } else {
+          pruneUnreferencedProjects([projectId])
         }
       }, 40),
     )
@@ -428,7 +507,7 @@ export const useMarkdownModelCache = defineService(() => {
 
   useDisposable(
     vscode.languages.onDidChangeDiagnostics((event) => {
-      if (!isActivated.value || !projects) {
+      if (!enabled || !isActivated.value || !projects || (docRefs.size === 0 && pendingDiscoveryDocs.size === 0)) {
         return
       }
       const affected = new Set<ProjectId>()
@@ -448,26 +527,49 @@ export const useMarkdownModelCache = defineService(() => {
     vscode.workspace.onDidCloseTextDocument((doc) => {
       const key = documentUriOf(doc.uri)
       if (key) {
-        docRefs.delete(key)
-        pendingDiscoveryDocs.delete(key)
+        clearDocument(key)
       }
     }),
   )
 
   function setWorkspaceHasSources(hasSources: boolean): void {
-    const changed = workspaceHasSources !== hasSources
     workspaceHasSources = hasSources
-    if (hasSources && changed && pendingDiscoveryDocs.size > 0) {
+    if (!hasSources && enabled && pendingDiscoveryDocs.size > 0) {
       pendingDiscoveryDocs.clear()
-      scheduler.refreshAll('sources discovered')
-    } else if (!hasSources && pendingDiscoveryDocs.size > 0) {
-      pendingDiscoveryDocs.clear()
-      scheduler.refreshAll('no workspace sources')
+      scheduler.refreshAll('no workspace sources', { force: true })
+    }
+  }
+
+  function setEnabled(next: boolean): void {
+    if (enabled === next) {
+      return
+    }
+    enabled = next
+    if (enabled) {
+      if (isActivated.value) {
+        void refreshProjects('markdown preview enabled')
+      }
+      scheduler.refreshAll('likec4.markdownPreview enabled', { force: true })
+      return
+    }
+    resetInflightSession(true)
+    projectsError = null
+    const hadTracked = docRefs.size > 0 || pendingDiscoveryDocs.size > 0
+    docRefs.clear()
+    pendingDiscoveryDocs.clear()
+    if (hadTracked) {
+      scheduler.refreshAll('likec4.markdownPreview disabled', { force: true })
     }
   }
 
   function resolve(docDir: UriLocation | undefined, explicit: string | undefined): ProjectResolution | 'pending' {
     if (projects === null) {
+      if (serverUnavailable) {
+        return { ok: false, message: SERVER_NOT_READY_MESSAGE }
+      }
+      if (projectsError) {
+        return { ok: false, message: projectsError }
+      }
       if (workspaceHasSources === false && !isActivated.value) {
         return { ok: false, message: 'No LikeC4 project found in this workspace.' }
       }
@@ -479,31 +581,67 @@ export const useMarkdownModelCache = defineService(() => {
   function getSnapshot(project: ResolvedProject): ProjectSnapshot | undefined {
     const key = projectKey(project)
     const cached = snapshots.get(key)
-    if (!cached) {
-      void fetchProjectModel(project.id, 'initial load')
+    if (cached) {
+      return cached
     }
-    return cached
+    if (serverUnavailable) {
+      return makeErrorSnapshot(SERVER_NOT_READY_MESSAGE)
+    }
+    void fetchProjectModel(project.id, 'initial load')
+    return undefined
   }
 
   function recordReferences(docKey: string, referenced: ReadonlyArray<ResolvedProject>): void {
-    docRefs.set(docKey, new Set(referenced.map((p) => projectKey(p))))
+    const prevRefs = docRefs.get(docKey)
+    const nextRefs = new Set(referenced.map((p) => projectKey(p)))
+    docRefs.set(docKey, nextRefs)
     pendingDiscoveryDocs.delete(docKey)
+    if (prevRefs && prevRefs.size > 0) {
+      const removed: string[] = []
+      for (const key of prevRefs) {
+        if (!nextRefs.has(key)) {
+          removed.push(key)
+        }
+      }
+      if (removed.length > 0) {
+        pruneUnreferencedProjects(removed)
+      }
+    }
+  }
+
+  function clearDocument(docKey: string): void {
+    pendingDiscoveryDocs.delete(docKey)
+    const prevRefs = docRefs.get(docKey)
+    if (!prevRefs) {
+      return
+    }
+    docRefs.delete(docKey)
+    if (prevRefs.size > 0) {
+      pruneUnreferencedProjects(prevRefs)
+    }
   }
 
   function markPendingDiscovery(docKey: string): void {
     pendingDiscoveryDocs.add(docKey)
   }
 
-  function refreshAllPreviews(reason: string): void {
-    scheduler.refreshAll(reason)
+  function refreshAllPreviews(reason: string, options?: { force?: boolean }): void {
+    if (!enabled && !options?.force) {
+      return
+    }
+    scheduler.refreshAll(reason, options)
   }
 
   return {
     setWorkspaceHasSources,
+    setEnabled,
     resolve,
     getSnapshot,
     recordReferences,
+    clearDocument,
     markPendingDiscovery,
+    beginRender: () => scheduler.beginRender(),
+    endRender: () => scheduler.endRender(),
     refreshAllPreviews,
   }
 })

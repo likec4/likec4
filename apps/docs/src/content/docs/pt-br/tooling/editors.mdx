@@ -35,7 +35,11 @@ A partir da versão 1.60.0 do LikeC4, as visões de elementos permitem alternar 
 
 ### Pré-visualização em Markdown
 
-A extensão para VS Code renderiza blocos ```` ```likec4-view ```` diretamente na pré-visualização nativa de Markdown do VS Code, reutilizando o servidor de linguagem ativo do LikeC4 e atualizando automaticamente mesmo com alterações não salvas em arquivos `.c4`.
+> **Experimental (desabilitado por padrão):** Defina `"likec4.markdownPreview.enabled": true` nas configurações do VS Code para renderizar blocos ```` ```likec4-view ```` na pré-visualização clássica nativa de Markdown (**Markdown: Open Preview**).
+
+Quando habilitada, a extensão para VS Code renderiza blocos ```` ```likec4-view ```` diretamente na pré-visualização clássica nativa de Markdown do VS Code, reutilizando o servidor de linguagem ativo do LikeC4 e atualizando automaticamente mesmo com alterações não salvas em arquivos `.c4`.
+
+Observe que o novo **Markdown Editor** do VS Code (`Reopen Editor With… → Markdown Editor`) não executa plugins do `markdown-it`, portanto os blocos `likec4-view` só aparecem na pré-visualização clássica de Markdown.
 
 A sintaxe é compatível com o [`mkdocs-likec4`](/pt-br/tooling/community/mkdocs-plugin/) (blocos delimitados por crases contendo apenas uma linha com o ID da visão):
 
@@ -58,7 +62,7 @@ Atributos suportados no cabeçalho do bloco:
 
 Configurações da extensão disponíveis:
 
-- `likec4.markdownPreview.enabled` (padrão: `true`) — Habilita ou desabilita a renderização de blocos `likec4-view` na pré-visualização de Markdown.
+- `likec4.markdownPreview.enabled` (padrão: `false`, experimental) — Habilita ou desabilita a renderização de blocos `likec4-view` na pré-visualização clássica de Markdown.
 - `likec4.markdownPreview.colorScheme` (padrão: `auto`) — Esquema de cores padrão quando `color-scheme=` não é informado.
 - `likec4.markdownPreview.maxHeight` (padrão: `600`) — Altura máxima dos diagramas em pixels.
 - `likec4.markdownPreview.maxModelBytes` (padrão: `2097152`) — Limite de tamanho do modelo incorporado antes de restringir às visões referenciadas e desabilitar a navegação.

@@ -75,4 +75,171 @@ describe('RefreshScheduler', () => {
     vi.advanceTimersByTime(20)
     expect(refresh).not.toHaveBeenCalled()
   })
+
+  it('skips unforced refreshAll when no documents are tracked, and honors force', () => {
+    const refresh = vi.fn<(reason: string) => void>()
+    let tracked = false
+    const scheduler = new RefreshScheduler(
+      {
+        documentsReferencing: () => [],
+        hasOpenPreview: () => true,
+        hasTrackedDocuments: () => tracked,
+        isDocumentOpen: () => true,
+        refresh,
+      },
+      5,
+    )
+
+    scheduler.refreshAll('config changed')
+    vi.advanceTimersByTime(5)
+    expect(refresh).not.toHaveBeenCalled()
+
+    scheduler.refreshAll('enabled toggled', { force: true })
+    vi.advanceTimersByTime(5)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenCalledWith('enabled toggled')
+
+    tracked = true
+    scheduler.refreshAll('config changed')
+    vi.advanceTimersByTime(5)
+    expect(refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('ignores synchronous re-entrant refreshes triggered during render', () => {
+    const refresh = vi.fn<(reason: string) => void>()
+    const scheduler = new RefreshScheduler(
+      {
+        documentsReferencing: () => ['file:///ws/README.md'],
+        hasOpenPreview: () => true,
+        isDocumentOpen: () => true,
+        refresh,
+      },
+      5,
+    )
+
+    scheduler.beginRender()
+    scheduler.projectsChanged(['shop'], 're-entrant')
+    scheduler.refreshAll('re-entrant all', { force: true })
+    scheduler.endRender()
+
+    vi.advanceTimersByTime(10)
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('serializes overlapping async refreshes and trips circuit breaker on rapid loops', async () => {
+    let resolveInFlight: (() => void) | undefined
+    const refresh = vi.fn<(reason: string) => Promise<void>>(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveInFlight = resolve
+        }),
+    )
+    const onLoopSuppressed = vi.fn<(reason: string) => void>()
+    const scheduler = new RefreshScheduler(
+      {
+        documentsReferencing: () => ['file:///ws/README.md'],
+        hasOpenPreview: () => true,
+        isDocumentOpen: () => true,
+        refresh,
+        onLoopSuppressed,
+      },
+      {
+        delayMs: 5,
+        maxRefreshesInWindow: 2,
+        windowMs: 1000,
+        cooldownMs: 500,
+        inFlightTimeoutMs: 1000,
+      },
+    )
+
+    scheduler.projectsChanged(['shop'], 'first')
+    vi.advanceTimersByTime(5)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    // Overlap while first refresh is still in flight
+    scheduler.projectsChanged(['shop'], 'second')
+    vi.advanceTimersByTime(20)
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    resolveInFlight?.()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    vi.advanceTimersByTime(5)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    resolveInFlight?.()
+    await Promise.resolve()
+    await Promise.resolve()
+
+    // 3rd refresh within windowMs hits maxRefreshesInWindow (2) and is deferred until cooldown/window opens
+    scheduler.projectsChanged(['shop'], 'loop-3')
+    vi.advanceTimersByTime(5)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(onLoopSuppressed).toHaveBeenCalledWith('loop-3')
+
+    // Trailing suppressed update flushes automatically after window/cooldown elapses with no new trigger
+    vi.advanceTimersByTime(1000)
+    expect(refresh).toHaveBeenCalledTimes(3)
+    expect(refresh).toHaveBeenLastCalledWith('loop-3')
+  })
+
+  it('allows force refresh during cooldown (e.g. disabling preview) without dropping it', () => {
+    const refresh = vi.fn<(reason: string) => void>()
+    const onLoopSuppressed = vi.fn<(reason: string) => void>()
+    const scheduler = new RefreshScheduler({
+      documentsReferencing: () => ['file:///ws/README.md'],
+      hasOpenPreview: () => true,
+      hasTrackedDocuments: () => false,
+      isDocumentOpen: () => true,
+      refresh,
+      onLoopSuppressed,
+    })
+
+    for (let i = 1; i <= 8; i++) {
+      scheduler.projectsChanged(['shop'], `burst-${i}`)
+      vi.advanceTimersByTime(50)
+    }
+    expect(refresh).toHaveBeenCalledTimes(8)
+    expect(onLoopSuppressed).not.toHaveBeenCalled()
+
+    // A 9th normal refresh trips the circuit breaker and enters cooldown
+    scheduler.projectsChanged(['shop'], 'burst-9')
+    vi.advanceTimersByTime(50)
+    expect(refresh).toHaveBeenCalledTimes(8)
+    expect(onLoopSuppressed).toHaveBeenCalledTimes(1)
+
+    // Forced refresh (like disabling the feature) bypasses cooldown and executes promptly
+    scheduler.refreshAll('likec4.markdownPreview disabled', { force: true })
+    vi.advanceTimersByTime(50)
+    expect(refresh).toHaveBeenCalledTimes(9)
+    expect(refresh).toHaveBeenLastCalledWith('burst-9; likec4.markdownPreview disabled')
+  })
+
+  it('delivers the final suppressed model update after cooldown with no further triggers', () => {
+    const refresh = vi.fn<(reason: string) => void>()
+    const onLoopSuppressed = vi.fn<(reason: string) => void>()
+    const scheduler = new RefreshScheduler({
+      documentsReferencing: () => ['file:///ws/README.md'],
+      hasOpenPreview: () => true,
+      isDocumentOpen: () => true,
+      refresh,
+      onLoopSuppressed,
+    })
+
+    for (let i = 1; i <= 8; i++) {
+      scheduler.projectsChanged(['shop'], `edit-${i}`)
+      vi.advanceTimersByTime(50)
+    }
+    expect(refresh).toHaveBeenCalledTimes(8)
+
+    scheduler.projectsChanged(['shop'], 'final-edit')
+    vi.advanceTimersByTime(50)
+    expect(refresh).toHaveBeenCalledTimes(8)
+    expect(onLoopSuppressed).toHaveBeenCalledWith('final-edit')
+
+    // After 2.1s cooldown/window passes with zero new triggers, the suppressed final update fires
+    vi.advanceTimersByTime(2100)
+    expect(refresh).toHaveBeenCalledTimes(9)
+    expect(refresh).toHaveBeenLastCalledWith('final-edit')
+  })
 })

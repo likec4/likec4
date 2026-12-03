@@ -134,6 +134,8 @@ describe('likec4MarkdownIt', () => {
     expect(errHtml).toContain('likec4-error-2')
     expect(errHtml).toContain('Invalid view id')
     expect(errHtml).toContain('View \\"nope\\" not found')
+    expect(errHtml).toContain('<div class="likec4-notice likec4-notice-error" role="alert">')
+    expect(errHtml).toContain('View &quot;nope&quot; not found')
 
     const pendingMark = vi.fn<(docKey: string) => void>()
     const { deps: pendingDeps } = createDeps({
@@ -145,7 +147,18 @@ describe('likec4MarkdownIt', () => {
       currentDocument: { scheme: 'file', authority: '', path: '/ws/README.md' },
     })
     expect(pendingHtml).toContain('"state":"loading"')
+    expect(pendingHtml).toContain(
+      '<div class="likec4-notice likec4-notice-info" role="status">Loading LikeC4 model…</div>',
+    )
     expect(pendingMark).toHaveBeenCalledWith('file:///ws/README.md')
+
+    const snapPendingDeps = createDeps({ snapshot: () => undefined })
+    const snapPendingMd = likec4MarkdownIt(new MarkdownIt(), snapPendingDeps.deps)
+    const snapPendingHtml = snapPendingMd.render('```likec4-view\nindex\n```\n')
+    expect(snapPendingHtml).toContain('"state":"loading"')
+    expect(snapPendingHtml).toContain(
+      '<div class="likec4-notice likec4-notice-info" role="status">Loading LikeC4 model…</div>',
+    )
   })
 
   it('trims unreferenced views when payload exceeds maxModelBytes and avoids state leak across shared env', () => {
@@ -228,5 +241,85 @@ describe('likec4MarkdownIt', () => {
     expect(trimmedOneHash).toBeDefined()
     expect(trimmedTwoHash).toBeDefined()
     expect(trimmedOneHash).not.toBe(trimmedTwoHash)
+  })
+
+  it('skips all work when a document has no likec4-view fences or when disabled', () => {
+    const resolve = vi.fn<RenderDeps['resolve']>()
+    const clearDocument = vi.fn<(docKey: string) => void>()
+    const beginRender = vi.fn<() => void>()
+    const endRender = vi.fn<() => void>()
+    const { deps, recordReferences } = createDeps({
+      resolve,
+      clearDocument,
+      beginRender,
+      endRender,
+    })
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/README.md' } }
+
+    const plainHtml = md.render('# Hello\n\n```ts\nconst x = 1\n```\n', env)
+    expect(plainHtml).toContain('<h1>Hello</h1>')
+    expect(resolve).not.toHaveBeenCalled()
+    expect(recordReferences).not.toHaveBeenCalled()
+    expect(beginRender).not.toHaveBeenCalled()
+    expect(endRender).not.toHaveBeenCalled()
+    expect(clearDocument).toHaveBeenCalledWith('file:///ws/README.md')
+
+    clearDocument.mockClear()
+    const disabledDeps = createDeps({
+      enabled: () => false,
+      resolve,
+      clearDocument,
+      beginRender,
+      endRender,
+    })
+    const disabledMd = likec4MarkdownIt(new MarkdownIt(), disabledDeps.deps)
+    const disabledHtml = disabledMd.render('```likec4-view\nindex\n```\n', env)
+    expect(disabledHtml).toContain('<pre><code class="language-likec4-view">')
+    expect(resolve).not.toHaveBeenCalled()
+    expect(clearDocument).not.toHaveBeenCalled()
+    expect(beginRender).not.toHaveBeenCalled()
+    expect(endRender).not.toHaveBeenCalled()
+  })
+
+  it('brackets fence renders with beginRender/endRender and catches unexpected errors visibly', () => {
+    const events: string[] = []
+    const onError = vi.fn<(err: unknown, docKey: string | undefined) => void>()
+    const { deps } = createDeps({
+      beginRender: () => events.push('begin'),
+      endRender: () => events.push('end'),
+      renderHostBody: () => {
+        events.push('body')
+        throw new Error('boom during snapshot')
+      },
+      onError,
+    })
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/shop/README.md' } }
+
+    const html = md.render('```likec4-view\nindex\n```\n', env)
+    expect(events).toEqual(['begin', 'body', 'end'])
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(html).toContain('<div class="likec4-notice likec4-notice-error" role="alert">boom during snapshot</div>')
+  })
+
+  it('resets per-render docStates when markdown-it reuses cached tokens across renders', () => {
+    const renderedCounts: number[] = []
+    const { deps } = createDeps({
+      onRendered: (_docKey, blocks) => renderedCounts.push(blocks),
+    })
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/shop/README.md' } }
+    const tokens = md.parse('```likec4-view\nindex\n```\n', env)
+
+    const first = md.renderer.render(tokens, md.options, env)
+    const second = md.renderer.render(tokens, md.options, env)
+
+    expect(first).toContain('class="likec4-model"')
+    expect(first).toContain('-index-1"')
+    expect(second).toContain('class="likec4-model"')
+    expect(second).toContain('-index-1"')
+    expect(second).not.toContain('-index-2"')
+    expect(renderedCounts).toEqual([1, 1])
   })
 })

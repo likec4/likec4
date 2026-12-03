@@ -34,7 +34,10 @@ export interface RenderDeps {
   resolve(docDir: UriLocation | undefined, explicit: string | undefined): ProjectResolution | 'pending'
   snapshot(project: ResolvedProject): ProjectSnapshot | undefined
   recordReferences(docKey: string, projects: ReadonlyArray<ResolvedProject>): void
+  clearDocument?(docKey: string): void
   markPendingDiscovery?(docKey: string): void
+  beginRender?(): void
+  endRender?(): void
   renderHostBody?(
     snap: ProjectSnapshot,
     viewId: string,
@@ -43,4 +46,5 @@ export interface RenderDeps {
     data: HostData,
   ): string
   onRendered?(docKey: string | undefined, blocks: number, ms: number): void
+  onError?(error: unknown, docKey: string | undefined): void
 }

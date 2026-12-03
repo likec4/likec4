@@ -35,7 +35,11 @@ In LikeC4 v1.60.0 and later, element views can switch between **Diagram** (the s
 
 ### Markdown preview
 
-The VSCode extension renders ```` ```likec4-view ```` fenced code blocks inside VS Code's built-in Markdown preview, reusing the active LikeC4 language server and refreshing automatically on unsaved `.c4` edits.
+> **Experimental (disabled by default):** Enable `"likec4.markdownPreview.enabled": true` in VS Code settings to render ```` ```likec4-view ```` blocks inside the classic built-in Markdown preview (**Markdown: Open Preview**).
+
+When enabled, the VSCode extension renders ```` ```likec4-view ```` fenced code blocks inside VS Code's built-in classic Markdown preview, reusing the active LikeC4 language server and refreshing automatically on unsaved `.c4` edits.
+
+Note that VS Code's newer **Markdown Editor** (`Reopen Editor With… → Markdown Editor`) does not run `markdown-it` plugins, so `likec4-view` blocks only render in the classic Markdown preview.
 
 The fence syntax matches [`mkdocs-likec4`](/tooling/community/mkdocs-plugin/) (backtick fences with a single line containing the view ID):
 
@@ -58,7 +62,7 @@ Supported fence attributes:
 
 Relevant extension settings:
 
-- `likec4.markdownPreview.enabled` (default: `true`) — Enable or disable rendering `likec4-view` blocks in Markdown previews.
+- `likec4.markdownPreview.enabled` (default: `false`, experimental) — Enable or disable rendering `likec4-view` blocks in classic Markdown previews.
 - `likec4.markdownPreview.colorScheme` (default: `auto`) — Default color scheme when `color-scheme=` is omitted.
 - `likec4.markdownPreview.maxHeight` (default: `600`) — Maximum diagram height in pixels.
 - `likec4.markdownPreview.maxModelBytes` (default: `2097152`) — Payload threshold before trimming unreferenced views and disabling cross-view browser navigation.

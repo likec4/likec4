@@ -240,6 +240,23 @@ function Ready({ host }: { host: Element }) {
   return null
 }
 
+function ReadyNotice({
+  host,
+  kind,
+  children,
+}: {
+  host: Element
+  kind: 'error' | 'warning' | 'info'
+  children: ReactNode
+}) {
+  return (
+    <>
+      <Ready host={host} />
+      <Notice kind={kind}>{children}</Notice>
+    </>
+  )
+}
+
 function HostView(props: HostProps) {
   const { data, model, opts, host } = props
 
@@ -254,36 +271,16 @@ function HostView(props: HostProps) {
   }, [host])
 
   if (data.state === 'loading') {
-    return (
-      <>
-        <Ready host={host} />
-        <Notice kind="info">Loading LikeC4 view…</Notice>
-      </>
-    )
+    return <ReadyNotice host={host} kind="info">{data.message ?? 'Loading LikeC4 model…'}</ReadyNotice>
   }
   if (data.state === 'error') {
-    return (
-      <>
-        <Ready host={host} />
-        <Notice kind="error">{data.message ?? 'LikeC4 view error'}</Notice>
-      </>
-    )
+    return <ReadyNotice host={host} kind="error">{data.message ?? 'LikeC4 view error'}</ReadyNotice>
   }
   if (!model) {
-    return (
-      <>
-        <Ready host={host} />
-        <Notice kind="error">LikeC4 model data is missing.</Notice>
-      </>
-    )
+    return <ReadyNotice host={host} kind="error">LikeC4 model data is missing.</ReadyNotice>
   }
   if (!model.model.findView(opts.viewId as ViewId)) {
-    return (
-      <>
-        <Ready host={host} />
-        <Notice kind="error">View &quot;{opts.viewId}&quot; not found.</Notice>
-      </>
-    )
+    return <ReadyNotice host={host} kind="error">View &quot;{opts.viewId}&quot; not found.</ReadyNotice>
   }
   return <Diagram {...props} model={model} />
 }
@@ -316,45 +313,61 @@ function nearViewport(host: Element): boolean {
   return initialPass ? rect.bottom > 0 && rect.top < height : rect.bottom > -height && rect.top < 2 * height
 }
 
-const intersectionObserver = typeof IntersectionObserver === 'undefined'
-  ? null
-  : new IntersectionObserver(
-    (entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        scan()
-      }
-    },
-    { rootMargin: '100% 0px 100% 0px' },
-  )
+let intersectionObserver: IntersectionObserver | null | undefined
+let manager: HostManager<ModelEntry> | null = null
 
-const manager = new HostManager<ModelEntry>(document, {
-  createRoot: (container) => createRoot(container),
-  shouldMount: (host) => {
-    if (!intersectionObserver || nearViewport(host)) {
-      intersectionObserver?.unobserve(host)
-      return true
-    }
-    intersectionObserver.observe(host)
-    return false
-  },
-  model: (id) => modelFor(id),
-  extraKey: ({ opts }) => schemeOf(opts),
-  view: ({ hostId, host, opts, data, model }) => (
-    <HostView
-      hostId={hostId}
-      host={host}
-      opts={opts ?? FALLBACK_OPTS}
-      data={data}
-      model={model}
-      scheme={schemeOf(opts)}
-      docKey={activeDocKey}
-    />
-  ),
-})
+function ensureObserver(): IntersectionObserver | null {
+  if (intersectionObserver !== undefined) {
+    return intersectionObserver
+  }
+  intersectionObserver = typeof IntersectionObserver === 'undefined'
+    ? null
+    : new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          scan()
+        }
+      },
+      { rootMargin: '100% 0px 100% 0px' },
+    )
+  return intersectionObserver
+}
+
+function ensureManager(): HostManager<ModelEntry> {
+  if (manager) {
+    return manager
+  }
+  manager = new HostManager<ModelEntry>(document, {
+    createRoot: (container) => createRoot(container),
+    shouldMount: (host) => {
+      const observer = ensureObserver()
+      if (!observer || nearViewport(host)) {
+        observer?.unobserve(host)
+        return true
+      }
+      observer.observe(host)
+      return false
+    },
+    model: (id) => modelFor(id),
+    extraKey: ({ opts }) => schemeOf(opts),
+    view: ({ hostId, host, opts, data, model }) => (
+      <HostView
+        hostId={hostId}
+        host={host}
+        opts={opts ?? FALLBACK_OPTS}
+        data={data}
+        model={model}
+        scheme={schemeOf(opts)}
+        docKey={activeDocKey}
+      />
+    ),
+  })
+  return manager
+}
 
 function scan(force = false): void {
   activeDocKey = documentKey()
-  manager.scan(force)
+  ensureManager().scan(force)
   for (const id of models.keys()) {
     if (!document.getElementById(id)) {
       models.delete(id)

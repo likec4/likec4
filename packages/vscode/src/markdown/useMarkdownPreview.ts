@@ -25,16 +25,28 @@ export const useMarkdownPreview = defineService(() => {
     },
   })
 
+  const isEnabled = () => config.markdownPreview.enabled === true
+
+  watch(
+    () => config.markdownPreview.enabled,
+    (raw) => {
+      const enabled = raw === true
+      logger.info`markdown preview ${enabled ? 'enabled' : 'disabled'}`
+      cache.setEnabled(enabled)
+    },
+  )
+
   watch(
     [
-      () => config.markdownPreview.enabled,
       () => config.markdownPreview.colorScheme,
       () => config.markdownPreview.maxHeight,
       () => config.markdownPreview.maxModelBytes,
       () => config.markdownPreview.panZoom,
     ],
     () => {
-      cache.refreshAllPreviews('likec4.markdownPreview configuration changed')
+      if (isEnabled()) {
+        cache.refreshAllPreviews('likec4.markdownPreview configuration changed')
+      }
     },
   )
 
@@ -107,8 +119,9 @@ export const useMarkdownPreview = defineService(() => {
   }
 
   function extendMarkdownIt(md: MarkdownIt): MarkdownIt {
+    logger.info`markdown preview plugin activated (enabled=${isEnabled()})`
     return likec4MarkdownIt(md, {
-      enabled: () => config.markdownPreview.enabled !== false,
+      enabled: isEnabled,
       maxModelBytes,
       maxHeight,
       colorScheme,
@@ -116,10 +129,16 @@ export const useMarkdownPreview = defineService(() => {
       resolve: (docDir, explicit) => cache.resolve(docDir, explicit),
       snapshot: (project) => cache.getSnapshot(project),
       recordReferences: (docKey, projects) => cache.recordReferences(docKey, projects),
+      clearDocument: (docKey) => cache.clearDocument(docKey),
       markPendingDiscovery: (docKey) => cache.markPendingDiscovery(docKey),
+      beginRender: () => cache.beginRender(),
+      endRender: () => cache.endRender(),
       renderHostBody,
       onRendered: (docKey, blocks, ms) => {
-        logger.debug`rendered ${blocks} likec4-view block(s) in ${ms.toFixed(1)}ms (${docKey ?? 'untitled'})`
+        logger.info`rendered ${blocks} likec4-view block(s) in ${ms.toFixed(1)}ms (${docKey ?? 'untitled'})`
+      },
+      onError: (error, docKey) => {
+        logger.warn('Failed to render likec4-view block in markdown preview', { docKey, error })
       },
     })
   }

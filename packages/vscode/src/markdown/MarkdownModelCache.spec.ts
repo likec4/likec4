@@ -1,0 +1,637 @@
+import type { LayoutedLikeC4ModelData, ProjectId } from '@likec4/core/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { State } from 'vscode-languageclient'
+import { useMarkdownModelCache } from './MarkdownModelCache.ts'
+import type { ResolvedProject } from './resolveProject.ts'
+
+const mockState = vi.hoisted(() => {
+  let stateChangeListener: ((e: { oldState: number; newState: number }) => void) | undefined
+  let closeDocListener:
+    | ((doc: { uri: { toString(): string; scheme: string; authority: string; path: string } }) => void)
+    | undefined
+  let diagnosticsListener:
+    | ((
+      e: { uris: Array<{ toString(): string; scheme: string; authority: string; path: string; fsPath: string }> },
+    ) => void)
+    | undefined
+  let modelChangeListener: ((e: { projectId: ProjectId }) => void) | undefined
+  let projectsChangeListener: (() => void) | undefined
+  const disposables: Array<{ dispose: () => void }> = []
+
+  const executeCommand = vi.fn<(...args: unknown[]) => Promise<void>>(async () => {})
+  const fetchProjects = vi.fn<() => Promise<Record<string, unknown>>>(async () => ({}))
+  const fetchLayoutedModel = vi.fn<(projectId?: string) => Promise<{ model: LayoutedLikeC4ModelData | null }>>(
+    async () => ({ model: null }),
+  )
+
+  return {
+    config: {
+      markdownPreview: {
+        enabled: true,
+        colorScheme: 'auto',
+        maxHeight: 600,
+        maxModelBytes: 2_097_152,
+        panZoom: false,
+      },
+    },
+    isActivated: { value: true },
+    textDocuments: [] as Array<{ uri: { toString(): string; scheme: string; authority: string; path: string } }>,
+    hasOpenPreviewTab: true,
+    executeCommand,
+    fetchProjects,
+    fetchLayoutedModel,
+    disposables,
+    get stateChangeListener() {
+      return stateChangeListener
+    },
+    setStateChangeListener(fn: typeof stateChangeListener) {
+      stateChangeListener = fn
+    },
+    get closeDocListener() {
+      return closeDocListener
+    },
+    setCloseDocListener(fn: typeof closeDocListener) {
+      closeDocListener = fn
+    },
+    get diagnosticsListener() {
+      return diagnosticsListener
+    },
+    setDiagnosticsListener(fn: typeof diagnosticsListener) {
+      diagnosticsListener = fn
+    },
+    get modelChangeListener() {
+      return modelChangeListener
+    },
+    setModelChangeListener(fn: typeof modelChangeListener) {
+      modelChangeListener = fn
+    },
+    get projectsChangeListener() {
+      return projectsChangeListener
+    },
+    setProjectsChangeListener(fn: typeof projectsChangeListener) {
+      projectsChangeListener = fn
+    },
+    reset() {
+      stateChangeListener = undefined
+      closeDocListener = undefined
+      diagnosticsListener = undefined
+      modelChangeListener = undefined
+      projectsChangeListener = undefined
+      while (disposables.length > 0) {
+        disposables.pop()?.dispose()
+      }
+      mockState.config.markdownPreview.enabled = true
+      mockState.isActivated.value = true
+      mockState.textDocuments = []
+      mockState.hasOpenPreviewTab = true
+      executeCommand.mockClear()
+      fetchProjects.mockClear()
+      fetchLayoutedModel.mockClear()
+    },
+  }
+})
+
+vi.mock('vscode', () => ({
+  DiagnosticSeverity: {
+    Error: 0,
+    Warning: 1,
+    Information: 2,
+    Hint: 3,
+  },
+  window: {
+    get tabGroups() {
+      return {
+        all: mockState.hasOpenPreviewTab
+          ? [{ tabs: [{ input: { viewType: 'markdown.preview' } }] }]
+          : [],
+      }
+    },
+  },
+  workspace: {
+    get textDocuments() {
+      return mockState.textDocuments
+    },
+    onDidCloseTextDocument: (cb: NonNullable<typeof mockState.closeDocListener>) => {
+      mockState.setCloseDocListener(cb)
+      return { dispose: () => {} }
+    },
+  },
+  languages: {
+    getDiagnostics: () => [],
+    onDidChangeDiagnostics: (cb: NonNullable<typeof mockState.diagnosticsListener>) => {
+      mockState.setDiagnosticsListener(cb)
+      return { dispose: () => {} }
+    },
+  },
+  commands: {
+    executeCommand: (...args: unknown[]) => mockState.executeCommand(...args),
+  },
+}))
+
+vi.mock('vscode-languageclient', () => ({
+  State: {
+    Stopped: 1,
+    Running: 2,
+    Starting: 3,
+    StartFailed: 4,
+  },
+}))
+
+vi.mock('reactive-vscode', () => ({
+  defineService: <T>(factory: () => T) => factory,
+  useDisposable: (d: { dispose?: () => void }) => {
+    const disposable = { dispose: () => d.dispose?.() }
+    mockState.disposables.push(disposable)
+    return disposable
+  },
+  watch: <T>(source: () => T, cb: (value: T) => void, opts?: { immediate?: boolean }) => {
+    if (opts?.immediate) {
+      cb(source())
+    }
+    return () => {}
+  },
+}))
+
+vi.mock('../config.ts', () => ({
+  config: mockState.config,
+}))
+
+vi.mock('../useExtensionLogger.ts', () => ({
+  useExtensionLogger: () => ({
+    logger: {
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: () => {},
+    },
+  }),
+}))
+
+vi.mock('../useIsActivated.ts', () => ({
+  useIsActivated: () => mockState.isActivated,
+}))
+
+vi.mock('../useRpc.ts', () => ({
+  useRpc: () => ({
+    client: {
+      onDidChangeState: (cb: NonNullable<typeof mockState.stateChangeListener>) => {
+        mockState.setStateChangeListener(cb)
+        return { dispose: () => {} }
+      },
+    },
+    fetchProjects: () => mockState.fetchProjects(),
+    fetchLayoutedModel: (projectId?: string) => mockState.fetchLayoutedModel(projectId),
+    onDidChangeModel: (cb: NonNullable<typeof mockState.modelChangeListener>) => {
+      mockState.setModelChangeListener(cb)
+      return { dispose: () => {} }
+    },
+    onDidChangeProjects: (cb: NonNullable<typeof mockState.projectsChangeListener>) => {
+      mockState.setProjectsChangeListener(cb)
+      return { dispose: () => {} }
+    },
+  }),
+}))
+
+const DOC_URI = 'file:///ws/README.md'
+const DOC_DIR = { scheme: 'file', authority: '', path: '/ws' }
+const C4_URI = {
+  scheme: 'file',
+  authority: '',
+  path: '/ws/model.c4',
+  fsPath: '/ws/model.c4',
+  toString: () => 'file:///ws/model.c4',
+}
+
+const PROJECT_CLOUD: ResolvedProject = {
+  id: 'cloud-system' as ProjectId,
+  name: 'cloud-system',
+  folderUri: 'file:///ws',
+  scheme: 'file',
+  authority: '',
+  folderPath: '/ws',
+  docs: ['file:///ws/model.c4'],
+}
+
+const PROJECT_OTHER: ResolvedProject = {
+  id: 'other-project' as ProjectId,
+  name: 'other-project',
+  folderUri: 'file:///other',
+  scheme: 'file',
+  authority: '',
+  folderPath: '/other',
+  docs: ['file:///other/model.c4'],
+}
+
+function makeModel(versionTag: string): LayoutedLikeC4ModelData {
+  return {
+    _stage: 'layouted',
+    projectId: 'cloud-system' as ProjectId,
+    project: {
+      id: 'cloud-system' as ProjectId,
+      title: versionTag,
+    },
+    specification: {
+      elements: {},
+      relationships: {},
+      deployments: {},
+      tags: {},
+      customColors: {},
+    },
+    elements: {},
+    relations: {},
+    deployments: {
+      elements: {},
+      relations: {},
+    },
+    globals: {
+      predicates: {},
+      dynamicPredicates: {},
+      styles: {},
+    },
+    imports: {},
+    views: {
+      index: {
+        _stage: 'layouted',
+        _type: 'element',
+        id: 'index',
+        title: versionTag,
+        hash: `hash-${versionTag}`,
+        nodes: [],
+        edges: [],
+        bounds: { x: 0, y: 0, width: 100, height: 100 },
+      },
+    },
+  } as unknown as LayoutedLikeC4ModelData
+}
+
+function makeProjectsPayload(extraOther = false) {
+  return {
+    'cloud-system': {
+      folder: 'file:///ws',
+      path: '.',
+      config: { name: 'cloud-system', title: 'Cloud System' },
+      docs: ['file:///ws/model.c4'],
+    },
+    ...(extraOther
+      ? {
+        'other-project': {
+          folder: 'file:///other',
+          path: '../other',
+          config: { name: 'other-project', title: 'Other Project' },
+          docs: ['file:///other/model.c4'],
+        },
+      }
+      : {}),
+  }
+}
+
+async function flushMicrotasks(): Promise<void> {
+  await Promise.resolve()
+  await Promise.resolve()
+  await Promise.resolve()
+}
+
+describe('useMarkdownModelCache', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    mockState.reset()
+    mockState.textDocuments = [{
+      uri: {
+        scheme: 'file',
+        authority: '',
+        path: '/ws/README.md',
+        toString: () => DOC_URI,
+      },
+    }]
+  })
+
+  afterEach(() => {
+    mockState.reset()
+    vi.useRealTimers()
+  })
+
+  it('marks cached snapshots stale on LSP stop and recovers automatically when LSP restarts', async () => {
+    let modelVersion = 'v1'
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload(true))
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel(modelVersion) }))
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    const resolved = cache.resolve(DOC_DIR, undefined)
+    expect(resolved).not.toBe('pending')
+
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    const initialSnap = cache.getSnapshot(PROJECT_CLOUD)
+    expect(initialSnap?.state).toBe('ok')
+    expect(initialSnap?.data?.project.title).toBe('v1')
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+
+    // Stop LSP after projects and snapshots are already populated
+    mockState.stateChangeListener?.({ oldState: State.Running, newState: State.Stopped })
+
+    const stoppedSnap = cache.getSnapshot(PROJECT_CLOUD)
+    expect(stoppedSnap?.state).toBe('stale')
+    expect(stoppedSnap?.message).toBe('LikeC4 language server is not ready.')
+    expect(stoppedSnap?.data?.project.title).toBe('v1')
+
+    // Uncached project during server stop immediately yields error without calling fetchLayoutedModel
+    const fetchCountWhileStopped = mockState.fetchLayoutedModel.mock.calls.length
+    const uncachedSnap = cache.getSnapshot(PROJECT_OTHER)
+    expect(uncachedSnap?.state).toBe('error')
+    expect(uncachedSnap?.message).toBe('LikeC4 language server is not ready.')
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(fetchCountWhileStopped)
+
+    // Preview refresh is triggered so user sees server-unavailable notice even when projects !== null
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(2)
+
+    // Restart LSP with an updated model
+    modelVersion = 'v2'
+    mockState.stateChangeListener?.({ oldState: State.Stopped, newState: State.Running })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    const recoveredSnap = cache.getSnapshot(PROJECT_CLOUD)
+    expect(recoveredSnap?.state).toBe('ok')
+    expect(recoveredSnap?.data?.project.title).toBe('v2')
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(3)
+  })
+
+  it('stops background layout computation when last likec4-view block is removed or doc is closed, and reloads when re-added', async () => {
+    let modelVersion = 'v1'
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel(modelVersion) }))
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    // Document renders with likec4-view block -> fetches v1
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    vi.advanceTimersByTime(60)
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('v1')
+
+    // Remove last likec4-view block -> document becomes plain markdown
+    cache.clearDocument(DOC_URI)
+
+    // Subsequent model or diagnostics updates must not compute layout in background
+    modelVersion = 'v2'
+    mockState.modelChangeListener?.({ projectId: 'cloud-system' as ProjectId })
+    mockState.diagnosticsListener?.({ uris: [C4_URI] })
+    vi.advanceTimersByTime(100)
+    await flushMicrotasks()
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+
+    // Re-adding a likec4-view block fetches latest v2 model
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    vi.advanceTimersByTime(60)
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(2)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('v2')
+
+    // Closing the markdown document also prunes snapshot & stops background layout
+    mockState.closeDocListener?.({
+      uri: {
+        scheme: 'file',
+        authority: '',
+        path: '/ws/README.md',
+        toString: () => DOC_URI,
+      },
+    })
+    modelVersion = 'v3'
+    mockState.modelChangeListener?.({ projectId: 'cloud-system' as ProjectId })
+    vi.advanceTimersByTime(100)
+    await flushMicrotasks()
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(2)
+  })
+
+  it('discards an in-flight model fetch if the document reference is cleared before resolution', async () => {
+    let resolveModel!: (res: { model: LayoutedLikeC4ModelData | null }) => void
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveModel = resolve
+        }),
+    )
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+
+    // Document clears its last fence while fetch is still in flight
+    cache.clearDocument(DOC_URI)
+    resolveModel({ model: makeModel('v1') })
+    await flushMicrotasks()
+    vi.advanceTimersByTime(100)
+
+    // Must not refresh preview or retain unreferenced snapshot for background updates
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+    mockState.modelChangeListener?.({ projectId: 'cloud-system' as ProjectId })
+    await flushMicrotasks()
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores late fetchProjects response arriving after LSP stop and recovers on subsequent Running', async () => {
+    let modelVersion = 'v1'
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel(modelVersion) }))
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+
+    // Start a projects refresh that remains in flight across Running -> Stopped
+    let resolveLateProjects!: (projects: Record<string, unknown>) => void
+    mockState.fetchProjects.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLateProjects = resolve
+        }),
+    )
+    mockState.projectsChangeListener?.()
+    await Promise.resolve()
+
+    // Server stops before the previous session's fetchProjects resolves
+    mockState.stateChangeListener?.({ oldState: State.Running, newState: State.Stopped })
+    await vi.advanceTimersByTimeAsync(60)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('stale')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.message).toBe('LikeC4 language server is not ready.')
+
+    // Late response from the previous session must be ignored and must not re-fetch layout
+    resolveLateProjects(makeProjectsPayload())
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('stale')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.message).toBe('LikeC4 language server is not ready.')
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+
+    // Subsequent real Running event recovers automatically
+    modelVersion = 'v2'
+    mockState.stateChangeListener?.({ oldState: State.Stopped, newState: State.Running })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(2)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('v2')
+  })
+
+  it('skips scanning tracked documents when clearing an untracked plain document while pruning removed refs', async () => {
+    const manyProjects: Record<string, unknown> = {}
+    const resolvedProjects: ResolvedProject[] = []
+    for (let i = 0; i < 30; i++) {
+      const id = `proj-${i}` as ProjectId
+      manyProjects[id] = {
+        folder: `file:///ws/${id}`,
+        path: id,
+        config: { name: id, title: id },
+        docs: [`file:///ws/${id}/model.c4`],
+      }
+      resolvedProjects.push({
+        id,
+        name: id,
+        folderUri: `file:///ws/${id}`,
+        scheme: 'file',
+        authority: '',
+        folderPath: `/ws/${id}`,
+        docs: [`file:///ws/${id}/model.c4`],
+      })
+    }
+
+    let modelVersion = 'v1'
+    mockState.fetchProjects.mockImplementation(async () => manyProjects)
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel(modelVersion) }))
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    for (let i = 0; i < 30; i++) {
+      cache.recordReferences(`file:///ws/doc-${i}.md`, [resolvedProjects[i]!])
+      cache.getSnapshot(resolvedProjects[i]!)
+    }
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(30)
+
+    // Clearing an unrelated/never-tracked document must be O(1) with zero map scans
+    const valuesSpy = vi.spyOn(Map.prototype, 'values')
+    try {
+      cache.clearDocument('file:///ws/PLAIN.md')
+      expect(valuesSpy).not.toHaveBeenCalled()
+    } finally {
+      valuesSpy.mockRestore()
+    }
+
+    // Removing the last block of a tracked document still prunes that project
+    cache.clearDocument('file:///ws/doc-0.md')
+    modelVersion = 'v2'
+    mockState.modelChangeListener?.({ projectId: 'proj-0' as ProjectId })
+    await flushMicrotasks()
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(30)
+
+    // Re-adding a block fetches the latest model cleanly
+    cache.recordReferences('file:///ws/doc-0.md', [resolvedProjects[0]!])
+    expect(cache.getSnapshot(resolvedProjects[0]!)).toBeUndefined()
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(31)
+    expect(cache.getSnapshot(resolvedProjects[0]!)?.data?.project.title).toBe('v2')
+  })
+
+  it('invalidates in-flight layout and project fetches across disable/re-enable so out-of-order old responses cannot overwrite newer models', async () => {
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    let resolveOldModel!: (res: { model: LayoutedLikeC4ModelData | null }) => void
+    mockState.fetchLayoutedModel.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOldModel = resolve
+        }),
+    )
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    // Start 1st layout request that remains in flight
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+
+    // Disable then re-enable preview before 1st request resolves
+    cache.setEnabled(false)
+    let resolveNewModel!: (res: { model: LayoutedLikeC4ModelData | null }) => void
+    mockState.fetchLayoutedModel.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveNewModel = resolve
+        }),
+    )
+    cache.setEnabled(true)
+    await flushMicrotasks()
+
+    // Trigger 2nd layout request and resolve it first with 'new'
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    resolveNewModel({ model: makeModel('new') })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('new')
+
+    // Now resolve the stale 1st request out-of-order with 'old'
+    resolveOldModel({ model: makeModel('old') })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('new')
+
+    // Also guard late fetchProjects() across disable/re-enable from overwriting newer projects/snapshots
+    let resolveOldProjects!: (projects: Record<string, unknown>) => void
+    mockState.fetchProjects.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveOldProjects = resolve
+        }),
+    )
+    mockState.projectsChangeListener?.()
+    await Promise.resolve()
+
+    cache.setEnabled(false)
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel('re-enabled') }))
+    cache.setEnabled(true)
+    await flushMicrotasks()
+
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('re-enabled')
+
+    // Stale fetchProjects() resolving with an empty project list must not evict active snapshots
+    resolveOldProjects({})
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('re-enabled')
+  })
+})

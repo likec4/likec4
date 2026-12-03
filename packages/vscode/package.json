@@ -241,7 +241,10 @@
         },
         "likec4.markdownPreview.enabled": {
           "type": "boolean",
-          "default": true,
+          "default": false,
+          "tags": [
+            "experimental"
+          ],
           "markdownDescription": "%ext.config.markdownPreview.enabled.description%"
         },
         "likec4.markdownPreview.colorScheme": {

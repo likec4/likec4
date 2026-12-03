@@ -340,12 +340,12 @@ export const configs = {
   /**
    *
    * @key `likec4.markdownPreview.enabled`
-   * @default `true`
+   * @default `false`
    * @type `boolean`
    */
   markdownPreviewEnabled: {
     key: "likec4.markdownPreview.enabled",
-    default: true,
+    default: false,
   } as ConfigItem<"likec4.markdownPreview.enabled">,
   /**
    *
@@ -422,7 +422,7 @@ export const scopedConfigs = {
     "export.notation.position": "bottom-right",
     "export.notation.text": "short",
     "exclude": [],
-    "markdownPreview.enabled": true,
+    "markdownPreview.enabled": false,
     "markdownPreview.colorScheme": "auto",
     "markdownPreview.maxHeight": 600,
     "markdownPreview.maxModelBytes": 2097152,

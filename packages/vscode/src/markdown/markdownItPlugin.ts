@@ -86,12 +86,25 @@ function currentDocumentOf(env: unknown): unknown {
   return undefined
 }
 
-function planDocument(tokens: ReadonlyArray<Token>, env: unknown, deps: RenderDeps): Map<string, PlannedProject> {
+interface ScannedDocument {
+  readonly firstIdx: number
+  readonly lastIdx: number
+  readonly plan: Map<string, PlannedProject>
+}
+
+function scanDocumentFences(tokens: ReadonlyArray<Token>, env: unknown, deps: RenderDeps): ScannedDocument | null {
+  let firstIdx = -1
+  let lastIdx = -1
   const plan = new Map<string, PlannedProject>()
-  for (const token of tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i]!
     if (token.type !== 'fence' || !isLikeC4Fence(token.info, token.markup)) {
       continue
     }
+    if (firstIdx === -1) {
+      firstIdx = i
+    }
+    lastIdx = i
     const resolved = resolveFence(token, env, deps)
     if (resolved.kind !== 'ok') {
       continue
@@ -105,7 +118,22 @@ function planDocument(tokens: ReadonlyArray<Token>, env: unknown, deps: RenderDe
     entry.views.add(resolved.viewId)
     entry.anyBrowser ||= resolved.opts.browser
   }
-  return plan
+  return firstIdx === -1 ? null : { firstIdx, lastIdx, plan }
+}
+
+function createDocState(scanned: ScannedDocument): DocState {
+  return {
+    counts: new Map(),
+    emittedModels: new Set(),
+    payloads: new Map(),
+    plan: scanned.plan,
+    errSeq: 0,
+    loadSeq: 0,
+    t0: performance.now(),
+    blocks: 0,
+    firstIdx: scanned.firstIdx,
+    lastIdx: scanned.lastIdx,
+  }
 }
 
 function modelPayload(
@@ -152,6 +180,13 @@ function computeModelPayload(
   }
 }
 
+const LOADING_MESSAGE = 'Loading LikeC4 model…'
+
+function noticeHtml(kind: 'info' | 'warning' | 'error', message: string): string {
+  const role = kind === 'error' ? 'alert' : 'status'
+  return `<div class="likec4-notice likec4-notice-${kind}" role="${role}">${escapeHtml(message)}</div>`
+}
+
 function hostHtml(id: string, opts: HostOptions | null, data: HostData, body = ''): string {
   const attr = opts ? ` data-likec4-opts="${escapeHtml(JSON.stringify(opts))}"` : ''
   return `<div class="likec4-view" id="${escapeHtml(id)}"${attr}><script type="application/json">${
@@ -162,29 +197,8 @@ function hostHtml(id: string, opts: HostOptions | null, data: HostData, body = '
 function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, deps: RenderDeps): string {
   let st = docStates.get(tokens)
   if (!st) {
-    let firstIdx = -1
-    let lastIdx = -1
-    for (let i = 0; i < tokens.length; i++) {
-      const token = tokens[i]!
-      if (token.type === 'fence' && isLikeC4Fence(token.info, token.markup)) {
-        if (firstIdx === -1) {
-          firstIdx = i
-        }
-        lastIdx = i
-      }
-    }
-    st = {
-      counts: new Map(),
-      emittedModels: new Set(),
-      payloads: new Map(),
-      plan: planDocument(tokens, env, deps),
-      errSeq: 0,
-      loadSeq: 0,
-      t0: performance.now(),
-      blocks: 0,
-      firstIdx,
-      lastIdx,
-    }
+    const scanned = scanDocumentFences(tokens, env, deps) ?? { firstIdx: idx, lastIdx: idx, plan: new Map() }
+    st = createDocState(scanned)
     docStates.set(tokens, st)
   }
 
@@ -196,14 +210,24 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
   const resolved = resolveFence(tokens[idx]!, env, deps)
   if (resolved.kind === 'error') {
     const id = `likec4-error-${++st.errSeq}`
-    return hostHtml(id, null, { hash: `error:${resolved.message}`, state: 'error', message: resolved.message })
+    return hostHtml(
+      id,
+      null,
+      { hash: `error:${resolved.message}`, state: 'error', message: resolved.message },
+      noticeHtml('error', resolved.message),
+    )
   }
   if (resolved.kind === 'loading') {
     if (docKey) {
       deps.markPendingDiscovery?.(docKey)
     }
     const id = `likec4-loading-${++st.loadSeq}`
-    return hostHtml(id, null, { hash: 'loading', state: 'loading' })
+    return hostHtml(
+      id,
+      null,
+      { hash: 'loading', state: 'loading', message: LOADING_MESSAGE },
+      noticeHtml('info', LOADING_MESSAGE),
+    )
   }
 
   const { project, viewId, opts } = resolved
@@ -226,15 +250,30 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
   }
 
   if (!snap) {
-    return hostHtml(hostId, hostOpts, { hash: 'loading', state: 'loading' })
+    return hostHtml(
+      hostId,
+      hostOpts,
+      { hash: 'loading', state: 'loading', message: LOADING_MESSAGE },
+      noticeHtml('info', LOADING_MESSAGE),
+    )
   }
   if (snap.state === 'error' || !snap.data) {
     const message = snap.message ?? 'Failed to load the LikeC4 model.'
-    return hostHtml(hostId, hostOpts, { hash: `error:${snap.hash}:${message}`, state: 'error', message })
+    return hostHtml(
+      hostId,
+      hostOpts,
+      { hash: `error:${snap.hash}:${message}`, state: 'error', message },
+      noticeHtml('error', message),
+    )
   }
   if (!snap.viewIds.has(viewId)) {
     const message = `View "${viewId}" not found in LikeC4 project "${project.name}".`
-    return hostHtml(hostId, hostOpts, { hash: `error:${snap.hash}:${viewId}`, state: 'error', message })
+    return hostHtml(
+      hostId,
+      hostOpts,
+      { hash: `error:${snap.hash}:${viewId}`, state: 'error', message },
+      noticeHtml('error', message),
+    )
   }
 
   let out = ''
@@ -271,19 +310,55 @@ export function renderLikeC4Fence(
   env: unknown,
   deps: RenderDeps,
 ): string {
-  const html = renderFence(tokens, idx, env, deps)
-  const st = docStates.get(tokens)!
-  st.blocks++
-  if (idx === st.lastIdx) {
-    deps.onRendered?.(documentUriOf(currentDocumentOf(env)), st.blocks, performance.now() - st.t0)
+  const docKey = documentUriOf(currentDocumentOf(env))
+  try {
+    const html = renderFence(tokens, idx, env, deps)
+    const st = docStates.get(tokens)!
+    st.blocks++
+    if (idx === st.lastIdx) {
+      deps.onRendered?.(docKey, st.blocks, performance.now() - st.t0)
+      docStates.delete(tokens)
+    }
+    return html
+  } catch (err) {
+    deps.onError?.(err, docKey)
+    const message = err instanceof Error ? err.message : String(err)
+    return hostHtml(
+      `likec4-error-${idx}`,
+      null,
+      { hash: `error:${message}`, state: 'error', message },
+      noticeHtml('error', message),
+    )
   }
-  return html
 }
 
 /**
  * Installs the LikeC4 markdown-it fence rule while preserving any prior fence handlers (such as Mermaid).
  */
 export function likec4MarkdownIt(md: MarkdownIt, deps: RenderDeps): MarkdownIt {
+  const originalRender = md.renderer.render.bind(md.renderer)
+  md.renderer.render = (tokens, options, env) => {
+    if (!deps.enabled()) {
+      return originalRender(tokens, options, env)
+    }
+    const scanned = scanDocumentFences(tokens, env, deps)
+    if (!scanned) {
+      const docKey = documentUriOf(currentDocumentOf(env))
+      if (docKey) {
+        deps.clearDocument?.(docKey)
+      }
+      return originalRender(tokens, options, env)
+    }
+    docStates.set(tokens, createDocState(scanned))
+    deps.beginRender?.()
+    try {
+      return originalRender(tokens, options, env)
+    } finally {
+      docStates.delete(tokens)
+      deps.endRender?.()
+    }
+  }
+
   const original = md.renderer.rules.fence
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]!
