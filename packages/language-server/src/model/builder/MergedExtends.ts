@@ -121,7 +121,7 @@ export class MergedExtends {
       // The first extend in document order wins, validation reports the others
       existing.summary ??= summary
       existing.description ??= description
-      existing.technology ??= technology
+      existing.technology ||= technology
       this.mergedData.set(id, existing)
     }
   }

@@ -105,6 +105,26 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.technology).toBe('First')
   })
 
+  it('skips an empty technology when taking the first extend', async ({ expect }) => {
+    const { addDocument, buildLikeC4Model } = createTestServices()
+    await addDocument(`
+      ${spec}
+      model {
+        plain api
+        extend api {
+          technology ''
+          summary 'Public API'
+        }
+        extend api {
+          technology 'Rust'
+        }
+      }
+    `)
+
+    const api = (await buildLikeC4Model()).element('api').$element
+    expect(api.technology).toBe('Rust')
+  })
+
   it('sets description and technology of a relationship', async ({ expect }) => {
     const { addDocument, buildLikeC4Model } = createTestServices()
     await addDocument(`
