@@ -44,7 +44,18 @@ export const ElementsColumn = memo(() => {
     return <NothingFound />
   }
 
-  return <ElementsTree data={data} handleClick={handleClick} />
+  return (
+    <>
+      <ElementsTree data={data} handleClick={handleClick} />
+      {data.omitted > 0 && (
+        <Box px="3" pt="2">
+          <Txt size="xs" color="text.dimmed">
+            {data.omitted} more, refine the search to see them
+          </Txt>
+        </Box>
+      )}
+    </>
+  )
 })
 
 function ElementsTree({

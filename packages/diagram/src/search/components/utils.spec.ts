@@ -1,6 +1,12 @@
 import { Builder } from '@likec4/core/builder'
 import { describe, expect, it, vi } from 'vitest'
-import { createViewSearch, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
+import {
+  createViewSearch,
+  limitSearchResults,
+  MAX_SEARCH_RESULTS,
+  moveFocusToSearchInput,
+  viewTitleWithFolder,
+} from './utils'
 
 // Diagram tests run without a DOM, so use minimal stand-ins for the input and its root node
 function setup(value: string) {
@@ -23,6 +29,21 @@ function setup(value: string) {
 function asElement(fake: object): HTMLElement {
   return fake as HTMLElement
 }
+
+describe('limitSearchResults', () => {
+  it('keeps all results below the limit', () => {
+    const items = [1, 2, 3]
+    expect(limitSearchResults(items)).toEqual({ shown: items, omitted: 0 })
+  })
+
+  it('limits results and reports how many were omitted', () => {
+    const items = Array.from({ length: MAX_SEARCH_RESULTS + 42 }, (_, i) => i)
+    const result = limitSearchResults(items)
+
+    expect(result.shown).toEqual(items.slice(0, MAX_SEARCH_RESULTS))
+    expect(result.omitted).toBe(42)
+  })
+})
 
 describe('moveFocusToSearchInput', () => {
   it('focuses the search input and moves the caret to the end', () => {
