@@ -267,4 +267,48 @@ describe('createRuntimeStarter', () => {
       vi.useRealTimers()
     }
   })
+
+  it('ignores duplicate or late start() triggers while retry timer is pending or after exhaustion', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const onExhausted = vi.fn<() => void>()
+      const loadAndStart = vi.fn<() => Promise<void>>(async () => {
+        throw new Error('persistent failure')
+      })
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        retryDelaysMs: [500, 1500],
+        loadAndStart,
+        onStarted: () => {},
+        onExhausted,
+      })
+
+      starter.start()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+
+      // Late load firing while backoff retryTimer is pending must not trigger an extra attempt
+      starter.start()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+
+      await vi.advanceTimersByTimeAsync(500)
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(1500)
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(3)
+      expect(onExhausted).toHaveBeenCalledTimes(1)
+
+      // Late load firing after retries are already exhausted must keep attempts at 3
+      starter.start()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(3)
+      expect(onExhausted).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

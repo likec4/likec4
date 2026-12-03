@@ -35,10 +35,20 @@ function activatePreview(): void {
     setTimeout(startApp, 0)
     return
   }
-  window.addEventListener('load', () => {
+  let initialTimer: ReturnType<typeof setTimeout> | undefined
+  const onLoad = () => {
+    if (initialTimer !== undefined) {
+      clearTimeout(initialTimer)
+      initialTimer = undefined
+    }
     setTimeout(startApp, 0)
-  }, { once: true })
-  setTimeout(startApp, 250)
+  }
+  window.addEventListener('load', onLoad, { once: true })
+  initialTimer = setTimeout(() => {
+    initialTimer = undefined
+    window.removeEventListener('load', onLoad)
+    startApp()
+  }, 250)
 }
 
 function onReady(): void {

@@ -142,6 +142,9 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     if (!hostsWereAbsent) {
+      if (exhausted) {
+        deps.onExhausted?.()
+      }
       return
     }
     hostsWereAbsent = false
@@ -160,7 +163,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
   }
 
   function start(): void {
-    if (disposed || started || starting) {
+    if (disposed || started || starting || exhausted || retryTimer !== undefined) {
       return
     }
     if (!hasLikeC4Host(deps.doc)) {

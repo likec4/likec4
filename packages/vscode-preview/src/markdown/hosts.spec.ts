@@ -2,7 +2,7 @@ import type { HostOptions } from '../../markdown-protocol.ts'
 // @vitest-environment jsdom
 import morphdom from 'morphdom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { showStartupError } from './bootstrap.ts'
+import { createRuntimeStarter, showStartupError } from './bootstrap.ts'
 import { HostManager, isReady, markReady, unmarkReady } from './hosts.ts'
 
 function morphContent(doc: Document, container: Element, nextHtml: string): void {
@@ -199,5 +199,62 @@ describe('showStartupError', () => {
 
     const hReady = document.getElementById('h-ready')!
     expect(hReady.querySelector('.likec4-notice')).toBeNull()
+  })
+
+  it('preserves startup error across unrelated morphdom edits without restarting, and recovers if hosts reappear', async () => {
+    vi.useFakeTimers()
+    try {
+      const content = document.body
+      const loadingHost = (text: string) =>
+        `<p>${text}</p><div class="likec4-view" id="h-loading"><script type="application/json">${
+          JSON.stringify({ hash: 'loading', state: 'loading', message: 'Loading LikeC4 model…' })
+        }</script><div class="likec4-notice likec4-notice-info" role="status">Loading LikeC4 model…</div></div>`
+
+      content.innerHTML = loadingHost('v1')
+      let fail = true
+      const loadAndStart = vi.fn<() => Promise<void>>(async () => {
+        if (fail) {
+          throw new Error('startup boom')
+        }
+      })
+
+      const starter = createRuntimeStarter({
+        doc: document,
+        win: window,
+        retryDelaysMs: [500, 1500],
+        loadAndStart,
+        onStarted: () => {},
+        onExhausted: () => showStartupError(document, 'Failed to load interactive LikeC4 preview.'),
+      })
+
+      starter.start()
+      await vi.runAllTimersAsync()
+      expect(loadAndStart).toHaveBeenCalledTimes(3)
+      expect(document.querySelector('#h-loading .likec4-notice')?.textContent).toBe(
+        'Failed to load interactive LikeC4 preview.',
+      )
+
+      // Simulate morphdom resetting host light DOM on unrelated plain text edit + updateContent
+      morphContent(document, content, loadingHost('v2'))
+      window.dispatchEvent(new CustomEvent('vscode.markdown.updateContent'))
+      await vi.advanceTimersByTimeAsync(500)
+      expect(loadAndStart).toHaveBeenCalledTimes(3)
+      expect(document.querySelector('#h-loading .likec4-notice')?.textContent).toBe(
+        'Failed to load interactive LikeC4 preview.',
+      )
+
+      // Removing all blocks then re-adding starts a fresh recovery attempt
+      fail = false
+      morphContent(document, content, '<p>plain only</p>')
+      window.dispatchEvent(new CustomEvent('vscode.markdown.updateContent'))
+      morphContent(document, content, loadingHost('v3'))
+      window.dispatchEvent(new CustomEvent('vscode.markdown.updateContent'))
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(4)
+      expect(starter.isStarted()).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
