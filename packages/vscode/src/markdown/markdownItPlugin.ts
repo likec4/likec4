@@ -319,8 +319,11 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
     }" hidden><script type="application/json">${head}${cached.json}}</script></div>\n`
   }
 
+  const staleMsgHash = snap.state === 'stale' && snap.message ? sha1Hex(snap.message).slice(0, 12) : ''
   const data: HostData = {
-    hash: `${modelHash}:${snap.state}:${snap.staleKind ?? ''}`,
+    hash: snap.state === 'stale'
+      ? `${modelHash}:stale:${snap.staleKind ?? ''}:${staleMsgHash}`
+      : `${modelHash}:ok`,
     state: snap.state === 'stale' ? 'stale' : 'ok',
     ...(snap.state === 'stale' && snap.staleKind ? { staleKind: snap.staleKind } : {}),
     ...(snap.state === 'stale' && snap.message ? { message: snap.message } : {}),

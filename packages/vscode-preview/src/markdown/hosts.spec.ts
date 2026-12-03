@@ -31,10 +31,10 @@ const DEFAULT_OPTS: HostOptions = {
   panZoom: false,
 }
 
-function renderHostHtml(id: string, hash: string, state = 'ok'): string {
+function renderHostHtml(id: string, hash: string, state = 'ok', extra: Record<string, unknown> = {}): string {
   const optsAttr = JSON.stringify(DEFAULT_OPTS).replace(/"/g, '&quot;')
   return `<div class="likec4-view" id="${id}" data-likec4-opts="${optsAttr}"><script type="application/json">${
-    JSON.stringify({ hash, state })
+    JSON.stringify({ hash, state, ...extra })
   }</script></div>`
 }
 
@@ -126,5 +126,36 @@ describe('HostManager', () => {
     manager.scan()
     expect(manager.entries.has(hFar)).toBe(true)
     expect(manager.deferred.size).toBe(0)
+  })
+
+  it('re-renders mounted stale hosts when only the error message changes', () => {
+    const doc = document
+    const content = doc.getElementById('content')!
+    const renderedMessages: Array<string | undefined> = []
+
+    const manager = new HostManager(doc, {
+      createRoot: () => ({ render: (node) => renderedMessages.push(node as string | undefined), unmount: () => {} }),
+      model: () => ({ hash: 'm1' }),
+      view: (input) => input.data.message,
+    })
+
+    content.innerHTML = renderHostHtml('likec4-shop-index-1', 'h-stale', 'stale', {
+      staleKind: 'last-valid',
+      message: 'model.c4:3: syntax error',
+    })
+    manager.scan()
+    expect(renderedMessages).toEqual(['model.c4:3: syntax error'])
+
+    // Same model hash, same staleKind, and even identical payload hash — changing message must re-render
+    morphContent(
+      doc,
+      content,
+      renderHostHtml('likec4-shop-index-1', 'h-stale', 'stale', {
+        staleKind: 'last-valid',
+        message: 'LikeC4 language server is not ready.',
+      }),
+    )
+    manager.scan()
+    expect(renderedMessages).toEqual(['model.c4:3: syntax error', 'LikeC4 language server is not ready.'])
   })
 })

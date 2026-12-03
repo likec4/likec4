@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { installMarkdownBootstrap } from './bootstrap.ts'
+import { createRuntimeStarter, installMarkdownBootstrap } from './bootstrap.ts'
 
 function createFakeEnv(hasHostInitially: boolean) {
   let hasHost = hasHostInitially
@@ -95,5 +95,68 @@ describe('installMarkdownBootstrap', () => {
 
     env.emit('vscode.markdown.updateContent')
     expect(activate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('createRuntimeStarter', () => {
+  it('stays idle for plain Markdown and recovers when blocks reappear after failed start with block removal', async () => {
+    vi.useFakeTimers()
+    try {
+      const env = createFakeEnv(true)
+      const onError = vi.fn<(err: unknown) => void>()
+      const onExhausted = vi.fn<() => void>()
+      const onStarted = vi.fn<() => void>()
+
+      let attempt = 0
+      const loadAndStart = vi.fn<() => Promise<void>>(async () => {
+        attempt++
+        if (attempt === 1) {
+          // Last diagram block removed while initial startup is failing
+          env.setHasHost(false)
+          throw new Error('transient import failure')
+        }
+      })
+
+      const starter = createRuntimeStarter({
+        doc: env.doc,
+        win: env.win,
+        retryDelaysMs: [500, 1500],
+        loadAndStart,
+        onStarted,
+        onError,
+        onExhausted,
+      })
+
+      installMarkdownBootstrap({
+        doc: env.doc,
+        win: env.win,
+        hasStarted: () => starter.isStarted(),
+        activate: () => starter.start(),
+      })
+
+      await vi.runAllTimersAsync()
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+      expect(onError).toHaveBeenCalledTimes(1)
+      expect(onExhausted).not.toHaveBeenCalled()
+      expect(starter.isStarted()).toBe(false)
+
+      // Plain Markdown update must keep runtime idle and preserve recovery listener
+      env.emit('vscode.markdown.updateContent')
+      await vi.advanceTimersByTimeAsync(2500)
+      expect(loadAndStart).toHaveBeenCalledTimes(1)
+      expect(env.listenerCount('vscode.markdown.updateContent')).toBe(1)
+
+      // Re-adding a diagram block recovers without reopening the preview window
+      env.setHasHost(true)
+      env.emit('vscode.markdown.updateContent')
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(loadAndStart).toHaveBeenCalledTimes(2)
+      expect(starter.isStarted()).toBe(true)
+      expect(onStarted).toHaveBeenCalledTimes(1)
+      expect(env.listenerCount('vscode.markdown.updateContent')).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

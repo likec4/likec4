@@ -1,14 +1,8 @@
-import { installMarkdownBootstrap } from './bootstrap.ts'
+import { createRuntimeStarter, installMarkdownBootstrap } from './bootstrap.ts'
 import { documentKey, positionSnapshots, previewDiagnostics, startFrameTrace } from './viewport.ts'
 
 const diag = previewDiagnostics()
 diag.marks['scriptStart'] ??= Math.round(performance.now())
-
-const RETRY_DELAYS_MS = [500, 1500] as const
-
-let starting = false
-let retryAttempt = 0
-let retryTimer: ReturnType<typeof setTimeout> | undefined
 
 function showStartupError(message: string): void {
   for (const host of document.querySelectorAll('.likec4-view:not([data-likec4-ready])')) {
@@ -23,43 +17,26 @@ function showStartupError(message: string): void {
   }
 }
 
+const starter = createRuntimeStarter({
+  doc: document,
+  win: window,
+  async loadAndStart() {
+    const app = await import('./app.tsx')
+    app.start()
+  },
+  onStarted() {
+    diag.started = true
+  },
+  onError(err) {
+    console.error('Failed to start LikeC4 markdown preview runtime', err)
+  },
+  onExhausted() {
+    showStartupError('Failed to load interactive LikeC4 preview.')
+  },
+})
+
 function startApp(): void {
-  if (diag.started || starting) {
-    return
-  }
-  starting = true
-  if (retryTimer !== undefined) {
-    clearTimeout(retryTimer)
-    retryTimer = undefined
-  }
-  void import('./app.tsx')
-    .then((app) => {
-      app.start()
-      diag.started = true
-      retryAttempt = 0
-    })
-    .catch((err) => {
-      starting = false
-      console.error('Failed to start LikeC4 markdown preview runtime', err)
-      if (!document.querySelector('.likec4-view')) {
-        return
-      }
-      const delay = RETRY_DELAYS_MS[retryAttempt]
-      if (delay !== undefined) {
-        retryAttempt++
-        retryTimer = setTimeout(startApp, delay)
-        return
-      }
-      showStartupError('Failed to load interactive LikeC4 preview.')
-      window.addEventListener(
-        'vscode.markdown.updateContent',
-        () => {
-          retryAttempt = 0
-          startApp()
-        },
-        { once: true },
-      )
-    })
+  starter.start()
 }
 
 function activatePreview(): void {

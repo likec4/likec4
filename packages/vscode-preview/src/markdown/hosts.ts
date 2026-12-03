@@ -88,7 +88,9 @@ export class HostManager<M extends { hash: string }> {
 
       const model = opts && (data.state === 'ok' || data.state === 'stale') ? this.deps.model(opts.model) : null
       const input: HostInput<M> = { host, hostId: host.id, opts, data, model }
-      const key = `${data.hash}|${model?.hash ?? ''}|${optsRaw ?? ''}|${this.deps.extraKey?.(input) ?? ''}`
+      const key = `${data.hash}|${data.state}|${data.staleKind ?? ''}|${data.message ?? ''}|${model?.hash ?? ''}|${
+        optsRaw ?? ''
+      }|${this.deps.extraKey?.(input) ?? ''}`
 
       let entry = this.entries.get(host)
       if (!entry && this.deps.shouldMount && !this.deps.shouldMount(host)) {

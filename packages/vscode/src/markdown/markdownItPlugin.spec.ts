@@ -363,4 +363,34 @@ describe('likec4MarkdownIt', () => {
     expect(html).toContain('data-line="2"')
     expect(html).toContain('data-line="6"')
   })
+
+  it('changes host data.hash when stale error message changes on the same model and staleKind', () => {
+    let currentMessage = 'model.c4:3: syntax error'
+    const baseSnap: ProjectSnapshot = {
+      hash: 'snap1',
+      state: 'stale',
+      staleKind: 'last-valid',
+      viewIds: new Set(['index']),
+      data: {
+        project: { id: 'shop', name: 'shop' },
+        views: { index: { id: 'index', hash: 'vh1' } },
+      } as unknown as ProjectSnapshot['data'],
+    }
+    const { deps } = createDeps({
+      snapshot: () => ({ ...baseSnap, message: currentMessage }),
+    })
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/shop/README.md' } }
+
+    const first = md.render('```likec4-view\nindex\n```\n', env)
+    currentMessage = 'LikeC4 language server is not ready.'
+    const second = md.render('```likec4-view\nindex\n```\n', env)
+
+    const firstHash = first.match(/"hash":"(snap1:stale:[^"]+)"/)?.[1]
+    const secondHash = second.match(/"hash":"(snap1:stale:[^"]+)"/)?.[1]
+    expect(firstHash).toBeDefined()
+    expect(secondHash).toBeDefined()
+    expect(firstHash).not.toBe(secondHash)
+    expect(second).toContain('LikeC4 language server is not ready.')
+  })
 })
