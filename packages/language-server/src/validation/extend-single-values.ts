@@ -24,6 +24,11 @@ const projectDocs = (services: LikeC4Services, doc: LangiumDocument) =>
 const isSameExtend = (doc: LangiumDocument, astPath: string) => (other: LangiumDocument, otherAstPath: string) =>
   other.uri.toString() === doc.uri.toString() && otherAstPath === astPath
 
+const titleErrors = {
+  element: 'Extend cannot set the title',
+  relationship: 'Extend cannot set the title, it identifies the relationship',
+}
+
 function reportConflicts(
   props: ReadonlyArray<ast.ElementStringProperty | ast.RelationStringProperty>,
   subject: 'element' | 'relationship',
@@ -33,6 +38,7 @@ function reportConflicts(
 ) {
   for (const prop of props) {
     if (prop.key === 'title') {
+      accept('error', titleErrors[subject], { node: prop, property: 'key' })
       continue
     }
     const field = prop.key
@@ -54,7 +60,7 @@ function reportConflicts(
 
 /**
  * `extend` sets `description`, `summary` and `technology` only when the element does not have them:
- * neither in the element itself nor in another `extend` of it.
+ * neither in the element itself nor in another `extend` of it. It never sets the `title`.
  */
 export const extendElementChecks = (services: LikeC4Services): ValidationCheck<ast.ExtendElement> => {
   const modelParser = services.likec4.ModelParser
@@ -101,7 +107,7 @@ export const extendElementChecks = (services: LikeC4Services): ValidationCheck<a
 
 /**
  * `extend a -> b` sets `description` and `technology` only when the relationship does not have them:
- * neither in the relationship itself nor in another `extend` of it.
+ * neither in the relationship itself nor in another `extend` of it. It never sets the `title`.
  */
 export const extendRelationSingleValueChecks = (services: LikeC4Services): ValidationCheck<ast.ExtendRelation> => {
   const modelParser = services.likec4.ModelParser

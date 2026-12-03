@@ -59,12 +59,13 @@ export function applySingleValues<T extends SingleValues>(
 }
 
 export class MergedExtends {
-  private singleValues = new Map<string, SingleValues[]>()
-
   private mergedData = new Map<string, {
     links: c4.Link[]
     tags: c4.Tag[]
     metadata: Record<string, string | string[]>
+    summary: c4.MarkdownOrString | undefined
+    description: c4.MarkdownOrString | undefined
+    technology: string | undefined
   }>()
 
   private mergeMetadata(
@@ -97,15 +98,13 @@ export class MergedExtends {
   merge(parsedExtends: ParsedAstExtend[]): void {
     for (const parsedExtend of parsedExtends) {
       const { id, links, tags, metadata, summary, description, technology } = parsedExtend
-      if (summary || description || technology) {
-        const values = this.singleValues.get(id) ?? []
-        values.push({ summary, description, technology })
-        this.singleValues.set(id, values)
-      }
       const existing = this.mergedData.get(id) ?? {
         links: [],
         tags: [],
         metadata: {},
+        summary: undefined,
+        description: undefined,
+        technology: undefined,
       }
       if (links) {
         existing.links.push(...links)
@@ -119,30 +118,26 @@ export class MergedExtends {
       if (metadata) {
         existing.metadata = this.mergeMetadata(existing.metadata, metadata)
       }
+      // The first extend in document order wins, validation reports the others
+      existing.summary ??= summary
+      existing.description ??= description
+      existing.technology ??= technology
       this.mergedData.set(id, existing)
     }
   }
 
   /**
-   * Sets the single-value fields from `extend` on an element built from `parsed`,
-   * see {@link applySingleValues}.
+   * Applies the merged `extend` blocks to an element.
+   * `parsed` is the element as written: see {@link applySingleValues} for the fields it defines itself.
    */
-  applySingleValues<E extends SingleValues & { id: string }>(
-    el: E,
-    parsed: SingleValues & { descriptionFile?: unknown },
-  ): E {
-    const values = this.singleValues.get(el.id)
-    return values ? applySingleValues(el, parsed, firstSingleValues(values)) : el
-  }
-
   applyExtended<
-    E extends {
+    E extends SingleValues & {
       id: string
       tags?: readonly string[] | null
       links?: readonly c4.Link[] | null
       metadata?: Record<string, string | string[]>
     },
-  >(el: E): E {
+  >(el: E, parsed: SingleValues & { descriptionFile?: unknown } = {}): E {
     const extendData = this.mergedData.get(el.id)
     if (!extendData) {
       return el
@@ -170,7 +165,7 @@ export class MergedExtends {
     }
 
     return {
-      ...el,
+      ...applySingleValues(el, parsed, extendData),
       tags: hasAtLeast(tags, 1) ? tags : null,
       links: hasAtLeast(links, 1) ? links : null,
       ...(!isEmpty(metadata) && { metadata }),

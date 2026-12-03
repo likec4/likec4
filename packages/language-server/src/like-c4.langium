@@ -196,14 +196,11 @@ ExtendElementBody:
 '}'
 ;
 
+// Validation limits the string properties to the ones extend can set (see extend-single-values.ts)
 ExtendElementProperty:
-  ExtendElementStringProperty |
+  ElementStringProperty |
   LinkProperty |
   MetadataProperty;
-
-// `extend` can set these only when the element does not have them yet (see validation)
-ExtendElementStringProperty infers ElementStringProperty:
-  key=('description' | 'technology' | 'summary') ':'? value=MarkdownOrString ';'?;
 
 ExtendRelationBody:
   '{'
@@ -213,13 +210,9 @@ ExtendRelationBody:
 ;
 
 ExtendRelationProperty:
-  ExtendRelationStringProperty |
+  RelationStringProperty |
   LinkProperty |
   MetadataProperty;
-
-// `extend` can set these only when the relationship does not have them yet (see validation)
-ExtendRelationStringProperty infers RelationStringProperty:
-  key=('description' | 'technology') ':'? value=MarkdownOrString ';'?;
 
 // Hack, to strictly enforce resolution of model elements ONLY (in active scope)
 interface ElementRef {
@@ -906,7 +899,7 @@ ExtendDeployment:
 ExtendDeploymentBody:
   '{'
   tags=Tags?
-  props+=ExtendDeploymentProperty*
+  props+=ExtendElementProperty*
 
   elements+=(
     DeployedInstance |
@@ -916,9 +909,6 @@ ExtendDeploymentBody:
 '}'
 ;
 
-ExtendDeploymentProperty:
-  LinkProperty |
-  MetadataProperty;
 
 DeploymentRelation<isExplicit>:
   (<isExplicit> source=FqnRef | <!isExplicit> source=FqnRef?)

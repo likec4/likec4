@@ -100,18 +100,14 @@ export function buildModelData(
     }
   }
 
-  for (const doc of docs) {
-    elementExtends.merge(doc.c4ExtendElements)
-  }
+  const parsedElements = new Map(docs.flatMap(d => d.c4Elements).map(el => [el.id, el]))
 
   const elements = pipe(
     docs,
-    flatMap(d =>
-      map(d.c4Elements, parsed => {
-        const el = c4Specification.toModelElement(parsed)
-        return el && elementExtends.applySingleValues(el, parsed)
-      })
-    ),
+    flatMap(d => {
+      elementExtends.merge(d.c4ExtendElements)
+      return map(d.c4Elements, c4Specification.toModelElement)
+    }),
     filter(isTruthy),
     // sort from root elements to nested, so that parent is always present
     // Import to preserve the order from the source
@@ -123,7 +119,7 @@ export function buildModelData(
           logger.debug`No parent found for ${el.id}`
           return acc
         }
-        acc[el.id] = elementExtends.applyExtended(el)
+        acc[el.id] = elementExtends.applyExtended(el, parsedElements.get(el.id))
         scanMetadataKeys(acc[el.id])
         return acc
       },

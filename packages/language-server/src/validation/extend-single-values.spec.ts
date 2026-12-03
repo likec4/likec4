@@ -160,4 +160,60 @@ describe('extend with description, summary and technology', () => {
     const { errors } = await validateAll()
     expect(errors).toEqual(['Inside a diff, extend can only add tags, links and metadata'])
   })
+
+  it('reports the title', async ({ expect }) => {
+    const { addDocument, validateAll } = createTestServices()
+    await addDocument(`
+      ${spec}
+      model {
+        component api
+        component db
+        api -> db 'reads'
+      }
+    `)
+    await addDocument(`
+      model {
+        extend api {
+          title 'From extend'
+        }
+        extend api -> db 'reads' {
+          title 'From extend'
+        }
+      }
+    `)
+
+    const { errors } = await validateAll()
+    expect(errors).toEqual([
+      'Extend cannot set the title',
+      'Extend cannot set the title, it identifies the relationship',
+    ])
+  })
+
+  it('reports the fields in a deployment extend', async ({ expect }) => {
+    const { addDocument, validateAll } = createTestServices()
+    await addDocument(`
+      specification {
+        deploymentNode node
+        tag next
+      }
+      deployment {
+        node prod
+      }
+    `)
+    await addDocument(`
+      deployment {
+        extend prod {
+          #next
+          description 'From extend'
+          technology 'From extend'
+        }
+      }
+    `)
+
+    const { errors } = await validateAll()
+    expect(errors).toEqual([
+      'Deployment extend can only add tags, links and metadata',
+      'Deployment extend can only add tags, links and metadata',
+    ])
+  })
 })
