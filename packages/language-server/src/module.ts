@@ -15,7 +15,6 @@ import type {
 } from './filesystem'
 import type { LikeC4Views, LikeC4ViewsModuleContext } from './views'
 import { type GraphvizPort, QueueGraphvizLayoter } from '@likec4/layouts'
-import { loggable } from '@likec4/log'
 import { DocumentState, inject, WorkspaceCache } from 'langium'
 import { createDefaultModule, createDefaultSharedModule } from 'langium/lsp'
 import { LikeC4DocumentationProvider } from './documentation'

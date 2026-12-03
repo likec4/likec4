@@ -1,9 +1,9 @@
 import type MarkdownIt from 'markdown-it'
+import type { HostData, HostOptions, ProjectSnapshot, RenderDeps } from './types.ts'
 import { type FenceOptions, isLikeC4Fence, NAME_RE, parseFenceOptions, parseViewId } from './fence.ts'
 import { escapeHtml, escapeJsonForScript, jsonForScript } from './html.ts'
 import { type ResolvedProject, documentDirOf, documentUriOf } from './resolveProject.ts'
 import { sha1Hex } from './sha1.ts'
-import type { HostData, HostOptions, ProjectSnapshot, RenderDeps } from './types.ts'
 
 type FenceRule = NonNullable<MarkdownIt['renderer']['rules']['fence']>
 type Token = Parameters<FenceRule>[0][number]

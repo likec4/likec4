@@ -1,5 +1,6 @@
-import { Deferred } from 'langium'
+import type { LikeC4Services } from './module'
 import { PassThrough } from 'node:stream'
+import { Deferred } from 'langium'
 import { describe, expect, it, vi } from 'vitest'
 import { createMessageConnection } from 'vscode-jsonrpc/node'
 import {
@@ -10,7 +11,6 @@ import {
   ResponseError,
 } from 'vscode-languageserver-protocol'
 import { createConnection, StreamMessageReader, StreamMessageWriter } from 'vscode-languageserver/node'
-import type { LikeC4Services } from './module'
 import { FetchProjects } from './protocol'
 import { Rpc } from './Rpc'
 

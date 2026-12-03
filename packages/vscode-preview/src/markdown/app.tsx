@@ -1,10 +1,10 @@
-import { LikeC4Model } from '@likec4/core/model'
 import type { LayoutedLikeC4ModelData, ViewId } from '@likec4/core/types'
+import type { HostData, HostOptions, ModelData } from '../../markdown-protocol.ts'
+import { LikeC4Model } from '@likec4/core/model'
 import { LikeC4ModelProvider, LikeC4View, pickViewBounds } from '@likec4/diagram'
 import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
-import type { HostData, HostOptions, ModelData } from '../../markdown-protocol.ts'
 import { HostManager, markReady, readJson, unmarkReady } from './hosts.ts'
 import {
   type SavedViewport,

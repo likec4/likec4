@@ -1,8 +1,8 @@
 import type { LayoutedLikeC4ModelData, ProjectId } from '@likec4/core/types'
+import type { ResolvedProject } from './resolveProject.ts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { State } from 'vscode-languageclient'
 import { useMarkdownModelCache } from './MarkdownModelCache.ts'
-import type { ResolvedProject } from './resolveProject.ts'
 
 const mockState = vi.hoisted(() => {
   let stateChangeListener: ((e: { oldState: number; newState: number }) => void) | undefined

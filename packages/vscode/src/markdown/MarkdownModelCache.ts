@@ -1,4 +1,5 @@
 import type { ProjectId } from '@likec4/core/types'
+import type { ProjectSnapshot } from './types.ts'
 import { loggable } from '@likec4/log'
 import { posix } from 'pathe'
 import { defineService, useDisposable, watch } from 'reactive-vscode'
@@ -24,7 +25,6 @@ import {
   resolveProject,
 } from './resolveProject.ts'
 import { sha1Hex } from './sha1.ts'
-import type { ProjectSnapshot } from './types.ts'
 
 const textEncoder = new TextEncoder()
 const SERVER_NOT_READY_MESSAGE = 'LikeC4 language server is not ready.'

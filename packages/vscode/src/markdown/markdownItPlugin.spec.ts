@@ -1,10 +1,10 @@
 import type { LayoutedLikeC4ModelData, ProjectId } from '@likec4/core/types'
+import type { ResolvedProject } from './resolveProject.ts'
+import type { ProjectSnapshot, RenderDeps } from './types.ts'
 import MarkdownIt from 'markdown-it'
 import { describe, expect, it, vi } from 'vitest'
 import { jsonForScript } from './html.ts'
 import { likec4MarkdownIt, modelElementId } from './markdownItPlugin.ts'
-import type { ResolvedProject } from './resolveProject.ts'
-import type { ProjectSnapshot, RenderDeps } from './types.ts'
 
 function makeProject(id: string, folderUri: string, name = id): ResolvedProject {
   const parsed = new URL(folderUri)

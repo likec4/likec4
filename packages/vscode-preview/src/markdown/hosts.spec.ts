@@ -1,7 +1,7 @@
+import type { HostOptions } from '../../markdown-protocol.ts'
 // @vitest-environment jsdom
 import morphdom from 'morphdom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { HostOptions } from '../../markdown-protocol.ts'
 import { HostManager, isReady, markReady, unmarkReady } from './hosts.ts'
 
 function morphContent(doc: Document, container: Element, nextHtml: string): void {

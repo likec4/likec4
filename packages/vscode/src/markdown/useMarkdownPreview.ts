@@ -1,14 +1,14 @@
 import type { CustomColorDefinitions } from '@likec4/core/styles'
 import type MarkdownIt from 'markdown-it'
+import type { ColorScheme } from './fence.ts'
+import type { HostData, HostOptions, ProjectSnapshot } from './types.ts'
 import { defineService, useDisposable, watch } from 'reactive-vscode'
 import { config } from '../config.ts'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
-import type { ColorScheme } from './fence.ts'
 import { escapeHtml } from './html.ts'
 import { likec4MarkdownIt } from './markdownItPlugin.ts'
 import { useMarkdownModelCache } from './MarkdownModelCache.ts'
 import { type StaticViewLike, ID_TOKEN, renderStaticSvg } from './staticSvg.ts'
-import type { HostData, HostOptions, ProjectSnapshot } from './types.ts'
 
 const MAX_SVG_CACHE_SIZE = 500
 const DEFAULT_MAX_MODEL_BYTES = 2_097_152
