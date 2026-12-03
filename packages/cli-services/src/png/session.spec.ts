@@ -50,14 +50,12 @@ class FakeCli extends EventEmitter {
         newline = pending.indexOf('\n')
         const request = JSON.parse(line) as { id: string; viewId: string; format?: string }
         this.requests.push(request)
-        this.stdout.write(
-          JSON.stringify({
-            type: 'result',
-            id: request.id,
-            ok: true,
-            imageBase64: Buffer.from(`${request.format ?? 'png'}:${request.viewId}`).toString('base64'),
-          }) + '\n',
-        )
+        this.stdout.write(JSON.stringify({
+          type: 'result',
+          id: request.id,
+          ok: true,
+          imageBase64: Buffer.from(`${request.format ?? 'png'}:${request.viewId}`).toString('base64'),
+        }) + '\n')
       }
     })
     this.stdin.on('end', () => {

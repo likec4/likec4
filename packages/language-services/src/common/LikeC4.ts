@@ -13,11 +13,11 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
+import { DocumentState, type LangiumDocument } from 'langium'
 import type { URI } from 'vscode-uri'
 import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
 import { type Logger, rootLogger } from '@likec4/log'
-import { type LangiumDocument, DocumentState } from 'langium'
 import { flatMap, hasAtLeast, join, map, pipe, prop } from 'remeda'
 import k from 'tinyrainbow'
 

@@ -1,8 +1,8 @@
 import { writeFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
-import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type ExportSessionArgs, runExportSession } from './exportSession'
+import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 
 const startDev = vi.hoisted(() => vi.fn<(config: { hmr?: boolean }) => Promise<unknown>>())
 const initLikeC4 = vi.hoisted(() => vi.fn<(options: { watch?: boolean; project?: string }) => Promise<unknown>>())
@@ -78,10 +78,9 @@ describe('export png session', () => {
       syncDocumentsFromDisk,
       ensureProjectId: () => 'default',
       layoutedModel: async () => ({
-        findView: (id: string) =>
-          id === 'index'
-            ? { $layouted: { id: 'index', hasLayoutDrift: false } }
-            : null,
+        findView: (id: string) => id === 'index'
+          ? { $layouted: { id: 'index', hasLayoutDrift: false } }
+          : null,
       }),
       dispose: async () => {},
     })
