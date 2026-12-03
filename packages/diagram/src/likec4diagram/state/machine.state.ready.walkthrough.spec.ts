@@ -102,7 +102,11 @@ const mockXYFlow = {
  * Creates a test actor for the diagram machine, starts it and advances it to `ready`.
  * The actors touching the DOM are replaced with no-ops, so this runs in Node.js.
  */
-function createTestActor(xyedges: Types.Edge[]) {
+function createTestActor(xyedges: Types.Edge[], { width = 800 }: { width?: number } = {}) {
+  const xystore = {
+    ...mockXYStore,
+    getState: () => ({ ...mockXYStore.getState(), width }),
+  } as XYStoreApi
   const actor = createActor(
     diagramMachine.provide({
       actors: {
@@ -115,7 +119,7 @@ function createTestActor(xyedges: Types.Edge[]) {
     {
       input: {
         view: mockDiagramDynamicView,
-        xystore: mockXYStore,
+        xystore,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -166,6 +170,51 @@ describe('walkthrough state - edge click', () => {
     actor.send({ type: 'xyflow.edgeClick', edge: mockStepEdge(1) })
 
     expect(actor.getSnapshot().context.activeWalkthrough?.stepId).toBe('step-01')
+
+    actor.stop()
+  })
+})
+
+describe('walkthrough state - outline panel width', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([
+    { width: 600, expected: 240 },
+    { width: 1920, expected: 576 },
+    { width: 3440, expected: 800 },
+  ])('is $expected px on a $width px wide canvas', ({ width, expected }) => {
+    const actor = createTestActor([mockStepEdge(1), mockStepEdge(2)], { width })
+
+    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
+    expect(actor.getSnapshot().context.activeWalkthrough?.outlinePanelWidth).toBe(expected)
+
+    actor.stop()
+  })
+
+  it.each([
+    { dragged: 100, expected: 240 },
+    { dragged: 900, expected: 900 },
+    { dragged: 1500, expected: 1500 },
+    { dragged: 5000, expected: 1632 },
+  ])('is $expected px after being resized to $dragged px on a 1920 px wide canvas', ({ dragged, expected }) => {
+    const actor = createTestActor([mockStepEdge(1), mockStepEdge(2)], { width: 1920 })
+
+    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
+    actor.send({ type: 'walkthrough.resizePanel', width: dragged })
+    expect(actor.getSnapshot().context.activeWalkthrough?.outlinePanelWidth).toBe(expected)
+
+    // The width is kept when moving to another step
+    actor.send({ type: 'walkthrough.step', stepId: scalar.StepPath('02') })
+    expect(actor.getSnapshot().context.activeWalkthrough).toMatchObject({
+      stepId: scalar.StepPath('02'),
+      outlinePanelWidth: expected,
+    })
 
     actor.stop()
   })
