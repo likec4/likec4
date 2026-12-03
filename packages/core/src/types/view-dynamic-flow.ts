@@ -552,7 +552,8 @@ export function walkthroughFlow(
   ]
 ) {
   if (args.length === 1) {
-    return (view: ProcessedDynamicView<any>) => walkthroughFlow(view, args[0])
+    const callback = args[0]
+    return (view: ProcessedDynamicView<any>) => walkthroughFlow(view, callback)
   }
   const [view, callback] = args
   if (!isDynamicViewWithFlow(view)) {
@@ -735,9 +736,7 @@ export function dynamicViewFlow<V extends ProcessedDynamicView<any>>(view: V): D
 type WithFlow<V> = V & { flow: DynamicViewFlowData }
 
 export class DynamicViewFlow<V extends ProcessedDynamicView<any> = LayoutedDynamicView> {
-  private static cache = new DefaultWeakMap((view: WithFlow<ProcessedDynamicView<any>>) =>
-    new DynamicViewFlow(structuredClone(view))
-  )
+  private static cache = new DefaultWeakMap((view: WithFlow<ProcessedDynamicView<any>>) => new DynamicViewFlow(view))
 
   public static from<V extends ProcessedDynamicView<any>>(view: V): DynamicViewFlow<V> {
     if (!isDynamicViewWithFlow(view)) {
