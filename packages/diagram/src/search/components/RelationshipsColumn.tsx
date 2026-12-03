@@ -21,15 +21,13 @@ import { METADATA_SEARCH_PREFIX } from '../metadata-search'
 import { createRelationshipSearch } from '../relationship-search'
 import { useSearchContext } from '../SearchContext'
 import { ElementViewCount } from './ElementsColumn'
-import { focusColumn, moveFocusToSearchInput } from './utils'
+import { focusColumn, limitSearchResults, moveFocusToSearchInput } from './utils'
 import { NothingFound } from './ViewsColum'
 import * as styles from './ViewsColumn.css'
 
 /**
  * Large models have thousands of relationships, rendering all of them would slow down every keystroke.
  */
-const MAX_SHOWN = 100
-
 const useFoundRelationships = () => {
   const likec4model = useLikeC4Model()
   const search = useNormalizedSearch()
@@ -52,7 +50,7 @@ export const RelationshipsColumn = memo(() => {
     return <NothingFound key="nothing-found" />
   }
 
-  const shown = found.slice(0, MAX_SHOWN)
+  const { shown, omitted } = limitSearchResults(found)
 
   return (
     <m.div
@@ -88,9 +86,9 @@ export const RelationshipsColumn = memo(() => {
           />
         </m.div>
       ))}
-      {found.length > shown.length && (
+      {omitted > 0 && (
         <Txt size="xs" color="text.dimmed" px="3">
-          {found.length - shown.length} more, refine the search to see them
+          {omitted} more, refine the search to see them
         </Txt>
       )}
     </m.div>

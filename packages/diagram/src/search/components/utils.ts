@@ -4,6 +4,16 @@ import { isFunction } from 'remeda'
 import { createFuzzySearch } from '../fuzzy'
 import { focusable } from './_shared.css'
 
+export const MAX_SEARCH_RESULTS = 100
+
+export function limitSearchResults<T>(items: readonly T[]) {
+  const shown = items.slice(0, MAX_SEARCH_RESULTS)
+  return {
+    shown,
+    omitted: items.length - shown.length,
+  }
+}
+
 export function stopAndPrevent(e: React.KeyboardEvent | KeyboardEvent) {
   e.stopPropagation()
   e.preventDefault()
