@@ -1,6 +1,5 @@
-import { useHotkeys } from '@mantine/hooks'
-import { useSelector, useStore } from '@xstate/store-react'
 import type { PropsWithChildren } from 'react'
+import { useStore } from '@xstate/store-react'
 import { WorkspaceSearchContext, workspaceSearchLogic } from './store'
 import { WorkspaceSearch } from './WorkspaceSearch'
 
@@ -10,13 +9,6 @@ import { WorkspaceSearch } from './WorkspaceSearch'
  */
 export function WorkspaceSearchProvider({ children }: PropsWithChildren) {
   const store = useStore(workspaceSearchLogic)
-  const opened = useSelector(store.selectors.opened)
-  useHotkeys(
-    opened ? [] : [
-      ['mod+k', () => store.trigger.open({}), { preventDefault: true }],
-      ['/', () => store.trigger.open({}), { preventDefault: true }],
-    ],
-  )
   return (
     <WorkspaceSearchContext value={store}>
       {children}

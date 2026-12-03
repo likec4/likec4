@@ -6,7 +6,8 @@
 
 import { pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
 import { useSearch } from '@tanstack/react-router'
-import { useCurrentProject, useCurrentView, useTransparentBackground } from '../hooks'
+import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
+import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import { useRelationshipBrowserScope } from '../relationship-browser/scope'
 
 export function EmbedPage() {
@@ -16,15 +17,10 @@ export function EmbedPage() {
   } = useSearch({
     strict: false,
   })
-  const project = useCurrentProject()
-  const [relationshipBrowserScope] = useRelationshipBrowserScope(project)
-  const [diagram] = useCurrentView()
+  const [relationshipBrowserScope] = useRelationshipBrowserScope()
+  const diagram = useCurrentViewModel().$layouted
 
   useTransparentBackground(!!diagram)
-
-  if (!diagram) {
-    return <div>Loading...</div>
-  }
 
   const bounds = pickViewBounds(diagram, dynamic)
 
@@ -44,17 +40,19 @@ export function EmbedPage() {
         maxHeight: '100vh',
       }}
     >
-      <StaticLikeC4Diagram
-        view={diagram}
-        fitView={true}
-        background={'transparent'}
-        fitViewPadding={0}
-        dynamicViewVariant={dynamic}
-        enableRelationshipDetails
-        enableRelationshipBrowser
-        relationshipBrowserScope={relationshipBrowserScope}
-        initialWidth={bounds.width}
-        initialHeight={bounds.height} />
+      <LikeC4ModelContext>
+        <StaticLikeC4Diagram
+          view={diagram}
+          fitView={true}
+          background={'transparent'}
+          fitViewPadding={0}
+          dynamicViewVariant={dynamic}
+          enableRelationshipDetails
+          enableRelationshipBrowser
+          relationshipBrowserScope={relationshipBrowserScope}
+          initialWidth={bounds.width}
+          initialHeight={bounds.height} />
+      </LikeC4ModelContext>
     </div>
   )
 }

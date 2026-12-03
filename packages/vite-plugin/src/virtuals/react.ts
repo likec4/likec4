@@ -1,6 +1,6 @@
+import type { ProjectVirtualModule, VirtualModule } from './_shared'
 import { first } from 'remeda'
 import { logGenerating } from '../logger'
-import { type ProjectVirtualModule, type VirtualModule, generateMatches } from './_shared'
 
 /**
  * With the customization file configured, the project provider also applies its UI overrides
@@ -8,10 +8,10 @@ import { type ProjectVirtualModule, type VirtualModule, generateMatches } from '
 const defineLikeC4ModelProvider = (customized: boolean) =>
   customized
     ? `
-import { CustomizationContext } from 'likec4:customization'
+import { CustomizationProvider } from 'likec4:customization'
 
 export function LikeC4ModelProvider({ children }) {
-  return (jsx(CustomizationContext, { children: jsx(ModelProvider, { children }) }));
+  return (jsx(CustomizationProvider, { children: jsx(ModelProvider, { children }) }));
 }`
     : `
 export const LikeC4ModelProvider = ModelProvider
@@ -49,7 +49,7 @@ export {
 `
 
 export const projectReactModule: ProjectVirtualModule = {
-  ...generateMatches('react'),
+  name: 'react',
   async load({ project, customizationFile }) {
     logGenerating('react', project.id)
     return {
@@ -60,8 +60,8 @@ export const projectReactModule: ProjectVirtualModule = {
 }
 
 export const singleProjectReactModule: VirtualModule = {
-  id: 'likec4:react',
-  virtualId: 'likec4:plugin/react.js',
+  name: 'react',
+  hmr: true,
   async load({ projects }) {
     const project = first(projects)
     logGenerating('react-default-project')

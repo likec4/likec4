@@ -1,7 +1,6 @@
+import type { ComputedEdge, ComputedNode, ComputedView, LayoutedView } from '../types'
 import { indexBy } from 'remeda'
 import { describe, expect, it } from 'vitest'
-
-import type { ComputedEdge, ComputedNode, ComputedView, LayoutedView } from '../types'
 import { _layout, _stage } from '../types'
 import { prepareFixtures } from './__test__/fixture'
 import { applyCachedLayout } from './applyCachedLayout'
@@ -107,6 +106,15 @@ describe('applyCachedLayout', () => {
     const result = applyCachedLayout(current, layouted)
 
     expect(result[_stage]).toBe('layouted')
+  })
+
+  it('should preserve edgeEnds from cached view', () => {
+    const { layouted } = prepareFixtures()
+    const current = toComputedView(layouted)
+
+    const result = applyCachedLayout(current, { ...layouted, edgeEnds: 'corner' })
+
+    expect(result.edgeEnds).toBe('corner')
   })
 
   describe('view-level metadata', () => {

@@ -1,4 +1,5 @@
 import type { ProjectId } from '@likec4/core/types'
+import type { SearchElement } from './search-index'
 import {
   type StandardSchemaV1,
   type StoreFromStoreLogicCreator,
@@ -7,7 +8,6 @@ import {
 } from '@xstate/store-react'
 import { shallowEqual } from 'fast-equals'
 import { createContext, use } from 'react'
-import type { SearchElement } from './search-index'
 
 /**
  * Removes the `@project` prefix that picks a scope
@@ -82,7 +82,7 @@ export type WorkspaceSearchStore = StoreFromStoreLogicCreator<typeof workspaceSe
 
 export const WorkspaceSearchContext = createContext<WorkspaceSearchStore | null>(null)
 
-function useWorkspaceSearchStore(): WorkspaceSearchStore {
+export function useWorkspaceSearchStore(): WorkspaceSearchStore {
   const store = use(WorkspaceSearchContext)
   if (!store) {
     throw new Error('WorkspaceSearchProvider is missing')

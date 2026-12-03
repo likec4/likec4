@@ -5,61 +5,44 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { Fqn } from '@likec4/core'
+import type { Fqn, ViewId } from '@likec4/core'
 import {
   LikeC4Diagram,
   selectDiagramContext,
   useDiagram,
   useDiagramSelector,
-  useLikeC4Model,
   useOnDiagramEvent,
   useUpdateEffect,
 } from '@likec4/diagram'
-import { useCallbackRef, useDocumentTitle } from '@mantine/hooks'
+import { useCallbackRef } from '@mantine/hooks'
+import { useStore } from '@nanostores/react'
 import { useIsMounted, useUnmountEffect } from '@react-hookz/web'
 import { useNavigate, useRouter, useSearch } from '@tanstack/react-router'
-import type { RelationshipBrowserScope } from 'likec4/vite-plugin/internal'
-import { pageTitle as defaultPageTitle } from 'likec4:app-config'
 import { useEffect, useRef } from 'react'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
-import { ModelDiffPanel, useCompareView } from '../components/model-diff/ModelDiffPanel'
-import { selectDiff, useModelDiffState } from '../components/model-diff/state'
+import { ModelDiffPanel, useSelectOwnerDiff } from '../components/model-diff/ModelDiffPanel'
 import { NotFound } from '../components/NotFound'
 import { headerOps } from '../components/view-page/state'
-import { useModelDiffs } from '../context/ModelDiffsContext'
-import { useCurrentProject, useCurrentView, useCurrentViewId } from '../hooks'
+import { useLikeC4ProjectContext } from '../context/safeCtx'
+import { useViewContext } from '../hooks'
 import { useRelationshipBrowserScope } from '../relationship-browser/scope'
 
 export function ViewReact() {
   const navigate = useNavigate()
-  const project = useCurrentProject()
-  const viewId = useCurrentViewId()
-  const [view, setLayoutType] = useCurrentView()
-  const [relationshipBrowserScope, setRelationshipBrowserScope] = useRelationshipBrowserScope(project)
-  const model = useLikeC4Model()
-  const { dynamic, diff: diffParam } = useSearch({
-    from: '__root__',
-  })
-  const { diffs } = useModelDiffs()
-  const { diffId } = useModelDiffState()
-  const compareView = useCompareView(viewId)
+  const {
+    isComparing,
+    view,
+    compareView,
+    setLayoutType,
+    viewId,
+    projectId,
+  } = useViewContext()
+  const [relationshipBrowserScope, setRelationshipBrowserScope] = useRelationshipBrowserScope()
 
-  useEffect(() => {
-    if (view || diffParam || diffId) {
-      return
-    }
-    const owners = diffs.filter(diff => diff.views.some(item => item.id === viewId))
-    const owner = owners.length === 1 ? owners[0] : undefined
-    if (!owner) {
-      return
-    }
-    selectDiff(owner.id)
-    void navigate({
-      to: './',
-      replace: true,
-      search: (prev) => ({ ...prev, diff: owner.id }),
-    })
-  }, [view, diffParam, diffId, diffs, viewId, navigate])
+  const dynamic = useSearch({
+    from: '__root__',
+    select: s => s.dynamic ?? false,
+  })
 
   const onNavigateTo = useCallbackRef((viewId: string) => {
     void navigate({
@@ -73,32 +56,20 @@ export function ViewReact() {
     })
   })
 
-  const shown = compareView ?? view
-  const title = shown ? (shown.title ?? shown.id) : `View not found`
-  const pageTitle = model.project.title ?? defaultPageTitle
-  useDocumentTitle(`${title} - ${pageTitle}`)
-
-  if (!shown) {
-    const owners = diffs.filter(diff => diff.views.some(item => item.id === viewId))
-    if (owners.length === 0) {
-      return <NotFound />
-    }
-    return (
-      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-        <ModelDiffPanel viewId={viewId} />
-      </div>
-    )
+  // A view that only a diff introduces has no saved view, just the compare view
+  if (!view) {
+    return <ViewNotFoundOrDiffPanel viewId={viewId} />
   }
 
-  const notations = shown.notation?.nodes ?? []
+  const notations = view.notation?.nodes ?? []
   const hasNotations = notations.length > 0
-  const isComparing = compareView !== null
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-      <CompareModelProvider viewId={shown.id}>
+      <CompareModelProvider compareView={compareView}>
         <LikeC4Diagram
-          view={shown}
+          view={view}
+          projectId={projectId}
           zoomable
           pannable
           controls
@@ -112,7 +83,7 @@ export function ViewReact() {
           enableSearch
           enableFocusMode
           enableDynamicViewWalkthrough={!isComparing}
-          dynamicViewVariant={dynamic}
+          dynamicViewVariant={dynamic || undefined}
           enableElementDetails
           enableRelationshipDetails
           enableRelationshipBrowser
@@ -131,11 +102,11 @@ export function ViewReact() {
           }}
         >
           <ListenForDiagramStateChanges />
-          <OpenRelationshipBrowserFromUrl relationshipBrowserScope={relationshipBrowserScope} />
+          <OpenRelationshipBrowserFromUrl />
           <FocusElementFromUrl />
         </LikeC4Diagram>
       </CompareModelProvider>
-      <ModelDiffPanel viewId={shown.id} />
+      <ModelDiffPanel viewId={view.id} />
     </div>
   )
 }
@@ -145,11 +116,8 @@ export function ViewReact() {
  * Handles both initial load and parameter changes during navigation.
  * Clears the URL parameters after opening to prevent reopening on navigation.
  */
-export function OpenRelationshipBrowserFromUrl({
-  relationshipBrowserScope,
-}: {
-  relationshipBrowserScope: RelationshipBrowserScope
-}) {
+export function OpenRelationshipBrowserFromUrl() {
+  const [relationshipBrowserScope] = useRelationshipBrowserScope()
   const router = useRouter()
   const diagram = useDiagram()
   const { relationships, relationshipsScope } = useSearch({
@@ -283,4 +251,21 @@ export function ListenForDiagramStateChanges() {
   })
 
   return null
+}
+
+/**
+ * Shown when the view has neither a saved view nor a compare view:
+ * not found, or the panel to select a diff that introduces the view.
+ */
+export function ViewNotFoundOrDiffPanel({ viewId }: { viewId: ViewId }) {
+  const owners = useStore(useLikeC4ProjectContext().$ownersDiffView(viewId))
+  useSelectOwnerDiff(owners)
+  if (owners.length === 0) {
+    return <NotFound />
+  }
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <ModelDiffPanel viewId={viewId} />
+    </div>
+  )
 }

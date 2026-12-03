@@ -24,6 +24,9 @@
   ],
   "references": [
     {
+      "path": "../cli-services/"
+    },
+    {
       "path": "../core/"
     },
     {
@@ -52,6 +55,9 @@
     },
     {
       "path": "../mcp/"
+    },
+    {
+      "path": "../likec4-spa/tsconfig.vite.json"
     }
   ]
 }

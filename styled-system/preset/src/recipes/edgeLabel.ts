@@ -3,8 +3,9 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
-import { defineParts, defineRecipe } from '@pandacss/dev'
+import { defineRecipe } from '@pandacss/dev'
 import { EdgeLabelMetrics as M } from '../defaults/typography.ts'
+import { defineParts } from '../define-parts.ts'
 
 const px = (value: number) => `${value}px`
 
@@ -70,6 +71,7 @@ export const edgeLabel = defineRecipe({
       fontSize: px(M.label.fontSize),
       lineHeight: String(M.label.lineHeight),
       margin: '0',
+      lineClamp: M.label.maxLines,
     },
     technology: {
       textAlign: 'center',

@@ -1,5 +1,8 @@
-import { type ProjectId, invariant, nonexhaustive } from '@likec4/core'
 import type { AstNode, LangiumDocument } from 'langium'
+import type { DeploymentsIndex, FqnIndex } from '../model'
+import type { LikeC4Services } from '../module'
+import type { IndexManager } from '../workspace'
+import { type ProjectId, invariant, nonexhaustive } from '@likec4/core'
 import {
   type AstNodeDescription,
   type ReferenceInfo,
@@ -21,12 +24,9 @@ import {
   isLikeC4LangiumDocument,
 } from '../ast'
 import { logWarnError } from '../logger'
-import type { DeploymentsIndex, FqnIndex } from '../model'
 import { streamImports } from '../model/parser/ImportsParser'
-import type { LikeC4Services } from '../module'
 import { projectIdFrom } from '../utils'
 import { elementRef, readStrictFqn } from '../utils/elementRef'
-import type { IndexManager } from '../workspace'
 
 const { getDocument } = AstUtils
 
@@ -79,6 +79,13 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
         // Project ID here is the project we import from, not the project of the document
         const projectId = projectIdFrom(container)
         return scope(this.fqnIndex.rootElements(projectId))
+      }
+
+      if (ast.isViewRef(container) || ast.isDynamicViewRef(container)) {
+        const diff = AstUtils.getContainerOfType(container, ast.isModelDiff)
+        if (diff) {
+          return this.scopeForDiffViews(diff, referenceType, context)
+        }
       }
 
       // Fallback to project scope for other types
@@ -373,6 +380,19 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
 
       container = container.$container
     }
+  }
+
+  /**
+   * Views of a diff exist only while the diff is selected,
+   * so they are visible only to references inside the same diff (on top of the project scope).
+   */
+  protected scopeForDiffViews(diff: ast.ModelDiff, referenceType: string, context: ReferenceInfo): Scope {
+    const document = getDocument(diff)
+    const views = diff.viewBlocks
+      .flatMap(block => block.views)
+      .filter(view => !!view.name && this.reflection.isSubtype(view.$type, referenceType))
+      .map(view => this.descriptions.createDescription(view, view.name, document))
+    return new StreamScope(stream(views), this.projectScope(referenceType, context))
   }
 
   /**

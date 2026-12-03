@@ -1,13 +1,13 @@
 import type { DiagramNode, Fqn, LayoutedView, NodeId, ViewId } from '@likec4/core'
-import { defu } from 'defu'
 import type { OverrideProperties, Writable } from 'type-fest'
+import type { FileSystemProvider, ManualLayoutUpdateListener } from './types'
+import { defu } from 'defu'
 import { describe, it, vi } from 'vitest'
 import { FileChangeType } from 'vscode-languageserver'
 import { URI } from 'vscode-uri'
 import { createTestServices as createTestServicesBase } from '../test'
 import { WithLikeC4ManualLayouts } from './LikeC4ManualLayouts'
 import { NoopFileSystemProvider } from './noop'
-import type { FileSystemProvider, ManualLayoutUpdateListener } from './types'
 
 // Helper to create services with mocked file system
 async function createTestServices() {
@@ -279,6 +279,26 @@ describe('LikeC4ManualLayouts', () => {
 
       const writtenContent = vi.mocked(t.fs.writeFile).mock.calls[0]?.[1]
       expect(writtenContent).not.toContain('manualLayout')
+    })
+
+    it('should read back edgeEnds written with the layout', async ({ expect }) => {
+      await using t = await createTestServices()
+
+      vi.mocked(t.fs.writeFile).mockResolvedValue()
+      await t.manualLayouts.write(t.project, createMockView({ id: 'edge-ends', edgeEnds: 'corner' }))
+      const writtenContent = vi.mocked(t.fs.writeFile).mock.calls[0]?.[1]
+      expect(writtenContent).toContain('edgeEnds')
+
+      vi.mocked(t.fs.scanDirectory).mockResolvedValue([{
+        uri: URI.file('/test/workspace/src/test-project/.likec4/edge-ends.likec4.snap'),
+        isFile: true,
+        isDirectory: false,
+      }])
+      vi.mocked(t.fs.readFile).mockResolvedValue(writtenContent ?? '')
+
+      await expect(t.manualLayouts.read(t.project)).resolves.toMatchObject({
+        views: { 'edge-ends': { edgeEnds: 'corner' } },
+      })
     })
 
     it('should respect custom manualLayouts outDir config when writing', async ({ expect }) => {

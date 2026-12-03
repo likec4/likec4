@@ -1,14 +1,14 @@
 import type { DiffId, ParsedLikeC4ModelData, ProjectId } from '@likec4/core'
-import { applyModelDiff } from '@likec4/core/compute-view'
 import type { LangiumDocument } from 'langium'
+import type { WorkspaceEdit } from 'vscode-languageserver-types'
+import type { LikeC4Services } from '../module'
+import type { SafeDeleteOptions } from './RemovalImpact'
+import { applyModelDiff } from '@likec4/core/compute-view'
 import { mapValues, values } from 'remeda'
 import { describe, it, vi } from 'vitest'
 import { TextDocument } from 'vscode-languageserver-textdocument'
-import type { WorkspaceEdit } from 'vscode-languageserver-types'
 import { isParsedLikeC4LangiumDocument } from '../ast'
-import type { LikeC4Services } from '../module'
 import { createTestServices } from '../test'
-import type { SafeDeleteOptions } from './RemovalImpact'
 import { DocumentEdits } from './text-edits'
 
 const model = `
@@ -695,5 +695,35 @@ describe('ModelEdits', () => {
 
     const result = await services.likec4.ModelEdits.apply(applyDiff)
     expect(result.error).toMatch(/^The edit was not applied: Disk full\. Restore failed, check \S+$/)
+  })
+})
+
+describe('Diff has no changes', () => {
+  const noChanges = async (...sources: string[]) => {
+    const { warnings } = await setup(model, ...sources)
+    return warnings.filter(w => w.includes('Diff has no changes'))
+  }
+
+  it('warns for a diff without changes', async ({ expect }) => {
+    expect(await noChanges(`diff rfcA 'RFC A' { description 'Nothing yet' }`)).toHaveLength(1)
+  })
+
+  it('does not warn for a part of a merged diff when another part has changes', async ({ expect }) => {
+    expect(
+      await noChanges(
+        `diff rfcA 'RFC A' { description 'Adds a cache' }`,
+        `diff rfcA { add { extend cloud { cache = component 'Cache' } } }`,
+      ),
+    ).toEqual([])
+  })
+
+  it('still warns when no part of the merged diff has changes', async ({ expect }) => {
+    expect(
+      await noChanges(
+        `diff rfcA 'RFC A' { description 'Adds a cache' }`,
+        `diff rfcA { }`,
+        `diff rfcB { add { extend cloud { cache = component 'Cache' } } }`,
+      ),
+    ).toHaveLength(2)
   })
 })

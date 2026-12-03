@@ -1,8 +1,8 @@
-import { fromWorkspace } from '@likec4/language-services/node'
-import k from 'tinyrainbow'
 import type * as yargs from 'yargs'
+import k from 'tinyrainbow'
 import { createLikeC4Logger, startTimer } from '../../logger'
 import { path, project } from '../options'
+import { initLikeC4 } from '../utils'
 import { runValidate } from './handler'
 import { parseMaxWarnings } from './result'
 
@@ -49,15 +49,15 @@ const validateCmd = (yargs: yargs.Argv) => {
 
   ${k.green('$0 validate --no-layout --json -f ./src/model.c4 -f ./src/deployment.c4 ')}
     ${
-            k.gray(
-              [
-                'Validate all',
-                'ignore layout drifts',
-                'report only errors from these files',
-                'output as JSON',
-              ].join(', '),
-            )
-          }
+      k.gray(
+        [
+          'Validate all',
+          'ignore layout drifts',
+          'report only errors from these files',
+          'output as JSON',
+        ].join(', '),
+      )
+    }
 
   ${k.green('$0 validate --max-warnings 0')}
     ${k.gray('Validate all, fail on any warning')}
@@ -71,8 +71,9 @@ const validateCmd = (yargs: yargs.Argv) => {
         const isJson = args.json === true
 
         // Initialize language services
-        await using languageServices = await fromWorkspace(args.path, {
-          watch: false,
+        await using languageServices = await initLikeC4({
+          path: args.path,
+          project: args.project,
           printErrors: !isJson,
           throwIfInvalid: false,
           // In JSON mode, redirect logging to stderr to keep stdout clean for JSON
@@ -82,7 +83,6 @@ const validateCmd = (yargs: yargs.Argv) => {
 
         const result = await runValidate(languageServices, {
           path: args.path,
-          project: args.project,
           file: args.file,
           layout: args.layout === true,
           json: isJson,

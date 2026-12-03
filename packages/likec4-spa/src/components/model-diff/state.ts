@@ -1,34 +1,92 @@
-import type { CompareViewMode } from '@likec4/core/compute-view'
-import type { DiffId } from '@likec4/core/types'
+import type { DiffId, LayoutedView, ViewId } from '@likec4/core/types'
+import type { ProjectDiffs } from 'likec4:diffs'
+import type { ReadableAtom } from 'nanostores'
+import { DefaultMap, DefaultWeakMap } from '@likec4/core'
+import { type CompareViewMode, filterCompareView } from '@likec4/core/compute-view'
 import { useStore } from '@nanostores/react'
-import { useSearch } from '@tanstack/react-router'
-import { atom } from 'nanostores'
-import { useModelDiffs } from '../../context/ModelDiffsContext'
+import { deepEqual, shallowEqual } from 'fast-equals'
+import { atom, computed } from 'nanostores'
+import { isEmptyish } from 'remeda'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
 
-/**
- * Selected diff (`null` shows the model as is) and compare mode, kept across views
- */
-const $modelDiff = atom<{ diffId: DiffId | null; mode: CompareViewMode }>({
-  diffId: null,
-  mode: 'changes',
+const cache = new DefaultWeakMap(($projectsDiffs: ReadableAtom<ProjectDiffs>) => {
+  const $mode = atom<CompareViewMode>('changes')
+
+  const $lastSelectedDiff = atom<DiffId | null>(null)
+
+  const $diff = computed([$lastSelectedDiff, $projectsDiffs], (lastSelectedDiff, diffs) => {
+    return lastSelectedDiff ? diffs.diffs.find(d => d.id === lastSelectedDiff) ?? null : null
+  })
+
+  const $state = computed([$diff, $mode], (diff, mode) => ({
+    diffId: diff?.id ?? null,
+    mode,
+  }))
+  $state.eq = shallowEqual
+
+  const $diffs = computed($projectsDiffs, diffs => diffs.diffs)
+
+  const $diffViews = computed([$lastSelectedDiff, $projectsDiffs], (lastSelectedDiff, diffss) => {
+    const views = lastSelectedDiff ? diffss.views[lastSelectedDiff] : undefined
+    return isEmptyish(views) ? null : views as Record<ViewId, LayoutedView>
+  })
+
+  const compareViews = new DefaultMap((viewId: ViewId) => {
+    const atom = computed([$projectsDiffs, $state], (diffs, { diffId, mode }) => {
+      const view = diffId ? diffs.views?.[diffId]?.[viewId] : undefined
+      return view ? filterCompareView(view, mode) : null
+    })
+    atom.eq = deepEqual
+    return atom
+  })
+
+  const ownersDiffView = new DefaultMap((viewId: ViewId) => {
+    const atom = computed(
+      $diffs,
+      (diffs) => diffs.filter(diff => diff.views.some(item => item.id === viewId)).map(diff => diff.id),
+    )
+    atom.eq = deepEqual
+    return atom
+  })
+
+  const $nullAtom = atom(null)
+
+  const $hasDiffs = computed($projectsDiffs, diffs => diffs.diffs.length > 0)
+
+  return {
+    $hasDiffs,
+    $diffState: $state,
+    /**
+     * Diff views for the active diff
+     */
+    $diffViews,
+    /**
+     * All diffs summary
+     */
+    $diffs,
+    $compareView: (viewId: ViewId | undefined) => {
+      return viewId ? compareViews.get(viewId) : $nullAtom
+    },
+    $ownersDiffView: (viewId: ViewId) => {
+      return ownersDiffView.get(viewId)
+    },
+    selectDiff: (diffId: DiffId | null) => {
+      $lastSelectedDiff.set(diffId)
+    },
+    selectCompareMode: (mode: CompareViewMode) => {
+      $mode.set(mode)
+    },
+  }
 })
+
+export function createProjectDiffsState($diffs: ReadableAtom<ProjectDiffs>) {
+  return cache.get($diffs)
+}
+export type ProjectDiffsState = ReturnType<typeof createProjectDiffsState>
 
 /**
  * Selected diff (`null` if the project no longer has it) and compare mode
  */
 export function useModelDiffState() {
-  const { diffs } = useModelDiffs()
-  const { diff } = useSearch({ from: '__root__' })
-  const state = useStore($modelDiff)
-  const fromUrl = typeof diff === 'string' && diffs.some(d => d.id === diff) ? diff as DiffId : null
-  const stored = diffs.some(d => d.id === state.diffId) ? state.diffId : null
-  return { diffId: fromUrl ?? stored, mode: state.mode }
-}
-
-export function selectDiff(diffId: DiffId | null) {
-  $modelDiff.set({ ...$modelDiff.get(), diffId })
-}
-
-export function selectCompareMode(mode: CompareViewMode) {
-  $modelDiff.set({ ...$modelDiff.get(), mode })
+  return useStore(useLikeC4ProjectContext().$diffState)
 }

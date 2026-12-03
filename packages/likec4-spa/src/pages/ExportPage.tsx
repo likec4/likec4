@@ -5,15 +5,16 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import { type LayoutedView, type NodeNotation, type RichTextOrEmpty, RichText } from '@likec4/core'
-import { LikeC4Diagram, pickViewBounds, useLikeC4Model, useLikeC4Styles } from '@likec4/diagram'
+import type { NodeNotation, RichTextOrEmpty } from '@likec4/core'
+import type { CSSProperties } from 'react'
+import { LikeC4Diagram, pickViewBounds, useLikeC4Styles } from '@likec4/diagram'
 import { ElementShape, Markdown } from '@likec4/diagram/custom'
 import { Box } from '@likec4/styles/jsx'
 import { LoadingOverlay } from '@mantine/core'
 import { useSearch } from '@tanstack/react-router'
-import type { CSSProperties } from 'react'
 import { useRef } from 'react'
-import { useCurrentView, useTransparentBackground } from '../hooks'
+import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
+import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import {
   type ExportNotationText,
   DEFAULT_EXPORT_NOTATION_POSITION,
@@ -117,36 +118,25 @@ async function downloadAsJpeg({
  * Renders the single-view export page used by browser downloads and CLI screenshots.
  */
 export function ExportPage() {
-  const [diagram] = useCurrentView()
-  const { format } = useSearch({ strict: false })
-  const imageFormat = format ?? 'png'
-  const isJpeg = imageFormat === 'jpeg'
-
-  useTransparentBackground(!isJpeg)
-
-  if (!diagram) {
-    return <div>Loading...</div>
-  }
-
-  return <GuardedExportPage diagram={diagram} isJpeg={isJpeg} />
-}
-
-/**
- * Renders the measured export viewport for a loaded diagram.
- */
-function GuardedExportPage({ diagram, isJpeg }: { diagram: LayoutedView; isJpeg: boolean }) {
+  const viewmodel = useCurrentViewModel()
+  const diagram = viewmodel.$layouted
   const {
     padding = 20,
     download = false,
     description = false,
     quality,
     dynamic,
+    format = 'png',
     notation = false,
     notationPosition = DEFAULT_EXPORT_NOTATION_POSITION,
     notationText = DEFAULT_EXPORT_NOTATION_TEXT,
   } = useSearch({
     strict: false,
   })
+  const isJpeg = format === 'jpeg'
+
+  useTransparentBackground(!isJpeg)
+
   const viewportRef = useRef<HTMLDivElement>(null)
   const loadingOverlayRef = useRef<HTMLDivElement>(null)
 
@@ -154,9 +144,7 @@ function GuardedExportPage({ diagram, isJpeg }: { diagram: LayoutedView; isJpeg:
   const downloadedRef = useRef(false)
 
   const bounds = pickViewBounds(diagram, dynamic)
-  const model = useLikeC4Model()
-  // Resolve [[…]] links to titles, the layout measures the plain text
-  const viewDescription = RichText.from(diagram.description, model.resolveMarkdownRef)
+  const viewDescription = viewmodel.description
   const showDescription = isExportSearchFlagEnabled(description) && viewDescription.nonEmpty
   const viewTitle = diagram.title ?? diagram.id
   const notationEntries = diagram.notation?.nodes ?? []
@@ -214,49 +202,51 @@ function GuardedExportPage({ diagram, isJpeg }: { diagram: LayoutedView; isJpeg:
       <Box
         data-testid="export-diagram-area"
         style={grid.diagram}>
-        <LikeC4Diagram
-          view={diagram}
-          fitView={false}
-          fitViewPadding={{
-            top: '0px',
-            bottom: '0px',
-            left: '0px',
-            right: '0px',
-          }}
-          background={isJpeg ? 'solid' : 'transparent'}
-          reduceGraphics={false}
-          dynamicViewVariant={dynamic}
-          className={'likec4-static-view'}
-          pannable={false}
-          zoomable={false}
-          controls={false}
-          enableNotations={false}
-          enableElementDetails={false}
-          enableRelationshipDetails={false}
-          enableRelationshipBrowser={false}
-          enableDynamicViewWalkthrough={false}
-          enableFocusMode={false}
-          enableSearch={false}
-          nodesSelectable={false}
-          enableElementTags={false}
-          onInitialized={() => {
-            if (!viewportRef.current) {
-              console.error('viewportRef.current is null')
-              return
-            }
-            const x = Math.round(-bounds.x + padding)
-            const y = Math.round(-bounds.y + padding)
+        <LikeC4ModelContext>
+          <LikeC4Diagram
+            view={diagram}
+            fitView={false}
+            fitViewPadding={{
+              top: '0px',
+              bottom: '0px',
+              left: '0px',
+              right: '0px',
+            }}
+            background={isJpeg ? 'solid' : 'transparent'}
+            reduceGraphics={false}
+            dynamicViewVariant={dynamic}
+            className={'likec4-static-view'}
+            pannable={false}
+            zoomable={false}
+            controls={false}
+            enableNotations={false}
+            enableElementDetails={false}
+            enableRelationshipDetails={false}
+            enableRelationshipBrowser={false}
+            enableDynamicViewWalkthrough={false}
+            enableFocusMode={false}
+            enableSearch={false}
+            nodesSelectable={false}
+            enableElementTags={false}
+            onInitialized={() => {
+              if (!viewportRef.current) {
+                console.error('viewportRef.current is null')
+                return
+              }
+              const x = Math.round(-bounds.x + padding)
+              const y = Math.round(-bounds.y + padding)
 
-            const viewports = [...viewportRef.current.querySelectorAll<HTMLDivElement>('.react-flow__viewport')]
-            viewports.forEach((el) => {
-              el.style.transform = 'translate(' + x + 'px, ' + y + 'px)'
-            })
+              const viewports = [...viewportRef.current.querySelectorAll<HTMLDivElement>('.react-flow__viewport')]
+              viewports.forEach((el) => {
+                el.style.transform = 'translate(' + x + 'px, ' + y + 'px)'
+              })
 
-            if (download) {
-              window.setTimeout(downloadDiagram, 500)
-            }
-          }}
-        />
+              if (download) {
+                window.setTimeout(downloadDiagram, 500)
+              }
+            }}
+          />
+        </LikeC4ModelContext>
       </Box>
       {grid.description && (
         <ExportDescriptionPanel

@@ -2,6 +2,7 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
+import { RichText } from '@likec4/core'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +25,6 @@ const testState = vi.hoisted(() => ({
 vi.mock('@likec4/diagram', () => ({
   LikeC4Diagram: () => React.createElement('div', { 'data-testid': 'diagram' }),
   pickViewBounds: () => testState.diagram.bounds,
-  useLikeC4Model: () => ({ resolveMarkdownRef: () => null }),
   useLikeC4Styles: () => ({
     colors: () => ({
       elements: {
@@ -59,8 +59,15 @@ vi.mock('../components/NotFound', () => ({
   NotFound: () => React.createElement('div', { 'data-testid': 'not-found' }, 'not found'),
 }))
 
+vi.mock('../context/LikeC4ModelContext', () => ({
+  LikeC4ModelContext: ({ children }: React.PropsWithChildren) => React.createElement(React.Fragment, null, children),
+}))
+
 vi.mock('../hooks', () => ({
-  useCurrentView: () => [testState.diagram],
+  useCurrentViewModel: () => ({
+    $layouted: testState.diagram,
+    description: RichText.from(testState.diagram.description),
+  }),
   useTransparentBackground: vi.fn<(transparent: boolean) => void>(),
 }))
 

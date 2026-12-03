@@ -6,11 +6,14 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ProjectId } from '@likec4/core/types'
+import type { $projects } from 'likec4:projects'
+import type { PropsWithChildren } from 'react'
 import { FramerMotionConfig, LikeC4MantineProvider } from '@likec4/diagram'
-import { createRootRouteWithContext, Outlet, stripSearchParams } from '@tanstack/react-router'
-import { defaultTheme } from 'likec4:app-config'
-import { CustomizationContext } from 'likec4:customization'
-import { ErrorBoundary } from '../components/ErrorComponent'
+import { createRootRouteWithContext, HeadContent, stripSearchParams } from '@tanstack/react-router'
+import { defaultTheme, pageTitle as title } from 'likec4:app-config'
+import { CustomizationProvider } from 'likec4:customization'
+import { ErrorComponent } from '../components/ErrorComponent'
+import { LikeC4ProjectsContext } from '../context/LikeC4ProjectsContext'
 import { resolveForceColorScheme, searchParamsSchema } from '../searchParams'
 
 export type Context = {
@@ -22,7 +25,7 @@ export type Context = {
   /**
    * All projects
    */
-  projects: readonly [ProjectId, ...ProjectId[]]
+  $projects: typeof $projects
 }
 
 export const Route = createRootRouteWithContext<Context>()({
@@ -39,10 +42,17 @@ export const Route = createRootRouteWithContext<Context>()({
       }),
     ],
   },
-  component: RootComponent,
+
+  head: () => ({
+    meta: [
+      { title },
+    ],
+  }),
+  errorComponent: ErrorComponent,
+  shellComponent: RootShellComponent,
 })
 
-function RootComponent() {
+function RootShellComponent({ children }: PropsWithChildren) {
   const theme = Route.useSearch({
     select: (search) => search.theme,
   })
@@ -58,12 +68,13 @@ function RootComponent() {
       defaultColorScheme={defaultColorScheme}
       {...(forceColorScheme && { forceColorScheme })}
     >
+      <HeadContent />
       <FramerMotionConfig>
-        <ErrorBoundary>
-          <CustomizationContext>
-            <Outlet />
-          </CustomizationContext>
-        </ErrorBoundary>
+        <CustomizationProvider>
+          <LikeC4ProjectsContext>
+            {children}
+          </LikeC4ProjectsContext>
+        </CustomizationProvider>
       </FramerMotionConfig>
     </LikeC4MantineProvider>
   )

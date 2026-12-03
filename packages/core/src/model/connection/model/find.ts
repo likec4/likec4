@@ -1,7 +1,7 @@
 import type { AnyAux } from '../../../types'
+import type { ElementModel } from '../../ElementModel'
 import { isSameHierarchy } from '../../../utils/fqn'
 import { intersection } from '../../../utils/set'
-import type { ElementModel } from '../../ElementModel'
 import { ConnectionModel } from './ConnectionModel'
 
 /**
@@ -52,14 +52,8 @@ export function findConnection<A extends AnyAux>(
   if (directed && reverse) {
     return [directed, reverse]
   }
-  if (directed) {
-    return [directed]
-  }
-  if (reverse) {
-    return [reverse]
-  }
-
-  return []
+  const connection = directed ?? reverse
+  return connection ? [connection] : []
 }
 
 /**

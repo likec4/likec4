@@ -1,7 +1,14 @@
+import type * as z from 'zod/v4'
 import { type ViewsBuilder, Builder } from '@likec4/core/builder'
 import { describe, expect as viExpect, it } from 'vitest'
+import { schemas } from '../schemas'
 import { materialize } from './base'
-import { deploymentView as deploymentViewOp, views as viewsOp } from './views'
+import {
+  deploymentView as deploymentViewOp,
+  elementView as elementViewOp,
+  viewRuleAutoLayout,
+  views as viewsOp,
+} from './views'
 
 const builder = Builder
   .specification({
@@ -92,6 +99,48 @@ describe('view', () => {
           group {
             exclude prod.app2
           }
+        }
+      }"
+    `)
+  })
+
+  it('prints rank rules of element views', () => {
+    viExpect(materialize(elementViewOp(), {
+      id: 'index',
+      rules: [
+        { include: [{ wildcard: true }] },
+        { rank: 'same', targets: [{ ref: { model: 'cloud.frontend' } }, { ref: { model: 'cloud.backend' } }] },
+        { rank: 'source', targets: [{ ref: { model: 'customer' } }] },
+      ],
+    })).toMatchInlineSnapshot(`
+      "view index {
+        include *
+        rank same {
+          cloud.frontend, cloud.backend
+        }
+        rank source {
+          customer
+        }
+      }"
+    `)
+  })
+
+  it('prints rank rules of deployment views', () => {
+    viExpect(materialize(deploymentViewOp(), {
+      id: 'prod',
+      rules: [
+        { include: [{ ref: { deployment: 'prod' }, selector: 'descendants' }] },
+        { rank: 'min', targets: [{ ref: { deployment: 'prod.eu.lb' } }, { ref: { deployment: 'prod.us.lb' } }] },
+        { rank: 'sink', targets: [{ ref: { model: 'cloud.backend.api' } }] },
+      ],
+    })).toMatchInlineSnapshot(`
+      "deployment view prod {
+        include prod.**
+        rank min {
+          prod.eu.lb, prod.us.lb
+        }
+        rank sink {
+          cloud.backend.api
         }
       }"
     `)
@@ -226,6 +275,32 @@ describe('view', () => {
         }
       }"
     `)
+
+    expect(
+      view(
+        'index',
+        $autoLayout('TB', { rank: 101, node: 102, compound: 103 }),
+      ),
+    ).toMatchInlineSnapshot(`
+      "views {
+        view index {
+          autoLayout TopBottom 101 102 103
+        }
+      }"
+    `)
+  })
+
+  it('writes 0 for an unset rankSep or nodeSep before compoundSep', () => {
+    const printRule = (rule: z.input<typeof schemas.views.viewRuleAutoLayout>) =>
+      materialize(viewRuleAutoLayout(), rule)
+    viExpect(printRule({ direction: 'TB', rankSep: 120, compoundSep: 150 })).toBe('autoLayout TopBottom 120 0 150')
+    viExpect(printRule({ direction: 'TB', compoundSep: 150 })).toBe('autoLayout TopBottom 0 0 150')
+    viExpect(printRule({ direction: 'TB', rankSep: null, nodeSep: 110, compoundSep: 150 })).toBe(
+      'autoLayout TopBottom 0 110 150',
+    )
+    // without compoundSep the output stays as before
+    viExpect(printRule({ direction: 'TB', rankSep: 120 })).toBe('autoLayout TopBottom 120')
+    viExpect(printRule({ direction: 'TB', nodeSep: 110 })).toBe('autoLayout TopBottom')
   })
 
   it('should print scoped element view', () => {

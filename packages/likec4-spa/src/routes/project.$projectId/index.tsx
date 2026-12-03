@@ -1,3 +1,4 @@
+import { ViewId } from '@likec4/core/types'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
 export const Route = createFileRoute('/project/$projectId/')({
@@ -7,7 +8,7 @@ export const Route = createFileRoute('/project/$projectId/')({
       replace: true,
       params: {
         projectId: params.projectId,
-        viewId: 'index',
+        viewId: ViewId('index'),
       },
     })
   },

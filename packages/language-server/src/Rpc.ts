@@ -1,5 +1,3 @@
-import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
-import { logger as rootLogger } from './logger'
 import type { LikeC4Services } from './module'
 
 import {
@@ -10,12 +8,14 @@ import {
 } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
 import { Disposable, interruptAndCheck, isOperationCancelled, OperationCancelled, URI, UriUtils } from 'langium'
+import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
 import {
   type CancellationToken,
   DiagnosticSeverity,
   LSPErrorCodes,
   ResponseError,
 } from 'vscode-languageserver-protocol'
+import { logger as rootLogger } from './logger'
 import {
   ApplyModelEdit,
   BuildDocuments,

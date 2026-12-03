@@ -1,5 +1,5 @@
-import { styled } from '@likec4/styles/jsx'
 import type { ComponentProps } from 'react'
+import { styled } from '@likec4/styles/jsx'
 
 const Scroll = styled('div', {
   base: {
@@ -53,6 +53,9 @@ const Table = styled('table', {
     },
     '& tbody tr': {
       cursor: 'pointer',
+    },
+    '& tbody tr[aria-disabled="true"]': {
+      cursor: 'default',
     },
     '& tbody tr:hover td': {
       backgroundColor: 'surface.hover',

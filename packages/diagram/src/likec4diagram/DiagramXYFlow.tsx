@@ -5,18 +5,20 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { OnMove, OnMoveEnd } from '@xyflow/system'
+import type { MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react'
+import type { JSX } from 'react/jsx-runtime'
+import type { Simplify } from 'type-fest'
+import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
+import type { Types } from './types'
 import { type EdgeId, nonNullable } from '@likec4/core'
 import { cx } from '@likec4/styles/css'
 import { useDebouncedCallback, useTimeout } from '@mantine/hooks'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
-import type { OnMove, OnMoveEnd } from '@xyflow/system'
 import { shallowEqual } from 'fast-equals'
-import type { MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react'
 import { useRef } from 'react'
-import type { JSX } from 'react/jsx-runtime'
 import { isEmpty } from 'remeda'
-import type { Simplify } from 'type-fest'
 import { BaseXYFlow } from '../base/BaseXYFlow'
 import { IS_SERVER } from '../base/const'
 import { useDiagramEventHandlers } from '../context'
@@ -31,12 +33,10 @@ import {
 import { useDiagram } from '../hooks/useDiagram'
 import { useEditorActorStateHasTag } from '../hooks/useEditorActor'
 import { depsShallowEqual } from '../hooks/useUpdateEffect'
-import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
 import { viewRouting } from '../utils/view-routing'
 import { BuiltinEdges, BuiltinNodes } from './custom'
 import { deriveToggledFeatures } from './state/machine.setup'
 import { viewBounds } from './state/utils'
-import type { Types } from './types'
 import { useNodeDragHandlers } from './useNodeDragHandlers'
 import { selectGraphTopology } from './xyflow-graph/useGraphForceSimulation'
 import { resolveControlledViewport, resolveInteractionEnabled, shouldCollapseSelectionOnClick } from './xyflow-props'
@@ -180,50 +180,36 @@ export function LikeC4DiagramXYFlow({
     onCanvasDblClick,
   } = useDiagramEventHandlers()
 
-  const { reducedGraphics, $panning } = useRootContainer()
+  const $panning = useRootContainer()
   const xystore = useXYStoreApi()
   const wasDragged = useRef(false)
 
-  const isReducedGraphics = reducedGraphics,
-    nodeDragHandlers = useNodeDragHandlers({
+  const nodeDragHandlers = useNodeDragHandlers({
       nodesDraggable,
       viewRouting,
       isGraphVariant,
       graphTopology,
       diagram,
     }),
-    $isPanning = $panning,
-    isPanning = useTimeout(() => {
-      $isPanning.set(true)
-    }, isReducedGraphics ? 200 : 1000),
-    notPanning = useDebouncedCallback(() => {
-      isPanning.clear()
-      $isPanning.set(false)
-    }, 200),
     onMove: OnMove = useCallbackRef((event) => {
-      if (!event) {
-        $isPanning.set(false)
-        isPanning.clear()
-        return
-      }
-      if (!$isPanning.get()) {
-        isPanning.start()
+      const manually = !!event
+      if (manually) {
+        $panning.startPanning()
       } else {
-        notPanning()
+        $panning.resetPanning()
       }
     }),
     onMoveEnd: OnMoveEnd = useCallbackRef((event, viewport) => {
-      if (!event) {
-        $isPanning.set(false)
-        isPanning.clear()
-        notPanning.cancel()
+      const manually = !!event
+      if (manually) {
+        $panning.stopPanning()
       } else {
-        notPanning()
+        $panning.resetPanning()
       }
       diagram.send({
         type: 'xyflow.viewportMoved',
         viewport,
-        manually: !!event,
+        manually,
       })
     }),
     onViewportResize = useCallbackRef(() => {

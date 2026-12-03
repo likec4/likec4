@@ -1,7 +1,7 @@
-import postcssPanda from '@pandacss/dev/postcss'
-import react from '@vitejs/plugin-react'
 import { execSync } from 'node:child_process'
 import { join } from 'node:path'
+import postcssPanda from '@pandacss/dev/postcss'
+import react from '@vitejs/plugin-react'
 import { viteAliasPlugin } from 'rolldown/experimental'
 import { defineConfig } from 'tsdown'
 
@@ -53,13 +53,21 @@ export default defineConfig({
       ],
     },
   },
+  fixedExtension: true,
   outputOptions: {
-    exports: 'named',
-    keepNames: true,
-    entryFileNames: '[name].mjs',
+    minify: {
+      mangle: {
+        keepNames: true,
+      },
+    },
+    comments: {
+      jsdoc: false,
+      legal: false,
+      annotation: true,
+    },
   },
   dts: {
-    build: true,
+    generator: 'tsrs',
   },
   deps: {
     onlyBundle: false,
@@ -72,10 +80,6 @@ export default defineConfig({
     ],
   },
   plugins: [
-    react({
-      compiler: true,
-      exclude: [/\.d\.[cm]?ts$/],
-    }),
     viteAliasPlugin({
       entries: [
         {
@@ -91,6 +95,10 @@ export default defineConfig({
           replacement: join(process.cwd(), 'styled-system', '$1', 'index.mjs'),
         },
       ],
+    }),
+    react({
+      compiler: true,
+      exclude: [/\.d\.[cm]?ts$/],
     }),
   ],
   hooks: {

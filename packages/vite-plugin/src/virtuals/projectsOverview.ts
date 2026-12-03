@@ -1,7 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core/compute-view'
+import type { VirtualModule } from './_shared'
 import JSON5 from 'json5'
 import { logGenerating } from '../logger'
-import type { VirtualModule } from './_shared'
 
 const code = (view: LayoutedProjectsView) => `
 import { atom, useStore } from 'likec4/vite-plugin/internal'
@@ -28,14 +28,17 @@ if (import.meta.hot) {
 `
 
 const noProjects = () => `
+import { atom } from 'likec4/vite-plugin/internal'
+export let $viewdata = atom(null)
+
 export function useLikeC4ProjectsOverview() {
   throw new Error('No projects overview available for this workspace: single project mode is enabled')
 }
 `
 
 export const projectsOverviewModule = {
-  id: 'likec4:projects-overview',
-  virtualId: 'likec4:plugin/projects-overview.js',
+  name: 'projects-overview',
+  hmr: true,
   async load({ projects, likec4 }) {
     if (projects.length < 2) {
       return noProjects()

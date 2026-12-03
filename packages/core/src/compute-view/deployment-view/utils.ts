@@ -1,4 +1,3 @@
-import { anyPass, filter, hasAtLeast, isEmpty, omit, only, partition, pipe } from 'remeda'
 import type { Writable } from 'type-fest'
 import type {
   DeployedInstanceModel,
@@ -9,18 +8,35 @@ import type {
   LikeC4DeploymentModel,
   LikeC4Model,
 } from '../../model'
+import type {
+  AnyAux,
+  aux,
+  ComputedEdge,
+  ComputedNode,
+  ComputedRankConstraint,
+  DeploymentViewRule,
+  scalar,
+  Unknown,
+} from '../../types'
+import type { ComputedNodeSource } from '../utils/buildComputedNodes'
+import type { ShouldExpandPredicate } from '../utils/relationExpressionToPredicates'
+import type { Memory } from './_types'
+import { anyPass, filter, hasAtLeast, isEmpty, map, omit, only, partition, pipe } from 'remeda'
 import { deploymentConnection } from '../../model'
-import type { AnyAux, aux, ComputedEdge, ComputedNode, DeploymentViewRule, scalar, Unknown } from '../../types'
-import { exact, FqnExpr, isViewRuleStyle, preferSummary, whereOperatorAsPredicate } from '../../types'
+import {
+  exact,
+  FqnExpr,
+  isDeploymentViewRuleRank,
+  isViewRuleStyle,
+  preferSummary,
+  whereOperatorAsPredicate,
+} from '../../types'
 import { invariant, nonexhaustive, parentFqn } from '../../utils'
 import { stringHash } from '../../utils/string-hash'
 import { applyViewRuleStyle } from '../utils/applyViewRuleStyles'
-import type { ComputedNodeSource } from '../utils/buildComputedNodes'
 import { buildComputedNodes } from '../utils/buildComputedNodes'
 import { isBidirectionalRelation } from '../utils/is-bidirectional-relation'
 import { mergePropsFromRelationships } from '../utils/merge-props-from-relationships'
-import type { ShouldExpandPredicate } from '../utils/relationExpressionToPredicates'
-import type { Memory } from './_types'
 import { groupDeploymentNodes } from './group-nodes'
 import { applyElementPredicate } from './predicates/utils'
 
@@ -163,6 +179,29 @@ export function deploymentExpressionToPredicate<
     }
   }
   nonexhaustive(target)
+}
+
+/**
+ * Predicate for a custom element expression (`with { ... }`) over computed nodes.
+ * `where` conditions are checked against the deployment element behind the node,
+ * the same way the include predicates and `navigateTo` check them.
+ */
+export function deploymentElementExprToPredicate<A extends AnyAux>(
+  model: LikeC4DeploymentModel<A>,
+  expr: FqnExpr.OrWhere<A>,
+): Predicate<ComputedNode<A>> {
+  const predicate = deploymentExpressionToPredicate<A, ComputedNode<A>>(FqnExpr.unwrap(expr))
+  if (!FqnExpr.isWhere(expr)) {
+    return predicate
+  }
+  const where = whereOperatorAsPredicate(expr.where.condition)
+  return node => {
+    if (!predicate(node)) {
+      return false
+    }
+    const element = node.deploymentRef ? model.findElement(node.deploymentRef) : null
+    return element != null && applyElementPredicate(element, where)
+  }
 }
 
 function instanceSummary(model: DeployedInstanceModel<any>) {
@@ -449,6 +488,50 @@ export function applyDeploymentViewRuleStyles<A extends AnyAux>(
     )
   }
   return nodes
+}
+
+/**
+ * A logical element ranks its instances only: unlike other rules, deployment nodes without a model ref don't match.
+ */
+function rankTargetToPredicate<A extends AnyAux>(target: FqnExpr<A>): (node: ComputedNode<A>) => boolean {
+  const predicate = deploymentExpressionToPredicate<A, ComputedNode<A>>(target)
+  if (FqnExpr.isModelRef(target)) {
+    return node => node.modelRef != null && predicate(node)
+  }
+  return predicate
+}
+
+/**
+ * Resolves `rank` rules to the nodes of the view, in the same order as the rules.
+ */
+export function collectDeploymentRankConstraints<A extends AnyAux>(
+  rules: DeploymentViewRule<A>[],
+  nodes: ReadonlyArray<ComputedNode<A>>,
+): ComputedRankConstraint[] {
+  const constraints: ComputedRankConstraint[] = []
+  for (const rule of rules) {
+    if (!isDeploymentViewRuleRank(rule)) {
+      continue
+    }
+    const targets = rule.targets.filter(t => !FqnExpr.isElementTagExpr(t) && !FqnExpr.isElementKindExpr(t))
+    if (targets.length === 0) {
+      continue
+    }
+    const isTargeted = anyPass(targets.map(rankTargetToPredicate))
+    const nodesInRank = pipe(
+      nodes,
+      filter(isTargeted),
+      map(n => n.id),
+    )
+    if (!hasAtLeast(nodesInRank, 1)) {
+      continue
+    }
+    constraints.push({
+      type: rule.rank,
+      nodes: nodesInRank,
+    })
+  }
+  return constraints
 }
 
 export function applyDeploymentNavigateTo<A extends AnyAux>(

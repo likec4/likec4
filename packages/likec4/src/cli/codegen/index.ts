@@ -1,7 +1,7 @@
-import { resolve } from 'path'
-import k from 'tinyrainbow'
 import type * as yargs from 'yargs'
-import { resolveAppConfig } from '../../app-config'
+import { resolve } from 'path'
+import { resolveAppConfig } from '@likec4/spa/vite'
+import k from 'tinyrainbow'
 import { logger } from '../../logger'
 import { relativeToCwd } from '../../vite/utils'
 import {

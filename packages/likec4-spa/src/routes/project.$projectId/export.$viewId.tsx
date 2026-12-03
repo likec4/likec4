@@ -5,9 +5,13 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import type { ViewId } from '@likec4/core/types'
+import { createFileRoute, notFound, stripSearchParams } from '@tanstack/react-router'
+import { loadModel } from 'likec4:model'
 import { z } from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
+import { NotFound } from '../../components/NotFound'
+import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
 import {
   DEFAULT_EXPORT_NOTATION_POSITION,
   DEFAULT_EXPORT_NOTATION_TEXT,
@@ -39,6 +43,24 @@ export const Route = createFileRoute('/project/$projectId/export/$viewId')({
       }),
     ],
   },
-  component: ExportPage,
+  loader: async ({ params }) => {
+    const projectId = params.projectId
+    const { $likec4model } = await loadModel(projectId)
+    const data = $likec4model.get().findView(params.viewId)
+    if (!data) {
+      throw notFound()
+    }
+  },
+  component: ExportRoute,
   errorComponent: ErrorComponent,
+  notFoundComponent: NotFound,
 })
+
+function ExportRoute() {
+  const { viewId } = Route.useParams()
+  return (
+    <LikeC4ViewContext viewId={viewId as ViewId}>
+      <ExportPage />
+    </LikeC4ViewContext>
+  )
+}

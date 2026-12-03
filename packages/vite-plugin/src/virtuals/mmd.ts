@@ -9,7 +9,7 @@ import type { LikeC4Model } from '@likec4/core/model'
 import { generateMermaid } from '@likec4/generators'
 import { CompositeGeneratorNode, expandToNode, joinToNode, NL, toString } from 'langium/generate'
 import { logGenerating } from '../logger'
-import { type ProjectVirtualModule, generateCombinedProjects, generateMatches } from './_shared'
+import { type ProjectVirtualModule, generateCombinedProjects } from './_shared'
 import { hardenJsonStringLiteralForEmbeddedScript } from './hardenJsonStringLiteralForEmbeddedScript'
 
 function code(model: LikeC4Model.Computed) {
@@ -31,8 +31,7 @@ function code(model: LikeC4Model.Computed) {
         indented.append(
           joinToNode(
             [...model.views()],
-            view =>
-              expandToNode`
+            view => expandToNode`
               case ${hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(view.id))}: {
                 return ${hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(generateMermaid(view)))}
               }
@@ -57,7 +56,8 @@ function code(model: LikeC4Model.Computed) {
 
 export const projectMmdSourcesModule: ProjectVirtualModule = {
   exportFormat: 'mmd',
-  ...generateMatches('mmd'),
+  name: 'mmd',
+  hmr: true,
   async load({ likec4, project }) {
     logGenerating('mmd', project.id)
     const model = await likec4.computedModel(project.id)
