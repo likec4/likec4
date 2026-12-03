@@ -14,15 +14,16 @@ Load this file when encountering validation errors, unexpected rendering, or whe
 
 ## Model & Hierarchy
 
-| Error                                            | Cause                                                              | Fix                                                                           |
-| ------------------------------------------------ | ------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| Element shows but relationships don't render     | Relationship references FQN incorrectly                            | Use exact FQN matching the model hierarchy                                    |
-| "Can't define relationship from parent to child" | Direct parent-child relationships are forbidden                    | Move the relationship outside the parent element or use implicit notation     |
-| Child element not visible from other files       | Referencing by short name instead of FQN                           | Import or use full FQN: `cloud.backend.api`                                   |
-| Extend block adds duplicate tags                 | Tags stack on merge                                                | Use consistent tag names; duplicates are not deduplicated automatically       |
-| Warning `Element 'api' not found` on `[[api]]`   | Markdown link target is not an absolute FQN of the current project | Use the full FQN: `[[cloud.backend.api]]`; imported elements cannot be linked |
-| Warning `Unknown link namespace 'deployment'`    | Only `view:` is a known prefix in `[[…]]`                          | Use `[[view:id]]` or an element FQN                                           |
-| `[[cloud.api]]` shows as raw text                | Plain `'…'` string, or inside inline/fenced code                   | Use a Markdown value `'''…'''`; move the link out of code                     |
+| Error                                                                                    | Cause                                                                                  | Fix                                                                           |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Element shows but relationships don't render                                             | Relationship references FQN incorrectly                                                | Use exact FQN matching the model hierarchy                                    |
+| "Can't define relationship from parent to child"                                         | Direct parent-child relationships are forbidden                                        | Move the relationship outside the parent element or use implicit notation     |
+| Child element not visible from other files                                               | Referencing by short name instead of FQN                                               | Import or use full FQN: `cloud.backend.api`                                   |
+| Extend block adds duplicate tags                                                         | Tags stack on merge                                                                    | Use consistent tag names; duplicates are not deduplicated automatically       |
+| Error `The element already has a description, extend can set it only when it is missing` | `description`, `summary` and `technology` have one source: the element or one `extend` | Keep the field in one place; `extend` sets it only when the element has none  |
+| Warning `Element 'api' not found` on `[[api]]`                                           | Markdown link target is not an absolute FQN of the current project                     | Use the full FQN: `[[cloud.backend.api]]`; imported elements cannot be linked |
+| Warning `Unknown link namespace 'deployment'`                                            | Only `view:` is a known prefix in `[[…]]`                                              | Use `[[view:id]]` or an element FQN                                           |
+| `[[cloud.api]]` shows as raw text                                                        | Plain `'…'` string, or inside inline/fenced code                                       | Use a Markdown value `'''…'''`; move the link out of code                     |
 
 Labelled link breaks a Markdown table cell: a bare pipe splits GFM table cells, so inside tables write the separator as `\\|`, e.g. `[[cloud.api\\|API]]`.
 
