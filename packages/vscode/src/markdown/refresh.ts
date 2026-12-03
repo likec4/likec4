@@ -18,6 +18,7 @@ export interface RefreshSchedulerOptions {
   readonly windowMs?: number
   readonly cooldownMs?: number
   readonly inFlightTimeoutMs?: number
+  readonly now?: (() => number) | undefined
 }
 
 function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
@@ -31,6 +32,7 @@ export class RefreshScheduler {
   private readonly windowMs: number
   private readonly cooldownMs: number
   private readonly inFlightTimeoutMs: number
+  private readonly now: () => number
 
   private timer: ReturnType<typeof setTimeout> | undefined
   private timerForCooldown = false
@@ -42,7 +44,7 @@ export class RefreshScheduler {
   private refreshing = false
   private disposed = false
   private recentRefreshes: number[] = []
-  private suppressedUntil = 0
+  private suppressedUntil = Number.NEGATIVE_INFINITY
 
   constructor(
     private readonly host: RefreshHost,
@@ -54,6 +56,7 @@ export class RefreshScheduler {
     this.windowMs = opts.windowMs ?? 2000
     this.cooldownMs = opts.cooldownMs ?? 2000
     this.inFlightTimeoutMs = opts.inFlightTimeoutMs ?? 2000
+    this.now = opts.now ?? (() => performance.now())
   }
 
   beginRender(): void {
@@ -123,7 +126,7 @@ export class RefreshScheduler {
     }
 
     const reasonSummary = [...new Set(reasons)].join('; ')
-    const now = Date.now()
+    const now = this.now()
     this.recentRefreshes = this.recentRefreshes.filter((ts) => now - ts < this.windowMs)
     if (!force && (now < this.suppressedUntil || this.recentRefreshes.length >= this.maxRefreshesInWindow)) {
       if (now >= this.suppressedUntil) {

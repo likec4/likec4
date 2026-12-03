@@ -28,6 +28,7 @@ import { sha1Hex } from './sha1.ts'
 
 const textEncoder = new TextEncoder()
 const SERVER_NOT_READY_MESSAGE = 'LikeC4 language server is not ready.'
+const PROJECTS_RETRY_DELAYS_MS = [1000, 2000, 4000] as const
 
 function uriLocationKey(loc: UriLocation): string {
   return `${loc.scheme}://${loc.authority}${loc.path}`
@@ -60,6 +61,8 @@ export const useMarkdownModelCache = defineService(() => {
   let activeProjectsFetchEpoch: number | null = null
   let projectsDirty = false
   let pendingProjectsReason = ''
+  let projectsRetryTimer: ReturnType<typeof setTimeout> | undefined
+  let projectsRetryAttempt = 0
   let disposed = false
 
   const snapshots = new Map<string, ProjectSnapshot>()
@@ -107,8 +110,17 @@ export const useMarkdownModelCache = defineService(() => {
     },
   })
 
+  function clearProjectsRetry(): void {
+    if (projectsRetryTimer !== undefined) {
+      clearTimeout(projectsRetryTimer)
+      projectsRetryTimer = undefined
+    }
+  }
+
   function resetInflightSession(clearSnapshots = false): void {
     serverEpoch++
+    clearProjectsRetry()
+    projectsRetryAttempt = 0
     activeProjectsFetchEpoch = null
     projectsDirty = false
     pendingProjectsReason = ''
@@ -218,6 +230,7 @@ export const useMarkdownModelCache = defineService(() => {
       return {
         ...fallback,
         state: 'stale',
+        staleKind: 'last-valid',
         message,
       }
     }
@@ -269,6 +282,7 @@ export const useMarkdownModelCache = defineService(() => {
                 next = {
                   hash,
                   state: 'stale',
+                  staleKind: 'partial',
                   message: diagError,
                   viewIds,
                   data: model,
@@ -312,7 +326,10 @@ export const useMarkdownModelCache = defineService(() => {
         lastValid.set(key, validToSave)
       }
       const prev = snapshots.get(key)
-      if (!prev || prev.hash !== next.hash || prev.state !== next.state || prev.message !== next.message) {
+      if (
+        !prev || prev.hash !== next.hash || prev.state !== next.state || prev.staleKind !== next.staleKind
+        || prev.message !== next.message
+      ) {
         snapshots.set(key, next)
         scheduler.projectsChanged([key], reason)
       }
@@ -342,6 +359,8 @@ export const useMarkdownModelCache = defineService(() => {
       if (!isActivated.value || isStaleEpoch(epoch)) {
         return
       }
+      clearProjectsRetry()
+      projectsRetryAttempt = 0
       const next = fromRpcProjects(raw)
       projectsError = null
       const prevProjects = projects ?? []
@@ -397,6 +416,16 @@ export const useMarkdownModelCache = defineService(() => {
         if (pendingDiscoveryDocs.size > 0 || docRefs.size > 0) {
           scheduler.refreshAll('project fetch failed')
         }
+        const retryDelay = PROJECTS_RETRY_DELAYS_MS[projectsRetryAttempt]
+        if (retryDelay !== undefined && projectsRetryTimer === undefined) {
+          projectsRetryAttempt++
+          projectsRetryTimer = setTimeout(() => {
+            projectsRetryTimer = undefined
+            if (!isStaleEpoch(epoch) && isActivated.value && projects === null) {
+              void refreshProjects('retry project discovery')
+            }
+          }, retryDelay)
+        }
       }
     } finally {
       if (activeProjectsFetchEpoch === epoch) {
@@ -418,6 +447,8 @@ export const useMarkdownModelCache = defineService(() => {
       }
       if (newState === State.Running) {
         serverEpoch++
+        clearProjectsRetry()
+        projectsRetryAttempt = 0
         const wasUnavailable = serverUnavailable || projectsError !== null
         serverUnavailable = false
         projectsError = null
@@ -436,7 +467,12 @@ export const useMarkdownModelCache = defineService(() => {
           snapshots.set(
             key,
             snap.data
-              ? { ...snap, state: 'stale', message: SERVER_NOT_READY_MESSAGE }
+              ? {
+                ...snap,
+                state: 'stale',
+                staleKind: snap.staleKind ?? 'last-valid',
+                message: SERVER_NOT_READY_MESSAGE,
+              }
               : makeErrorSnapshot(SERVER_NOT_READY_MESSAGE),
           )
         }
@@ -587,7 +623,9 @@ export const useMarkdownModelCache = defineService(() => {
     if (serverUnavailable) {
       return makeErrorSnapshot(SERVER_NOT_READY_MESSAGE)
     }
-    void fetchProjectModel(project.id, 'initial load')
+    if (inflightModels.get(key) !== serverEpoch) {
+      void fetchProjectModel(project.id, 'initial load')
+    }
     return undefined
   }
 

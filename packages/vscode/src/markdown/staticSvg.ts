@@ -16,6 +16,12 @@ export const ID_TOKEN = '__LIKEC4_HOST__'
 export const PAD = 16
 export const MIN_HEIGHT = 160
 
+const MARKER_HOST_RE = new RegExp(`(id="|url\\(#)${ID_TOKEN}(?=-m)`, 'g')
+
+export function bindStaticSvgHostId(svg: string, hostId: string): string {
+  return svg.replace(MARKER_HOST_RE, (_m, prefix: string) => `${prefix}${hostId}`)
+}
+
 const FONT = '\'IBM Plex Sans Variable\',\'IBM Plex Sans\',system-ui,-apple-system,\'Segoe UI\',sans-serif'
 
 export interface StaticViewBounds {

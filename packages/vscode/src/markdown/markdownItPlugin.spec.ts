@@ -322,4 +322,45 @@ describe('likec4MarkdownIt', () => {
     expect(second).not.toContain('-index-2"')
     expect(renderedCounts).toEqual([1, 1])
   })
+
+  it('keeps shared model unemitted when an earlier fence throws during body rendering', () => {
+    let calls = 0
+    const { deps } = createDeps({
+      renderHostBody: () => {
+        calls++
+        if (calls === 1) {
+          throw new Error('first fence boom')
+        }
+        return '<svg class="ok"/>'
+      },
+    })
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/shop/README.md' } }
+    const html = md.render('```likec4-view\nindex\n```\n\n```likec4-view\ncheckout\n```\n', env)
+
+    expect(html).toContain('first fence boom')
+    expect(html.match(/class="likec4-model"/g)?.length).toBe(1)
+    expect(html).toContain('<svg class="ok"/>')
+  })
+
+  it('preserves data-line and code-line on visible hosts without adding them to the hidden model element', () => {
+    const { deps } = createDeps()
+    const md = likec4MarkdownIt(new MarkdownIt(), deps)
+    md.core.ruler.push('test_source_line', (state) => {
+      for (const token of state.tokens) {
+        if (token.type === 'fence' && token.map) {
+          token.attrPush(['class', 'code-line'])
+          token.attrSet('data-line', String(token.map[0]))
+        }
+      }
+    })
+    const env = { currentDocument: { scheme: 'file', authority: '', path: '/ws/shop/README.md' } }
+    const html = md.render('Heading\n\n```likec4-view\nindex\n```\n\n```likec4-view\ncheckout\n```\n', env)
+
+    expect(html).toContain('<div class="likec4-model" id="likec4-model-shop-')
+    expect(html).not.toMatch(/<div class="likec4-model"[^>]*data-line=/)
+    expect(html).toContain('class="likec4-view code-line" id="likec4-shop-')
+    expect(html).toContain('data-line="2"')
+    expect(html).toContain('data-line="6"')
+  })
 })

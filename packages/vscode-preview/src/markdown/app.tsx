@@ -132,6 +132,8 @@ interface HostProps {
 function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps & { readonly model: ModelEntry }) {
   const [saved] = useState<SavedViewport | null>(() => (opts.panZoom ? loadViewport(docKey, hostId) : null))
   const cleanupSaverRef = useRef<(() => void) | null>(null)
+  const rafIdRef = useRef<number | null>(null)
+  const unmountedRef = useRef(false)
 
   useLayoutEffect(() => {
     if (host.querySelector(':scope > svg.likec4-static')) {
@@ -142,7 +144,13 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
   }, [host])
 
   useEffect(() => {
+    unmountedRef.current = false
     return () => {
+      unmountedRef.current = true
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
       cleanupSaverRef.current?.()
     }
   }, [])
@@ -162,6 +170,10 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
 
   const onInitialized = ({ diagram, xyflow }: InitializedDiagramContext) => {
     cleanupSaverRef.current?.()
+    if (rafIdRef.current !== null) {
+      cancelAnimationFrame(rafIdRef.current)
+      rafIdRef.current = null
+    }
     const frame = host.shadowRoot?.querySelector('[data-likec4-frame]')?.getBoundingClientRect()
     if (
       saved
@@ -172,7 +184,8 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
       const viewport = { x: saved.x, y: saved.y, zoom: saved.zoom }
       let tries = 0
       const apply = () => {
-        if (!host.isConnected) {
+        if (unmountedRef.current || !host.isConnected) {
+          rafIdRef.current = null
           return
         }
         diagram.send({ type: 'xyflow.setViewport', viewport, duration: 0 })
@@ -183,8 +196,9 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
           && Math.abs(current!.y - Math.round(viewport.y)) < 1.5
           && Math.abs(current!.zoom - viewport.zoom) < 1e-3
         if (!settled && ++tries < 20) {
-          requestAnimationFrame(apply)
+          rafIdRef.current = requestAnimationFrame(apply)
         } else {
+          rafIdRef.current = null
           markReady(host)
         }
       }
@@ -208,7 +222,13 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
 
   return (
     <div>
-      {data.state === 'stale' && <Notice kind="warning">Showing the last valid version. {data.message}</Notice>}
+      {data.state === 'stale' && (
+        <Notice kind="warning">
+          {data.staleKind === 'partial'
+            ? 'Showing a partial diagram due to LikeC4 errors.'
+            : 'Showing the last valid version.'} {data.message}
+        </Notice>
+      )}
       {data.trimmed && opts.browser && (
         <Notice kind="info">The LikeC4 model is too large to embed completely; navigation is disabled.</Notice>
       )}

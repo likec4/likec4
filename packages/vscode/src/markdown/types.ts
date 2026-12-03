@@ -5,10 +5,11 @@ import type {
   HostOptions,
   HostState,
   ModelData,
+  StaleKind,
 } from '@likec4/vscode-preview/markdown-protocol'
 import type { ProjectResolution, ResolvedProject, UriLocation } from './resolveProject.ts'
 
-export type { HostData, HostOptions, HostState, ModelData }
+export type { HostData, HostOptions, HostState, ModelData, StaleKind }
 
 /** Cached, layouted model snapshot of one project. */
 export interface ProjectSnapshot {
@@ -16,6 +17,7 @@ export interface ProjectSnapshot {
   readonly hash: string
   /** ok: current; stale: project has errors and data is the last good model; error: no usable data. */
   readonly state: 'ok' | 'stale' | 'error'
+  readonly staleKind?: StaleKind | undefined
   readonly message?: string | undefined
   readonly viewIds: ReadonlySet<string>
   readonly data?: LayoutedLikeC4ModelData | undefined

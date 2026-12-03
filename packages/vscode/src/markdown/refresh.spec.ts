@@ -242,4 +242,42 @@ describe('RefreshScheduler', () => {
     expect(refresh).toHaveBeenCalledTimes(9)
     expect(refresh).toHaveBeenLastCalledWith('final-edit')
   })
+
+  it('uses a monotonic clock so wall-clock jumps do not extend cooldown', () => {
+    let mono = 1000
+    const refresh = vi.fn<(reason: string) => void>()
+    const scheduler = new RefreshScheduler(
+      {
+        documentsReferencing: () => ['file:///ws/README.md'],
+        hasOpenPreview: () => true,
+        isDocumentOpen: () => true,
+        refresh,
+      },
+      { delayMs: 50, maxRefreshesInWindow: 2, windowMs: 1000, cooldownMs: 1000, now: () => mono },
+    )
+
+    scheduler.projectsChanged(['shop'], 'r1')
+    mono += 50
+    vi.advanceTimersByTime(50)
+    scheduler.projectsChanged(['shop'], 'r2')
+    mono += 50
+    vi.advanceTimersByTime(50)
+    expect(refresh).toHaveBeenCalledTimes(2)
+
+    // Simulate wall-clock jumping backward while monotonic clock advances normally
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(0)
+    try {
+      scheduler.projectsChanged(['shop'], 'r3')
+      mono += 50
+      vi.advanceTimersByTime(50)
+      expect(refresh).toHaveBeenCalledTimes(2)
+
+      mono += 1000
+      vi.advanceTimersByTime(1000)
+      expect(refresh).toHaveBeenCalledTimes(3)
+      expect(refresh).toHaveBeenLastCalledWith('r3')
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
 })

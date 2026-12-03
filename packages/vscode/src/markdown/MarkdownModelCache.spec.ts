@@ -37,6 +37,10 @@ const mockState = vi.hoisted(() => {
     isActivated: { value: true },
     textDocuments: [] as Array<{ uri: { toString(): string; scheme: string; authority: string; path: string } }>,
     hasOpenPreviewTab: true,
+    diagnostics: [] as Array<[
+      { toString(): string; scheme: string; authority: string; path: string; fsPath: string },
+      Array<{ severity: number; source?: string; range: { start: { line: number } }; message: string }>,
+    ]>,
     executeCommand,
     fetchProjects,
     fetchLayoutedModel,
@@ -84,6 +88,7 @@ const mockState = vi.hoisted(() => {
       mockState.isActivated.value = true
       mockState.textDocuments = []
       mockState.hasOpenPreviewTab = true
+      mockState.diagnostics = []
       executeCommand.mockClear()
       fetchProjects.mockClear()
       fetchLayoutedModel.mockClear()
@@ -117,7 +122,7 @@ vi.mock('vscode', () => ({
     },
   },
   languages: {
-    getDiagnostics: () => [],
+    getDiagnostics: () => mockState.diagnostics,
     onDidChangeDiagnostics: (cb: NonNullable<typeof mockState.diagnosticsListener>) => {
       mockState.setDiagnosticsListener(cb)
       return { dispose: () => {} }
@@ -633,5 +638,110 @@ describe('useMarkdownModelCache', () => {
 
     expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
     expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('re-enabled')
+  })
+
+  it('shares in-flight initial layout requests across multiple fences and retries transient project discovery failures', async () => {
+    // 1) Transient fetchProjects failure schedules backoff retry and recovers
+    mockState.fetchProjects
+      .mockRejectedValueOnce(new Error('transient startup failure'))
+      .mockResolvedValue(makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockImplementation(async () => ({ model: makeModel('recovered') }))
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    expect(cache.resolve(DOC_DIR, undefined)).toEqual({
+      ok: false,
+      message: 'Failed to load LikeC4 projects: transient startup failure',
+    })
+    expect(mockState.fetchProjects).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1000)
+    await flushMicrotasks()
+
+    expect(mockState.fetchProjects).toHaveBeenCalledTimes(2)
+    expect(cache.resolve(DOC_DIR, undefined)).toMatchObject({
+      ok: true,
+      project: PROJECT_CLOUD,
+    })
+
+    // 2) Multiple getSnapshot() calls during initial in-flight load trigger only one fetchLayoutedModel
+    let resolveLayout!: (res: { model: LayoutedLikeC4ModelData | null }) => void
+    mockState.fetchLayoutedModel.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveLayout = resolve
+        }),
+    )
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+
+    resolveLayout({ model: makeModel('single-flight') })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    expect(mockState.fetchLayoutedModel).toHaveBeenCalledTimes(1)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.data?.project.title).toBe('single-flight')
+  })
+
+  it('marks first-load partial models separately from stale fallback of a saved valid snapshot', async () => {
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.diagnostics = [
+      [
+        C4_URI,
+        [
+          {
+            severity: 0,
+            source: 'likec4',
+            range: { start: { line: 4 } },
+            message: 'syntax issue',
+          },
+        ],
+      ],
+    ]
+    mockState.fetchLayoutedModel.mockResolvedValue({ model: makeModel('partial-v1') })
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    cache.recordReferences(DOC_URI, [PROJECT_CLOUD])
+    expect(cache.getSnapshot(PROJECT_CLOUD)).toBeUndefined()
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+
+    const partial = cache.getSnapshot(PROJECT_CLOUD)
+    expect(partial?.state).toBe('stale')
+    expect(partial?.staleKind).toBe('partial')
+
+    // Now clear diagnostics -> valid snapshot saved -> new diagnostic yields 'last-valid'
+    mockState.diagnostics = []
+    mockState.fetchLayoutedModel.mockResolvedValue({ model: makeModel('valid-v2') })
+    mockState.modelChangeListener?.({ projectId: PROJECT_CLOUD.id })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(cache.getSnapshot(PROJECT_CLOUD)?.state).toBe('ok')
+
+    mockState.diagnostics = [
+      [
+        C4_URI,
+        [
+          {
+            severity: 0,
+            source: 'likec4',
+            range: { start: { line: 9 } },
+            message: 'broken later',
+          },
+        ],
+      ],
+    ]
+    mockState.diagnosticsListener?.({ uris: [C4_URI] })
+    await vi.advanceTimersByTimeAsync(60)
+
+    const fallback = cache.getSnapshot(PROJECT_CLOUD)
+    expect(fallback?.state).toBe('stale')
+    expect(fallback?.staleKind).toBe('last-valid')
+    expect(fallback?.data?.project.title).toBe('valid-v2')
   })
 })

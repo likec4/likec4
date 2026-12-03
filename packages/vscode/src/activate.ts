@@ -2,7 +2,7 @@ import useTelemetry from '#useTelemetry'
 import { onDeactivate, useDisposable, watch } from 'reactive-vscode'
 import * as vscode from 'vscode'
 import { registerCommands } from './commands'
-import { globPattern, languageId } from './const'
+import { configGlobPattern, globPattern, languageId, workspaceExcludeGlob } from './const'
 import { useMarkdownPreview } from './markdown'
 import {
   activateMessenger,
@@ -43,7 +43,7 @@ export function activateExtension(extensionKind: 'node' | 'web') {
 
   activateMessenger()
 
-  registerCommands()
+  registerCommands({ ensureLanguageServer })
 
   const hasOpenLikeC4Document = vscode.workspace.textDocuments.some(
     (doc) => doc.languageId === languageId || isLikeC4Source(doc.uri.path),
@@ -64,13 +64,16 @@ export function activateExtension(extensionKind: 'node' | 'web') {
       },
     })
     const scanWorkspace = (attempt: number) => {
-      void vscode.workspace.findFiles(globPattern, undefined, 1).then(
-        (files) => {
+      void Promise.all([
+        vscode.workspace.findFiles(globPattern, workspaceExcludeGlob, 1),
+        vscode.workspace.findFiles(configGlobPattern, workspaceExcludeGlob, 1),
+      ]).then(
+        ([sourceFiles, configFiles]) => {
           if (disposed) {
             return
           }
-          if (files.length > 0) {
-            ensureLanguageServer('workspace sources found')
+          if (sourceFiles.length > 0 || configFiles.length > 0) {
+            ensureLanguageServer('workspace sources or config found')
           } else if (!languageServerRequested) {
             markdownPreview.setWorkspaceHasSources(false)
           }
@@ -113,6 +116,10 @@ export function activateExtension(extensionKind: 'node' | 'web') {
   const watcher = useDisposable(vscode.workspace.createFileSystemWatcher(globPattern))
   useDisposable(watcher.onDidCreate(() => {
     ensureLanguageServer('LikeC4 source file created')
+  }))
+  const configWatcher = useDisposable(vscode.workspace.createFileSystemWatcher(configGlobPattern))
+  useDisposable(configWatcher.onDidCreate(() => {
+    ensureLanguageServer('LikeC4 config file created')
   }))
 
   rpc.onRequestOpenView(({ viewId, projectId }) => {

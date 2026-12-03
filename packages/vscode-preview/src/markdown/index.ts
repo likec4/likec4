@@ -4,14 +4,62 @@ import { documentKey, positionSnapshots, previewDiagnostics, startFrameTrace } f
 const diag = previewDiagnostics()
 diag.marks['scriptStart'] ??= Math.round(performance.now())
 
+const RETRY_DELAYS_MS = [500, 1500] as const
+
+let starting = false
+let retryAttempt = 0
+let retryTimer: ReturnType<typeof setTimeout> | undefined
+
+function showStartupError(message: string): void {
+  for (const host of document.querySelectorAll('.likec4-view:not([data-likec4-ready])')) {
+    if (host.querySelector(':scope > .likec4-notice')) {
+      continue
+    }
+    const notice = document.createElement('div')
+    notice.className = 'likec4-notice likec4-notice-error'
+    notice.setAttribute('role', 'alert')
+    notice.textContent = message
+    host.prepend(notice)
+  }
+}
+
 function startApp(): void {
-  if (diag.started) {
+  if (diag.started || starting) {
     return
   }
-  diag.started = true
-  void import('./app.tsx').then((app) => {
-    app.start()
-  })
+  starting = true
+  if (retryTimer !== undefined) {
+    clearTimeout(retryTimer)
+    retryTimer = undefined
+  }
+  void import('./app.tsx')
+    .then((app) => {
+      app.start()
+      diag.started = true
+      retryAttempt = 0
+    })
+    .catch((err) => {
+      starting = false
+      console.error('Failed to start LikeC4 markdown preview runtime', err)
+      if (!document.querySelector('.likec4-view')) {
+        return
+      }
+      const delay = RETRY_DELAYS_MS[retryAttempt]
+      if (delay !== undefined) {
+        retryAttempt++
+        retryTimer = setTimeout(startApp, delay)
+        return
+      }
+      showStartupError('Failed to load interactive LikeC4 preview.')
+      window.addEventListener(
+        'vscode.markdown.updateContent',
+        () => {
+          retryAttempt = 0
+          startApp()
+        },
+        { once: true },
+      )
+    })
 }
 
 function activatePreview(): void {

@@ -10,13 +10,17 @@ export interface OpenPreviewCommandDeps {
   sendTelemetry(commandId: string): void
   rpc: RpcClient
   preview: PreviewPanel
+  ensureLanguageServer?: ((reason: string) => void) | undefined
 }
 
-export function registerOpenPreviewCommand({ sendTelemetry, rpc, preview }: OpenPreviewCommandDeps) {
+export function registerOpenPreviewCommand(
+  { sendTelemetry, rpc, preview, ensureLanguageServer }: OpenPreviewCommandDeps,
+) {
   const { logWarn, logger } = useExtensionLogger()
   useCommand(commands.openPreview, async (viewId?: ViewId, projectId = 'default' as ProjectId) => {
     logger.debug`command ${commands.openPreview} invoked (viewId=${viewId},projectId=${projectId})`
     sendTelemetry(commands.openPreview)
+    ensureLanguageServer?.('open-preview command')
     if (!viewId) {
       try {
         logger.debug('fetching views from all projects')

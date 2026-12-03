@@ -8,7 +8,7 @@ import { useExtensionLogger } from '../useExtensionLogger.ts'
 import { escapeHtml } from './html.ts'
 import { likec4MarkdownIt } from './markdownItPlugin.ts'
 import { useMarkdownModelCache } from './MarkdownModelCache.ts'
-import { type StaticViewLike, ID_TOKEN, renderStaticSvg } from './staticSvg.ts'
+import { type StaticViewLike, bindStaticSvgHostId, renderStaticSvg } from './staticSvg.ts'
 
 const MAX_SVG_CACHE_SIZE = 500
 const DEFAULT_MAX_MODEL_BYTES = 2_097_152
@@ -97,7 +97,7 @@ export const useMarkdownPreview = defineService(() => {
       }
       svgCache.set(key, svg)
     }
-    return svg.split(ID_TOKEN).join(hostId)
+    return bindStaticSvgHostId(svg, hostId)
   }
 
   function renderHostBody(
@@ -107,10 +107,11 @@ export const useMarkdownPreview = defineService(() => {
     hostId: string,
     data: HostData,
   ): string {
+    const staleLead = data.staleKind === 'partial'
+      ? 'Showing a partial diagram due to LikeC4 errors.'
+      : 'Showing the last valid version.'
     const staleNotice = data.state === 'stale'
-      ? `<div class="likec4-notice likec4-notice-warning">Showing the last valid version. ${
-        escapeHtml(data.message ?? '')
-      }</div>`
+      ? `<div class="likec4-notice likec4-notice-warning">${staleLead} ${escapeHtml(data.message ?? '')}</div>`
       : ''
     const trimmedNotice = data.trimmed && opts.browser
       ? '<div class="likec4-notice likec4-notice-info">The LikeC4 model is too large to embed completely; navigation is disabled.</div>'

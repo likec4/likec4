@@ -187,11 +187,30 @@ function noticeHtml(kind: 'info' | 'warning' | 'error', message: string): string
   return `<div class="likec4-notice likec4-notice-${kind}" role="${role}">${escapeHtml(message)}</div>`
 }
 
-function hostHtml(id: string, opts: HostOptions | null, data: HostData, body = ''): string {
+interface SourceLineAttrs {
+  readonly classSuffix: string
+  readonly dataLineAttr: string
+}
+
+function sourceLineAttrs(token: Token): SourceLineAttrs {
+  const classes = (token.attrGet('class') ?? '').split(/\s+/).filter(Boolean)
+  const classSuffix = classes.includes('code-line') ? ' code-line' : ''
+  const dataLine = token.attrGet('data-line')
+  const dataLineAttr = dataLine !== null && dataLine !== '' ? ` data-line="${escapeHtml(dataLine)}"` : ''
+  return { classSuffix, dataLineAttr }
+}
+
+function hostHtml(
+  id: string,
+  opts: HostOptions | null,
+  data: HostData,
+  body = '',
+  lineAttrs: SourceLineAttrs = { classSuffix: '', dataLineAttr: '' },
+): string {
   const attr = opts ? ` data-likec4-opts="${escapeHtml(JSON.stringify(opts))}"` : ''
-  return `<div class="likec4-view" id="${escapeHtml(id)}"${attr}><script type="application/json">${
-    jsonForScript(data)
-  }</script>${body}</div>\n`
+  return `<div class="likec4-view${lineAttrs.classSuffix}" id="${
+    escapeHtml(id)
+  }"${lineAttrs.dataLineAttr}${attr}><script type="application/json">${jsonForScript(data)}</script>${body}</div>\n`
 }
 
 function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, deps: RenderDeps): string {
@@ -207,7 +226,9 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
     deps.recordReferences(docKey, [...st.plan.values()].map((p) => p.project))
   }
 
-  const resolved = resolveFence(tokens[idx]!, env, deps)
+  const token = tokens[idx]!
+  const lineAttrs = sourceLineAttrs(token)
+  const resolved = resolveFence(token, env, deps)
   if (resolved.kind === 'error') {
     const id = `likec4-error-${++st.errSeq}`
     return hostHtml(
@@ -215,6 +236,7 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
       null,
       { hash: `error:${resolved.message}`, state: 'error', message: resolved.message },
       noticeHtml('error', resolved.message),
+      lineAttrs,
     )
   }
   if (resolved.kind === 'loading') {
@@ -227,6 +249,7 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
       null,
       { hash: 'loading', state: 'loading', message: LOADING_MESSAGE },
       noticeHtml('info', LOADING_MESSAGE),
+      lineAttrs,
     )
   }
 
@@ -255,6 +278,7 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
       hostOpts,
       { hash: 'loading', state: 'loading', message: LOADING_MESSAGE },
       noticeHtml('info', LOADING_MESSAGE),
+      lineAttrs,
     )
   }
   if (snap.state === 'error' || !snap.data) {
@@ -264,6 +288,7 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
       hostOpts,
       { hash: `error:${snap.hash}:${message}`, state: 'error', message },
       noticeHtml('error', message),
+      lineAttrs,
     )
   }
   if (!snap.viewIds.has(viewId)) {
@@ -273,6 +298,7 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
       hostOpts,
       { hash: `error:${snap.hash}:${viewId}`, state: 'error', message },
       noticeHtml('error', message),
+      lineAttrs,
     )
   }
 
@@ -285,8 +311,8 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
     st.payloads.set(key, cached)
   }
   const { modelHash } = cached
-  if (!st.emittedModels.has(key)) {
-    st.emittedModels.add(key)
+  const shouldEmitModel = !st.emittedModels.has(key)
+  if (shouldEmitModel) {
     const head = escapeJsonForScript(`{"hash":${JSON.stringify(modelHash)},"trimmed":${cached.trimmed},"model":`)
     out += `<div class="likec4-model" id="${
       escapeHtml(modelElementId(project))
@@ -294,14 +320,19 @@ function renderFence(tokens: ReadonlyArray<Token>, idx: number, env: unknown, de
   }
 
   const data: HostData = {
-    hash: `${modelHash}:${snap.state}`,
+    hash: `${modelHash}:${snap.state}:${snap.staleKind ?? ''}`,
     state: snap.state === 'stale' ? 'stale' : 'ok',
+    ...(snap.state === 'stale' && snap.staleKind ? { staleKind: snap.staleKind } : {}),
     ...(snap.state === 'stale' && snap.message ? { message: snap.message } : {}),
     ...(cached.trimmed ? { trimmed: true } : {}),
   }
 
   const body = deps.renderHostBody?.(snap, viewId, hostOpts, hostId, data) ?? ''
-  return out + hostHtml(hostId, hostOpts, data, body)
+  const html = out + hostHtml(hostId, hostOpts, data, body, lineAttrs)
+  if (shouldEmitModel) {
+    st.emittedModels.add(key)
+  }
+  return html
 }
 
 export function renderLikeC4Fence(
@@ -328,6 +359,7 @@ export function renderLikeC4Fence(
       null,
       { hash: `error:${message}`, state: 'error', message },
       noticeHtml('error', message),
+      sourceLineAttrs(tokens[idx]!),
     )
   }
 }

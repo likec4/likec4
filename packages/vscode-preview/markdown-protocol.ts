@@ -1,11 +1,13 @@
 export type ColorScheme = 'auto' | 'light' | 'dark'
 export type DynamicVariant = 'diagram' | 'sequence'
 export type HostState = 'ok' | 'loading' | 'error' | 'stale'
+export type StaleKind = 'last-valid' | 'partial'
 
 /** JSON payload inside each `<div class="likec4-view">` host's `<script type="application/json">`. */
 export interface HostData {
   readonly hash: string
   readonly state: HostState
+  readonly staleKind?: StaleKind | undefined
   readonly message?: string | undefined
   readonly trimmed?: boolean | undefined
 }

@@ -1,6 +1,6 @@
 import type { CustomColorDefinitions } from '@likec4/core/styles'
 import { describe, expect, it } from 'vitest'
-import { type StaticViewLike, ID_TOKEN, renderStaticSvg } from './staticSvg.ts'
+import { type StaticViewLike, bindStaticSvgHostId, ID_TOKEN, renderStaticSvg } from './staticSvg.ts'
 
 describe('renderStaticSvg', () => {
   const sampleView: StaticViewLike = {
@@ -78,5 +78,34 @@ describe('renderStaticSvg', () => {
   it('returns empty string for sequence variant of dynamic views or missing bounds', () => {
     expect(renderStaticSvg({ ...sampleView, _type: 'dynamic' }, 'sequence', 600)).toBe('')
     expect(renderStaticSvg({ id: 'empty' }, 'diagram', 600)).toBe('')
+  })
+
+  it('replaces marker IDs and references without altering node labels containing the placeholder token', () => {
+    const viewWithTokenLabel: StaticViewLike = {
+      ...sampleView,
+      nodes: [
+        ...sampleView.nodes!,
+        {
+          x: 20,
+          y: 160,
+          width: 280,
+          height: 50,
+          level: 1,
+          shape: 'rectangle',
+          color: 'primary',
+          title: ID_TOKEN,
+        },
+      ],
+    }
+    const raw = renderStaticSvg(viewWithTokenLabel, 'diagram', 600)
+    const first = bindStaticSvgHostId(raw, 'likec4-shop-index-1')
+    const second = bindStaticSvgHostId(raw, 'likec4-shop-index-2')
+
+    expect(first).toContain(`>${ID_TOKEN}</text>`)
+    expect(first).toContain('id="likec4-shop-index-1-m')
+    expect(first).toContain('url(#likec4-shop-index-1-m')
+    expect(second).toContain(`>${ID_TOKEN}</text>`)
+    expect(second).toContain('id="likec4-shop-index-2-m')
+    expect(second).toContain('url(#likec4-shop-index-2-m')
   })
 })
