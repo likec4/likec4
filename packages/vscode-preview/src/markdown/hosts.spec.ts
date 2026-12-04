@@ -176,7 +176,15 @@ describe('showStartupError', () => {
       `<div class="likec4-view" id="h-ready" data-likec4-ready="true"><script type="application/json">${
         JSON.stringify({ hash: 'ok', state: 'ok' })
       }</script></div>`,
+      `<div class="likec4-view" id="h-shadow-ready"><script type="application/json">${
+        JSON.stringify({ hash: 'ok', state: 'ok' })
+      }</script></div>`,
     ].join('')
+
+    const hShadowReady = document.getElementById('h-shadow-ready')!
+    const shadow = hShadowReady.attachShadow({ mode: 'open' })
+    shadow.innerHTML = '<div class="likec4-root"></div>'
+    markReady(hShadowReady)
 
     showStartupError(document, 'Failed to load interactive LikeC4 preview.')
     showStartupError(document, 'Failed to load interactive LikeC4 preview.')
@@ -199,6 +207,7 @@ describe('showStartupError', () => {
 
     const hReady = document.getElementById('h-ready')!
     expect(hReady.querySelector('.likec4-notice')).toBeNull()
+    expect(hShadowReady.querySelector('.likec4-notice')).toBeNull()
   })
 
   it('preserves startup error across unrelated morphdom edits without restarting, and recovers if hosts reappear', async () => {

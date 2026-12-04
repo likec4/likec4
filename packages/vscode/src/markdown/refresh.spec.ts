@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type RefreshHost, RefreshScheduler } from './refresh.ts'
+import { type RefreshHost, DeferredRefreshQueue, RefreshScheduler } from './refresh.ts'
 
 describe('RefreshScheduler', () => {
   beforeEach(() => {
@@ -338,5 +338,39 @@ describe('RefreshScheduler', () => {
     scheduler.projectsChanged(['shop'], 'closed doc update')
     vi.advanceTimersByTime(5)
     expect(onSkippedNoPreview).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('DeferredRefreshQueue', () => {
+  it('defers disable refreshes across missed preview tabs, re-defers on repeat skips, and clears closed docs', () => {
+    const queue = new DeferredRefreshQueue()
+    const docRefs = new Map<string, Set<string>>()
+
+    queue.noteDisableScheduled(['file:///ws/A.md'], 'likec4.markdownPreview disabled')
+    queue.recordSkipped(
+      { keys: ['*'], reason: 'likec4.markdownPreview disabled', force: true },
+      { enabled: false, docRefs, isDocumentOpen: () => true },
+    )
+
+    // Draining while still disabled surfaces the single deferred disable refresh
+    expect(queue.drainForPreviewOpen({ enabled: false, docRefs, isDocumentOpen: () => true })).toEqual({
+      disable: {
+        reason: 'likec4.markdownPreview disabled',
+        docs: ['file:///ws/A.md'],
+      },
+    })
+
+    // Second drain is empty once moved back to pending unless skipped again
+    expect(queue.drainForPreviewOpen({ enabled: false, docRefs, isDocumentOpen: () => true })).toEqual({})
+
+    // If skipped again before flushing (e.g. tab closed before delay), it re-defers
+    queue.recordSkipped(
+      { keys: ['*'], reason: 'likec4.markdownPreview disabled', force: true },
+      { enabled: false, docRefs, isDocumentOpen: () => true },
+    )
+
+    // Closing the waiting document cancels the deferred disable refresh
+    queue.clearDocument('file:///ws/A.md')
+    expect(queue.drainForPreviewOpen({ enabled: false, docRefs, isDocumentOpen: () => true })).toEqual({})
   })
 })

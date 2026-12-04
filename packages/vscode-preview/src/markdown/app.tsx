@@ -10,6 +10,7 @@ import {
   type SavedViewport,
   clearOtherDocuments,
   documentKey,
+  findInnerShadowRoot,
   isViewportUsable,
   loadViewport,
   makeViewportSaver,
@@ -52,7 +53,7 @@ function modelFor(id: string): ModelEntry | null {
   }
   const cached = models.get(id)
   const head = el.textContent?.slice(0, 200) ?? ''
-  if (cached && head.includes(JSON.stringify(cached.hash))) {
+  if (cached && head.startsWith(`{"hash":${JSON.stringify(cached.hash)},`)) {
     return cached
   }
   const data = readJson<ModelData>(el)
@@ -113,7 +114,7 @@ function Notice({ kind, children }: { kind: 'error' | 'warning' | 'info'; childr
 }
 
 function readViewportTransform(host: Element): { x: number; y: number; zoom: number } | null {
-  const innerShadow = [...(host.shadowRoot?.querySelectorAll('*') ?? [])].find((el) => el.shadowRoot)?.shadowRoot
+  const innerShadow = findInnerShadowRoot(host)
   const el = innerShadow?.querySelector<HTMLElement>('.react-flow__viewport')
   const match = el?.style.transform.match(/translate\(([-\d.e]+)px,\s*([-\d.e]+)px\)\s*scale\(([-\d.e]+)\)/)
   return match ? { x: Number(match[1]), y: Number(match[2]), zoom: Number(match[3]) } : null
@@ -178,8 +179,8 @@ function Diagram({ hostId, host, opts, data, model, scheme, docKey }: HostProps 
     if (
       saved
       && frame
-      && view?.isLayouted()
-      && isViewportUsable({ ...saved, w: frame.width, h: frame.height }, pickViewBounds(view.$layouted, opts.variant))
+      && bounds
+      && isViewportUsable({ ...saved, w: frame.width, h: frame.height }, bounds)
     ) {
       const viewport = { x: saved.x, y: saved.y, zoom: saved.zoom }
       let tries = 0

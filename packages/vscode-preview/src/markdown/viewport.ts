@@ -91,6 +91,10 @@ export function isViewportUsable(viewport: SavedViewport, bounds: BoundsRect): b
   return right > bounds.x && left < bounds.x + bounds.width && bottom > bounds.y && top < bounds.y + bounds.height
 }
 
+export function findInnerShadowRoot(host: Element): ShadowRoot | null {
+  return [...(host.shadowRoot?.querySelectorAll('*') ?? [])].find((el) => el.shadowRoot)?.shadowRoot ?? null
+}
+
 export function makeViewportSaver(
   host: Element,
   docKey: string,
@@ -107,7 +111,10 @@ export function makeViewportSaver(
     saveViewport(docKey, hostId, { x: v.x, y: v.y, zoom: v.zoom, w: rect.width, h: rect.height })
   }
 
-  const schedule = () => {
+  const schedule = (event: Event) => {
+    if (event.type === 'pointermove' && 'buttons' in event && (event as PointerEvent).buttons === 0) {
+      return
+    }
     clearTimeout(timer)
     timer = setTimeout(save, 250)
   }
@@ -240,7 +247,7 @@ export function startFrameTrace(): void {
       }
       const ready = Boolean(host.shadowRoot?.querySelector('.likec4-root[data-ready]'))
       const svg = ready ? null : host.querySelector(':scope > svg.likec4-static')
-      const innerShadow = [...(host.shadowRoot?.querySelectorAll('*') ?? [])].find((el) => el.shadowRoot)?.shadowRoot
+      const innerShadow = findInnerShadowRoot(host)
       const visibleNodes = [...(innerShadow?.querySelectorAll('.react-flow__node') ?? [])].filter(
         (n) => (n as HTMLElement).style.visibility !== 'hidden',
       ).length

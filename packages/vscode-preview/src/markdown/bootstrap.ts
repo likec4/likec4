@@ -1,3 +1,5 @@
+import { isReady } from './hosts.ts'
+
 export interface BootstrapDeps {
   readonly doc: Document
   readonly win: Pick<Window, 'addEventListener' | 'removeEventListener'>
@@ -37,7 +39,7 @@ export function showStartupError(
   message: string,
 ): void {
   for (const host of doc.querySelectorAll('.likec4-view:not([data-likec4-ready])')) {
-    if (host.querySelector(':scope > [data-likec4-startup-error]')) {
+    if (isReady(host) || host.querySelector(':scope > [data-likec4-startup-error]')) {
       continue
     }
     let state: string | undefined
@@ -131,6 +133,19 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
     }
   }
 
+  const markHostsAbsent = () => {
+    hostsWereAbsent = true
+    hostsCycledWhileStarting = false
+    exhausted = false
+  }
+
+  const resetRecoveryFlags = () => {
+    hostsWereAbsent = false
+    hostsCycledWhileStarting = false
+    exhausted = false
+    retryAttempt = 0
+  }
+
   function onRecoveryUpdate() {
     if (disposed || started) {
       disarmRecovery()
@@ -138,9 +153,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
     }
     if (starting) {
       if (!hasLikeC4Host(deps.doc)) {
-        hostsWereAbsent = true
-        hostsCycledWhileStarting = false
-        exhausted = false
+        markHostsAbsent()
         return
       }
       if (hostsWereAbsent) {
@@ -151,9 +164,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     if (!hasLikeC4Host(deps.doc)) {
-      hostsWereAbsent = true
-      hostsCycledWhileStarting = false
-      exhausted = false
+      markHostsAbsent()
       clearRetry()
       return
     }
@@ -163,11 +174,8 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       }
       return
     }
-    hostsWereAbsent = false
-    hostsCycledWhileStarting = false
-    exhausted = false
+    resetRecoveryFlags()
     clearRetry()
-    retryAttempt = 0
     start()
   }
 
@@ -184,8 +192,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
       return
     }
     if (!hasLikeC4Host(deps.doc)) {
-      hostsWereAbsent = true
-      exhausted = false
+      markHostsAbsent()
       clearRetry()
       armRecovery()
       return
@@ -208,10 +215,7 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
           return
         }
         started = true
-        hostsWereAbsent = false
-        hostsCycledWhileStarting = false
-        exhausted = false
-        retryAttempt = 0
+        resetRecoveryFlags()
         disarmRecovery()
         deps.onStarted()
       },
@@ -223,16 +227,11 @@ export function createRuntimeStarter(deps: RuntimeStarterDeps): RuntimeStarter {
         deps.onError?.(err)
         armRecovery()
         if (!hasLikeC4Host(deps.doc)) {
-          hostsWereAbsent = true
-          hostsCycledWhileStarting = false
-          exhausted = false
+          markHostsAbsent()
           return
         }
         if (hostsCycledWhileStarting) {
-          hostsCycledWhileStarting = false
-          hostsWereAbsent = false
-          exhausted = false
-          retryAttempt = 0
+          resetRecoveryFlags()
           start()
           return
         }

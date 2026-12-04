@@ -225,3 +225,258 @@ export class RefreshScheduler {
     }
   }
 }
+
+export interface DeferredRefreshContext {
+  readonly enabled: boolean
+  readonly docRefs: ReadonlyMap<string, ReadonlySet<string>>
+  isDocumentOpen(docUri: string): boolean
+}
+
+export interface DrainedDeferredRefreshes {
+  readonly disable?: { readonly reason: string; readonly docs: string[] } | undefined
+  readonly wildcard?: { readonly reason: string; readonly force: boolean; readonly docs: string[] } | undefined
+  readonly projects?: { readonly keys: string[]; readonly reason: string } | undefined
+}
+
+interface DeferredDocEntry {
+  all: boolean
+  force: boolean
+  projectKeys: Set<string>
+  reasons: Set<string>
+}
+
+/**
+ * Tracks per-document preview refreshes that could not be dispatched yet because
+ * VS Code had not registered any open Markdown preview tab when flush ran.
+ */
+export class DeferredRefreshQueue {
+  private readonly pendingWildcardDocs = new Set<string>()
+  private pendingWildcardUntrackedForce = false
+  private readonly deferredDocs = new Map<string, DeferredDocEntry>()
+  private deferredUntrackedForceReason: string | null = null
+  private readonly pendingDisableDocs = new Set<string>()
+  private readonly deferredDisableDocs = new Set<string>()
+  private deferredDisableReason = 'likec4.markdownPreview disabled'
+
+  noteWildcardScheduled(docs: ReadonlyArray<string>, force: boolean): void {
+    for (const docKey of docs) {
+      this.pendingWildcardDocs.add(docKey)
+    }
+    if (force && docs.length === 0) {
+      this.pendingWildcardUntrackedForce = true
+    }
+  }
+
+  noteDisableScheduled(docs: ReadonlyArray<string>, reason = 'likec4.markdownPreview disabled'): void {
+    for (const docKey of docs) {
+      this.pendingDisableDocs.add(docKey)
+    }
+    if (reason) {
+      this.deferredDisableReason = reason
+    }
+  }
+
+  recordSkipped(skipped: SkippedNoPreviewRefresh, ctx: DeferredRefreshContext): void {
+    const isWildcard = skipped.keys.includes('*')
+    if (!ctx.enabled) {
+      if (isWildcard && skipped.force && this.pendingDisableDocs.size > 0) {
+        for (const docKey of this.pendingDisableDocs) {
+          this.deferredDisableDocs.add(docKey)
+        }
+        this.pendingDisableDocs.clear()
+        if (skipped.reason) {
+          this.deferredDisableReason = skipped.reason
+        }
+      }
+      return
+    }
+
+    if (isWildcard) {
+      for (const docKey of this.pendingWildcardDocs) {
+        const entry = this.getOrCreateDoc(docKey)
+        entry.all = true
+        entry.force ||= skipped.force
+        if (skipped.reason) {
+          entry.reasons.add(skipped.reason)
+        }
+      }
+      this.pendingWildcardDocs.clear()
+      if (this.pendingWildcardUntrackedForce) {
+        this.pendingWildcardUntrackedForce = false
+        if (skipped.force) {
+          this.deferredUntrackedForceReason = this.deferredUntrackedForceReason
+            ? `${this.deferredUntrackedForceReason}; ${skipped.reason}`
+            : skipped.reason
+        }
+      }
+    }
+
+    const projectKeys = skipped.keys.filter((k) => k !== '*')
+    if (projectKeys.length > 0) {
+      for (const [docKey, referenced] of ctx.docRefs) {
+        if (!ctx.isDocumentOpen(docKey)) {
+          continue
+        }
+        const matched = projectKeys.filter((k) => referenced.has(k))
+        if (matched.length === 0) {
+          continue
+        }
+        const entry = this.getOrCreateDoc(docKey)
+        for (const k of matched) {
+          entry.projectKeys.add(k)
+        }
+        if (skipped.reason) {
+          entry.reasons.add(skipped.reason)
+        }
+      }
+    }
+  }
+
+  drainForPreviewOpen(ctx: DeferredRefreshContext): DrainedDeferredRefreshes {
+    if (!ctx.enabled) {
+      if (this.deferredDisableDocs.size === 0) {
+        return {}
+      }
+      const docs = [...this.deferredDisableDocs]
+      for (const docKey of docs) {
+        this.pendingDisableDocs.add(docKey)
+      }
+      this.deferredDisableDocs.clear()
+      return {
+        disable: {
+          reason: this.deferredDisableReason,
+          docs,
+        },
+      }
+    }
+
+    const wildcardDocs: string[] = []
+    let needForce = false
+    const allReasons = new Set<string>()
+    const projectKeys = new Set<string>()
+    const projectReasons = new Set<string>()
+
+    for (const [docKey, entry] of this.deferredDocs) {
+      if (entry.all) {
+        wildcardDocs.push(docKey)
+        needForce ||= entry.force
+        for (const reason of entry.reasons) {
+          allReasons.add(reason)
+        }
+      } else if (entry.projectKeys.size > 0 && ctx.isDocumentOpen(docKey)) {
+        const referenced = ctx.docRefs.get(docKey)
+        if (!referenced || referenced.size === 0) {
+          continue
+        }
+        let hasMatched = false
+        for (const key of entry.projectKeys) {
+          if (referenced.has(key)) {
+            projectKeys.add(key)
+            hasMatched = true
+          }
+        }
+        if (hasMatched) {
+          for (const reason of entry.reasons) {
+            projectReasons.add(reason)
+          }
+        }
+      }
+    }
+
+    const untrackedForceReason = this.deferredUntrackedForceReason
+    this.deferredDocs.clear()
+    this.deferredUntrackedForceReason = null
+
+    let wildcard: DrainedDeferredRefreshes['wildcard']
+    if (wildcardDocs.length > 0 || untrackedForceReason !== null) {
+      if (untrackedForceReason !== null) {
+        needForce = true
+        if (untrackedForceReason) {
+          allReasons.add(untrackedForceReason)
+        }
+      }
+      wildcard = {
+        reason: [...allReasons].join('; ') || 'preview opened',
+        force: needForce,
+        docs: wildcardDocs,
+      }
+    }
+
+    const projects = projectKeys.size > 0
+      ? {
+        keys: [...projectKeys],
+        reason: [...projectReasons].join('; ') || 'preview opened',
+      }
+      : undefined
+
+    return {
+      ...(wildcard ? { wildcard } : {}),
+      ...(projects ? { projects } : {}),
+    }
+  }
+
+  markRendered(
+    docKey: string | undefined,
+    hasPendingDiscovery: (docKey: string) => boolean,
+    hasAnyPendingDiscovery: () => boolean,
+  ): void {
+    if (docKey) {
+      if (!hasPendingDiscovery(docKey)) {
+        this.pendingWildcardDocs.delete(docKey)
+        this.deferredDocs.delete(docKey)
+      }
+    } else if (
+      !hasAnyPendingDiscovery()
+      && this.pendingWildcardDocs.size === 0
+      && this.deferredDocs.size === 0
+    ) {
+      this.deferredUntrackedForceReason = null
+    }
+  }
+
+  pruneDocumentProjects(docKey: string, nextRefs: ReadonlySet<string>): void {
+    const entry = this.deferredDocs.get(docKey)
+    if (!entry) {
+      return
+    }
+    for (const k of entry.projectKeys) {
+      if (!nextRefs.has(k)) {
+        entry.projectKeys.delete(k)
+      }
+    }
+    if (!entry.all && entry.projectKeys.size === 0) {
+      this.deferredDocs.delete(docKey)
+    }
+  }
+
+  clearDocument(docKey: string): void {
+    this.pendingWildcardDocs.delete(docKey)
+    this.deferredDocs.delete(docKey)
+    this.pendingDisableDocs.delete(docKey)
+    this.deferredDisableDocs.delete(docKey)
+  }
+
+  clear(): void {
+    this.pendingWildcardDocs.clear()
+    this.pendingWildcardUntrackedForce = false
+    this.deferredDocs.clear()
+    this.deferredUntrackedForceReason = null
+    this.pendingDisableDocs.clear()
+    this.deferredDisableDocs.clear()
+    this.deferredDisableReason = 'likec4.markdownPreview disabled'
+  }
+
+  private getOrCreateDoc(docKey: string): DeferredDocEntry {
+    let entry = this.deferredDocs.get(docKey)
+    if (!entry) {
+      entry = {
+        all: false,
+        force: false,
+        projectKeys: new Set(),
+        reasons: new Set(),
+      }
+      this.deferredDocs.set(docKey, entry)
+    }
+    return entry
+  }
+}

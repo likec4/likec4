@@ -322,9 +322,12 @@ function docEnv(uriString: string) {
   }
 }
 
-function createMarkdownRenderer(cache: ReturnType<typeof useMarkdownModelCache>): MarkdownIt {
+function createMarkdownRenderer(
+  cache: ReturnType<typeof useMarkdownModelCache>,
+  isEnabled: () => boolean = () => true,
+): MarkdownIt {
   return likec4MarkdownIt(new MarkdownIt(), {
-    enabled: () => true,
+    enabled: isEnabled,
     maxModelBytes: () => 2_097_152,
     maxHeight: () => 600,
     colorScheme: () => 'auto',
@@ -919,5 +922,83 @@ describe('useMarkdownModelCache', () => {
     mockState.tabGroupsListener?.()
     await vi.advanceTimersByTimeAsync(60)
     expect(mockState.executeCommand).not.toHaveBeenCalled()
+  })
+
+  it('defers disable refresh once until preview tab registers, and cancels if closed or re-enabled', async () => {
+    let previewEnabled = true
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    mockState.fetchLayoutedModel.mockResolvedValue({ model: makeModel('v1') })
+    mockState.hasOpenPreviewTab = false
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    const md = createMarkdownRenderer(cache, () => previewEnabled)
+    const htmlEnabled = md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    expect(htmlEnabled).toContain('class="likec4-view"')
+
+    // Disable preview before VS Code registers the preview tab in tabGroups
+    previewEnabled = false
+    cache.setEnabled(false)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Registering the preview tab delivers the deferred disable refresh once within 500ms
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+    expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
+
+    // Re-rendering while disabled outputs raw fenced code instead of .likec4-view
+    const htmlDisabled = md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    expect(htmlDisabled).not.toContain('class="likec4-view"')
+    expect(htmlDisabled).toContain('<code class="language-likec4-view">')
+
+    // Repeated tab events do not re-trigger the already delivered disable refresh
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+
+    // Closing the document before tab registration drops the deferred disable refresh
+    mockState.executeCommand.mockClear()
+    previewEnabled = true
+    mockState.hasOpenPreviewTab = false
+    cache.setEnabled(true)
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    previewEnabled = false
+    cache.setEnabled(false)
+    await vi.advanceTimersByTimeAsync(60)
+    mockState.closeDocListener?.({ uri: docEnv(DOC_URI).currentDocument })
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Re-enabling before tab registration cancels the stale disable refresh
+    mockState.executeCommand.mockClear()
+    mockState.hasOpenPreviewTab = false
+    previewEnabled = true
+    cache.setEnabled(true)
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    previewEnabled = false
+    cache.setEnabled(false)
+    await vi.advanceTimersByTimeAsync(60)
+    previewEnabled = true
+    cache.setEnabled(true)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(500)
+    // Only the enable refresh fires; verify explicit render while enabled still emits .likec4-view
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+    expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
+    expect(md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))).toContain('class="likec4-view"')
   })
 })
