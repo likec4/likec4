@@ -111,3 +111,24 @@ export async function showEditorNextToPreview(opts: {
 
   return editor
 }
+
+/**
+ * Returns true when at least one open editor tab matches the given `viewType` predicate.
+ */
+export function hasOpenTabWithViewType(matches: (viewType: string) => boolean): boolean {
+  for (const group of vscode.window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const input = tab.input
+      if (
+        input
+        && typeof input === 'object'
+        && 'viewType' in input
+        && typeof input.viewType === 'string'
+        && matches(input.viewType)
+      ) {
+        return true
+      }
+    }
+  }
+  return false
+}
