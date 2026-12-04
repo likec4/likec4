@@ -376,21 +376,21 @@ export function likec4MarkdownIt(md: MarkdownIt, deps: RenderDeps): MarkdownIt {
     if (!deps.enabled()) {
       return originalRender(tokens, options, env)
     }
+    const docKey = documentUriOf(currentDocumentOf(env))
     const scanned = scanDocumentFences(tokens, env, deps)
     if (!scanned) {
-      const docKey = documentUriOf(currentDocumentOf(env))
       if (docKey) {
         deps.clearDocument?.(docKey)
       }
       return originalRender(tokens, options, env)
     }
     docStates.set(tokens, createDocState(scanned))
-    deps.beginRender?.()
+    deps.beginRender?.(docKey)
     try {
       return originalRender(tokens, options, env)
     } finally {
       docStates.delete(tokens)
-      deps.endRender?.()
+      deps.endRender?.(docKey)
     }
   }
 

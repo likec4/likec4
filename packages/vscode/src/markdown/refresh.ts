@@ -3,13 +3,19 @@
  * Markdown preview exists and references an affected project, with re-entrancy,
  * in-flight serialization, and sliding-window loop guards.
  */
+export interface SkippedNoPreviewRefresh {
+  readonly keys: ReadonlyArray<string>
+  readonly reason: string
+  readonly force: boolean
+}
+
 export interface RefreshHost {
   documentsReferencing(projectKeys: ReadonlyArray<string>): string[]
   hasOpenPreview(): boolean
   hasTrackedDocuments?(): boolean
   isDocumentOpen(docUri: string): boolean
   refresh(reason: string): void | PromiseLike<unknown>
-  onSkippedNoPreview?(reason: string, force: boolean): void
+  onSkippedNoPreview?(skipped: SkippedNoPreviewRefresh): void
   onLoopSuppressed?(reason: string): void
 }
 
@@ -115,20 +121,23 @@ export class RefreshScheduler {
     if (keys.length === 0) {
       return
     }
-    if (!this.host.hasOpenPreview()) {
-      if (force || !keys.includes('*') || !this.host.hasTrackedDocuments || this.host.hasTrackedDocuments()) {
-        const reasonSummary = [...new Set(reasons)].join('; ')
-        this.host.onSkippedNoPreview?.(reasonSummary, force)
-      }
-      return
-    }
     if (keys.includes('*')) {
       if (!force && this.host.hasTrackedDocuments && !this.host.hasTrackedDocuments()) {
+        return
+      }
+      if (!this.host.hasOpenPreview()) {
+        const reasonSummary = [...new Set(reasons)].join('; ')
+        this.host.onSkippedNoPreview?.({ keys, reason: reasonSummary, force })
         return
       }
     } else {
       const openReferenced = this.host.documentsReferencing(keys).filter((doc) => this.host.isDocumentOpen(doc))
       if (openReferenced.length === 0) {
+        return
+      }
+      if (!this.host.hasOpenPreview()) {
+        const reasonSummary = [...new Set(reasons)].join('; ')
+        this.host.onSkippedNoPreview?.({ keys, reason: reasonSummary, force })
         return
       }
     }

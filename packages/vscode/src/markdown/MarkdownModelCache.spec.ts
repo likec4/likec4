@@ -1,7 +1,9 @@
 import type { LayoutedLikeC4ModelData, ProjectId } from '@likec4/core/types'
 import type { ResolvedProject } from './resolveProject.ts'
+import MarkdownIt from 'markdown-it'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { State } from 'vscode-languageclient'
+import { likec4MarkdownIt } from './markdownItPlugin.ts'
 import { useMarkdownModelCache } from './MarkdownModelCache.ts'
 
 const mockState = vi.hoisted(() => {
@@ -306,6 +308,35 @@ async function flushMicrotasks(): Promise<void> {
   await Promise.resolve()
   await Promise.resolve()
   await Promise.resolve()
+}
+
+function docEnv(uriString: string) {
+  const parsed = new URL(uriString)
+  return {
+    currentDocument: {
+      scheme: parsed.protocol.slice(0, -1),
+      authority: parsed.host,
+      path: parsed.pathname,
+      toString: () => uriString,
+    },
+  }
+}
+
+function createMarkdownRenderer(cache: ReturnType<typeof useMarkdownModelCache>): MarkdownIt {
+  return likec4MarkdownIt(new MarkdownIt(), {
+    enabled: () => true,
+    maxModelBytes: () => 2_097_152,
+    maxHeight: () => 600,
+    colorScheme: () => 'auto',
+    panZoom: () => false,
+    resolve: (docDir, explicit) => cache.resolve(docDir, explicit),
+    snapshot: (project) => cache.getSnapshot(project),
+    recordReferences: (docKey, referenced) => cache.recordReferences(docKey, referenced),
+    clearDocument: (docKey) => cache.clearDocument(docKey),
+    markPendingDiscovery: (docKey) => cache.markPendingDiscovery(docKey),
+    beginRender: (docKey) => cache.beginRender(docKey),
+    endRender: (docKey) => cache.endRender(docKey),
+  })
 }
 
 describe('useMarkdownModelCache', () => {
@@ -777,5 +808,116 @@ describe('useMarkdownModelCache', () => {
     await vi.advanceTimersByTimeAsync(60)
     expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
     expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
+  })
+
+  it('defers normal project layout updates until the preview tab registers and drops them if document closes', async () => {
+    mockState.fetchProjects.mockImplementation(async () => makeProjectsPayload())
+    let resolveLayout!: (res: { model: LayoutedLikeC4ModelData | null }) => void
+    mockState.fetchLayoutedModel.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLayout = resolve
+        }),
+    )
+    mockState.hasOpenPreviewTab = false
+
+    const cache = useMarkdownModelCache()
+    await flushMicrotasks()
+
+    const md = createMarkdownRenderer(cache)
+    const html1 = md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    expect(html1).toContain('Loading LikeC4 model…')
+
+    resolveLayout({ model: makeModel('layout-ready') })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Registering the preview tab later replays the deferred project-scoped refresh
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+    expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
+
+    const html2 = md.render('```likec4-view\nindex\n```\n', docEnv(DOC_URI))
+    expect(html2).toContain('"state":"ok"')
+
+    // If the document closes before the tab appears for a subsequent deferred update, no refresh fires
+    mockState.executeCommand.mockClear()
+    mockState.hasOpenPreviewTab = false
+    mockState.fetchLayoutedModel.mockResolvedValue({ model: makeModel('layout-v2') })
+    mockState.modelChangeListener?.({ projectId: PROJECT_CLOUD.id })
+    await flushMicrotasks()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    mockState.closeDocListener?.({ uri: docEnv(DOC_URI).currentDocument })
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+  })
+
+  it('preserves deferred empty-workspace refresh for doc A when doc B renders first', async () => {
+    const docAUri = 'file:///ws/A.md'
+    const docBUri = 'file:///ws/B.md'
+    mockState.textDocuments = [
+      { uri: docEnv(docAUri).currentDocument },
+      { uri: docEnv(docBUri).currentDocument },
+    ]
+    mockState.isActivated.value = false
+    mockState.hasOpenPreviewTab = false
+
+    const cache = useMarkdownModelCache()
+    const md = createMarkdownRenderer(cache)
+
+    // Document A renders while workspace scan is still pending and preview tab is not yet registered
+    const htmlA1 = md.render('```likec4-view\nindex\n```\n', docEnv(docAUri))
+    expect(htmlA1).toContain('Loading LikeC4 model…')
+
+    cache.setWorkspaceHasSources(false)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Document B renders and settles immediately to "No LikeC4 project found", ending B's render
+    const htmlB = md.render('```likec4-view\nindex\n```\n', docEnv(docBUri))
+    expect(htmlB).toContain('No LikeC4 project found in this workspace.')
+
+    // When document A's preview tab subsequently registers, its deferred refresh must still fire
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).toHaveBeenCalledTimes(1)
+    expect(mockState.executeCommand).toHaveBeenCalledWith('markdown.preview.refresh')
+
+    const htmlA2 = md.render('```likec4-view\nindex\n```\n', docEnv(docAUri))
+    expect(htmlA2).toContain('No LikeC4 project found in this workspace.')
+  })
+
+  it('clears deferred empty-workspace refresh when the waiting document itself re-renders fresh', async () => {
+    const docAUri = 'file:///ws/A.md'
+    mockState.textDocuments = [{ uri: docEnv(docAUri).currentDocument }]
+    mockState.isActivated.value = false
+    mockState.hasOpenPreviewTab = false
+
+    const cache = useMarkdownModelCache()
+    const md = createMarkdownRenderer(cache)
+
+    const htmlA1 = md.render('```likec4-view\nindex\n```\n', docEnv(docAUri))
+    expect(htmlA1).toContain('Loading LikeC4 model…')
+
+    cache.setWorkspaceHasSources(false)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
+
+    // Document A itself renders fresh with the settled no-project message before tab registration
+    const htmlA2 = md.render('```likec4-view\nindex\n```\n', docEnv(docAUri))
+    expect(htmlA2).toContain('No LikeC4 project found in this workspace.')
+
+    mockState.hasOpenPreviewTab = true
+    mockState.tabGroupsListener?.()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(mockState.executeCommand).not.toHaveBeenCalled()
   })
 })

@@ -47,6 +47,13 @@ function makeErrorSnapshot(message: string): ProjectSnapshot {
   }
 }
 
+interface DeferredDocRefresh {
+  all: boolean
+  force: boolean
+  projectKeys: Set<string>
+  reasons: Set<string>
+}
+
 export const useMarkdownModelCache = defineService(() => {
   const { logger } = useExtensionLogger('markdown')
   const rpc = useRpc()
@@ -63,7 +70,8 @@ export const useMarkdownModelCache = defineService(() => {
   let pendingProjectsReason = ''
   let projectsRetryTimer: ReturnType<typeof setTimeout> | undefined
   let projectsRetryAttempt = 0
-  let deferredNoPreviewReason: string | null = null
+  let pendingWildcardUntrackedForce = false
+  let deferredUntrackedForceReason: string | null = null
   let disposed = false
 
   const snapshots = new Map<string, ProjectSnapshot>()
@@ -73,7 +81,35 @@ export const useMarkdownModelCache = defineService(() => {
   const diagTimers = new Map<string, ReturnType<typeof setTimeout>>()
   const docRefs = new Map<string, Set<string>>()
   const pendingDiscoveryDocs = new Set<string>()
+  const pendingWildcardRefreshDocs = new Set<string>()
+  const deferredDocRefreshes = new Map<string, DeferredDocRefresh>()
   const docToProject = new Map<string, ResolvedProject>()
+
+  function isDocumentOpen(docUri: string): boolean {
+    return pendingDiscoveryDocs.has(docUri)
+      || vscode.workspace.textDocuments.some((doc) => documentUriOf(doc.uri) === docUri)
+  }
+
+  function getOrCreateDeferredDoc(docKey: string): DeferredDocRefresh {
+    let entry = deferredDocRefreshes.get(docKey)
+    if (!entry) {
+      entry = {
+        all: false,
+        force: false,
+        projectKeys: new Set(),
+        reasons: new Set(),
+      }
+      deferredDocRefreshes.set(docKey, entry)
+    }
+    return entry
+  }
+
+  function clearDeferredRefreshes(): void {
+    pendingWildcardRefreshDocs.clear()
+    pendingWildcardUntrackedForce = false
+    deferredDocRefreshes.clear()
+    deferredUntrackedForceReason = null
+  }
 
   const scheduler = new RefreshScheduler({
     documentsReferencing(keys) {
@@ -87,18 +123,53 @@ export const useMarkdownModelCache = defineService(() => {
     },
     hasOpenPreview: () => hasOpenTabWithViewType((vt) => /markdown\.preview/i.test(vt)),
     hasTrackedDocuments: () => docRefs.size > 0 || pendingDiscoveryDocs.size > 0,
-    isDocumentOpen(docUri) {
-      return pendingDiscoveryDocs.has(docUri)
-        || vscode.workspace.textDocuments.some((doc) => documentUriOf(doc.uri) === docUri)
-    },
+    isDocumentOpen,
     refresh(reason) {
-      deferredNoPreviewReason = null
+      clearDeferredRefreshes()
       logger.debug`refresh markdown preview (${reason})`
       return vscode.commands.executeCommand('markdown.preview.refresh')
     },
-    onSkippedNoPreview(reason, force) {
-      if (force && enabled) {
-        deferredNoPreviewReason = reason
+    onSkippedNoPreview({ keys, reason, force }) {
+      if (!enabled) {
+        return
+      }
+      if (keys.includes('*')) {
+        for (const docKey of pendingWildcardRefreshDocs) {
+          const entry = getOrCreateDeferredDoc(docKey)
+          entry.all = true
+          entry.force ||= force
+          if (reason) {
+            entry.reasons.add(reason)
+          }
+        }
+        pendingWildcardRefreshDocs.clear()
+        if (pendingWildcardUntrackedForce) {
+          pendingWildcardUntrackedForce = false
+          if (force) {
+            deferredUntrackedForceReason = deferredUntrackedForceReason
+              ? `${deferredUntrackedForceReason}; ${reason}`
+              : reason
+          }
+        }
+      }
+      const projectKeys = keys.filter((k) => k !== '*')
+      if (projectKeys.length > 0) {
+        for (const [docKey, referenced] of docRefs) {
+          if (!isDocumentOpen(docKey)) {
+            continue
+          }
+          const matched = projectKeys.filter((k) => referenced.has(k))
+          if (matched.length === 0) {
+            continue
+          }
+          const entry = getOrCreateDeferredDoc(docKey)
+          for (const k of matched) {
+            entry.projectKeys.add(k)
+          }
+          if (reason) {
+            entry.reasons.add(reason)
+          }
+        }
       }
     },
     onLoopSuppressed(reason) {
@@ -106,10 +177,79 @@ export const useMarkdownModelCache = defineService(() => {
     },
   })
 
+  function scheduleRefreshAll(reason: string, options?: { force?: boolean; docs?: ReadonlyArray<string> }): void {
+    const docs = options?.docs ?? []
+    for (const docKey of docs) {
+      pendingWildcardRefreshDocs.add(docKey)
+    }
+    if (options?.force && docs.length === 0) {
+      pendingWildcardUntrackedForce = true
+    }
+    scheduler.refreshAll(reason, options?.force !== undefined ? { force: options.force } : undefined)
+  }
+
+  function flushDeferredNoPreviewRefreshes(): void {
+    if (!enabled || !hasOpenTabWithViewType((vt) => /markdown\.preview/i.test(vt))) {
+      return
+    }
+    const wildcardDocs: string[] = []
+    let needForce = false
+    const allReasons = new Set<string>()
+    const projectKeys = new Set<string>()
+    const projectReasons = new Set<string>()
+
+    for (const [docKey, entry] of deferredDocRefreshes) {
+      if (entry.all) {
+        wildcardDocs.push(docKey)
+        needForce ||= entry.force
+        for (const reason of entry.reasons) {
+          allReasons.add(reason)
+        }
+      } else if (entry.projectKeys.size > 0 && isDocumentOpen(docKey)) {
+        const referenced = docRefs.get(docKey)
+        if (!referenced || referenced.size === 0) {
+          continue
+        }
+        let hasMatched = false
+        for (const key of entry.projectKeys) {
+          if (referenced.has(key)) {
+            projectKeys.add(key)
+            hasMatched = true
+          }
+        }
+        if (hasMatched) {
+          for (const reason of entry.reasons) {
+            projectReasons.add(reason)
+          }
+        }
+      }
+    }
+
+    const untrackedForceReason = deferredUntrackedForceReason
+    deferredDocRefreshes.clear()
+    deferredUntrackedForceReason = null
+
+    if (wildcardDocs.length > 0 || untrackedForceReason !== null) {
+      if (untrackedForceReason !== null) {
+        needForce = true
+        if (untrackedForceReason) {
+          allReasons.add(untrackedForceReason)
+        }
+      }
+      scheduleRefreshAll([...allReasons].join('; ') || 'preview opened', {
+        force: needForce,
+        docs: wildcardDocs,
+      })
+    }
+    if (projectKeys.size > 0) {
+      scheduler.projectsChanged([...projectKeys], [...projectReasons].join('; ') || 'preview opened')
+    }
+  }
+
   useDisposable({
     dispose() {
       disposed = true
-      deferredNoPreviewReason = null
+      clearDeferredRefreshes()
       resetInflightSession(true)
       scheduler.dispose()
       docRefs.clear()
@@ -121,15 +261,7 @@ export const useMarkdownModelCache = defineService(() => {
   if (typeof vscode.window.tabGroups?.onDidChangeTabs === 'function') {
     useDisposable(
       vscode.window.tabGroups.onDidChangeTabs(() => {
-        if (
-          deferredNoPreviewReason !== null
-          && enabled
-          && hasOpenTabWithViewType((vt) => /markdown\.preview/i.test(vt))
-        ) {
-          const reason = deferredNoPreviewReason
-          deferredNoPreviewReason = null
-          scheduler.refreshAll(reason, { force: true })
-        }
+        flushDeferredNoPreviewRefreshes()
       }),
     )
   }
@@ -413,14 +545,16 @@ export const useMarkdownModelCache = defineService(() => {
         }
       }
 
-      const hadPendingDocs = pendingDiscoveryDocs.size > 0
+      const pendingDocs = [...pendingDiscoveryDocs]
+      const hadPendingDocs = pendingDocs.length > 0
       pendingDiscoveryDocs.clear()
 
       if (removed.length > 0) {
         scheduler.projectsChanged(removed, reason)
       }
       if (hadPendingDocs || (layoutChanged && docRefs.size > 0)) {
-        scheduler.refreshAll(reason, { force: hadPendingDocs })
+        const affectedDocs = [...new Set([...pendingDocs, ...(layoutChanged ? docRefs.keys() : [])])]
+        scheduleRefreshAll(reason, { force: hadPendingDocs, docs: affectedDocs })
       }
 
       for (const project of next) {
@@ -438,7 +572,9 @@ export const useMarkdownModelCache = defineService(() => {
       if (projects === null) {
         projectsError = `Failed to load LikeC4 projects: ${caught}`
         if (pendingDiscoveryDocs.size > 0 || docRefs.size > 0) {
-          scheduler.refreshAll('project fetch failed')
+          scheduleRefreshAll('project fetch failed', {
+            docs: [...new Set([...pendingDiscoveryDocs, ...docRefs.keys()])],
+          })
         }
         const retryDelay = PROJECTS_RETRY_DELAYS_MS[projectsRetryAttempt]
         if (retryDelay !== undefined && projectsRetryTimer === undefined) {
@@ -503,7 +639,9 @@ export const useMarkdownModelCache = defineService(() => {
         if (enabled) {
           logger.warn('LikeC4 language server is not ready for markdown preview', { oldState, newState })
           if (pendingDiscoveryDocs.size > 0 || docRefs.size > 0) {
-            scheduler.refreshAll('language server not ready')
+            scheduleRefreshAll('language server not ready', {
+              docs: [...new Set([...pendingDiscoveryDocs, ...docRefs.keys()])],
+            })
           }
         }
       }
@@ -595,8 +733,9 @@ export const useMarkdownModelCache = defineService(() => {
   function setWorkspaceHasSources(hasSources: boolean): void {
     workspaceHasSources = hasSources
     if (!hasSources && enabled && pendingDiscoveryDocs.size > 0) {
+      const affectedDocs = [...pendingDiscoveryDocs]
       pendingDiscoveryDocs.clear()
-      scheduler.refreshAll('no workspace sources', { force: true })
+      scheduleRefreshAll('no workspace sources', { force: true, docs: affectedDocs })
     }
   }
 
@@ -609,11 +748,14 @@ export const useMarkdownModelCache = defineService(() => {
       if (isActivated.value) {
         void refreshProjects('markdown preview enabled')
       }
-      scheduler.refreshAll('likec4.markdownPreview enabled', { force: true })
+      scheduleRefreshAll('likec4.markdownPreview enabled', {
+        force: true,
+        docs: [...new Set([...pendingDiscoveryDocs, ...docRefs.keys()])],
+      })
       return
     }
     resetInflightSession(true)
-    deferredNoPreviewReason = null
+    clearDeferredRefreshes()
     projectsError = null
     const hadTracked = docRefs.size > 0 || pendingDiscoveryDocs.size > 0
     docRefs.clear()
@@ -659,6 +801,17 @@ export const useMarkdownModelCache = defineService(() => {
     const nextRefs = new Set(referenced.map((p) => projectKey(p)))
     docRefs.set(docKey, nextRefs)
     pendingDiscoveryDocs.delete(docKey)
+    const deferred = deferredDocRefreshes.get(docKey)
+    if (deferred) {
+      for (const k of deferred.projectKeys) {
+        if (!nextRefs.has(k)) {
+          deferred.projectKeys.delete(k)
+        }
+      }
+      if (!deferred.all && deferred.projectKeys.size === 0) {
+        deferredDocRefreshes.delete(docKey)
+      }
+    }
     if (prevRefs && prevRefs.size > 0) {
       const removed: string[] = []
       for (const key of prevRefs) {
@@ -674,6 +827,8 @@ export const useMarkdownModelCache = defineService(() => {
 
   function clearDocument(docKey: string): void {
     pendingDiscoveryDocs.delete(docKey)
+    pendingWildcardRefreshDocs.delete(docKey)
+    deferredDocRefreshes.delete(docKey)
     const prevRefs = docRefs.get(docKey)
     if (!prevRefs) {
       return
@@ -692,7 +847,10 @@ export const useMarkdownModelCache = defineService(() => {
     if (!enabled && !options?.force) {
       return
     }
-    scheduler.refreshAll(reason, options)
+    scheduleRefreshAll(reason, {
+      ...(options?.force !== undefined ? { force: options.force } : {}),
+      docs: [...new Set([...pendingDiscoveryDocs, ...docRefs.keys()])],
+    })
   }
 
   return {
@@ -703,11 +861,20 @@ export const useMarkdownModelCache = defineService(() => {
     recordReferences,
     clearDocument,
     markPendingDiscovery,
-    beginRender: () => scheduler.beginRender(),
-    endRender: () => {
+    beginRender: (_docKey?: string) => scheduler.beginRender(),
+    endRender: (docKey?: string) => {
       scheduler.endRender()
-      if (pendingDiscoveryDocs.size === 0) {
-        deferredNoPreviewReason = null
+      if (docKey) {
+        if (!pendingDiscoveryDocs.has(docKey)) {
+          pendingWildcardRefreshDocs.delete(docKey)
+          deferredDocRefreshes.delete(docKey)
+        }
+      } else if (
+        pendingDiscoveryDocs.size === 0
+        && pendingWildcardRefreshDocs.size === 0
+        && deferredDocRefreshes.size === 0
+      ) {
+        deferredUntrackedForceReason = null
       }
     },
     refreshAllPreviews,

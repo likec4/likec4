@@ -132,8 +132,8 @@ export const useMarkdownPreview = defineService(() => {
       recordReferences: (docKey, projects) => cache.recordReferences(docKey, projects),
       clearDocument: (docKey) => cache.clearDocument(docKey),
       markPendingDiscovery: (docKey) => cache.markPendingDiscovery(docKey),
-      beginRender: () => cache.beginRender(),
-      endRender: () => cache.endRender(),
+      beginRender: (docKey) => cache.beginRender(docKey),
+      endRender: (docKey) => cache.endRender(docKey),
       renderHostBody,
       onRendered: (docKey, blocks, ms) => {
         logger.info`rendered ${blocks} likec4-view block(s) in ${ms.toFixed(1)}ms (${docKey ?? 'untitled'})`

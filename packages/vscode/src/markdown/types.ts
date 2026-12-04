@@ -38,8 +38,8 @@ export interface RenderDeps {
   recordReferences(docKey: string, projects: ReadonlyArray<ResolvedProject>): void
   clearDocument?(docKey: string): void
   markPendingDiscovery?(docKey: string): void
-  beginRender?(): void
-  endRender?(): void
+  beginRender?(docKey?: string | undefined): void
+  endRender?(docKey?: string | undefined): void
   renderHostBody?(
     snap: ProjectSnapshot,
     viewId: string,

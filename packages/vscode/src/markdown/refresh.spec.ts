@@ -281,15 +281,18 @@ describe('RefreshScheduler', () => {
     }
   })
 
-  it('notifies onSkippedNoPreview when flush skips due to missing preview tab', () => {
+  it('notifies onSkippedNoPreview for relevant wildcard and project-scoped refreshes when no preview tab is open', () => {
     const refresh = vi.fn<(reason: string) => void>()
-    const onSkippedNoPreview = vi.fn<(reason: string, force: boolean) => void>()
+    const onSkippedNoPreview = vi.fn<
+      (skipped: { keys: ReadonlyArray<string>; reason: string; force: boolean }) => void
+    >()
+    let openDocs = ['file:///ws/README.md']
     const scheduler = new RefreshScheduler(
       {
-        documentsReferencing: () => ['file:///ws/README.md'],
+        documentsReferencing: (keys) => (keys.includes('shop') ? ['file:///ws/README.md'] : []),
         hasOpenPreview: () => false,
         hasTrackedDocuments: () => false,
-        isDocumentOpen: () => true,
+        isDocumentOpen: (doc) => openDocs.includes(doc),
         refresh,
         onSkippedNoPreview,
       },
@@ -302,11 +305,38 @@ describe('RefreshScheduler', () => {
     expect(refresh).not.toHaveBeenCalled()
     expect(onSkippedNoPreview).not.toHaveBeenCalled()
 
+    // Unreferenced project change is ignored cleanly
+    scheduler.projectsChanged(['other'], 'unrelated project')
+    vi.advanceTimersByTime(5)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(onSkippedNoPreview).not.toHaveBeenCalled()
+
     // Forced refresh when no preview is open notifies onSkippedNoPreview
     scheduler.refreshAll('no workspace sources', { force: true })
     vi.advanceTimersByTime(5)
     expect(refresh).not.toHaveBeenCalled()
     expect(onSkippedNoPreview).toHaveBeenCalledTimes(1)
-    expect(onSkippedNoPreview).toHaveBeenCalledWith('no workspace sources', true)
+    expect(onSkippedNoPreview).toHaveBeenCalledWith({
+      keys: ['*'],
+      reason: 'no workspace sources',
+      force: true,
+    })
+
+    // Normal project-scoped update for an open document also notifies onSkippedNoPreview
+    scheduler.projectsChanged(['shop'], 'initial load')
+    vi.advanceTimersByTime(5)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(onSkippedNoPreview).toHaveBeenCalledTimes(2)
+    expect(onSkippedNoPreview).toHaveBeenLastCalledWith({
+      keys: ['shop'],
+      reason: 'initial load',
+      force: false,
+    })
+
+    // Closed referencing document does not trigger onSkippedNoPreview
+    openDocs = []
+    scheduler.projectsChanged(['shop'], 'closed doc update')
+    vi.advanceTimersByTime(5)
+    expect(onSkippedNoPreview).toHaveBeenCalledTimes(2)
   })
 })
