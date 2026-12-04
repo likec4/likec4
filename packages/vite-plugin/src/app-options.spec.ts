@@ -1,3 +1,4 @@
+import type { ProjectsOverviewOptions } from '@likec4/core/compute-view'
 import { describe, expect, it } from 'vitest'
 import { LikeC4AppOptionsSchema, resolveAppOptions } from './app-options'
 
@@ -20,6 +21,19 @@ describe('resolveAppOptions', () => {
     } as const
 
     expect(resolveAppOptions(options)).toEqual(options)
+  })
+
+  it('passes the projects overview with functions unchanged', () => {
+    const projectsOverview: ProjectsOverviewOptions = {
+      groupBy: {
+        by: project => project.title,
+        colors: value => value === 'api' ? 'green' : undefined,
+      },
+      exclude: project => project.id === 'shared',
+      order: (a, b) => a.localeCompare(b),
+    }
+
+    expect(resolveAppOptions({ projectsOverview }).projectsOverview).toBe(projectsOverview)
   })
 
   it('falls back to the deprecated appConfig', () => {
@@ -50,5 +64,9 @@ describe('LikeC4AppOptionsSchema', () => {
 
   it('rejects an empty title', () => {
     expect(LikeC4AppOptionsSchema.safeParse({ title: '' }).success).toBe(false)
+  })
+
+  it('rejects a projects overview that is not an object', () => {
+    expect(LikeC4AppOptionsSchema.safeParse({ projectsOverview: [] }).success).toBe(false)
   })
 })

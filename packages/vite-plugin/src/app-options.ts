@@ -1,3 +1,4 @@
+import type { ProjectsOverviewOptions } from '@likec4/core/compute-view'
 import z from 'zod/v4'
 
 /**
@@ -47,7 +48,28 @@ export const LikeC4AppOptionsSchema = z.object({
    * ```
    */
   customization: z.string().nonempty().optional(),
+  /**
+   * Groups, colors, hides and routes the projects overview of the workspace.
+   * Functions run in Node when the overview is generated. The browser receives only the result.
+   *
+   * @example
+   * ```ts
+   * // likec4.app.config.ts
+   * import { defineAppConfig } from 'likec4/config'
+   *
+   * export default defineAppConfig({
+   *   projectsOverview: {
+   *     groupBy: project => project.id.split('-')[0],
+   *   },
+   * })
+   * ```
+   */
+  projectsOverview: z.custom<ProjectsOverviewOptions>(isPlainObject).optional(),
 })
+
+function isPlainObject(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 /**
  * Options of the LikeC4 application as written by the user, see {@link LikeC4AppOptionsSchema}
@@ -97,5 +119,6 @@ export function resolveAppOptions(
     useHashHistory: options.useHashHistory ?? deprecated?.useHashHistory,
     webcomponentPrefix: options.webcomponentPrefix ?? deprecated?.webcomponentPrefix,
     customization: options.customization,
+    projectsOverview: options.projectsOverview,
   })
 }
