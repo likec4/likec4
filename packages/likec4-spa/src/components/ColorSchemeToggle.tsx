@@ -43,7 +43,7 @@ export function ColorSchemeToggle() {
     if (isForced) {
       pendingScheme.current = next
       navigate({
-        to: '../',
+        to: './',
         search: (prev) => ({ ...prev, theme: undefined }),
         replace: true,
       }).catch(() => {
