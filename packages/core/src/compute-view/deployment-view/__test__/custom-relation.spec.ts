@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { $include, computeView } from './fixture'
+import { $include, computeView, computeViewWithRules } from './fixture'
 
 function edge(view: ReturnType<typeof computeView>, id: string) {
   const found = view.edges.find(e => e.id === id)
@@ -70,5 +70,57 @@ describe('custom relation predicate (with) in deployment views', () => {
     )
     expect(edge(view, 'prod.eu.zone1.ui:prod.eu.media').label).toBe('temporary')
     expect(edge(view, 'prod.eu.zone1.ui:prod.eu.zone1.api').label).toBe('fetches data')
+  })
+
+  it('customizes relations matching logical endpoint kinds', () => {
+    const view = computeView(
+      $include('prod.eu.zone1.ui -> *', {
+        where: { and: ['source.kind is webapp', 'target.kind is component'] },
+        with: { title: 'component call' },
+      }),
+    )
+    for (const id of ['prod.eu.zone1.ui:prod.eu.zone1.api', 'prod.eu.zone1.ui:prod.eu.media']) {
+      expect(edge(view, id)).toMatchObject({ label: 'component call', isCustomized: true })
+    }
+    expect(view.nodes.find(n => n.id === 'prod.eu.zone1.ui')?.kind).toBe('instance')
+  })
+
+  it('does not customize relations with a nonmatching endpoint kind', () => {
+    const view = computeView(
+      $include('prod.eu.zone1.*'),
+      $include('prod.eu.zone1.ui -> *', {
+        where: 'target.kind is person',
+        with: { title: 'person call' },
+      }),
+    )
+    expect(edge(view, 'prod.eu.zone1.ui:prod.eu.zone1.api').label).toBe('fetches data')
+    expect(view.edges.every(e => !e.isCustomized)).toBe(true)
+  })
+
+  it('customizes relations matching deployment node kinds', () => {
+    // The builder's where helper only accepts logical kinds, so use a parsed rule.
+    const view = computeViewWithRules(
+      [{
+        include: [{
+          customRelation: {
+            expr: {
+              where: {
+                expr: { source: { wildcard: true }, target: { wildcard: true } },
+                condition: {
+                  and: [
+                    { participant: 'source', operator: { kind: { eq: 'node' } } },
+                    { participant: 'target', operator: { kind: { eq: 'zone' } } },
+                  ],
+                },
+              },
+            },
+            title: 'visits zone',
+          },
+        }],
+      }],
+      $include('customer'),
+      $include('prod.eu'),
+    )
+    expect(edge(view, 'customer:prod.eu')).toMatchObject({ label: 'visits zone', isCustomized: true })
   })
 })
