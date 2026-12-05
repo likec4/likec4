@@ -1,4 +1,4 @@
-import type { AnyAux, DeploymentViewRule } from '../../types'
+import type { AnyAux, ComputedNode, DeploymentViewRule } from '../../types'
 import type { ExpandableConnection, ExpandableRelation } from '../utils/relationExpressionToPredicates'
 import { findLast, map } from 'remeda'
 import { type DeploymentConnectionModel, type LikeC4DeploymentModel, LikeC4Model } from '../../model'
@@ -230,6 +230,13 @@ export function computeDeploymentView<M extends AnyAux>(
     ),
   )
 
+  // Computed instances retain kind 'instance' for rendering; relation filters use
+  // the logical element kind, just like the deployment include predicates.
+  const resolveEndpointKind = (node: ComputedNode<M>): ComputedNode<M> => {
+    const element = node.deploymentRef ? likec4model.deployment.findElement(node.deploymentRef) : null
+    return element?.isInstance() ? { ...node, kind: element.element.kind } : node
+  }
+
   const autoLayoutRule = findLast(rules, isViewRuleAutoLayout)
 
   const elementNotations = buildElementNotations(nodes)
@@ -250,7 +257,14 @@ export function computeDeploymentView<M extends AnyAux>(
       nodes,
       sorted.edges,
       likec4model,
-      deploymentRelationExprToPredicate,
+      expr => {
+        const predicate = deploymentRelationExprToPredicate(expr)
+        return edge => predicate({
+          ...edge,
+          source: resolveEndpointKind(edge.source),
+          target: resolveEndpointKind(edge.target),
+        })
+      },
     ),
     nodes: map(nodes, n => {
       if (n.icon === 'none') {
