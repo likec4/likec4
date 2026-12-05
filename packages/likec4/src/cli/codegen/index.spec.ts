@@ -3,11 +3,15 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import yargs from 'yargs'
+import codegenCmd from './index'
 
 const reactHandler = vi.hoisted(() => vi.fn<(params: Record<string, unknown>) => Promise<void>>())
 const webcomponentHandler = vi.hoisted(() => vi.fn<(params: Record<string, unknown>) => Promise<void>>())
 const modelHandler = vi.hoisted(() => vi.fn<(params: Record<string, unknown>) => Promise<void>>())
 const customHandler = vi.hoisted(() => vi.fn<(params: Record<string, unknown>) => Promise<void>>())
+
+// The default of the path option reads LIKEC4_WORKSPACE once, when the command is imported
+vi.hoisted(() => vi.stubEnv('LIKEC4_WORKSPACE', ''))
 
 // Every handler is mocked: the spec is about the wiring of the commands,
 // and the real handlers must not be evaluated here (specs share the module cache)
@@ -43,7 +47,6 @@ describe('codegen command', () => {
   }
 
   const run = async (...argv: string[]) => {
-    const { default: codegenCmd } = await import('./index')
     await codegenCmd(yargs(['gen', ...argv])).exitProcess(false).fail(false).parseAsync()
   }
 
