@@ -9,7 +9,6 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
-import { vstack } from '@likec4/styles/patterns'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type ElementProps,
@@ -20,18 +19,18 @@ import {
   Highlight,
   ThemeIcon,
   UnstyledButton,
-  VisuallyHidden,
 } from '@mantine/core'
 import { m } from 'motion/react'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useMemo } from 'react'
 import { EmptyBox } from '../../components/EmptyBox'
 import { ViewIcon } from '../../components/ViewIcon'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useNormalizedSearch } from '../hooks'
 import { METADATA_SEARCH_PREFIX } from '../metadata-search'
 import { useSearchContext } from '../SearchContext'
-import { createViewSearch, focusColumn, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
+import { createViewSearch, viewTitleWithFolder } from './utils'
 import * as styles from './ViewsColumn.css'
+import { VirtualResultList } from './VirtualResultList'
 
 export const NothingFound = () => (
   <EmptyBox fullsize as={m.div}>
@@ -61,8 +60,9 @@ const useFoundViews = () => {
   }, [allViews, fuzzy, search, currentViewId])
 }
 
-export const ViewsColumn = memo(() => {
-  const ref = useRef<HTMLDivElement>(null)
+const getViewKey = (view: LikeC4Model.View) => view.id
+
+export const ViewsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivElement | null }) => {
   const [views, search, currentViewId] = useFoundViews()
 
   if (views.length === 0) {
@@ -70,43 +70,24 @@ export const ViewsColumn = memo(() => {
   }
 
   return (
-    <m.div
-      key="views-column"
-      ref={ref}
-      layout
-      className={vstack({ gap: '2' })}
-      data-likec4-search-views
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          const target = e.target as HTMLElement
-          const columns = e.key === 'ArrowLeft' ? ['relationships', 'elements'] as const : ['elements'] as const
-          if (focusColumn(target, target.getBoundingClientRect().y, columns)) {
-            e.stopPropagation()
-          }
-          return
-        }
-      }}>
-      {views.length > 0 && (
-        <VisuallyHidden>
-          <UnstyledButton
-            data-likec4-view
-            tabIndex={-1}
-            onFocus={e => {
-              e.stopPropagation()
-              moveFocusToSearchInput(ref.current)
-            }} />
-        </VisuallyHidden>
-      )}
-      {views.map((view, i) => (
-        <m.div layout="position" key={`@view${view.id}`}>
+    <m.div key="views-column">
+      <VirtualResultList
+        column="views"
+        items={views}
+        scrollElement={scrollElement}
+        getKey={getViewKey}
+        estimateSize={73}
+        arrowLeft={['relationships', 'elements']}
+        arrowRight={['elements']}
+        renderRow={(view, tabIndex) => (
           <ViewButton
             view={view}
             currentViewId={currentViewId ?? ''}
             search={search}
-            tabIndex={i === 0 ? 0 : -1}
+            tabIndex={tabIndex}
           />
-        </m.div>
-      ))}
+        )}
+      />
     </m.div>
   )
 })

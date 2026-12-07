@@ -1,6 +1,6 @@
 import { defineSlotRecipe } from '@pandacss/dev'
 
-const treeNodeFocus = '.mantine-Tree-node:focus > .mantine-Tree-label &'
+const treeNodeFocus = '[role=treeitem]:focus > .mantine-Tree-label &'
 
 const focused = {
   outline: 'none',
