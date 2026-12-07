@@ -49,6 +49,28 @@ specification {
 }
 ```
 
+An element kind can also define metadata. Every element of the kind gets it, and the element's own metadata wins key by key:
+
+```likec4 copy
+specification {
+  element queue {
+    metadata {
+      module 'terraform-aws-sqs'
+      tier 'standard'
+    }
+  }
+}
+
+model {
+  // orders gets module 'terraform-aws-sqs' and tier 'critical'
+  orders = queue {
+    metadata {
+      tier 'critical'
+    }
+  }
+}
+```
+
 ## Relationship
 
 Relationship kinds may define tags, properties (`title`, `description`, `technology`, `notation`, links) and visual styles:

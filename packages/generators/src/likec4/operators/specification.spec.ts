@@ -79,6 +79,33 @@ describe('printSpecification', () => {
     `)
   })
 
+  it('prints element kind metadata', () => {
+    const output = render({
+      ...emptySpec,
+      elements: {
+        queue: {
+          metadata: {
+            module: 'terraform-aws-sqs',
+            regions: ['eu-west-1', 'us-east-1'],
+          },
+        },
+      },
+    })
+    expect(output).toMatchInlineSnapshot(`
+      "specification {
+        element queue {
+          metadata {
+            module 'terraform-aws-sqs'
+            regions [
+              'eu-west-1',
+              'us-east-1'
+            ]
+          }
+        }
+      }"
+    `)
+  })
+
   it.todo('prints deployment node kinds')
 
   it('prints relationship kinds without body', () => {

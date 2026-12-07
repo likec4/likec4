@@ -16,6 +16,7 @@ import {
   colorProperty,
   descriptionProperty,
   linksProperty,
+  metadataProperty,
   notationProperty,
   styleProperties,
   summaryProperty,
@@ -58,6 +59,7 @@ export const elementKind = (keyword: 'element' | 'deploymentNode') =>
           technologyProperty(),
           notationProperty(),
           linksProperty(),
+          metadataProperty(),
           property(
             'style',
             body('style')(

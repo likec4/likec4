@@ -49,6 +49,28 @@ specification {
 }
 ```
 
+Um tipo de elemento também pode definir metadados. Todo elemento desse tipo os recebe, e os metadados do próprio elemento prevalecem chave a chave:
+
+```likec4 copy
+specification {
+  element queue {
+    metadata {
+      module 'terraform-aws-sqs'
+      tier 'standard'
+    }
+  }
+}
+
+model {
+  // orders gets module 'terraform-aws-sqs' and tier 'critical'
+  orders = queue {
+    metadata {
+      tier 'critical'
+    }
+  }
+}
+```
+
 ## Relacionamento
 
 Tipos de relacionamento podem definir tags, propriedades (`title`, `description`, `technology`, `notation`, links) e estilos visuais:
