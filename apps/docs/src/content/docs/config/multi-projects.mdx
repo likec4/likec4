@@ -195,7 +195,13 @@ export default defineAppConfig({
         : null,
       colors: value => value.startsWith('payments') ? 'amber' : undefined,
     },
-    exclude: { by: project => project.metadata?.kind, values: ['metamodel'] },
+    exclude: {
+      by: project => {
+        const kind = project.metadata?.kind
+        return typeof kind === 'string' ? kind : null
+      },
+      values: ['metamodel'],
+    },
     order: (a, b) => a.localeCompare(b),
   },
 })

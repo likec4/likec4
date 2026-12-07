@@ -52,8 +52,8 @@ digraph {
     width = 4.445;
     height = 2.5;
   ];
-  subgraph "cluster_group:domain/shop" {
-    likec4_id = "group:domain/shop";
+  subgraph "cluster_group:%22domain%22/%22shop%22" {
+    likec4_id = "group:%22domain%22/%22shop%22";
     likec4_level = 0;
     likec4_depth = 2;
     fillcolor = "#3f3f3f";
@@ -62,8 +62,8 @@ digraph {
     margin = 40;
     label = <<FONT POINT-SIZE="11" COLOR="#d4d4d4b3"><B>SHOP</B></FONT>>;
     "1m0aq9i";
-    subgraph "cluster_group:domain/shop/team/checkout" {
-      likec4_id = "group:domain/shop/team/checkout";
+    subgraph "cluster_group:%22domain%22/%22shop%22/%22team%22/%22checkout%22" {
+      likec4_id = "group:%22domain%22/%22shop%22/%22team%22/%22checkout%22";
       likec4_level = 1;
       likec4_depth = 1;
       fillcolor = "#454545";

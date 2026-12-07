@@ -19,14 +19,16 @@ export const BadgeScaleProperty = '--likec4-badge-scale'
  * Saves the whole overview, not only the visible area, as an image file.
  *
  * Requires: `viewport` is the XYFlow viewport element, `bounds` covers the shown content.
+ * `readBadgeScale` returns the live badge scale, read again after the capture.
  */
 export async function exportOverviewAsImage(params: {
   viewport: HTMLElement
   bounds: BBox
   format: OverviewImageFormat
   filename: string
+  readBadgeScale: () => number
 }): Promise<void> {
-  const { viewport, bounds, format, filename } = params
+  const { viewport, bounds, format, filename, readBadgeScale } = params
   const width = Math.ceil(bounds.width + PADDING * 2)
   const height = Math.ceil(bounds.height + PADDING * 2)
   const options = {
@@ -43,7 +45,7 @@ export async function exportOverviewAsImage(params: {
       transform: `translate(${PADDING - bounds.x}px, ${PADDING - bounds.y}px) scale(1)`,
     },
   }
-  const blob = await captureAtScale(viewport, options, format)
+  const blob = await captureAtScale(viewport, options, format, readBadgeScale)
   if (!blob) {
     throw new Error(`Failed to create ${format} blob`)
   }
@@ -57,9 +59,9 @@ async function captureAtScale(
   viewport: HTMLElement,
   options: NonNullable<Parameters<typeof toBlob>[1]>,
   format: OverviewImageFormat,
+  readBadgeScale: () => number,
 ): Promise<Blob | null> {
   const { toBlob, toJpeg } = await import('html-to-image')
-  const liveScale = viewport.style.getPropertyValue(BadgeScaleProperty)
   viewport.style.setProperty(BadgeScaleProperty, '1')
   try {
     // toBlob always encodes PNG, so JPEG goes through a data URL
@@ -67,11 +69,7 @@ async function captureAtScale(
       ? await (await fetch(await toJpeg(viewport, options))).blob()
       : await toBlob(viewport, options)
   } finally {
-    if (liveScale) {
-      viewport.style.setProperty(BadgeScaleProperty, liveScale)
-    } else {
-      viewport.style.removeProperty(BadgeScaleProperty)
-    }
+    viewport.style.setProperty(BadgeScaleProperty, String(readBadgeScale()))
   }
 }
 

@@ -69,6 +69,7 @@ export function ProjectsMapControls({ exports, legend, filter, bundles, nodes, e
             bounds,
             format: format === 'jpg' ? 'jpeg' : 'png',
             filename: FILENAME,
+            readBadgeScale: () => 1 / xystore.getState().transform[2],
           }).catch(error => {
             console.error(`Failed to export the projects overview as ${format}`, { error })
             setFailedImageFormat(format)

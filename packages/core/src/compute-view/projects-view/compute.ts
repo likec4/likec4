@@ -42,11 +42,12 @@ const keysCount = (object: Record<string, unknown>): number => keys(object).leng
 const nodeId = (projectId: ProjectId): NodeId => stringHash(projectId) as unknown as NodeId
 
 /**
- * Escapes every segment, so distinct grouping paths give distinct ids.
+ * Encodes every segment as a JSON string, so distinct grouping paths give distinct ids.
+ * JSON escapes lone surrogates, which `encodeURIComponent` would reject.
  * The `group:` prefix keeps the ids apart from project ids, which are base-36 hashes.
  */
 const groupId = (segments: readonly string[]): NodeId =>
-  `group:${segments.map(encodeURIComponent).join('/')}` as unknown as NodeId
+  `group:${segments.map(segment => encodeURIComponent(JSON.stringify(segment))).join('/')}` as unknown as NodeId
 
 /**
  * Computes an overview of projects and their relationships

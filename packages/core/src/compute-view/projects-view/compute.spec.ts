@@ -215,6 +215,15 @@ describe('projects-view', () => {
       expect(new Set(parents)).toEqual(new Set(groupIds))
     })
 
+    it('when a group value has a lone surrogate then computes the groups', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('broken', { domain: '\uD800' }),
+        withMeta('valid', { domain: 'payments' }),
+      ], { groupBy: { by: 'domain' } })
+
+      expect(result.nodes.filter(node => node.kind === '@group')).toHaveLength(2)
+    })
+
     it('nests thenBy only inside a group and keeps a project without the inner key in the parent', ({ expect }) => {
       const result = computeProjectsView([
         withMeta('api', { domain: 'payments', team: 'checkout' }),
