@@ -41,7 +41,9 @@ export const OutlinePanelResizeHandle = ({ width }: { width: number }) => {
         e.preventDefault()
         e.stopPropagation()
         e.currentTarget.setPointerCapture(e.pointerId)
-        dragStart.current = { pointerX: e.clientX, width }
+        // The panel may be rendered narrower than the stored width, its CSS `maxWidth` clips it
+        const renderedWidth = e.currentTarget.parentElement?.getBoundingClientRect().width
+        dragStart.current = { pointerX: e.clientX, width: renderedWidth ?? width }
       }}
       onPointerMove={(e: PointerEvent<HTMLDivElement>) => {
         const start = dragStart.current
