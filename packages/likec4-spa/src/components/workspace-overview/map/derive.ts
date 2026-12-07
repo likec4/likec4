@@ -63,10 +63,14 @@ export function deriveOverview(
 ): DerivedOverview {
   const { byId, chainOf } = indexNodes(nodes)
   const hiddenGroups = new Set(filter.hiddenGroups)
+  const focus = filter.focusFrame === null ? undefined : byId.get(filter.focusFrame)
+  const focusChainIds = new Set((focus ? chainOf(focus) : []).map(node => node.id))
 
   const isHiddenNode = (node: Node): boolean => {
     const chain = chainOf(node)
-    const outsideFocus = filter.focusFrame !== null && !chain.some(item => item.id === filter.focusFrame)
+    const outsideFocus = filter.focusFrame !== null
+      && !chain.some(item => item.id === filter.focusFrame)
+      && !focusChainIds.has(node.id)
     return outsideFocus || chain.some(item => hiddenGroups.has(item.id))
   }
   const hiddenIds = new Set(nodes.filter(isHiddenNode).map(node => node.id))
@@ -132,6 +136,28 @@ export function focusFrameFilter(nodes: ReadonlyArray<Node>, filter: OverviewFil
 export function visibleBoundsOf(nodes: ReadonlyArray<Node>): BBox | null {
   const [first, ...rest] = nodes.filter(node => !node.hidden).map(node => absoluteBoundsOf(nodes, node.id))
   return first ? BBox.merge(first, ...rest) : null
+}
+
+/**
+ * Bounds of everything shown: frames, projects, edge paths and edge labels.
+ * Null when nothing is shown.
+ */
+export function visibleContentBounds(nodes: ReadonlyArray<Node>, edges: ReadonlyArray<Edge>): BBox | null {
+  const boxes = [
+    ...nodes.filter(node => !node.hidden).map(node => absoluteBoundsOf(nodes, node.id)),
+    ...edges.filter(edge => !edge.hidden).flatMap(edgeBoxes),
+  ]
+  const [first, ...rest] = boxes
+  return first ? BBox.merge(first, ...rest) : null
+}
+
+function edgeBoxes(edge: Edge): BBox[] {
+  const xs = edge.data.points.map(([x]) => x)
+  const ys = edge.data.points.map(([, y]) => y)
+  const minX = Math.min(...xs)
+  const minY = Math.min(...ys)
+  const path = { x: minX, y: minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY }
+  return edge.data.labelBBox ? [path, edge.data.labelBBox] : [path]
 }
 
 /**

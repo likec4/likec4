@@ -1,4 +1,5 @@
 import type { BBox } from '@likec4/core/types'
+import type { toBlob } from 'html-to-image'
 
 export type OverviewImageFormat = 'png' | 'jpeg'
 
@@ -7,6 +8,12 @@ const MAX_PIXEL_RATIO = 2
 const JPEG_QUALITY = 0.95
 const MAX_CANVAS_SIDE = 8_000
 const TRANSPARENT_PIXEL = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='
+
+/**
+ * Scale of the edge-count badges. The map sets it to the inverse zoom.
+ * The export sets it to 1, so the badges keep their size in the image.
+ */
+export const BadgeScaleProperty = '--likec4-badge-scale'
 
 /**
  * Saves the whole overview, not only the visible area, as an image file.
@@ -20,7 +27,6 @@ export async function exportOverviewAsImage(params: {
   filename: string
 }): Promise<void> {
   const { viewport, bounds, format, filename } = params
-  const { toBlob, toJpeg } = await import('html-to-image')
   const width = Math.ceil(bounds.width + PADDING * 2)
   const height = Math.ceil(bounds.height + PADDING * 2)
   const options = {
@@ -37,14 +43,36 @@ export async function exportOverviewAsImage(params: {
       transform: `translate(${PADDING - bounds.x}px, ${PADDING - bounds.y}px) scale(1)`,
     },
   }
-  // toBlob always encodes PNG, so JPEG goes through a data URL
-  const blob = format === 'jpeg'
-    ? await (await fetch(await toJpeg(viewport, options))).blob()
-    : await toBlob(viewport, options)
+  const blob = await captureAtScale(viewport, options, format)
   if (!blob) {
     throw new Error(`Failed to create ${format} blob`)
   }
   downloadBlob(blob, `${filename}.${format === 'jpeg' ? 'jpg' : 'png'}`)
+}
+
+/**
+ * Captures the viewport with badges at scale 1. Restores the live scale after the capture.
+ */
+async function captureAtScale(
+  viewport: HTMLElement,
+  options: NonNullable<Parameters<typeof toBlob>[1]>,
+  format: OverviewImageFormat,
+): Promise<Blob | null> {
+  const { toBlob, toJpeg } = await import('html-to-image')
+  const liveScale = viewport.style.getPropertyValue(BadgeScaleProperty)
+  viewport.style.setProperty(BadgeScaleProperty, '1')
+  try {
+    // toBlob always encodes PNG, so JPEG goes through a data URL
+    return format === 'jpeg'
+      ? await (await fetch(await toJpeg(viewport, options))).blob()
+      : await toBlob(viewport, options)
+  } finally {
+    if (liveScale) {
+      viewport.style.setProperty(BadgeScaleProperty, liveScale)
+    } else {
+      viewport.style.removeProperty(BadgeScaleProperty)
+    }
+  }
 }
 
 /**

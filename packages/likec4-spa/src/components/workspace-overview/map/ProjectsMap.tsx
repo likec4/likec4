@@ -71,9 +71,19 @@ function ProjectsMapContent({ view, exports, onNavigateToProject }: ProjectsMapC
   const [state, setState] = useState(() => createMapState(view))
   const stateRef = useRef(state)
   const [initialized, setInitialized] = useState(false)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   const notifyNavigate = useCallbackRef((projectId: ProjectId) => {
-    onNavigateToProject?.(projectId)
+    if (mounted.current) {
+      onNavigateToProject?.(projectId)
+    }
   })
 
   const fitViewport = (bounds: BBox, duration: number) => {
@@ -158,6 +168,7 @@ function ProjectsMapContent({ view, exports, onNavigateToProject }: ProjectsMapC
         filter={state.filter}
         bundles={state.bundles}
         nodes={state.xynodes}
+        edges={state.xyedges}
       />
     </MapDispatchProvider>
   )

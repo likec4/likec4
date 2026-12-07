@@ -42,6 +42,13 @@ const keysCount = (object: Record<string, unknown>): number => keys(object).leng
 const nodeId = (projectId: ProjectId): NodeId => stringHash(projectId) as unknown as NodeId
 
 /**
+ * Escapes every segment, so distinct grouping paths give distinct ids.
+ * The `group:` prefix keeps the ids apart from project ids, which are base-36 hashes.
+ */
+const groupId = (segments: readonly string[]): NodeId =>
+  `group:${segments.map(encodeURIComponent).join('/')}` as unknown as NodeId
+
+/**
  * Computes an overview of projects and their relationships
  */
 export function computeProjectsView(
@@ -464,7 +471,7 @@ function groupProjects(
     const compareValues = parentId === null ? compareTopLevel(order) : compareText
     for (const value of [...buckets.keys()].sort(compareValues)) {
       const bucket = buckets.get(value)!
-      const id = stringHash(JSON.stringify(['@group', ...path, sourceName, value])) as unknown as NodeId
+      const id = groupId([...path, sourceName, value])
       const group: ComputedProjectGroupNode = {
         id,
         kind: '@group',

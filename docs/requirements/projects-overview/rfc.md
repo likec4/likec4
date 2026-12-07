@@ -256,19 +256,20 @@ Tests confirm that `ProjectsViewPrinter` prints clusters, ortho routing and laye
 
 ### 4.6 Render
 
-In `packages/diagram/src/projects-overview`:
+The map is a component of the web app, in `packages/likec4-spa/src/components/workspace-overview/map`. It is not a
+diagram component. `@likec4/diagram` keeps no overview state (D18).
 
-- `_types.ts`: a second node type `project-group`, next to `project`. The name `group` is a built-in XYFlow node type
-  with its own CSS (border, padding and background), so it is not used.
-- `layouted-to-xyflow.ts`: map `@group` nodes to `project-group` with `ZIndexes.Compound`, and project nodes as today.
-- `custom/nodeTypes.tsx`: a `GroupNode` built from the compound components in `base-primitives`.
-  A group has no navigate button.
-- `custom/edgeTypes.tsx`: draw the edge with `layoutedEdgePath` and the view routing (as element views do),
-  not with `bezierPath`. The edge reads its endpoints from the XYFlow store with a deep equality check, so it
-  does not render again when only the viewport changes.
-- `LikeC4ProjectsOverview.tsx`: turn on reduced graphics (no blend modes, shadows or motion) when the view has more
-  than `LARGE_VIEW_AREA` pixels, the same limit as element views. A large overview with full graphics drops frames
-  while zooming. In a test with 55 projects, p95 frame time fell from 83 ms to 17 ms.
+- `layouted-to-xyflow.ts`: map `@group` nodes to `project-group` and `@project` nodes to `project`. Group nodes use
+  `ZIndexes.Compound`. A group has no navigate button.
+- `ProjectsMapCanvas.tsx`: `BaseXYFlow` from `@likec4/diagram/custom`, with the project and group node types and the
+  relationship edge type. Edges use `layoutedEdgePath` and the view routing, as element views do.
+- `ProjectsMap.tsx`: owns the map state. The state is a pure reducer (`state.ts`) that returns the next state and
+  the effects (fit, navigate). The component runs the effects. The map has no XState actor.
+- `derive.ts`: the pure function `deriveOverview` applies the reader's filter and highlight to the layout. Nothing is
+  saved between sessions, except the viewport of the session (`persistence.ts`).
+- Reduced graphics (no blend modes, shadows or motion) when the view has more than `LARGE_VIEW_AREA` pixels, the same
+  limit as element views. A large overview with full graphics drops frames while zooming. In a test with 55 projects,
+  p95 frame time fell from 83 ms to 17 ms.
 
 #### Interactive controls
 
@@ -292,9 +293,8 @@ The reader changes the view in the browser. The controls do not change the confi
 
 ![Hide frames one by one, then reset](../../../apps/docs/src/assets/projects-overview/hide-frames.gif)
 
-The state is kept in the overview actor (`packages/diagram/src/projects-overview/actor.ts`). The derived nodes and
-edges are computed from the layout by the pure function `deriveOverview` (`derive.ts`). Nothing is saved between
-sessions.
+The state is kept in the map reducer (`state.ts`). The derived nodes and edges are computed from the layout by
+`deriveOverview` (`derive.ts`). Nothing is saved between sessions.
 
 The first fit and "Reset" fit the visible nodes (`visibleBoundsOf`), not the bounds that Graphviz reports.
 The Graphviz bounds can be much larger than the content, which made the first view too small.
@@ -304,12 +304,12 @@ The Graphviz bounds can be much larger than the content, which made the first vi
 The export menu offers the formats of the "Export" menu of other views. The formats are those of
 `webapp.exportFormats`: `png`, `jpg`, `dot`, `d2`, `mmd`, `puml`, `drawio`.
 
-| Format              | Where it is made                                                                                                   | What it contains                               |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| `png`, `jpg`        | In the browser (`html-to-image`, loaded on demand), from the XYFlow viewport                                       | The shown frames, cropped. Not the side panel. |
-| `dot`               | Language server: `projectsOverviewDot()` prints the computed overview with `ProjectsViewPrinter` and unflattens it | The full overview                              |
-| `d2`, `mmd`, `puml` | `generateProjectsOverviewSources` in `@likec4/generators`, with the existing D2, Mermaid and PlantUML generators   | The full overview                              |
-| `drawio`            | Same function: the Draw.io generator, then `generateDrawioEditUrl`. The menu opens the URL                         | The full overview                              |
+| Format              | Where it is made                                                                                                   | What it contains                                                           |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| `png`, `jpg`        | In the browser (`html-to-image`, loaded on demand), from the XYFlow viewport                                       | The shown frames, projects, edges and labels, cropped. Not the side panel. |
+| `dot`               | Language server: `projectsOverviewDot()` prints the computed overview with `ProjectsViewPrinter` and unflattens it | The full overview                                                          |
+| `d2`, `mmd`, `puml` | `generateProjectsOverviewSources` in `@likec4/generators`, with the existing D2, Mermaid and PlantUML generators   | The full overview                                                          |
+| `drawio`            | Same function: the Draw.io generator, then `generateDrawioEditUrl`. The menu opens the URL                         | The full overview                                                          |
 
 Design:
 
@@ -318,12 +318,15 @@ Design:
 - The `likec4:projects-overview` virtual module adds `useLikeC4ProjectsOverviewExports()`. It returns the enabled
   formats and the text sources. A source exists only when its format is enabled. The sources are plain strings, so the
   static build inlines them and the dev server updates them on hot reload.
-- The diagram package does not know where the sources come from. `LikeC4ProjectsOverview` takes an optional `exports`
-  prop. Without it, the menu offers only `png` and `jpg`, which need no data from the host.
+- The map does not know where the sources come from. `ProjectsMap` takes an optional `exports` prop. The workspace
+  page passes the `likec4:projects-overview` exports. Without it, the menu offers only `png` and `jpg`, which need no
+  data from the host.
 - A format is enabled only when every project enables it (D15). The overview shows the data of all projects, so one
   project can switch a format off for it.
-- Images follow the choices of the reader (hidden frames are not drawn). Text sources always describe the full
-  overview (D16), because they are made before the page loads.
+- Images follow the choices of the reader (hidden frames are not drawn). The image bounds include the edge paths and
+  edge labels that are shown. The edge-count badges keep their size: the export sets their scale to 1 while it
+  captures the viewport. Text sources always describe the full overview (D16), because they are made before the page
+  loads.
 
 ### 4.7 Architecture fit
 
@@ -332,7 +335,7 @@ Design:
 | `config`             | Not changed: the project config has no overview setting                                         |
 | `core`               | `ProjectsOverviewOptions` type; grouping, coloring and routing in `computeProjectsView`         |
 | `language-server`    | Pass the app config options to `computeProjectsView`                                            |
-| `diagram`            | Not changed. The map is a component of `likec4-spa` (D18)                                       |
+| `diagram`            | Only re-exports building blocks in `custom`. No overview state (D18)                            |
 | `layouts`            | `ProjectsViewPrinter` stacks `view.layers` as ranks; `dotProjectsView` prints DOT               |
 | `generators`         | `generateProjectsOverviewSources`: D2, Mermaid, PlantUML, Draw.io URL                           |
 | `vite-plugin`        | `projectsOverview` app option; `useLikeC4ProjectsOverviewExports` in `likec4:projects-overview` |
@@ -349,7 +352,7 @@ Design:
 | Model      | `LayoutedProjectsView` can contain `@group` nodes, `routing` and `legend`; `ComputedProjectsView.layers`                                                  |
 | Export     | `generateProjectsOverviewSources` (`@likec4/generators`); `LikeC4LanguageServices.projectsOverviewDot()`; `GraphvizLayouter.dotProjectsView()`            |
 | Module     | `likec4:projects-overview` exports `useLikeC4ProjectsOverviewExports()` and the type `ProjectsOverviewExports`                                            |
-| UI         | None. The map is part of the web app; the diagram package is unchanged                                                                                    |
+| UI         | None. The map is part of the web app. `@likec4/diagram/custom` re-exports the building blocks it uses                                                     |
 
 All additions are optional. No existing API changes.
 
@@ -403,9 +406,13 @@ All additions are optional. No existing API changes.
   subgraph per layer, invisible edges between layers, `newrank`); no layers without `order`; layout test that every
   edge is axis-aligned (`isOrthoSpline`), as for element views.
 - `language-server`: one owner, two owners with different configs (warning, D1), no owner.
-- `diagram`: `layoutedProjectsViewToXYFlow` maps group nodes and project nodes; `deriveOverview` hides frames and
-  their edges, hides the edges of a hidden bundle, focuses one frame, highlights a project or a bundle, counts visible edges per project and groups
-  cross-frame edges into bundles; `absoluteBoundsOf` sums parent positions; `visibleBoundsOf` skips hidden nodes.
+- `likec4-spa` (map): `layoutedProjectsViewToXYFlow` maps group nodes and project nodes; `deriveOverview` hides frames
+  and their edges, hides the edges of a hidden bundle, focuses one frame and keeps its ancestor frames visible,
+  highlights a project or a bundle, counts visible edges per project and groups cross-frame edges into bundles; a
+  highlight is dropped when its project or bundle becomes hidden; `absoluteBoundsOf` sums parent positions;
+  `visibleBoundsOf` skips hidden nodes; `visibleContentBounds` includes edge paths and labels.
+- `core`: group ids are unique for distinct grouping paths, including values with the same 32-bit hash.
+- `vite-plugin`: the single-project stub exports `$viewdata` and `$exports`, so the app builds with one project.
 - `generators`: D2, Mermaid, PlantUML and the Draw.io URL of a layouted overview with a frame, projects and an edge.
 - `vite-plugin`: `overviewExportFormats` for no restriction, one restricting project, one project with no export,
   and no projects.
@@ -500,7 +507,7 @@ One PR with docs and a `patch` changeset, linked to an issue that describes the 
 it. The natural split is:
 
 1. **Groups and colors**: config schema, value rules, `computeProjectsView` options, owner resolution in the language
-   server, `group` node type in the diagram, `routing`, docs.
+   server, group nodes in the map, `routing`, docs.
 2. **Reader controls and export**: `deriveOverview`, the side panel, image export, text exports, docs and images.
 
 ## 14. Approval

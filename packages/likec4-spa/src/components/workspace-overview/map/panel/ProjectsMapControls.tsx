@@ -6,8 +6,9 @@ import type { ProjectsMapTypes } from '../types'
 import { css } from '@likec4/styles/css'
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
-import { useReactFlow, useStoreApi } from '@xyflow/react'
+import { useStoreApi } from '@xyflow/react'
 import { useEffect, useState } from 'react'
+import { visibleContentBounds } from '../derive'
 import { useMapDispatch } from '../MapContext'
 import { BundleList } from './BundleList'
 import { ColorLegend } from './ColorLegend'
@@ -37,16 +38,16 @@ const section = css({
 /**
  * Side panel with the reader's controls: frames, search, edge bundles, legend, reset and export.
  */
-export function ProjectsMapControls({ exports, legend, filter, bundles, nodes }: {
+export function ProjectsMapControls({ exports, legend, filter, bundles, nodes, edges }: {
   exports: ProjectsOverviewExports
   legend: ProjectsOverviewLegend | undefined
   filter: OverviewFilter
   bundles: ReadonlyArray<OverviewBundle>
   nodes: ReadonlyArray<ProjectsMapTypes.Node>
+  edges: ReadonlyArray<ProjectsMapTypes.Edge>
 }) {
   const dispatch = useMapDispatch()
   const xystore = useStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
-  const xyflow = useReactFlow<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
 
   const focusedFrame = filter.focusFrame === null
     ? null
@@ -61,10 +62,11 @@ export function ProjectsMapControls({ exports, legend, filter, bundles, nodes }:
       case 'png':
       case 'jpg': {
         const viewport = xystore.getState().domNode?.querySelector<HTMLElement>('.react-flow__viewport')
-        if (viewport) {
+        const bounds = visibleContentBounds(nodes, edges)
+        if (viewport && bounds) {
           exportOverviewAsImage({
             viewport,
-            bounds: xyflow.getNodesBounds(nodes.filter(node => !node.hidden)),
+            bounds,
             format: format === 'jpg' ? 'jpeg' : 'png',
             filename: FILENAME,
           }).catch(error => {

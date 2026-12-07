@@ -5,6 +5,7 @@ import { invariant, nonNullable } from '@likec4/core'
 import { Base } from '@likec4/diagram/custom'
 import { type EdgeChange, type NodeChange, applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
 import {
+  type DerivedOverview,
   type OverviewBundle,
   type OverviewFilter,
   type OverviewHighlight,
@@ -154,6 +155,9 @@ function withFilter(
   },
 ): ProjectsMapState {
   const derived = deriveOverview(input.nodes, input.edges, input.filter)
+  if (!isHighlightShown(input.filter.highlight, derived)) {
+    return withFilter(state, { ...input, filter: { ...input.filter, highlight: null } })
+  }
   return {
     ...state,
     filter: input.filter,
@@ -175,6 +179,21 @@ function updateFilter(
     edges: state.xyedges,
     filter: update(state.filter, state.xynodes),
   })
+}
+
+/**
+ * A highlight stays only while its project or bundle is shown. Hiding a frame can remove its target.
+ */
+function isHighlightShown(highlight: OverviewHighlight, derived: DerivedOverview): boolean {
+  if (highlight === null) {
+    return true
+  }
+  switch (highlight.kind) {
+    case 'project':
+      return derived.nodes.some(node => node.id === highlight.nodeId && !node.hidden)
+    case 'bundle':
+      return derived.bundles.some(bundle => bundle.key === highlight.key && !bundle.hidden)
+  }
 }
 
 function toggleBundle(state: ProjectsMapState, key: string): ProjectsMapState {

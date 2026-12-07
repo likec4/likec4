@@ -203,6 +203,18 @@ describe('projects-view', () => {
       expect(result.nodes.some(node => node.title === 'Unspecified')).toBe(false)
     })
 
+    it('when two group values have the same 32-bit hash then keeps the frames apart', ({ expect }) => {
+      const result = computeProjectsView([
+        withMeta('first', { domain: 'a2' }),
+        withMeta('second', { domain: 'cp' }),
+      ], { groupBy: { by: 'domain' } })
+
+      const groupIds = result.nodes.filter(node => node.kind === '@group').map(node => node.id)
+      expect(new Set(groupIds).size).toBe(2)
+      const parents = result.nodes.filter(node => node.kind === '@project').map(node => node.parent)
+      expect(new Set(parents)).toEqual(new Set(groupIds))
+    })
+
     it('nests thenBy only inside a group and keeps a project without the inner key in the parent', ({ expect }) => {
       const result = computeProjectsView([
         withMeta('api', { domain: 'payments', team: 'checkout' }),

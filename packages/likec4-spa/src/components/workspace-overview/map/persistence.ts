@@ -15,10 +15,14 @@ export const ProjectsMapViewportPersistence = {
     }
   },
   write(viewport: Viewport | null) {
-    if (!viewport) {
-      sessionStorage.removeItem(key)
-      return
+    try {
+      if (!viewport) {
+        sessionStorage.removeItem(key)
+        return
+      }
+      sessionStorage.setItem(key, JSON.stringify(viewport))
+    } catch (e) {
+      console.error(`Error writing ${key}:`, e)
     }
-    sessionStorage.setItem(key, JSON.stringify(viewport))
   },
 }

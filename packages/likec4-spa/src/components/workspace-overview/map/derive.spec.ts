@@ -1,7 +1,14 @@
 import type { ProjectsMapTypes } from './types'
 import { scalar } from '@likec4/core'
 import { describe, it } from 'vitest'
-import { absoluteBoundsOf, deriveOverview, focusFrameFilter, noOverviewFilter, visibleBoundsOf } from './derive'
+import {
+  absoluteBoundsOf,
+  deriveOverview,
+  focusFrameFilter,
+  noOverviewFilter,
+  visibleBoundsOf,
+  visibleContentBounds,
+} from './derive'
 
 const noFilter = noOverviewFilter
 
@@ -191,6 +198,24 @@ describe('deriveOverview', () => {
     expect(visibleBoundsOf([payments, hiddenShop])).toEqual({ x: 0, y: 0, width: 100, height: 100 })
   })
 
+  it('visibleContentBounds — when an edge leaves the frames then includes its path and label', ({ expect }) => {
+    const edge = {
+      id: 'e',
+      source: 'payments',
+      target: 'shop',
+      hidden: false,
+      data: {
+        points: [[0, 0], [0, 150]],
+        labelBBox: { x: -10, y: 140, width: 20, height: 20 },
+      },
+    } as unknown as ProjectsMapTypes.Edge
+    expect(visibleContentBounds([frame('payments')], [edge])).toEqual({ x: -10, y: 0, width: 110, height: 160 })
+  })
+
+  it('visibleContentBounds — when every node is hidden then returns null', ({ expect }) => {
+    expect(visibleContentBounds([{ ...frame('payments'), hidden: true }], [])).toBeNull()
+  })
+
   it('visibleBoundsOf — when every node is hidden then returns null', ({ expect }) => {
     expect(visibleBoundsOf([{ ...frame('payments'), hidden: true }])).toBeNull()
   })
@@ -211,6 +236,19 @@ describe('deriveOverview', () => {
     const inner = [frame('outer'), frame('inner', 'outer'), project('api', 'inner')]
     const filter = { ...noFilter, hiddenGroups: ['inner'] }
     expect(focusFrameFilter(inner, filter, 'outer').hiddenGroups).toEqual(['inner'])
+  })
+
+  it('deriveOverview — when a nested frame is focused then keeps its ancestors visible', ({ expect }) => {
+    const tree = [
+      frame('outer'),
+      frame('inner', 'outer'),
+      frame('shop'),
+      project('api', 'inner'),
+      project('web', 'outer'),
+    ]
+    const result = deriveOverview(tree, [], { ...noFilter, focusFrame: 'inner' })
+    const hidden = Object.fromEntries(result.nodes.map(node => [node.id, node.hidden]))
+    expect(hidden).toEqual({ outer: false, inner: false, shop: true, api: false, web: true })
   })
 
   it('focusFrameFilter — when the focused view is derived then its projects are visible', ({ expect }) => {

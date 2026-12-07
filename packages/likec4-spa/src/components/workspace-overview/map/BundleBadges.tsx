@@ -3,7 +3,9 @@ import { ZIndexes } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { Stack, Text, Tooltip } from '@mantine/core'
 import { useStore, ViewportPortal } from '@xyflow/react'
+import { useLayoutEffect, useRef } from 'react'
 import { useMapDispatch } from './MapContext'
+import { BadgeScaleProperty } from './panel/exportImage'
 
 const badge = css({
   position: 'absolute',
@@ -37,9 +39,17 @@ export function BundleBadges({ bundles, highlight }: {
 }) {
   const dispatch = useMapDispatch()
   const inverseZoom = 1 / useStore(state => state.transform[2])
+  const scaleAnchor = useRef<HTMLSpanElement>(null)
+
+  // The viewport element holds the scale, so the image export can override it for all badges
+  useLayoutEffect(() => {
+    scaleAnchor.current?.closest<HTMLElement>('.react-flow__viewport')
+      ?.style.setProperty(BadgeScaleProperty, String(inverseZoom))
+  }, [inverseZoom])
 
   return (
     <ViewportPortal>
+      <span ref={scaleAnchor} hidden />
       {bundles.filter(bundle => !bundle.hidden).map(bundle => {
         const active = highlight?.kind === 'bundle' && highlight.key === bundle.key
         return (
@@ -60,7 +70,7 @@ export function BundleBadges({ bundles, highlight }: {
               style={{
                 left: bundle.position.x,
                 top: bundle.position.y,
-                transform: `translate(-50%, -50%) scale(${inverseZoom})`,
+                transform: `translate(-50%, -50%) scale(var(${BadgeScaleProperty}, 1))`,
                 zIndex: ZIndexes.Max,
               }}
               onMouseDown={(e) => e.stopPropagation()}

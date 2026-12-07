@@ -139,6 +139,12 @@ describe('projects map transition', () => {
     }])
   })
 
+  it('clears a project highlight when hiding the frame of that project', () => {
+    const highlighted = apply(createMapState(view), { type: 'project.focus', nodeId: 'a' })
+    const hidden = apply(highlighted, { type: 'group.toggle', frameId: 'g' })
+    expect(hidden.filter.highlight).toBeNull()
+  })
+
   it('highlights a project and clears the highlight on pane click', () => {
     const highlighted = apply(createMapState(view), { type: 'project.focus', nodeId: 'a' })
     expect(highlighted.filter.highlight).toEqual({ kind: 'project', nodeId: 'a' })

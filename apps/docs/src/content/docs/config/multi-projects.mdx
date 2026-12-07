@@ -182,9 +182,11 @@ Metadata values are read as text. A string is trimmed. A number or a boolean bec
 
 #### Functions
 
-`by` accepts a function instead of a metadata key. The function gets each project as `{ id, title, metadata }` and returns the value as text, or `null` or `undefined` for no value. `colors` accepts a function of the value too. Use functions to combine keys:
+`by` accepts a function instead of a metadata key, in `groupBy`, `colorBy` and `exclude`. The function gets each project as `{ id, title, metadata }` and returns the value as text, or `null` or `undefined` for no value. `colors` accepts a function of the value too, in `groupBy` and `colorBy`. `order` accepts a comparator function instead of a list. Use functions to combine keys:
 
 ```ts title="likec4.app.config.ts"
+import { defineAppConfig } from 'likec4/config'
+
 export default defineAppConfig({
   projectsOverview: {
     groupBy: {
@@ -193,7 +195,7 @@ export default defineAppConfig({
         : null,
       colors: value => value.startsWith('payments') ? 'amber' : undefined,
     },
-    exclude: project => project.metadata?.kind === 'metamodel',
+    exclude: { by: project => project.metadata?.kind, values: ['metamodel'] },
     order: (a, b) => a.localeCompare(b),
   },
 })
