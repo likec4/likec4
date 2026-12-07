@@ -1,122 +1,149 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import { Alert, Anchor, Box, Pill, Text, Tree, useTree } from '@mantine/core'
-import { IconInfoCircle } from '@tabler/icons-react'
-import { type ReactNode, useEffect, useMemo } from 'react'
+import type { DetailsSubject } from './subject'
+import { cx } from '@likec4/styles/css'
+import { Badge, Box, Text, UnstyledButton } from '@mantine/core'
+import { IconChevronRight } from '@tabler/icons-react'
+import { type ReactNode, Fragment, useMemo } from 'react'
+import { IconOrShapeRenderer } from '../../context/IconRenderer'
+import { useDiagram } from '../../hooks/useDiagram'
+import { useElementDetailsActorRef } from './actorContext'
 import * as css from './TabPanelStructure.css'
 
 type StructureElement = LikeC4Model.Element | LikeC4Model.DeploymentNode | LikeC4Model.DeployedInstance
 
-interface ElementTreeNodeData {
-  label: ReactNode
-  value: string
-  element: StructureElement
-  type: 'ancestor' | 'current' | 'descedant'
-  children: TreeNodeData[]
-}
-
-export interface MessageNodeData {
-  label: ReactNode
-  value: string
-  type: 'message'
-  children: TreeNodeData[]
-}
-
-export type TreeNodeData = ElementTreeNodeData | MessageNodeData
+type StructureRole = 'ancestor' | 'sibling' | 'current' | 'child'
 
 type TabPanelStructureProps = {
   element: StructureElement
 }
 
-export const ElementLabel = ({
-  element,
-}: { element: StructureElement; type: 'ancestor' | 'current' | 'descedant' }) => (
-  <Box className={css.elementLabel}>
-    <Text component="div" fz={'sm'} fw={'500'}>{element.title}</Text>
-  </Box>
-)
+const MAX_SIBLINGS = 6
 
-// const Render = ({
-//   node
-// }: RenderTreeNodePayload) => {
-// }
-const infoIcon = <IconInfoCircle />
 export function TabPanelStructure({
   element,
 }: TabPanelStructureProps) {
-  const tree = useTree({
-    multiple: false,
-  })
+  const diagram = useDiagram()
+  const detailsActor = useElementDetailsActorRef()
+  const { ancestors, siblings, hiddenSiblings, children } = useMemo(() => elementStructure(element), [element])
 
-  const data = useMemo(() => {
-    let seq = 1
-
-    const messageNode = (label: ReactNode): MessageNodeData => ({
-      label,
-      value: `msg${seq++}`,
-      type: 'message',
-      children: [],
+  const navigate = (target: StructureElement) => {
+    diagram.overlays().send({
+      type: 'change.elementDetails',
+      actorId: detailsActor.id,
+      subject: detailsSubjectOf(target),
     })
+  }
 
-    const current: TreeNodeData = {
-      label: <ElementLabel type="current" element={element} />,
-      value: element.id,
-      element,
-      type: 'current',
-      children: ('children' in element ? [...element.children()] : []).map((child): TreeNodeData => ({
-        label: <ElementLabel type="descedant" element={child} />,
-        value: child.id,
-        element: child,
-        type: 'descedant',
-        children: [],
-      })),
-    }
-    if (current.children.length === 0) {
-      current.children.push(
-        messageNode(<Pill radius={'sm'}>no nested</Pill>),
-      )
-    }
-    let ancestor = [...element.ancestors()].reduce((acc, parent) => ({
-      label: <ElementLabel type="ancestor" element={parent} />,
-      value: parent.id,
-      element: parent,
-      type: 'ancestor' as const,
-      children: [acc],
-    }), current)
+  const row = (item: StructureElement, role: StructureRole) => (
+    <StructureRow key={item.id} element={item} role={role} onNavigate={navigate} />
+  )
 
-    return [
-      ancestor,
-    ]
-  }, [element])
+  const current = (
+    <Fragment key={element.id}>
+      {row(element, 'current')}
+      <Box className={css.branch}>
+        {children.length > 0
+          ? children.map(child => row(child, 'child'))
+          : <Text component="div" className={cx(css.rowClass, css.empty)}>No nested elements</Text>}
+      </Box>
+    </Fragment>
+  )
 
-  useEffect(() => {
-    tree.expandAllNodes()
-  }, [data])
+  const [parent] = ancestors
+  let content: ReactNode = current
+  if (parent) {
+    content = (
+      <>
+        {siblings.map(sibling => sibling.id === element.id ? current : row(sibling, 'sibling'))}
+        {hiddenSiblings > 0 && (
+          <UnstyledButton
+            className={cx('group', css.rowClass, css.row)}
+            data-role="sibling"
+            onClick={() => navigate(parent)}>
+            <Text component="div" className={cx(css.label, css.meta)}>
+              {hiddenSiblings} more in {parent.title}
+            </Text>
+            <IconChevronRight size={14} className={css.chevron} />
+          </UnstyledButton>
+        )}
+      </>
+    )
+  }
+  for (const ancestor of ancestors) {
+    content = (
+      <Fragment key={ancestor.id}>
+        {row(ancestor, 'ancestor')}
+        <Box className={css.branch}>{content}</Box>
+      </Fragment>
+    )
+  }
+
+  return <Box className={css.tree}>{content}</Box>
+}
+
+function StructureRow({
+  element,
+  role,
+  onNavigate,
+}: {
+  element: StructureElement
+  role: StructureRole
+  onNavigate: (element: StructureElement) => void
+}) {
+  const isCurrent = role === 'current'
+  const nested = 'children' in element ? element.children().size : 0
+  const meta = [element.kind, element.technology].filter(Boolean).join(' · ')
 
   return (
-    <>
-      <Alert variant="light" color="orange" title="In development" icon={infoIcon}>
-        We need your feedback. Share your thoughts and ideas -{' '}
-        <Anchor
-          fz="sm"
-          fw={500}
-          underline="hover"
-          c={'orange'}
-          href="https://github.com/likec4/likec4/discussions/"
-          target="_blank">
-          GitHub discussions
-        </Anchor>
-      </Alert>
-      <Tree
-        levelOffset={'xl'}
-        allowRangeSelection={false}
-        expandOnClick={false}
-        expandOnSpace={false}
-        classNames={{
-          label: css.treeNodeLabel,
+    <UnstyledButton
+      className={cx('group', css.rowClass, css.row)}
+      data-role={role}
+      data-likec4-color={element.color}
+      {...isCurrent
+        ? { component: 'div', 'aria-current': 'true' }
+        : { onClick: () => onNavigate(element) }}>
+      <IconOrShapeRenderer
+        element={{
+          id: element.id,
+          title: element.title,
+          shape: element.shape,
+          icon: element.icon,
         }}
-        data={data}
-        tree={tree}
+        className={css.icon}
       />
-    </>
+      <Box className={css.label}>
+        <Text component="div" className={css.title}>{element.title}</Text>
+        {meta && <Text component="div" className={css.meta}>{meta}</Text>}
+      </Box>
+      {nested > 0 && (
+        <Badge size="xs" variant="light" color="gray" radius="sm">
+          {nested} nested
+        </Badge>
+      )}
+      <IconChevronRight size={14} className={css.chevron} />
+    </UnstyledButton>
   )
+}
+
+/**
+ * Ancestors (closest first), siblings and children of the element.
+ * When the parent has more than {@link MAX_SIBLINGS} children, only the element is listed and the rest are counted.
+ */
+export function elementStructure(element: StructureElement) {
+  const ancestors: StructureElement[] = [...element.ancestors()]
+  const children: StructureElement[] = 'children' in element ? [...element.children()] : []
+  const allSiblings: StructureElement[] = element.parent ? [...element.parent.children()] : [element]
+  const siblings = allSiblings.length > MAX_SIBLINGS ? [element] : allSiblings
+  return {
+    ancestors,
+    siblings,
+    hiddenSiblings: allSiblings.length - siblings.length,
+    children,
+  }
+}
+
+function detailsSubjectOf(element: StructureElement): DetailsSubject {
+  return 'isInstance' in element
+    ? { type: 'deployment', deployment: element.id }
+    : { type: 'element', element: element.id }
 }
