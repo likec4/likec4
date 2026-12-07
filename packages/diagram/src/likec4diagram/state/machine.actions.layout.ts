@@ -18,6 +18,7 @@ import {
 import {
   assertEvent,
 } from 'xstate'
+import { roundDpr } from '../../utils'
 import { calcEdgeBounds } from '../../utils/view-bounds'
 import { type Context, isActiveSequenceWalkthrough, machine } from './machine.setup'
 import {
@@ -123,7 +124,8 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   let left = undefined
 
   if (isActiveSequenceWalkthrough(context)) {
-    left = context.activeWalkthrough.outlinePanelWidth
+    // The canvas may have shrunk since the panel was resized, its CSS `maxWidth` covers the same share
+    left = Math.min(context.activeWalkthrough.outlinePanelWidth, roundDpr(width * 0.85))
     width -= left
   }
 
