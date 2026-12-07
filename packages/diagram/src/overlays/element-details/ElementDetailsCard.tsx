@@ -559,7 +559,7 @@ export function ElementDetailsCard({
               </TabsPanel>
 
               <TabsPanel value="Structure">
-                <ScrollArea scrollbars="y" type="auto">
+                <ScrollArea key={elementModel.id} scrollbars="y" type="auto">
                   <TabPanelStructure element={elementModel} />
                 </ScrollArea>
               </TabsPanel>
