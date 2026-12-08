@@ -106,6 +106,24 @@ describe('printSpecification', () => {
     `)
   })
 
+  it('leaves metadata out of deployment node kinds', () => {
+    const output = render({
+      deployments: {
+        vm: {
+          technology: 'EC2',
+          metadata: { module: 'terraform-aws-ec2' },
+        },
+      },
+    })
+    expect(output).toMatchInlineSnapshot(`
+      "specification {
+        deploymentNode vm {
+          technology 'EC2'
+        }
+      }"
+    `)
+  })
+
   it.todo('prints deployment node kinds')
 
   it('prints relationship kinds without body', () => {
