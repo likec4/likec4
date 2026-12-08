@@ -71,7 +71,7 @@ model {
 }
 ```
 
-An `extend` of the element merges its metadata with the inherited values, the same way it does with the element's own metadata, so a key set on both keeps both values (see [metadata merging](/dsl/extend/#metadata-merging)).
+An `extend` of the element in the `model` block merges its metadata with the inherited values, the same way it does with the element's own metadata, so a key set on both keeps both values (see [metadata merging](/dsl/extend/#metadata-merging)). An `extend` inside a [diff](/dsl/diff/) replaces the inherited value instead.
 
 ## Relationship
 
