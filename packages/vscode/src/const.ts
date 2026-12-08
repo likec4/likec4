@@ -7,6 +7,11 @@ export const fileExtensions = ['.c4', '.likec4', '.like-c4'] as const
 
 export const globPattern = '**/?*.{c4,likec4,like-c4}'
 
+export const configGlobPattern =
+  '**/{.likec4rc,.likec4.config.json,likec4.config.json,likec4.config.js,likec4.config.cjs,likec4.config.mjs,likec4.config.ts,likec4.config.cts,likec4.config.mts}'
+
+export const workspaceExcludeGlob = '**/{node_modules,.git}/**'
+
 export const isWebUi = () => vscode.env.uiKind === vscode.UIKind.Web
 export const isVirtual = () => vscode.workspace.workspaceFolders?.every(f => f.uri.scheme !== 'file') || false
 

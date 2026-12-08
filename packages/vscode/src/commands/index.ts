@@ -14,7 +14,11 @@ import { registerSaveAsPngCommand } from './saveAsPng'
 import { registerSemanticLayoutWithAICommand } from './semanticLayoutWithAI'
 import { registerValidateLayoutCommand } from './validateLayout'
 
-export function registerCommands() {
+export interface RegisterCommandsOptions {
+  ensureLanguageServer?: ((reason: string) => void) | undefined
+}
+
+export function registerCommands(options?: RegisterCommandsOptions) {
   const {
     restartLanguageServer: restartServer,
   } = useLanguageClient()
@@ -26,7 +30,7 @@ export function registerCommands() {
     telemetry.sendTelemetry('command', { command })
   }
 
-  const deps = { sendTelemetry, rpc, preview }
+  const deps = { sendTelemetry, rpc, preview, ensureLanguageServer: options?.ensureLanguageServer }
 
   registerRestartCommand({
     sendTelemetry,
