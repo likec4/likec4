@@ -169,6 +169,7 @@ export function ElementDetailsCard({
 
   const defaultLink = only(elementModel.links)
   const controls = useDragControls()
+  const structureViewportRef = useRef<HTMLDivElement>(null)
 
   const isCompound = (nodeModel?.$node.children?.length ?? 0) > 0
 
@@ -559,8 +560,8 @@ export function ElementDetailsCard({
               </TabsPanel>
 
               <TabsPanel value="Structure">
-                <ScrollArea key={elementModel.id} scrollbars="y" type="auto">
-                  <TabPanelStructure element={elementModel} />
+                <ScrollArea viewportRef={structureViewportRef} scrollbars="y" type="auto">
+                  <TabPanelStructure element={elementModel} viewportRef={structureViewportRef} />
                 </ScrollArea>
               </TabsPanel>
 

@@ -3,7 +3,7 @@ import type { DetailsSubject } from './subject'
 import { cx } from '@likec4/styles/css'
 import { Badge, Box, Text, UnstyledButton } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
-import { type ReactNode, Fragment, useMemo } from 'react'
+import { type ReactNode, type RefObject, Fragment, useLayoutEffect, useMemo, useRef } from 'react'
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
 import { useDiagram } from '../../hooks/useDiagram'
 import { useElementDetailsActorRef } from './actorContext'
@@ -15,18 +15,41 @@ type StructureRole = 'ancestor' | 'sibling' | 'current' | 'child'
 
 type TabPanelStructureProps = {
   element: StructureElement
+  /**
+   * Scroll viewport around the panel, to keep the element visible after navigating from the panel
+   */
+  viewportRef?: RefObject<HTMLDivElement | null>
 }
 
 const MAX_SIBLINGS = 6
 
 export function TabPanelStructure({
   element,
+  viewportRef,
 }: TabPanelStructureProps) {
   const diagram = useDiagram()
   const detailsActor = useElementDetailsActorRef()
   const { ancestors, siblings, hiddenSiblings, children } = useMemo(() => elementStructure(element), [element])
+  const treeRef = useRef<HTMLDivElement>(null)
+  const navigatedRef = useRef(false)
+
+  // The clicked row is replaced, so the new element takes the focus and stays in view
+  useLayoutEffect(() => {
+    if (!navigatedRef.current) {
+      return
+    }
+    navigatedRef.current = false
+    const row = treeRef.current?.querySelector<HTMLElement>('[aria-current="true"]')
+    const viewport = viewportRef?.current
+    if (row && viewport) {
+      const rowBottom = row.getBoundingClientRect().bottom - viewport.getBoundingClientRect().top + viewport.scrollTop
+      viewport.scrollTo({ top: revealOffset(rowBottom, viewport.clientHeight) })
+    }
+    row?.focus({ preventScroll: true })
+  }, [element, viewportRef])
 
   const navigate = (target: StructureElement) => {
+    navigatedRef.current = true
     diagram.overlays().send({
       type: 'change.elementDetails',
       actorId: detailsActor.id,
@@ -78,7 +101,7 @@ export function TabPanelStructure({
     )
   }
 
-  return <Box className={css.tree}>{content}</Box>
+  return <Box ref={treeRef} className={css.tree}>{content}</Box>
 }
 
 function StructureRow({
@@ -100,7 +123,7 @@ function StructureRow({
       data-role={role}
       data-likec4-color={element.color}
       {...isCurrent
-        ? { component: 'div', 'aria-current': 'true' }
+        ? { component: 'div', 'aria-current': 'true', tabIndex: -1 }
         : { onClick: () => onNavigate(element) }}>
       <IconOrShapeRenderer
         element={{
@@ -123,6 +146,13 @@ function StructureRow({
       <IconChevronRight size={14} className={css.chevron} />
     </UnstyledButton>
   )
+}
+
+/**
+ * Scroll offset that shows the structure from the top, or just enough to reveal a row that ends below the viewport.
+ */
+export function revealOffset(rowBottom: number, viewportHeight: number): number {
+  return Math.max(0, Math.ceil(rowBottom - viewportHeight))
 }
 
 /**

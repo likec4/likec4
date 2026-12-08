@@ -3,7 +3,7 @@ import { MantineProvider } from '@mantine/core'
 import { type ComponentProps, type ReactNode, isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { elementStructure, TabPanelStructure } from './TabPanelStructure'
+import { elementStructure, revealOffset, TabPanelStructure } from './TabPanelStructure'
 
 const { send, rows } = vi.hoisted(() => ({
   send: vi.fn<(event: { type: string; subject: unknown }) => void>(),
@@ -126,6 +126,18 @@ describe('elementStructure', () => {
   })
 })
 
+describe('revealOffset', () => {
+  it('keeps the structure at the top when the row fits', () => {
+    expect(revealOffset(120, 300)).toBe(0)
+    expect(revealOffset(300, 300)).toBe(0)
+  })
+
+  it('scrolls just enough to show a row that ends below the viewport', () => {
+    expect(revealOffset(420, 300)).toBe(120)
+    expect(revealOffset(300.4, 300)).toBe(1)
+  })
+})
+
 describe('TabPanelStructure', () => {
   beforeEach(() => {
     send.mockClear()
@@ -158,6 +170,8 @@ describe('TabPanelStructure', () => {
     expect(html).toMatch(/data-role="ancestor"[^>]*data-clickable/)
     expect(html).toMatch(/data-role="sibling"[^>]*data-clickable/)
     expect(html).toMatch(/data-role="current"[^>]*aria-current="true"[^>]*data-component="div"/)
+    // Out of the Tab order, but it can take the focus after navigating
+    expect(html).toMatch(/data-role="current"[^>]*tabindex="-1"/)
     expect(html).not.toMatch(/data-role="current"[^>]*data-clickable/)
     expect(html).toMatch(/data-role="child"[^>]*data-clickable/)
   })
