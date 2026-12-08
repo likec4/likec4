@@ -40,6 +40,20 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
     },
   },
 
+  ['dimmed-group-icon']: {
+    description: 'Icon inside groups, dimmed when group is inactive (ViewIcon)',
+    value: {
+      opacity: {
+        base: '0.4',
+        _dark: '0.5',
+        _groupHover: '0.8',
+        _groupActive: '0.8',
+        _groupFocus: '0.8',
+        _groupFocusWithin: '0.8',
+      },
+    },
+  },
+
   likec4: {
     tag: {
       description: 'LikeC4 tag layer',

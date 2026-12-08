@@ -67,7 +67,7 @@ export const NavigationPanel = memo<{
         {mode !== 'walkthrough-flow' && (
           <>
             <LayoutGroup>
-              <AnimatePresence propagate initial={false}>
+              <AnimatePresence initial={false}>
                 <Popover
                   offset={{
                     mainAxis: 4,
@@ -77,6 +77,9 @@ export const NavigationPanel = memo<{
                   trapFocus={opened}
                   keepMounted={false}
                   {...portalProps}
+                  transitionProps={{
+                    exitDuration: 110,
+                  }}
                   clickOutsideEvents={['pointerdown', 'mousedown', 'click']}
                   onDismiss={() => actorRef.send({ type: 'dropdown.dismiss' })}
                 >
@@ -88,8 +91,8 @@ export const NavigationPanel = memo<{
                       onMouseLeave={() => actorRef.send({ type: 'breadcrumbs.mouseLeave' })}
                     >
                       {mode === 'walkthrough'
-                        ? <ActiveWalkthroughControls />
-                        : <NavigationPanelControls />}
+                        ? <ActiveWalkthroughControls key="walkthrough" />
+                        : <NavigationPanelControls key="navigation" />}
                     </StyledNavigationPanel.Body>
                   </PopoverTarget>
                   <NavigationPanelDropdown />

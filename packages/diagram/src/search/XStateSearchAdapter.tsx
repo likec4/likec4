@@ -5,24 +5,28 @@
 import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
 import type { SearchActorRef, SearchActorSnapshot } from './searchActor'
 import { useSelector } from '@xstate/react'
+import { shallowEqual } from 'fast-equals'
 import { type PropsWithChildren, useMemo } from 'react'
 import { useCallbackRef } from '../hooks/useCallbackRef'
 import { useCurrentViewId } from '../hooks/useCurrentView'
 import { type SearchContextValue, normalizeSearch, SearchContext } from './SearchContext'
 
-const selectSearchValue = (s: SearchActorSnapshot) => s.context.searchValue
-const selectPickViewFor = (s: SearchActorSnapshot) => s.context.pickViewFor
-const selectPickViewForRelationship = (s: SearchActorSnapshot) => s.context.pickViewForRelationship
-const selectOpenedWithSearch = (s: SearchActorSnapshot) => s.context.openedWithSearch
+const selectSearchValue = (s: SearchActorSnapshot) => ({
+  searchValue: s.context.searchValue,
+  pickViewFor: s.context.pickViewFor,
+  pickViewForRelationship: s.context.pickViewForRelationship,
+  openedWithSearch: s.context.openedWithSearch,
+})
 
 export function XStateSearchAdapter({
   searchActorRef,
   children,
 }: PropsWithChildren<{ searchActorRef: SearchActorRef }>) {
-  const searchValue = useSelector(searchActorRef, selectSearchValue)
-  const pickViewFor = useSelector(searchActorRef, selectPickViewFor)
-  const pickViewForRelationship = useSelector(searchActorRef, selectPickViewForRelationship)
-  const openedWithSearch = useSelector(searchActorRef, selectOpenedWithSearch)
+  const { searchValue, pickViewFor, pickViewForRelationship, openedWithSearch } = useSelector(
+    searchActorRef,
+    selectSearchValue,
+    shallowEqual,
+  )
   const currentViewId = useCurrentViewId()
 
   const setSearchValue = useCallbackRef((search: string) => {
@@ -82,8 +86,8 @@ export function XStateSearchAdapter({
   ])
 
   return (
-    <SearchContext.Provider value={value}>
+    <SearchContext value={value}>
       {children}
-    </SearchContext.Provider>
+    </SearchContext>
   )
 }

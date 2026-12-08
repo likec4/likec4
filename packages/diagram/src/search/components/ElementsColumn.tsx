@@ -23,14 +23,14 @@ import {
 } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { type CSSProperties, type KeyboardEventHandler, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { type KeyboardEventHandler, memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { last, mapToObj } from 'remeda'
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useSearchContext } from '../SearchContext'
 import { virtualList, virtualRow } from './_shared.css'
 import * as styles from './ElementsColumn.css'
-import { ElementTitleAndId } from './ElementsColumn.css'
+import { ElementTitleAndId, whenContainerIsNarrow } from './ElementsColumn.css'
 import { type ElementsColumnData, type LikeC4ModelTreeNodeData, useElementsColumnData } from './useElementsColumnData'
 import { focusColumn, focusVirtualRow, moveFocusToSearchInput, stopAndPrevent } from './utils'
 import { NothingFound } from './ViewsColum'
@@ -48,8 +48,6 @@ export const ElementsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivE
 
   return <ElementsTree data={data} handleClick={handleClick} scrollElement={scrollElement} />
 })
-
-const treeRootStyle = { '--level-offset': 'var(--mantine-spacing-md)' } as CSSProperties
 
 /** Position of each node among its siblings, as `[aria-posinset, aria-setsize]`. */
 function siblingPositions(
@@ -195,7 +193,6 @@ function ElementsTree({
       data-tree-root
       data-likec4-search-elements
       className={styles.treeRoot}
-      style={treeRootStyle}
       onKeyDownCapture={onKeyDownCapture}>
       <div ref={ref} className={virtualList} style={{ height: virtualizer.getTotalSize() }}>
         {virtualItems.map(item => {
@@ -295,7 +292,6 @@ const ElementExpandIcon = ({ expanded, hasChildren }: { expanded: boolean; hasCh
   return (
     <ActionIcon
       variant="transparent"
-      size={20}
       tabIndex={-1}
       className={clsx(styles.elementExpandIcon)}
       style={{
@@ -337,6 +333,9 @@ const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [st
             background: `mantine.dark[9]/30`,
             _light: {
               background: `mantine.gray[3]/20`,
+            },
+            [whenContainerIsNarrow]: {
+              display: 'none',
             },
           }),
           btn.buttonMeta,

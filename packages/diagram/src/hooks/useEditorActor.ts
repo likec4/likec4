@@ -1,7 +1,7 @@
 import type { EditorActorRef } from '../editor/actor/machine'
 import type { EditorActorStateTag } from '../editor/actor/types'
-import { useDebouncedState } from '@mantine/hooks'
-import { useEffect, useState } from 'react'
+import { useRafState } from '@react-hookz/web'
+import { useEffect } from 'react'
 import { selectDiagramSnapshot, useDiagramSelector } from './useDiagram'
 
 const select = selectDiagramSnapshot(
@@ -15,17 +15,27 @@ export function useEditorActorRef(): EditorActorRef | null {
 
 export function useEditorActorStateHasTag(tag: EditorActorStateTag) {
   const editorActor = useEditorActorRef()
-  const [hasTag, setHasTag] = useState(() => editorActor?.getSnapshot().hasTag(tag) ?? false)
+  const [hasTag, setHasTag] = useRafState(() => editorActor?.getSnapshot().hasTag(tag) ?? false)
   useEffect(() => {
-    const subscription = editorActor?.select(s => s.hasTag(tag)).subscribe(hasTag => {
-      setHasTag(hasTag)
-    })
+    if (!editorActor) {
+      return
+    }
+    const subscription = editorActor
+      .select(s => s.status === 'active' && s.hasTag(tag))
+      .subscribe(
+        hasTag => setHasTag(hasTag),
+        error => {
+          console.error('Error in editor actor tag subscription:', error)
+        },
+        () => {
+          setHasTag(false)
+        },
+      )
     return () => {
-      subscription?.unsubscribe()
-      setHasTag(false)
+      subscription.unsubscribe()
     }
   }, [editorActor, tag])
-  return hasTag
+  return editorActor ? hasTag : false
 }
 
 /**
@@ -34,36 +44,52 @@ export function useEditorActorStateHasTag(tag: EditorActorStateTag) {
  */
 export function useEditorIsBusy() {
   const editorActor = useEditorActorRef()
-  const [isBusy, setIsBusy] = useState(false)
+  const [isBusy, setIsBusy] = useRafState(false)
 
   useEffect(() => {
+    if (!editorActor) {
+      return
+    }
+
     let timeout: number | null = null
     let lastValue: boolean | null = null
 
     const throttleUpdate = (next: boolean) => {
+      // First emit - set the initial value immediately, don't debounce
+      if (lastValue === null) {
+        setIsBusy(lastValue = next)
+        return
+      }
       lastValue = next
       timeout ??= window.setTimeout(() => {
-        setIsBusy(lastValue ?? false)
         timeout = null
+        setIsBusy(lastValue ?? false)
       }, 250)
     }
 
-    const subscription = editorActor?.select(s => s.hasTag('busy')).subscribe(isBusy => {
-      // First emit - set the initial value immediately, don't debounce
-      if (lastValue === null) {
-        setIsBusy(lastValue = isBusy)
-        return
-      }
-      throttleUpdate(isBusy)
-    })
-    return () => {
-      subscription?.unsubscribe()
+    const clearBusyTimeout = () => {
       if (timeout) {
         clearTimeout(timeout)
         timeout = null
       }
-      setIsBusy(false)
+    }
+
+    const subscription = editorActor
+      .select(s => s.status === 'active' && s.hasTag('busy'))
+      .subscribe(
+        throttleUpdate,
+        error => {
+          console.error('Error in editor actor busy subscription:', error)
+        },
+        () => {
+          setIsBusy(false)
+          clearBusyTimeout()
+        },
+      )
+    return () => {
+      subscription.unsubscribe()
+      clearBusyTimeout()
     }
   }, [editorActor, setIsBusy])
-  return isBusy
+  return editorActor ? isBusy : false
 }

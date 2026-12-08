@@ -15,7 +15,7 @@ export type RootContainerContextType = {
 }
 
 const RootContainerContext = createContext<RootContainerContextType | null>(null)
-export const RootContainerContextProvider = RootContainerContext.Provider
+export const RootContainerContextProvider = RootContainerContext
 
 export function useRootContainerContext(): RootContainerContextType | null {
   return useContext(RootContainerContext)

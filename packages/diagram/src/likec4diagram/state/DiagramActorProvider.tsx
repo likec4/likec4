@@ -11,7 +11,7 @@ import type { Types } from '../types'
 import { useActorRef } from '@xstate/react'
 import { useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { type PropsWithChildren, useEffect } from 'react'
+import { type PropsWithChildren, memo, useEffect } from 'react'
 import { MaxZoom, MinZoom } from '../../base/const'
 import { ComparingLayoutsProvider } from '../../context/ComparingLayoutsContext'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
@@ -103,7 +103,7 @@ export function DiagramActorProvider({
     },
   )
 
-  useEffect(() => {
+  useUpdateEffect(() => {
     actor.send({ type: 'update.features', features })
   }, [features])
 
@@ -181,7 +181,7 @@ function ToggledFeatures({ children }: PropsWithChildren) {
   )
 }
 
-function PropagateDiagramActorEvents() {
+const PropagateDiagramActorEvents = memo(() => {
   const diagram = useDiagram()
 
   const handlers = useDiagramEventHandlers()
@@ -207,4 +207,5 @@ function PropagateDiagramActorEvents() {
   )
 
   return null
-}
+})
+PropagateDiagramActorEvents.displayName = 'PropagateDiagramActorEvents'

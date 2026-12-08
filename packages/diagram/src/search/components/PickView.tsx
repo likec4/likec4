@@ -155,6 +155,7 @@ function PickViewDialog({
                       mod={{
                         autofocus: groupIndex === autofocusGroup && i === 0,
                       }}
+                      navigateTo={ctx.navigateTo}
                     />
                   ))}
                 </Stack>

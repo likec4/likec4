@@ -7,6 +7,7 @@ import {
   cancelFitDiagram,
   centerOnNodeOrEdge,
   closeAllOverlays,
+  closeSearch,
   collapseOrExpandSequenceFlow,
   emitEdgeClick,
   emitNodeClick,
@@ -65,10 +66,12 @@ export const ready = machine.createStateConfig({
     stopChild('mediaPrint'),
     stopChild(typedSystem.overlaysActor),
     stopChild(typedSystem.editorActor),
-    stopChild(typedSystem.searchActor),
     // WE don't stop navigation actor - otherwise
     // UI will be re-rendered and panel will be closed
     // stopChild(typedSystem.navigationActor),
+
+    // We don't stop search actor - otherwise state will be lost
+    closeSearch(),
   ],
   states: {
     idle,

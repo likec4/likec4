@@ -7,9 +7,9 @@
 
 import type { SearchActorRef, SearchActorSnapshot } from './searchActor'
 import { css } from '@likec4/styles/css'
-import { Box, VStack } from '@likec4/styles/jsx'
+import { Box, Txt, VStack } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
-import { Grid, GridCol, Group, ScrollArea, Title } from '@mantine/core'
+import { Grid, GridCol, Group, ScrollArea } from '@mantine/core'
 import { useHotkeys, useMergedRef } from '@mantine/hooks'
 import { useTimeoutEffect } from '@react-hookz/web'
 import { useSelector } from '@xstate/react'
@@ -64,7 +64,7 @@ export const Search = memo(({ searchActorRef }: { searchActorRef: SearchActorRef
   const isOpened = useSelector(searchActorRef, selectIsOpened)
 
   const close = () => {
-    diagram.searchActor().send({ type: 'close' })
+    searchActorRef.send({ type: 'close' })
   }
   const open = (event: KeyboardEvent) => {
     event.stopPropagation()
@@ -84,28 +84,26 @@ export const Search = memo(({ searchActorRef }: { searchActorRef: SearchActorRef
 
   return (
     <PortalToContainer>
-      <AnimatePresence
-        onExitComplete={() => {
-          searchActorRef.send({ type: 'animation.presence.end' })
-        }}>
-        {isOpened && (
-          <Overlay
-            fullscreen
-            withBackdrop={false}
-            backdrop={{
-              opacity: 0.9,
-            }}
-            classes={classes}
-            openDelay={100}
-            onClose={close}
-            data-likec4-search="true"
-          >
-            <XStateSearchAdapter searchActorRef={searchActorRef}>
+      <XStateSearchAdapter searchActorRef={searchActorRef}>
+        <AnimatePresence
+          onExitComplete={() => {
+            searchActorRef.send({ type: 'animation.presence.end' })
+          }}>
+          {isOpened && (
+            <Overlay
+              fullscreen
+              withBackdrop={false}
+              classes={classes}
+              openDelay={0}
+              onClose={close}
+              motionPreset="lift"
+              data-likec4-search="true"
+            >
               <SearchOverlayBody searchActorRef={searchActorRef} />
-            </XStateSearchAdapter>
-          </Overlay>
-        )}
-      </AnimatePresence>
+            </Overlay>
+          )}
+        </AnimatePresence>
+      </XStateSearchAdapter>
     </PortalToContainer>
   )
 })
@@ -114,10 +112,10 @@ Search.displayName = 'Search'
 function SearchOverlayBody({ searchActorRef }: { searchActorRef: SearchActorRef }) {
   const ref = useRef<HTMLDivElement>(null)
   useTimeoutEffect(() => {
-    if (isTruthy(searchActorRef.getSnapshot().context.openedWithSearch)) {
+    if (isTruthy(searchActorRef.getSnapshot().context.searchValue)) {
       focusToFirstFoundElement(ref.current)
     }
-  }, 150)
+  }, 200)
 
   return <SearchPanelContent ref={ref} />
 }
@@ -126,92 +124,96 @@ function SearchOverlayBody({ searchActorRef }: { searchActorRef: SearchActorRef 
  * The shared search panel content used by both diagram and overview search.
  * Must be rendered inside a SearchContext.Provider.
  */
-export const SearchPanelContent = forwardRef<HTMLDivElement>((_, ref) => {
-  const contentRef = useRef<HTMLDivElement>(null)
-  // Kept in state: the columns are rendered before the viewports, and their virtualizers need the element
-  const [elementsViewport, setElementsViewport] = useState<HTMLDivElement | null>(null)
-  const [relationshipsViewport, setRelationshipsViewport] = useState<HTMLDivElement | null>(null)
-  const [viewsViewport, setViewsViewport] = useState<HTMLDivElement | null>(null)
-  const { pickViewFor, pickViewForRelationship } = useSearchContext()
+export const SearchPanelContent = forwardRef<HTMLDivElement>(
+  (_, ref) => {
+    const contentRef = useRef<HTMLDivElement>(null)
+    // Kept in state: the columns are rendered before the viewports, and their virtualizers need the element
+    const [elementsViewport, setElementsViewport] = useState<HTMLDivElement | null>(null)
+    const [relationshipsViewport, setRelationshipsViewport] = useState<HTMLDivElement | null>(null)
+    const [viewsViewport, setViewsViewport] = useState<HTMLDivElement | null>(null)
 
-  return (
-    <Box ref={useMergedRef(ref, contentRef)} display={'contents'}>
-      <Group
-        className={'group'}
-        wrap="nowrap"
-        onClick={e => {
-          e.stopPropagation()
-          moveFocusToSearchInput(contentRef.current)
-        }}>
-        <VStack flex={'1'} px={'sm'}>
-          <LikeC4SearchInput />
-          <SearchByTags />
-        </VStack>
-      </Group>
-      <Grid>
-        <GridCol span={4}>
-          <Title component={'div'} order={6} c="dimmed" pl="md">Elements</Title>
-        </GridCol>
-        <GridCol span={4}>
-          <Title component={'div'} order={6} c="dimmed" pl="sm">Relationships</Title>
-        </GridCol>
-        <GridCol span={4}>
-          <Title component={'div'} order={6} c="dimmed" pl="sm">Views</Title>
-        </GridCol>
-      </Grid>
-      <Grid
-        className={css({
-          containerName: 'likec4-search-elements',
-          containerType: 'size',
-          overflow: 'hidden',
-          flexGrow: 1,
-        })}>
-        <GridCol span={4}>
-          <ScrollArea
-            type="scroll"
-            viewportRef={setElementsViewport}
-            className={scrollAreaCss}
-            pr="xs"
-            scrollbars="y">
-            <LayoutGroup id="likec4-search-elements">
-              <AnimatePresence mode="wait" initial={false}>
-                <ElementsColumn scrollElement={elementsViewport} />
-              </AnimatePresence>
-            </LayoutGroup>
-          </ScrollArea>
-        </GridCol>
-        <GridCol span={4}>
-          <ScrollArea
-            type="scroll"
-            viewportRef={setRelationshipsViewport}
-            className={scrollAreaCss}
-            pr="xs"
-            scrollbars="y">
-            <LayoutGroup id="likec4-search-relationships">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <RelationshipsColumn scrollElement={relationshipsViewport} />
-              </AnimatePresence>
-            </LayoutGroup>
-          </ScrollArea>
-        </GridCol>
-        <GridCol span={4}>
-          <ScrollArea
-            type="scroll"
-            viewportRef={setViewsViewport}
-            className={scrollAreaCss}
-            pr="xs"
-            scrollbars="y">
-            <LayoutGroup id="likec4-search-views">
-              <AnimatePresence mode="popLayout" initial={false}>
-                <ViewsColumn scrollElement={viewsViewport} />
-              </AnimatePresence>
-            </LayoutGroup>
-          </ScrollArea>
-        </GridCol>
-      </Grid>
-      {pickViewFor && <PickView elementFqn={pickViewFor} />}
-      {pickViewForRelationship && <PickRelationshipView relationId={pickViewForRelationship} />}
-    </Box>
-  )
-})
+    const { pickViewFor, pickViewForRelationship } = useSearchContext()
+
+    return (
+      <Box ref={useMergedRef(ref, contentRef)} display={'contents'}>
+        <Group
+          className={'group'}
+          wrap="nowrap"
+          onClick={e => {
+            e.stopPropagation()
+            moveFocusToSearchInput(contentRef.current)
+          }}>
+          <VStack flex={'1'} px={'sm'}>
+            <LikeC4SearchInput />
+            <SearchByTags />
+          </VStack>
+        </Group>
+        <Grid>
+          <GridCol span={4} pl={'md'}>
+            <Txt textStyle={'h6'} color={'text.non-essential'}>Elements</Txt>
+          </GridCol>
+          <GridCol span={4}>
+            <Txt textStyle={'h6'} color={'text.non-essential'}>Relationships</Txt>
+          </GridCol>
+          <GridCol span={4}>
+            <Txt textStyle={'h6'} color={'text.non-essential'}>Views</Txt>
+          </GridCol>
+        </Grid>
+        <Grid
+          gap="xxs"
+          className={css({
+            containerName: 'likec4-search-elements',
+            containerType: 'size',
+            overflow: 'hidden',
+            flexGrow: 1,
+          })}>
+          <GridCol span={4}>
+            <ScrollArea
+              type="scroll"
+              viewportRef={setElementsViewport}
+              className={scrollAreaCss}
+              pr="xs"
+              scrollbars="y">
+              <LayoutGroup id="likec4-search-elements">
+                <AnimatePresence mode="wait" initial={false}>
+                  <ElementsColumn scrollElement={elementsViewport} />
+                </AnimatePresence>
+              </LayoutGroup>
+            </ScrollArea>
+          </GridCol>
+          <GridCol span={4}>
+            <ScrollArea
+              type="scroll"
+              viewportRef={setRelationshipsViewport}
+              className={scrollAreaCss}
+              pr="xs"
+              scrollbars="y">
+              <LayoutGroup id="likec4-search-relationships">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <RelationshipsColumn scrollElement={relationshipsViewport} />
+                </AnimatePresence>
+              </LayoutGroup>
+            </ScrollArea>
+          </GridCol>
+          <GridCol span={4}>
+            <ScrollArea
+              type="scroll"
+              viewportRef={setViewsViewport}
+              className={scrollAreaCss}
+              pr="xs"
+              scrollbars="y">
+              <LayoutGroup id="likec4-search-views">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <ViewsColumn scrollElement={viewsViewport} />
+                </AnimatePresence>
+              </LayoutGroup>
+            </ScrollArea>
+          </GridCol>
+        </Grid>
+        {pickViewFor && <PickView elementFqn={pickViewFor} />}
+        {pickViewForRelationship && <PickRelationshipView relationId={pickViewForRelationship} />}
+      </Box>
+    )
+  },
+)
 SearchPanelContent.displayName = 'SearchPanelContent'

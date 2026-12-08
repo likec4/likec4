@@ -2,9 +2,8 @@ import type { LikeC4Model } from '@likec4/core/model'
 import { cx } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
-import { type ElementProps, type UnstyledButtonProps, Highlight, ThemeIcon, UnstyledButton } from '@mantine/core'
+import { type ElementProps, type UnstyledButtonProps, Highlight, UnstyledButton } from '@mantine/core'
 import { IconArrowRight, IconArrowsLeftRight } from '@tabler/icons-react'
-import { m } from 'motion/react'
 import { memo, useMemo } from 'react'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useNormalizedSearch } from '../hooks'
@@ -19,8 +18,7 @@ import { VirtualResultList } from './VirtualResultList'
 const useFoundRelationships = () => {
   const likec4model = useLikeC4Model()
   const search = useNormalizedSearch()
-  const relationships = useMemo(() => [...likec4model.relationships()], [likec4model])
-  const searchRelationships = useMemo(() => createRelationshipSearch(relationships), [relationships])
+  const searchRelationships = useMemo(() => createRelationshipSearch(likec4model), [likec4model])
   return useMemo(() => {
     const isFilter = search.startsWith('#') || search.startsWith('kind:') || search.startsWith(METADATA_SEARCH_PREFIX)
     return {
@@ -40,7 +38,7 @@ export const RelationshipsColumn = memo(({ scrollElement }: { scrollElement: HTM
   }
 
   return (
-    <m.div key="relationships-column">
+    <div key="relationships-column">
       <VirtualResultList
         column="relationships"
         items={found}
@@ -57,7 +55,7 @@ export const RelationshipsColumn = memo(({ scrollElement }: { scrollElement: HTM
           />
         )}
       />
-    </m.div>
+    </div>
   )
 })
 
@@ -105,9 +103,9 @@ function RelationshipButton(
           select()
         }
       }}>
-      <ThemeIcon variant="transparent" className={btn.buttonIcon!}>
-        {r.isBidirectional ? <IconArrowsLeftRight size={16} /> : <IconArrowRight size={16} />}
-      </ThemeIcon>
+      <div className={btn.buttonIcon!} data-icon-size="sm">
+        {r.isBidirectional ? <IconArrowsLeftRight /> : <IconArrowRight />}
+      </div>
       <Box style={{ flexGrow: 1, minWidth: 0 }}>
         <Highlight component="div" highlight={highlight} className={btn.buttonTitle!} lineClamp={1}>
           {`${r.source.title} ${r.isBidirectional ? '↔' : '→'} ${r.target.title}`}

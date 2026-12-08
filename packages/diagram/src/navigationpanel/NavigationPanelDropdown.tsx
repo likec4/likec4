@@ -1,9 +1,9 @@
 import type { ViewId } from '@likec4/core/types'
-import type { MouseEvent as ReactMouseEvent } from 'react'
+import type { ChangeEvent, MouseEvent as ReactMouseEvent } from 'react'
 import {
   type LikeC4ViewModel,
   type LikeC4ViewsFolder,
-  normalizeViewPath,
+  isLikeC4ViewsFolder,
   VIEW_FOLDERS_SEPARATOR,
 } from '@likec4/core/model'
 import { compareNaturalHierarchically, ifilter, ifirst, nonexhaustive, toArray } from '@likec4/core/utils'
@@ -22,32 +22,30 @@ import {
   ScrollAreaAutosize,
   UnstyledButton,
 } from '@mantine/core'
-import { useThrottledCallback, useUncontrolled } from '@mantine/hooks'
-import { useMountEffect, useRafEffect } from '@react-hookz/web'
+import { useMountEffect } from '@react-hookz/web'
 import {
   IconAlertTriangleFilled,
   IconChevronRight,
   IconFolderFilled,
   IconSearch,
 } from '@tabler/icons-react'
-import { deepEqual, shallowEqual } from 'fast-equals'
+import { deepEqual } from 'fast-equals'
 import {
   type ComponentPropsWithoutRef,
   type KeyboardEventHandler,
   memo,
-  useEffect,
+  useCallback,
   useMemo,
   useRef,
-  useState,
 } from 'react'
-import { isArray, isEmpty, pipe, sort } from 'remeda'
+import { isArray, isEmpty, isTruthy, pipe, sort } from 'remeda'
 import { EmptyBox } from '../components/EmptyBox'
 import { ErrorBoundary } from '../components/ErrorFallback'
 import { type NavigationLinkProps, NavigationLink } from '../components/NavigationLink'
-import { viewIcon } from '../components/ViewIcon'
+import { ViewIcon } from '../components/ViewIcon'
 import { type CurrentViewModel, useOptionalCurrentViewModel } from '../hooks/useCurrentViewModel'
 import { useOnDiagramEvent } from '../hooks/useDiagram'
-import { useLikeC4Model } from '../hooks/useLikeC4Model'
+import { useOptionalLikeC4Model } from '../hooks/useLikeC4Model'
 import { Tooltip } from './_common'
 import { ProjectsMenu } from './dropdown/ProjectsMenu'
 import {
@@ -65,12 +63,13 @@ const scopedKeydownHandler: KeyboardEventHandler<HTMLElement> = createScopedKeyd
   orientation: 'vertical',
 })
 
-const hasSearchQuerySelector = selectNavigationContext(s => s.searchQuery)
+const hasSearchQuerySelector = selectNavigationContext(s =>
+  !!s.searchQuery && s.searchQuery.replaceAll(VIEW_FOLDERS_SEPARATOR, '').trim().length >= 2
+)
 
 export const NavigationPanelDropdown = memo(() => {
   const actor = useNavigationActor()
-  const searchQuery = useNavigationActorSelector(hasSearchQuerySelector)
-  const hasSearchQuery = searchQuery.trim().length >= 2
+  const hasSearchQuery = useNavigationActorSelector(hasSearchQuerySelector)
 
   useOnDiagramEvent('paneClick', () => {
     actor.closeDropdown()
@@ -82,10 +81,6 @@ export const NavigationPanelDropdown = memo(() => {
   useOnDiagramEvent('edgeClick', () => {
     actor.closeDropdown()
   })
-
-  const setSearchQuery = useThrottledCallback((value: string) => {
-    actor.send({ type: 'searchQuery.change', value })
-  }, 250)
 
   return (
     <PopoverDropdown
@@ -101,13 +96,15 @@ export const NavigationPanelDropdown = memo(() => {
       onMouseLeave={() => actor.send({ type: 'dropdown.mouseLeave' })}
       onMouseEnter={() => actor.send({ type: 'dropdown.mouseEnter' })}
     >
-      <ErrorBoundary variant="message" onReset={() => actor.closeDropdown()}>
+      <ErrorBoundary
+        variant="message"
+        onReset={() => {
+          actor.clearSearch()
+          return actor.closeDropdown()
+        }}>
         <ProjectsMenu />
         <HStack gap="xs">
-          <SearchInput
-            defaultValue={searchQuery}
-            onChange={setSearchQuery}
-          />
+          <SearchInput />
         </HStack>
         <ScrollAreaAutosize
           scrollbars="x"
@@ -137,38 +134,55 @@ export const NavigationPanelDropdown = memo(() => {
 })
 NavigationPanelDropdown.displayName = 'NavigationPanelDropdown'
 
-const selectSearchQuery = selectNavigationContext(s => normalizeViewPath(s.searchQuery))
+const selectNormalizedSearchQuery = selectNavigationContext(s => s.searchQuery.toLowerCase())
 
 const compare = compareNaturalHierarchically(VIEW_FOLDERS_SEPARATOR)
 
 const SearchResults = memo(() => {
-  const likec4model = useLikeC4Model()
+  const likec4model = useOptionalLikeC4Model()
   const actor = useNavigationActor()
-  const searchQuery = useNavigationActorSelector(selectSearchQuery)
+  const searchQuery = useNavigationActorSelector(selectNormalizedSearchQuery)
   const isSearchByPath = searchQuery.includes(VIEW_FOLDERS_SEPARATOR)
-  const highlight = isSearchByPath ? searchQuery.split(VIEW_FOLDERS_SEPARATOR) : searchQuery
+  const searchQueryParts = isSearchByPath
+    ? searchQuery.split(VIEW_FOLDERS_SEPARATOR).map(h => h.trim()).filter(isTruthy)
+    : searchQuery
 
-  const [found, setFound] = useState<LikeC4ViewModel[]>([])
+  const highlight = isArray(searchQueryParts) && searchQueryParts.length > 0
+    ? searchQueryParts
+    : [searchQuery]
 
-  useRafEffect(() => {
-    setFound(current => {
-      const results = pipe(
-        likec4model.views(),
-        ifilter(v => {
-          // if search query contains folder separator, search in view data
-          if (isSearchByPath && v.$view.title) {
-            return normalizeViewPath(v.$view.title).toLowerCase().includes(searchQuery)
-          }
-          return v.id.toLowerCase().includes(searchQuery) ||
-            !!v.title?.toLowerCase().includes(searchQuery)
-        }),
-        ifirst(20),
-        toArray(),
-        sort((a, b) => compare(a.folder.path, b.folder.path)),
-      )
-      return shallowEqual(results, current) ? current : results
-    })
-  }, [likec4model, searchQuery, isSearchByPath])
+  const found = likec4model ?
+    pipe(
+      likec4model.views(),
+      ifilter(v => {
+        // if search query contains folder separator, search in view data
+        if (isArray(searchQueryParts) && searchQueryParts.length > 0) {
+          // iterate through breadcrumbs and check if each next breadcrumb matches the next highlight
+          // if all breadcrumbs match, return true
+          const acc = v.breadcrumbs
+            .reduce((acc, b) => {
+              if (acc >= searchQueryParts.length) {
+                return acc
+              }
+              // if current breadcrumb matches the current highlight, increment the index
+              // and continue to the next breadcrumb
+              const breadcrumbTitle = isLikeC4ViewsFolder(b) ? b.title : b.titleOrId
+              if (breadcrumbTitle.toLowerCase().startsWith(searchQueryParts[acc]!)) {
+                return acc + 1
+              }
+              return acc
+            }, 0)
+          return acc >= searchQueryParts.length
+        }
+        return v.id.toLowerCase().includes(searchQuery)
+          || v.titleOrId.toLowerCase().includes(searchQuery)
+          || v.breadcrumbs.some(b => b.title?.toLowerCase().startsWith(searchQuery))
+      }),
+      ifirst(20),
+      toArray(),
+      sort((a, b) => compare(a.folder.path, b.folder.path)),
+    ) :
+    []
 
   return (
     <ScrollAreaAutosize
@@ -211,7 +225,7 @@ const SearchResults = memo(() => {
 
 interface FoundedViewProps {
   view: LikeC4ViewModel
-  highlight: string | string[]
+  highlight: string[]
 }
 
 const foundedViewClass = hstack({
@@ -219,16 +233,19 @@ const foundedViewClass = hstack({
   rounded: 'sm',
   px: 'xs',
   py: 'xxs',
-  _hover: {
-    backgroundColor: {
-      base: 'mantine.gray[1]',
+  backgroundColor: {
+    _hover: {
+      _light: 'mantine.gray[1]',
       _dark: 'mantine.dark[5]',
+    },
+    _focus: {
+      _light: 'primary.body.lightHover',
+      _dark: 'primary.body.lightHover',
     },
   },
   _focus: {
     outline: 'none',
     color: 'primary.text.light!',
-    backgroundColor: 'primary.body.lightHover!',
   },
 })
 const inheritColor = css({
@@ -245,7 +262,7 @@ function FoundedView(
 ) {
   const folder = view.folder
 
-  const icon = viewIcon(view.id === 'index' ? 'index' : view._type)
+  const icon = <ViewIcon view={view} />
   const viewLabel = (
     <Highlight
       key={view.id}
@@ -304,13 +321,13 @@ function FoundedView(
         breadcrumbTitle,
       )}
       maw={170}
-      highlight={isArray(highlight) ? highlight : []}
+      highlight={highlight}
     >
       {b.title}
     </Highlight>
   ))
   breadcrumbs.push(
-    <HStack gap="[4px]">
+    <HStack gap="1">
       {icon}
       {viewLabel}
     </HStack>,
@@ -425,27 +442,13 @@ const selectColumns = (viewModel: CurrentViewModel | null, selectedFolder: strin
   return columns
 }
 
-const selectState = selectNavigationContext(c => c.selectedFolder)
+const selectSelectedFolder = selectNavigationContext(c => c.selectedFolder)
 
 const FolderColumns = memo(() => {
-  const selectedFolder = useNavigationActorSelector(selectState)
+  const selectedFolder = useNavigationActorSelector(selectSelectedFolder)
   const viewModel = useOptionalCurrentViewModel()
 
-  const initialColumnsRef = useRef<FolderColumnData[] | null>(null)
-  const columns = useMemo(() => {
-    const next = selectColumns(viewModel, selectedFolder)
-    const prev = initialColumnsRef.current ?? []
-    for (let i = 0; i < next.length; i++) {
-      if (i === prev.length) {
-        break
-      }
-      if (deepEqual(next[i], prev[i])) {
-        next[i] = prev[i]!
-      }
-    }
-
-    return initialColumnsRef.current = next
-  }, [viewModel, selectedFolder])
+  const columns = useMemo(() => selectColumns(viewModel, selectedFolder), [viewModel, selectedFolder])
 
   return (
     <HStack gap="xs" alignItems="stretch">
@@ -501,7 +504,7 @@ const FolderColumn = memo<{ data: FolderColumnData; isLast: boolean }>(({ data, 
       </ColumnScrollArea>
     </Box>
   )
-})
+}, (prev, next) => prev.isLast === next.isLast && deepEqual(prev.data, next.data))
 FolderColumn.displayName = 'FolderColumn'
 
 const layoutDriftedIcon = (
@@ -518,13 +521,13 @@ const layoutDriftedIcon = (
   />
 )
 const viewIconWithLayoutDrift = (view: Extract<ColumnItem, { type: 'view' }>) => {
-  const icon = viewIcon(view.viewType)
+  const icon = <ViewIcon type={view.viewType} />
   return view.hasLayoutDrifts ?
     (
-      <Box pos="relative">
+      <div style={{ position: 'relative' }}>
         {icon}
         {layoutDriftedIcon}
-      </Box>
+      </div>
     ) :
     icon
 }
@@ -572,17 +575,14 @@ function FolderColumnItem({
   }
 }
 
-function SearchInput(props: {
-  defaultValue: string
-  onChange: (value: string) => void
-}) {
-  const [_value, handleChange] = useUncontrolled({
-    ...props,
-    finalValue: '',
-  })
-  useEffect(() => {
-    handleChange(props.defaultValue)
-  }, [props.defaultValue])
+const selectSearchQuery = selectNavigationContext(s => s.searchQuery)
+
+const SearchInput = memo(() => {
+  const value = useNavigationActorSelector(selectSearchQuery)
+  const actor = useNavigationActor()
+  const handleChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+    actor.send({ type: 'searchQuery.change', value: e.currentTarget.value })
+  }, [actor])
 
   return (
     <Input
@@ -590,9 +590,9 @@ function SearchInput(props: {
       placeholder="Search by title or id"
       variant="unstyled"
       height={26}
-      value={_value}
+      value={value}
       onKeyDown={scopedKeydownHandler}
-      onChange={e => handleChange(e.currentTarget.value)}
+      onChange={handleChange}
       data-likec4-focusable
       classNames={{
         wrapper: css({
@@ -615,7 +615,7 @@ function SearchInput(props: {
       leftSection={<IconSearch size={14} />}
       rightSectionPointerEvents="all"
       rightSectionWidth={'min-content'}
-      rightSection={isEmpty(_value)
+      rightSection={isEmpty(value)
         ? null
         : (
           <Button
@@ -625,7 +625,7 @@ function SearchInput(props: {
             fz="xxs"
             onClick={(e) => {
               e.stopPropagation()
-              handleChange('')
+              actor.clearSearch()
             }}
           >
             clear
@@ -633,4 +633,5 @@ function SearchInput(props: {
         )}
     />
   )
-}
+})
+SearchInput.displayName = 'SearchInput'

@@ -66,10 +66,10 @@ export const WorkspaceSearch = memo(() => {
       activeDialog.current = node
     }
   }, [])
-  const isOpened = useCallbackRef(() => store.getSnapshot().context.opened)
-  const handleExitComplete = useCallback(() => {
+  const handleExitComplete = useCallbackRef(() => {
+    const opened = store.getSnapshot().context.opened
     for (const dialog of dialogs.current) {
-      if (isOpened() && dialog === activeDialog.current) {
+      if (opened && dialog === activeDialog.current) {
         continue
       }
       if (dialog.open) {
@@ -77,7 +77,7 @@ export const WorkspaceSearch = memo(() => {
       }
       dialogs.current.delete(dialog)
     }
-  }, [isOpened])
+  })
 
   return (
     <FramerMotionConfig>
@@ -133,7 +133,7 @@ function SearchBody() {
     pickedScope: s.scope,
     pick: s.pick,
   }))
-  const query = useDeferredValue(currentQuery, '')
+  const query = useDeferredValue(currentQuery, currentQuery)
   const actions = useWorkspaceSearchActions()
 
   // a workspace with one project searches just that project: no scope chips, no groups

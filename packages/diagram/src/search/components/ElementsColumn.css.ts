@@ -1,6 +1,6 @@
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
-import { container, hstack } from '@likec4/styles/patterns'
+import { container } from '@likec4/styles/patterns'
 
 export { focusable } from './_shared.css'
 
@@ -14,6 +14,12 @@ export const treeRoot = css(
     containerType: 'inline-size',
     px: '4',
     height: '100%',
+    '& > *': {
+      '--level-offset': '{spacing.sm}',
+      [whenContainerIsNarrow]: {
+        '--level-offset': '{spacing.xxs}',
+      },
+    },
   },
 )
 export const treeLabel = css({
@@ -21,14 +27,24 @@ export const treeLabel = css({
   alignItems: 'baseline',
   outline: 'none !important',
   gap: '1',
+  [whenContainerIsNarrow]: {
+    gap: '0',
+  },
 })
 
 export const elementExpandIcon = css({
   color: 'text.dimmed',
+  ['--ai-size']: '18px',
+  [whenContainerIsNarrow]: {
+    ['--ai-size']: '16px',
+    marginLeft: '-2',
+  },
 })
 
 export const ElementTitleAndId = styled('div', {
-  base: hstack.raw({
+  base: {
+    display: 'flex',
+    flexDirection: 'row',
     flexWrap: 'nowrap',
     gap: 'xs',
     [whenContainerIsNarrow]: {
@@ -36,12 +52,12 @@ export const ElementTitleAndId = styled('div', {
       alignItems: 'flex-start',
       gap: '0.5',
     },
-  }),
+  },
 })
 
 export const elementIcon = css({
   ['--likec4-icon-size']: '24px',
   [whenContainerIsNarrow]: {
-    ['--likec4-icon-size']: '18px',
+    ['--likec4-icon-size']: '20px',
   },
 })

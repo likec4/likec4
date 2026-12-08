@@ -67,9 +67,9 @@ export function DiagramEventHandlers({
   }), [handlersRef, deps])
 
   return (
-    <DiagramEventHandlersReactContext.Provider value={value}>
+    <DiagramEventHandlersReactContext value={value}>
       {children}
-    </DiagramEventHandlersReactContext.Provider>
+    </DiagramEventHandlersReactContext>
   )
 }
 

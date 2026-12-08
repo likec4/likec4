@@ -20,8 +20,8 @@ import {
 } from '@mantine/core'
 import { useFocusWithin, useMergedRef, useWindowEvent } from '@mantine/hooks'
 import { IconSearch } from '@tabler/icons-react'
-import { type ReactNode, memo, useRef } from 'react'
-import { keys } from 'remeda'
+import { type ReactNode, memo, useMemo, useRef } from 'react'
+import { keys, unique } from 'remeda'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useSearchContext } from '../SearchContext'
 import * as css from './styles.css'
@@ -39,17 +39,12 @@ export const LikeC4SearchInput = memo(() => {
   const inputRef = useRef<HTMLInputElement>(null)
   const { ref, focused } = useFocusWithin<HTMLInputElement>()
   const { searchValue: search, setSearchValue: setSearch } = searchCtx
-  // const previous = usePreviousDistinct(search)
 
-  // const [isEmptyForSomeTime, cancel] = useDebouncedValue(
-  //   focused ? search : 'rstrs',
-  //   2000,
-  // )
-  // // useF
-  // // const isEmptyForSomeTime = debouncedSearch === ''
-  // useEffect(() => {
-  //   // cancel()
-  // }, [])
+  const allKinds = useMemo(() => unique([
+    ...keys(likec4model.specification.elements),
+    ...keys(likec4model.specification.deployments),
+    ...keys(likec4model.specification.relationships),
+  ]), [likec4model])
 
   const combobox = useCombobox({
     scrollBehavior: 'smooth',
@@ -79,7 +74,7 @@ export const LikeC4SearchInput = memo(() => {
   let isExactMatch = false
 
   switch (true) {
-    // case search === '' && isEmptyForSomeTime === '': {
+    // case search === '' && isEmptyForSomeTime: {
     //   options = SEARCH_PREFIXES.map((prefix) => (
     //     <ComboboxOption value={prefix} key={prefix}>
     //       <Text component="span" opacity={.5} mr={4} fz={'sm'}>Search by</Text>
@@ -89,42 +84,49 @@ export const LikeC4SearchInput = memo(() => {
     //   break
     // }
     case search.startsWith('#'): {
-      const searchTag = search.toLocaleLowerCase().slice(1)
-      const alloptions = likec4model.tags.filter((tag) => tag.toLocaleLowerCase().includes(searchTag))
+      const searchTag = search.slice(1).toLowerCase()
+      const alloptions = likec4model.tags
+        .filter((tag) => {
+          const lower = tag.toLowerCase()
+          isExactMatch = isExactMatch || lower === searchTag
+          return lower.includes(searchTag)
+        })
+        .map((tag) => (
+          <ComboboxOption value={`#${tag}`} key={tag}>
+            <Text component="span" opacity={.5} mr={1} fz={'sm'}>#</Text>
+            {tag}
+          </ComboboxOption>
+        ))
       if (alloptions.length === 0) {
-        isExactMatch = false
         options = [
           <ComboboxEmpty key="empty-tags">
             No tags found
           </ComboboxEmpty>,
         ]
       } else {
-        isExactMatch = alloptions.some((tag) => tag.toLocaleLowerCase() === searchTag)
-        options = alloptions.map((tag) => (
-          <ComboboxOption value={`#${tag}`} key={tag}>
-            <Text component="span" opacity={.5} mr={1} fz={'sm'}>#</Text>
-            {tag}
-          </ComboboxOption>
-        ))
+        options = alloptions
       }
       break
     }
     case search.startsWith('kind:'):
     case startingWithKind(search): {
       const term = search.length > 5 ? search.slice(5).toLocaleLowerCase() : ''
-      let alloptions = keys(likec4model.specification.elements)
+      let alloptions = allKinds
       if (term) {
-        alloptions = alloptions.filter((kind) => kind.toLocaleLowerCase().includes(term))
+        alloptions = allKinds
+          .filter((kind) => {
+            const lower = kind.toLowerCase()
+            isExactMatch = isExactMatch || lower === term
+            return lower.includes(term)
+          })
       }
       if (alloptions.length === 0) {
-        isExactMatch = false
         options = [
           <ComboboxEmpty key="empty-kinds">
             No kinds found
           </ComboboxEmpty>,
         ]
       } else {
-        isExactMatch = alloptions.some((kind) => kind.toLocaleLowerCase() === term)
         options = alloptions.map((kind) => (
           <ComboboxOption value={`kind:${kind}`} key={kind}>
             <Text component="span" opacity={.5} mr={1} fz={'sm'}>kind:</Text>

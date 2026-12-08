@@ -1,6 +1,18 @@
-import type { ReactNode } from 'react'
+import type { ComponentPropsWithoutRef, ReactNode } from 'react'
 import { createSlotRecipeContext } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
+
+type SearchOverlayButtonIconProps = {
+  size?: 'sm' | 'md'
+} & ComponentPropsWithoutRef<'span'>
+
+function ButtonIcon({ size, ...props }: SearchOverlayButtonIconProps) {
+  return (
+    <span
+      {...size ? { 'data-icon-size': size } : {}}
+      {...props} />
+  )
+}
 
 const { withRootProvider, withContext } = createSlotRecipeContext(searchOverlay)
 
@@ -18,7 +30,7 @@ export const SearchPanel = {
   List: withContext('div', 'list'),
   GroupHead: withContext('div', 'groupHead'),
   Button: withContext('button', 'button'),
-  ButtonIcon: withContext('span', 'buttonIcon'),
+  ButtonIcon: withContext(ButtonIcon, 'buttonIcon'),
   ButtonTitle: withContext('span', 'buttonTitle'),
   ButtonDescription: withContext('span', 'buttonDescription'),
   ButtonMeta: withContext('span', 'buttonMeta'),
