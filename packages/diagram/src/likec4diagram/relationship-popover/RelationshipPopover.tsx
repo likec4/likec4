@@ -9,7 +9,7 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { DiagramEdge, DiagramNode, EdgeId, ViewId } from '@likec4/core/types'
 import { autoPlacement, autoUpdate, computePosition, hide, offset, size } from '@floating-ui/dom'
 import { css, cx } from '@likec4/styles/css'
-import { Box, HStack, styled, VStack } from '@likec4/styles/jsx'
+import { Box, HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
 import { bleed } from '@likec4/styles/patterns'
 import { token } from '@likec4/styles/tokens'
 import {
@@ -607,12 +607,18 @@ const Relationship = forwardRef<
       {r.technology && (
         <HStack gap="2">
           <Label>technology</Label>
-          <Text
-            size="xs"
-            className={css({ userSelect: 'all', wordBreak: 'break-word', minWidth: '0' })}
+          <Txt
+            css={{
+              fontSize: 'xs',
+              userSelect: 'all',
+              whiteSpace: 'preserve-breaks',
+              wordBreak: 'break-all',
+              textWrap: 'balance',
+              minWidth: '0',
+            }}
           >
             {r.technology}
-          </Text>
+          </Txt>
         </HStack>
       )}
       {tags.length > 0 && (
