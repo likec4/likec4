@@ -4,7 +4,7 @@ import { BBox } from '@likec4/core/geometry'
 import { invariant } from '@likec4/core/utils'
 import { isTruthy } from 'remeda'
 import { assertEvent } from 'xstate'
-import { assign, enqueueActions } from 'xstate/actions'
+import { enqueueActions } from 'xstate/actions'
 import { roundDpr } from '../../utils/roundDpr'
 import { parsePaddings } from '../../utils/xyflow'
 import { convertToXYFlow } from '../convert-to-xyflow'
@@ -14,7 +14,14 @@ import {
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
-import { calcViewportForBounds, findCorrespondingNode, findNodeByModelFqn, nodeRef, viewBounds } from './utils'
+import {
+  calcViewportForBounds,
+  findCorrespondingNode,
+  findNodeByModelFqn,
+  nodeRef,
+  typedSystem,
+  viewBounds,
+} from './utils'
 
 /**
  * If the user navigates back or forward using the browser's back/forward buttons,
@@ -94,7 +101,7 @@ export const navigating = machine.createStateConfig({
     actions: [
       cancelFitDiagram(),
       handleBrowserForwardBackward(),
-      enqueueActions(({ enqueue, context, event }) => {
+      enqueueActions(({ enqueue, context, event, check }) => {
         assertEvent(event, 'update.view')
         const {
           xyflow,
@@ -108,7 +115,14 @@ export const navigating = machine.createStateConfig({
         const projectId = event.projectId ?? context.projectId
         const isAnotherProject = projectId !== context.projectId
         if (isAnotherProject) {
-          enqueue(assign({ projectId }))
+          enqueue.assign({
+            projectId,
+          })
+          if (check('enabled: Search')) {
+            enqueue.sendTo(typedSystem.searchActor, {
+              type: 'reset',
+            })
+          }
         }
 
         // We are navigating to a new view, so we don't want to collapse any flows

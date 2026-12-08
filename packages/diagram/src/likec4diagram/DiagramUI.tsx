@@ -59,7 +59,11 @@ export const LikeC4DiagramUI = memo(() => {
       ) && <NavigationPanel actorRef={actors.navigation} isComparing={isComparing} />}
       {actors.overlays && <Overlays overlaysActorRef={actors.overlays} />}
       {enableNotations && <NotationPanel />}
-      {enableSearch && actors.search && <Search searchActorRef={actors.search} />}
+      {enableSearch && actors.search && (
+        <ErrorBoundary onReset={() => actors.search?.send({ type: 'reset' })}>
+          <Search searchActorRef={actors.search} />
+        </ErrorBoundary>
+      )}
       {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
     </ErrorBoundary>
   )
