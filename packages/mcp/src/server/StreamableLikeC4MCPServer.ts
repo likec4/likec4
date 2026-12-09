@@ -16,14 +16,47 @@ type Bindings = HttpBindings & {
   /* ... */
 }
 
-async function createHonoApp(factory: () => McpServer) {
-  const app = new Hono<{ Bindings: Bindings }>()
+export interface StreamableLikeC4MCPServerOptions extends CreateMCPServerOptions {
+  /**
+   * Origins allowed to call the server from a browser.
+   * A request with another `Origin` header is rejected with 403; a request without one (non-browser client) passes.
+   * An empty list rejects every browser origin.
+   * @default any origin
+   */
+  allowedOrigins?: ReadonlyArray<string> | undefined
+}
 
-  // Enable CORS for all origins
+export function createHonoApp(factory: () => McpServer, options: StreamableLikeC4MCPServerOptions = {}) {
+  const app = new Hono<{ Bindings: Bindings }>()
+  const { allowedOrigins } = options
+
+  if (allowedOrigins) {
+    // CORS only hides the response from the page: rejecting the Origin stops the request itself,
+    // as the MCP spec requires against DNS rebinding.
+    app.use('*', async (c, next) => {
+      const origin = c.req.header('origin')
+      if (origin !== undefined && !allowedOrigins.includes(origin)) {
+        logger.debug(`${c.req.method} ${c.req.url} rejected, origin not allowed: ${origin}`)
+        return c.json(
+          {
+            jsonrpc: '2.0',
+            error: {
+              code: -32000,
+              message: 'Origin not allowed.',
+            },
+            id: null,
+          },
+          { status: 403 },
+        )
+      }
+      return next()
+    })
+  }
+
   app.use(
     '*',
     cors({
-      origin: '*',
+      origin: allowedOrigins ? [...allowedOrigins] : '*',
       allowHeaders: ['Content-Type', 'mcp-session-id', 'Last-Event-ID', 'mcp-protocol-version'],
       exposeHeaders: ['mcp-session-id', 'mcp-protocol-version'],
     }),
@@ -85,9 +118,10 @@ async function createHonoApp(factory: () => McpServer) {
 async function startServer(params: {
   factory: () => McpServer
   port: number
+  options: StreamableLikeC4MCPServerOptions
 }): Promise<ServerType> {
-  const { factory, port } = params
-  const app = await createHonoApp(factory)
+  const { factory, port, options } = params
+  const app = createHonoApp(factory, options)
   return new Promise((resolve, reject) => {
     const server = serve({
       fetch: app.fetch,
@@ -109,7 +143,7 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
   constructor(
     private services: LikeC4LanguageServices,
     private _port: number = 33335,
-    private options: CreateMCPServerOptions = {},
+    private options: StreamableLikeC4MCPServerOptions = {},
   ) {
   }
 
@@ -141,6 +175,7 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
     this.server = await startServer({
       factory: () => createMCPServer(this.services, this.options),
       port,
+      options: this.options,
     })
     logger.info('MCP server ready at http://0.0.0.0:{port}/mcp', { port })
   }

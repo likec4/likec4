@@ -27,6 +27,12 @@ const main = defineCommand({
       valueHint: 'number',
       required: false,
     },
+    'allowed-origins': {
+      type: 'string',
+      description: 'comma-separated origins allowed to call the http server from a browser (default: any)',
+      valueHint: 'origins',
+      required: false,
+    },
     graphviz: {
       type: 'enum',
       options: ['binary', 'wasm'],
@@ -63,6 +69,7 @@ const main = defineCommand({
     const useStdio = args.stdio || (!args.http && !args.port)
 
     const port = args.port ? parseInt(args.port) : 33335
+    const allowedOrigins = args['allowed-origins']?.split(',').map(o => o.trim()).filter(Boolean)
     const workspacePath = resolve(args.workspace || '.')
 
     if (args.watch) {
@@ -72,7 +79,7 @@ const main = defineCommand({
     await startLikeC4MCP({
       workspacePath,
       graphviz: args.graphviz,
-      mcp: useStdio ? 'stdio' : { port },
+      mcp: useStdio ? 'stdio' : { port, allowedOrigins },
       configureLogger: true,
       watch: args.watch,
       readOnly: args['read-only'],
