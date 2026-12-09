@@ -231,7 +231,13 @@ function mergeComputedViews<A extends AnyAux>(
         ? {
           ...node,
           diffStatus: 'modified',
-          diffBefore: pick(previous, ['title', 'description', 'technology', 'tags', 'color', 'shape', 'icon']),
+          diffBefore: {
+            ...pick(previous, ['title', 'tags', 'color', 'shape']),
+            // Set even if missing before the diff, so that the as-is mode does not keep the value from after the diff
+            description: previous.description ?? null,
+            technology: previous.technology ?? null,
+            icon: previous.icon ?? null,
+          },
         }
         : node,
     )
@@ -272,7 +278,12 @@ function mergeComputedViews<A extends AnyAux>(
       equalsSet(new Set(previous.relations), new Set(edge.relations)) ? edge : {
         ...edge,
         diffStatus: 'modified',
-        diffBefore: pick(previous, ['label', 'description', 'technology', 'relations', 'color', 'line']),
+        diffBefore: {
+          ...pick(previous, ['label', 'relations', 'color', 'line']),
+          // Set even if missing before the diff, see nodes above
+          description: previous.description ?? null,
+          technology: previous.technology ?? null,
+        },
       },
     )
   }
