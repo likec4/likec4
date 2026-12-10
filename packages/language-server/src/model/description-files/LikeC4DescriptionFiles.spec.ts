@@ -56,6 +56,25 @@ describe('descriptionFile', () => {
     expect(elements['c1']).toHaveProperty('description', { md: markdown })
   })
 
+  it('ignores the YAML front matter of the referenced file', async ({ expect }) => {
+    const t = createTestServices()
+    mockFiles(t, { '/test/workspace/src/spec.md': `---\ntitle: Spec\ntags: [a]\n---\n${markdown}` })
+
+    await t.validate(`
+      specification {
+        element component
+      }
+      model {
+        component c1 {
+          descriptionFile ./spec.md
+        }
+      }
+    `)
+
+    const { elements } = await t.buildModel()
+    expect(elements['c1']).toHaveProperty('description', { md: markdown })
+  })
+
   it('resolves a path relative to the document that uses it', async ({ expect }) => {
     const t = createTestServices()
     mockFiles(t, {

@@ -13,6 +13,7 @@ import { forEach, forEachObj, groupBy, map, mapValues, pipe, prop, reduce, uniqu
 import { type FileEvent, FileChangeType } from 'vscode-languageserver-protocol'
 import { logger as rootLogger } from '../../logger'
 import { ADisposable } from '../../utils'
+import { stripFrontMatter } from './stripFrontMatter'
 
 type DescriptionFileURI = Tagged<string, 'DescriptionFileURI'>
 function toDescriptionFileURI(uri: string | URI): DescriptionFileURI {
@@ -351,7 +352,9 @@ export class LikeC4DescriptionFiles extends ADisposable {
 
   protected readContent(file: DescriptionFile): DescriptionFileWithAnyContent {
     try {
-      const md = this.services.shared.workspace.FileSystemProvider.readFileSync(file.uri)
+      const raw = this.services.shared.workspace.FileSystemProvider.readFileSync(file.uri)
+      // The YAML front matter is metadata for other tools, not a part of the description
+      const md = stripFrontMatter(raw)
       return {
         uri: file.uri,
         referencedBy: file.referencedBy,
