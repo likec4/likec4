@@ -302,8 +302,8 @@ catalogs:
       specifier: 1.1.8
       version: 1.1.8
     '@fontsource-variable/ibm-plex-sans':
-      specifier: ^5.3.0
-      version: 5.3.0
+      specifier: ^5.3.1
+      version: 5.3.1
     '@material-symbols/svg-400':
       specifier: ^0.48.0
       version: 0.48.0
@@ -791,7 +791,7 @@ importers:
         version: 0.44.4
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
       '@likec4/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -2013,7 +2013,7 @@ importers:
     devDependencies:
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
       '@likec4/devops':
         specifier: workspace:*
         version: link:../../devops
@@ -2177,7 +2177,7 @@ importers:
         version: 1.1.8
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
       '@likec4/cli-services':
         specifier: workspace:*
         version: link:../cli-services
@@ -2421,7 +2421,7 @@ importers:
         version: 1.1.8
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
       '@likec4/core':
         specifier: workspace:*
         version: link:../core
@@ -3341,7 +3341,7 @@ importers:
     devDependencies:
       '@fontsource-variable/ibm-plex-sans':
         specifier: 'catalog:'
-        version: 5.3.0
+        version: 5.3.1
       '@likec4/core':
         specifier: workspace:*
         version: link:../core
@@ -4591,8 +4591,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/ibm-plex-sans@5.3.0':
-    resolution: {integrity: sha512-agG8tXFEo0hD9+J7npa4vbbWult52eMLVaQ6WQRlhs/iCAojrMAoejru85W9HTVXHfyUj96KM7gp/KGAS87XaQ==}
+  '@fontsource-variable/ibm-plex-sans@5.3.1':
+    resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
 
   '@google/genai@2.30.0':
     resolution: {integrity: sha512-Gkv1ix8iZey/V3WF4lHaRS8C71P533jenDT/lA+fdPTCfXYfmCVHvo+0H5jTgzonqsmROQG7QpzLJkpoP/x7bg==}
@@ -11938,7 +11938,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/ibm-plex-sans@5.3.0': {}
+  '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
   '@google/genai@2.30.0(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(supports-color@10.1.0)':
     dependencies:
