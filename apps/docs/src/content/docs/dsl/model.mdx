@@ -396,6 +396,9 @@ so it can also live in another project of the same workspace; a path that points
 to another scheme, is reported as an error. `description` and `descriptionFile` on the same element are an
 error too - use one of them.
 
+A YAML front matter at the top of the file (a block that opens and closes with a `---` line) is metadata
+for other tools, so it is left out of the description.
+
 ## Structuring Model
 
 Any element can act as a container and include other elements.  
