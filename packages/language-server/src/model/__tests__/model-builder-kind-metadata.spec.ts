@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 const spec = `
   specification {
@@ -14,8 +14,8 @@ const spec = `
 `
 
 describe('LikeC4ModelBuilder - metadata on element kinds', () => {
-  it('passes the kind metadata to its elements', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('passes the kind metadata to its elements', async ({ t, expect }) => {
+    const { validate, buildLikeC4Model } = t
     const { errors } = await validate(`
       ${spec}
       model {
@@ -35,8 +35,8 @@ describe('LikeC4ModelBuilder - metadata on element kinds', () => {
     expect(model.specification.metadataKeys).toEqual(['module', 'tier'])
   })
 
-  it('lets the element override a key and keeps the other ones', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('lets the element override a key and keeps the other ones', async ({ t, expect }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       ${spec}
       model {
@@ -57,8 +57,8 @@ describe('LikeC4ModelBuilder - metadata on element kinds', () => {
     })
   })
 
-  it('adds nothing to elements of a kind without metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('adds nothing to elements of a kind without metadata', async ({ t, expect }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       ${spec}
       model {
@@ -70,8 +70,8 @@ describe('LikeC4ModelBuilder - metadata on element kinds', () => {
     expect(api.$element.metadata).toBeUndefined()
   })
 
-  it('merges extend on top of the kind metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges extend on top of the kind metadata', async ({ t, expect }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       ${spec}
       model {
@@ -97,8 +97,8 @@ describe('LikeC4ModelBuilder - metadata on element kinds', () => {
     })
   })
 
-  it('keeps the metadata in the element kind specification', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('keeps the metadata in the element kind specification', async ({ t, expect }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(spec)
 
     const model = await buildLikeC4Model()
@@ -111,8 +111,7 @@ describe('LikeC4ModelBuilder - metadata on element kinds', () => {
     expect(model.specification.elements['service']).not.toHaveProperty('metadata')
   })
 
-  it('does not accept metadata on deployment node kinds', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('does not accept metadata on deployment node kinds', async ({ validate, expect }) => {
     const { errors } = await validate(`
       specification {
         deploymentNode node {
