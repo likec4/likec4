@@ -3,7 +3,8 @@ import { MantineProvider } from '@mantine/core'
 import { type ComponentProps, type ReactNode, isValidElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { elementStructure, revealOffset, TabPanelStructure } from './TabPanelStructure'
+import { elementStructure, revealOffset } from './structure'
+import { TabPanelStructure } from './TabPanelStructure'
 
 const { send, rows } = vi.hoisted(() => ({
   send: vi.fn<(event: { type: string; subject: unknown }) => void>(),

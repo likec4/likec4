@@ -1,4 +1,4 @@
-import type { LikeC4Model } from '@likec4/core/model'
+import type { StructureElement } from './structure'
 import type { DetailsSubject } from './subject'
 import { cx } from '@likec4/styles/css'
 import { Badge, Box, Text, UnstyledButton } from '@mantine/core'
@@ -7,9 +7,8 @@ import { type ReactNode, type RefObject, Fragment, useLayoutEffect, useMemo, use
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
 import { useDiagram } from '../../hooks/useDiagram'
 import { useElementDetailsActorRef } from './actorContext'
+import { elementStructure, revealOffset } from './structure'
 import * as css from './TabPanelStructure.css'
-
-type StructureElement = LikeC4Model.Element | LikeC4Model.DeploymentNode | LikeC4Model.DeployedInstance
 
 type StructureRole = 'ancestor' | 'sibling' | 'current' | 'child'
 
@@ -20,8 +19,6 @@ type TabPanelStructureProps = {
    */
   viewportRef?: RefObject<HTMLDivElement | null>
 }
-
-const MAX_SIBLINGS = 6
 
 export function TabPanelStructure({
   element,
@@ -146,30 +143,6 @@ function StructureRow({
       <IconChevronRight size={14} className={css.chevron} />
     </UnstyledButton>
   )
-}
-
-/**
- * Scroll offset that shows the structure from the top, or just enough to reveal a row that ends below the viewport.
- */
-export function revealOffset(rowBottom: number, viewportHeight: number): number {
-  return Math.max(0, Math.ceil(rowBottom - viewportHeight))
-}
-
-/**
- * Ancestors (closest first), siblings and children of the element.
- * When the parent has more than {@link MAX_SIBLINGS} children, only the element is listed and the rest are counted.
- */
-export function elementStructure(element: StructureElement) {
-  const ancestors: StructureElement[] = [...element.ancestors()]
-  const children: StructureElement[] = 'children' in element ? [...element.children()] : []
-  const allSiblings: StructureElement[] = element.parent ? [...element.parent.children()] : [element]
-  const siblings = allSiblings.length > MAX_SIBLINGS ? [element] : allSiblings
-  return {
-    ancestors,
-    siblings,
-    hiddenSiblings: allSiblings.length - siblings.length,
-    children,
-  }
 }
 
 function detailsSubjectOf(element: StructureElement): DetailsSubject {

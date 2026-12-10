@@ -49,12 +49,12 @@ export const row = css({
     background: 'surface.hover',
   },
   _focusVisible: {
-    outline: '[2px solid {colors.mantine.primary[6]}]',
+    outline: 'outline',
   },
   '&[data-role="sibling"]': {
-    opacity: '[0.7]',
+    opacity: '0.7',
     _hover: {
-      opacity: '[1]',
+      opacity: '1',
     },
   },
   '&[aria-current="true"]': {
@@ -77,7 +77,7 @@ export const icon = css({
     objectFit: 'contain',
   },
   '&.likec4-shape-icon': {
-    padding: '[4px]',
+    padding: '1',
     background: '[var(--likec4-palette-fill)]',
     color: '[var(--likec4-palette-hiContrast)]',
   },
