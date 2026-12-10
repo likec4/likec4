@@ -49,6 +49,30 @@ specification {
 }
 ```
 
+Um tipo de elemento também pode definir metadados. Todo elemento desse tipo os recebe, e os metadados do próprio elemento prevalecem chave a chave:
+
+```likec4 copy
+specification {
+  element queue {
+    metadata {
+      module 'terraform-aws-sqs'
+      tier 'standard'
+    }
+  }
+}
+
+model {
+  // orders gets module 'terraform-aws-sqs' and tier 'critical'
+  orders = queue {
+    metadata {
+      tier 'critical'
+    }
+  }
+}
+```
+
+Um `extend` do elemento no bloco `model` combina os metadados dele com os valores herdados, assim como faz com os metadados do próprio elemento, então uma chave definida nos dois mantém os dois valores (veja [combinação de metadados](/pt-br/dsl/extend/#combinação-de-metadados)). Um `extend` dentro de um [diff](/dsl/diff/) substitui o valor herdado.
+
 ## Relacionamento
 
 Tipos de relacionamento podem definir tags, propriedades (`title`, `description`, `technology`, `notation`, links) e estilos visuais:

@@ -5,6 +5,7 @@ import {
   body,
   foreachNewLine,
   lines,
+  noop,
   print,
   printProperty,
   property,
@@ -16,6 +17,7 @@ import {
   colorProperty,
   descriptionProperty,
   linksProperty,
+  metadataProperty,
   notationProperty,
   styleProperties,
   summaryProperty,
@@ -58,6 +60,8 @@ export const elementKind = (keyword: 'element' | 'deploymentNode') =>
           technologyProperty(),
           notationProperty(),
           linksProperty(),
+          // The grammar has no metadata on deployment node kinds
+          keyword === 'element' ? metadataProperty() : noop(),
           property(
             'style',
             body('style')(

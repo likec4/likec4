@@ -805,6 +805,7 @@ function builder<Spec extends BuilderSpecification, T extends AnyTypes>(
                 }) satisfies ElementStyle,
                 ...(mappedLinks && { links: mappedLinks }),
                 ...props,
+                ...(spec.metadata && props.metadata && { metadata: { ...spec.metadata, ...props.metadata } }),
               }))
               return b
             }) as AddElement<Id>

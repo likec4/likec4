@@ -62,7 +62,17 @@ describe('LikeC4CompletionProvider', () => {
     await completion({
       text,
       index: 4,
-      expectedItems: ['title', 'description', 'technology', 'notation', 'summary', 'link', 'descriptionFile', 'style'],
+      expectedItems: [
+        'title',
+        'description',
+        'technology',
+        'notation',
+        'summary',
+        'link',
+        'descriptionFile',
+        'style',
+        'metadata',
+      ],
     })
     await completion({
       text,

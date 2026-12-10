@@ -15,6 +15,7 @@ export const element = z
     technology: z.string().nullable(),
     notation: z.string().nullable(),
     links: common.links.nullable(),
+    metadata: common.metadata.nullable(),
     style: common.style.nullable(),
   })
   .partial()

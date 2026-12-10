@@ -280,6 +280,38 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.element('b').title).toBe('B')
   })
 
+  it('round-trips the metadata of element kinds', async () => {
+    const source = `
+      specification {
+        element queue {
+          metadata {
+            module 'terraform-aws-sqs'
+          }
+        }
+      }
+      model {
+        orders = queue 'Orders' {
+          metadata {
+            owner 'payments'
+          }
+        }
+        events = queue 'Events' {
+          metadata {
+            module 'custom-module'
+          }
+        }
+      }
+    `
+    const dsl = await (await fromSource(source)).toDSL()
+    // The inherited value is written once, on the kind
+    expect(dsl.match(/module 'terraform-aws-sqs'/g)).toHaveLength(1)
+
+    const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+    expect(reloaded.$data.specification.elements['queue']?.metadata).toEqual({ module: 'terraform-aws-sqs' })
+    expect(reloaded.element('orders').$element.metadata).toEqual({ module: 'terraform-aws-sqs', owner: 'payments' })
+    expect(reloaded.element('events').$element.metadata).toEqual({ module: 'custom-module' })
+  })
+
   it('round-trips compoundSep with an unset nodeSep', async () => {
     const source = `
       specification {

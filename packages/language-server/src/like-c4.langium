@@ -62,7 +62,8 @@ SpecificationElementKind:
       SpecificationElementStringProperty |
       LinkProperty |
       DescriptionFileProperty |
-      ElementStyleProperty
+      ElementStyleProperty |
+      MetadataProperty
     )*
   '}')?;
 
