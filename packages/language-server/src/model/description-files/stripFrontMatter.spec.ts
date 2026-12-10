@@ -23,7 +23,7 @@ describe('stripFrontMatter', () => {
   })
 
   it('handles a BOM before the front matter', ({ expect }) => {
-    expect(stripFrontMatter('﻿---\ntitle: A\n---\n# Title')).toBe('# Title')
+    expect(stripFrontMatter('\uFEFF---\ntitle: A\n---\n# Title')).toBe('# Title')
   })
 
   it('keeps the file without front matter as it is', ({ expect }) => {
@@ -46,5 +46,9 @@ describe('stripFrontMatter', () => {
   it('keeps a first line that only starts with `---`', ({ expect }) => {
     const md = '--- not a fence\ntitle: A\n---\nText'
     expect(stripFrontMatter(md)).toBe(md)
+  })
+
+  it('treats Markdown between two `---` lines at the start as a front matter, like gray-matter', ({ expect }) => {
+    expect(stripFrontMatter('---\n# a\n---\nT')).toBe('T')
   })
 })

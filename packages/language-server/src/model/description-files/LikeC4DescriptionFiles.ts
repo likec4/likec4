@@ -359,7 +359,7 @@ export class LikeC4DescriptionFiles extends ADisposable {
         uri: file.uri,
         referencedBy: file.referencedBy,
         content: { md },
-        hash: stringHash(raw || '<empty>'),
+        hash: stringHash(md || '<empty>'),
       }
     } catch (error) {
       return {

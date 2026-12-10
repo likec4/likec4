@@ -5,6 +5,6 @@
  * and a front matter that is not closed is not one.
  */
 export function stripFrontMatter(md: string): string {
-  const match = /^﻿?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(md)
+  const match = /^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(md)
   return match ? md.slice(match[0].length) : md
 }
