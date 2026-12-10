@@ -10,7 +10,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { setMcpServerCtx } from '../ctx'
 import { logger } from '../utils'
-import { createMCPServer } from './createMCPServer'
+import { type CreateMCPServerOptions, createMCPServer } from './createMCPServer'
 
 type Bindings = HttpBindings & {
   /* ... */
@@ -109,6 +109,7 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
   constructor(
     private services: LikeC4LanguageServices,
     private _port: number = 33335,
+    private options: CreateMCPServerOptions = {},
   ) {
   }
 
@@ -138,7 +139,7 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
     logger.info('Starting MCP server on port {port}', { port })
     this._port = port
     this.server = await startServer({
-      factory: () => createMCPServer(this.services),
+      factory: () => createMCPServer(this.services, this.options),
       port,
     })
     logger.info('MCP server ready at http://0.0.0.0:{port}/mcp', { port })

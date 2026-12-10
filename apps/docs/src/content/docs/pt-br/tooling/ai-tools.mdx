@@ -148,6 +148,15 @@ Inicie o servidor MCP com transporte `http` na porta `1234`:
 likec4 mcp -p 1234
 ```
 
+Quando o servidor é compartilhado, deixe de fora as ferramentas que escrevem no workspace (`apply-semantic-layout`):
+
+```sh
+likec4 mcp --http --read-only
+```
+
+O modo somente leitura não restringe quem pode chamar o servidor: o servidor http não tem autenticação,
+e as demais ferramentas retornam o modelo. Restrinja o acesso de rede a ele ou coloque-o atrás de um proxy autenticado.
+
 #### Pelo pacote `@likec4/mcp`
 
 Exemplo de configuração:
