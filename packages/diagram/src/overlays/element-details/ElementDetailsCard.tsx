@@ -702,10 +702,6 @@ const FqnSegment = styled('button', {
       color: 'text.bright',
       backgroundColor: 'surface.sunken',
     },
-    // _focusVisible: {
-    //   outline: '[2px solid var(--mantine-primary-color-filled)]',
-    //   outlineOffset: '[-1px]',
-    // },
   },
 })
 
