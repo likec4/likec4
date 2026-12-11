@@ -164,6 +164,8 @@ Shared components live in `packages/diagram` and are exported, so the app and VS
   `translateZ(-260px)`, opacity 0.14, `blur(6px)`, `saturate(0.3)`, 450ms, `cubic-bezier(0.2, 0, 0, 1)`.
 - The exit is asymmetric: the mode layer fades out in 150ms at once, the diagram returns after a 100ms delay.
 - Use the `durations` and `easings` tokens (and the `transition` utility) instead of raw timings.
+- List rows and menu items change hover and selection at once, without a transition: the pointer crosses
+  many rows in a row, and fading fills make the list flicker.
 
 ## Adding to the preset
 

@@ -6,6 +6,8 @@ import { defineRecipe } from '@pandacss/dev'
  *
  * The selected / current row is set with `aria-selected`, `aria-current`
  * or `data-selected`: it gets the light accent and weight 500.
+ *
+ * No transition: the pointer crosses many rows at once, and fading fills make the list flicker.
  */
 export const listItem = defineRecipe({
   className: 'likec4-list-item',
@@ -22,7 +24,6 @@ export const listItem = defineRecipe({
     border: 'none',
     borderRadius: 'sm',
     cursor: 'pointer',
-    transition: 'fast',
     _activated: {
       fontWeight: 'medium',
     },
