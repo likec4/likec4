@@ -132,8 +132,7 @@ export const SelectElement = memo(() => {
                         <ActionIcon
                           variant="subtle"
                           size={18}
-                          // color={theme === 'light' ? 'gray' : 'gray'}
-                          c={'dimmed'}
+                          className={classes.expandIcon}
                           style={{
                             visibility: node.hasChildren ? 'visible' : 'hidden',
                           }}>
@@ -157,7 +156,7 @@ export const SelectElement = memo(() => {
                           }}>
                           <Text
                             fz="sm"
-                            fw={selected ? '600' : '400'}
+                            fw={selected ? '500' : '400'}
                             truncate="end">
                             {node.label}
                           </Text>
@@ -179,7 +178,7 @@ export const SelectElement = memo(() => {
               fz={'xs'}
               fw={'500'}
               {...!subjectExistsInScope && {
-                c: 'dimmed',
+                className: classes.scopeMissing,
               }}
               style={{ whiteSpace: 'nowrap', userSelect: 'none' }}>
               Scope
@@ -187,7 +186,7 @@ export const SelectElement = memo(() => {
           )}
           <div>
             <Tooltip
-              color="orange"
+              classNames={{ tooltip: classes.warningTooltip }}
               label={
                 <>
                   This element does not exist in the current view

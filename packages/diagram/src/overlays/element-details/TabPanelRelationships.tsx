@@ -8,7 +8,6 @@ import {
   Paper,
   Stack,
   Text,
-  ThemeIcon,
   Tooltip as MantineTooltip,
   UnstyledButton,
 } from '@mantine/core'
@@ -91,13 +90,13 @@ export function TabPanelRelationships({
                 total={incoming.total}
                 included={incoming.included}
               />
-              <ThemeIcon size={'sm'} variant="transparent" c="dimmed">
+              <span className={css.arrowIcon}>
                 <IconArrowRight style={{ width: 16 }} />
-              </ThemeIcon>
+              </span>
               <Text className={css.fqn}>{nameFromFqn(element.id)}</Text>
-              <ThemeIcon size={'sm'} variant="transparent" c="dimmed">
+              <span className={css.arrowIcon}>
                 <IconArrowRight style={{ width: 16 }} />
-              </ThemeIcon>
+              </span>
               <RelationshipsStat
                 title="outgoing"
                 total={outgoing.total}
@@ -108,12 +107,12 @@ export function TabPanelRelationships({
           {hidden > 0 && (
             <Tooltip label="Current view does not include some relationships, click to show all">
               <UnstyledButton mt={'xs'} disabled={!isBrowserActive} onClick={showAllRelationships}>
-                <Group gap={6} c="orange" wrap="nowrap">
+                <div className={css.hiddenRelationships}>
                   <IconInfoCircle style={{ width: 14 }} />
-                  <Text fz="sm">
+                  <span>
                     {hidden} relationship{hidden > 1 ? 's are' : ' is'} hidden
-                  </Text>
-                </Group>
+                  </span>
+                </div>
               </UnstyledButton>
             </Tooltip>
           )}
@@ -203,10 +202,10 @@ function RelationshipsStat({
         missing: total !== included,
       }}>
       <Stack gap={4} align="flex-end">
-        <Text component="div" c={total !== included ? 'orange' : 'dimmed'} tt="uppercase" fw={600} fz={10} lh={1}>
+        <div className={css.relationshipStatTitle}>
           {title}
-        </Text>
-        <Text fw={600} fz={'xl'} component="div" lh={1}>
+        </div>
+        <div className={css.relationshipStatValue}>
           {total !== included
             ? (
               <>
@@ -218,7 +217,7 @@ function RelationshipsStat({
                 {total}
               </>
             )}
-        </Text>
+        </div>
         {/* <ThemeIcon
           color="gray"
           variant="light"

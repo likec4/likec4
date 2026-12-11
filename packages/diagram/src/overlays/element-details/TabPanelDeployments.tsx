@@ -1,6 +1,6 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
-import { Alert, Box, Button, Group, Menu, rem, Text, ThemeIcon, Tree, useTree } from '@mantine/core'
+import { Alert, Box, Button, Group, Menu, rem, ThemeIcon, Tree, useTree } from '@mantine/core'
 import { IconInfoCircle, IconTarget, IconZoomScan } from '@tabler/icons-react'
 import { type ReactNode, memo, useEffect, useMemo } from 'react'
 import { useDiagram } from '../../hooks/useDiagram'
@@ -25,8 +25,8 @@ const DeploymentNodeRenderer = ({
   node: LikeC4Model.DeploymentNode
 }) => (
   <Group className={css.nodeLabel} gap={6} align="baseline" wrap="nowrap">
-    <Text component="div" fz={11} c="dimmed">{node.kind}:</Text>
-    <Text component="div" fz={'sm'} fw={'500'}>{node.title}</Text>
+    <div className={css.nodeKind}>{node.kind}:</div>
+    <div className={css.nodeTitle}>{node.title}</div>
   </Group>
 )
 
@@ -53,7 +53,7 @@ const DeployedInstanceRenderer = (
         <ThemeIcon color="gray" variant="transparent" size={'xs'} flex={0}>
           <IconTarget stroke={1.2} />
         </ThemeIcon>
-        <Text component="div" fz={'sm'} fw={'500'} flex={'1 1 100%'}>{instance.title}</Text>
+        <div className={css.instanceTitle}>{instance.title}</div>
         <Box onClick={stopPropagation} pos={'relative'} data-no-transform flex={0}>
           {views.length === 0 && (
             <Button size="compact-xs" variant="transparent" color="gray" disabled>
