@@ -199,7 +199,8 @@ function parseGraphvizEdge(
   const unrouted = !graphvizEdge._draw_ && sourceBox !== undefined && targetBox !== undefined
   if (unrouted) {
     logger.warn(`view ${viewId} edge ${id} was not routed by graphviz, drawing it straight`)
-    points = straightEdgePoints(sourceBox, targetBox)
+    // The printers emit a back edge target -> source, so its Graphviz points (and markers) run that way
+    points = dir === 'back' ? straightEdgePoints(targetBox, sourceBox) : straightEdgePoints(sourceBox, targetBox)
   } else {
     points = parseEdgePoints(graphvizEdge, viewId)
   }

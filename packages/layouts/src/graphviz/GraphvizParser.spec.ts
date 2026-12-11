@@ -78,4 +78,31 @@ describe('parseGraphvizJson', () => {
     expect(labelBBox.x + labelBBox.width / 2).toBeCloseTo((start[0] + end[0]) / 2, -1)
     expect(labelBBox.y + labelBBox.height / 2).toBeCloseTo((start[1] + end[1]) / 2, -1)
   })
+
+  it('draws a back edge without _draw_ from its target, like Graphviz', () => {
+    const computed = {
+      id: 'index',
+      _type: 'element',
+      nodes: [
+        { id: 'a', title: 'a' },
+        { id: 'b', title: 'b' },
+      ],
+      edges: [{ id: 'a:b', source: 'a', target: 'b', label: null, dir: 'back' }],
+    } as unknown as ComputedView
+    const graphviz = {
+      bb: '0,0,400,100',
+      objects: [
+        { _gvid: 0, likec4_id: 'a', pos: '50,50', width: '1', height: '1' },
+        { _gvid: 1, likec4_id: 'b', pos: '350,50', width: '1', height: '1' },
+      ],
+      edges: [{ _gvid: 0, tail: 1, head: 0, likec4_id: 'a:b', dir: 'back' }],
+    } as unknown as GraphvizJson
+
+    const edge = parseGraphvizJson(graphviz, computed).edges[0]!
+
+    expect(edge.dir).toBe('back')
+    const start = edge.points[0]
+    const end = edge.points[edge.points.length - 1]!
+    expect(start[0]).toBeGreaterThan(end[0])
+  })
 })
