@@ -196,7 +196,7 @@ catalogs:
     defu: ^6.1.7
     fast-equals: ^6.4.4
     fuse.js: ^7.5.0
-    immer: ^11.2.13
+    immer: ^11.2.14
     indent-string: ^6.0.0
     json5: ^2.2.3
     khroma: 2.1.0
