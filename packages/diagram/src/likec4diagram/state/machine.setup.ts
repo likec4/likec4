@@ -307,6 +307,7 @@ export type Events =
   | { type: 'walkthrough.step'; direction: 'next' | 'prev'; stepId?: never }
   | { type: 'walkthrough.step'; stepId: StepPath; direction?: never }
   | { type: 'walkthrough.end' }
+  | { type: 'walkthrough.resizePanel'; width: number }
   | { type: 'compare.start' }
   | { type: 'compare.end' }
   | { type: 'sequence.flow.collapse'; flowId: StepPath }
