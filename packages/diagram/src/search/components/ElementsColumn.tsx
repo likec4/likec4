@@ -10,7 +10,7 @@ import {
   nameFromFqn,
 } from '@likec4/core/utils'
 import { css, cx, cx as clsx } from '@likec4/styles/css'
-import { Box, Txt } from '@likec4/styles/jsx'
+import { Box } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type RenderTreeNodePayload,
@@ -350,8 +350,7 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
     label = `${viewsCount} view${viewsCount > 1 ? 's' : ''}`
   }
   return (
-    <Txt
-      as={'div'}
+    <div
       className={cx(
         css({
           flex: 'none',
@@ -365,6 +364,6 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
         btn.buttonMeta,
       )}>
       {label}
-    </Txt>
+    </div>
   )
 }

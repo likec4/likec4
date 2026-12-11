@@ -218,24 +218,7 @@ function RelationshipsStat({
               </>
             )}
         </div>
-        {/* <ThemeIcon
-          color="gray"
-          variant="light"
-          style={{
-            color: stat.diff > 0 ? 'var(--mantine-color-teal-6)' : 'var(--mantine-color-red-6)'
-          }}
-          size={38}
-          radius="md"
-        >
-          <DiffIcon size="1.8rem" stroke={1.5} />
-        </ThemeIcon> */}
       </Stack>
-      {/* <Text c="dimmed" fz="sm" mt="md">
-          <Text component="span" c={stat.diff > 0 ? 'teal' : 'red'} fw={700}>
-            {stat.diff}%
-          </Text>{' '}
-          {stat.diff > 0 ? 'increase' : 'decrease'} compared to last month
-        </Text> */}
     </Paper>
   )
 }

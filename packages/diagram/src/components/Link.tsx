@@ -30,14 +30,19 @@ export const Link = forwardRef<HTMLDivElement, Omit<BadgeProps, 'children' | 'cl
                 className={css({
                   opacity: copied ? '1' : '0.45',
                   transition: 'fast',
+                  color: 'text.dimmed',
                   _hover: {
                     opacity: '1',
+                    color: 'text',
+                  },
+                  '&:is([data-active="true"])': {
+                    color: 'status.success.light.text',
+                    backgroundColor: 'status.success.light',
                   },
                 })}
                 tabIndex={-1}
                 size={'20'}
-                variant={copied ? 'light' : 'transparent'}
-                color={copied ? 'teal' : 'gray'}
+                variant="transparent"
                 data-active={copied}
                 onClick={e => {
                   e.stopPropagation()
@@ -61,10 +66,7 @@ export const Link = forwardRef<HTMLDivElement, Omit<BadgeProps, 'children' | 'cl
             pr: '0',
             backgroundColor: {
               base: 'transparent',
-              _hover: {
-                base: 'mantine.gray[1]',
-                _dark: 'mantine.dark[5]',
-              },
+              _hover: 'control.hover',
             },
           }),
           section: css({
