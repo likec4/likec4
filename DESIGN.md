@@ -58,7 +58,8 @@ on it, states are suffixes (`hover`, `active`, `disabled`). There are no `fg` / 
 
 Mantine components get these tokens through `cssVariablesResolver` in
 `packages/diagram/src/LikeC4MantineProvider.tsx` (text, dimmed, disabled, `variant="default"`, and the primary color
-mapped to `accent`). When a token changes meaning, check that mapping too.
+mapped to `accent`). Its theme also styles Mantine dropdowns (Popover, Menu, Combobox) as `surface.popover` and
+input borders as `border.field`. When a token changes meaning, check that mapping too.
 
 ### Contrast
 

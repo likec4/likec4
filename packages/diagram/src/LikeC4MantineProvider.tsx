@@ -9,6 +9,7 @@ import {
   ActionBar,
   Card,
   Code,
+  Combobox,
   createTheme,
   Input,
   MantineProvider,
@@ -63,6 +64,15 @@ const titles = [
   css({ textStyle: 'h5' }),
   css({ textStyle: 'h6' }),
 ] as const
+
+/**
+ * Mantine dropdowns (Popover, Menu, Combobox) as the `surface.popover` level:
+ * our fill, hairline border, radius and shadow instead of Mantine's palette.
+ */
+const popoverDropdown = css({
+  layerStyle: 'surface.popover',
+  '--popover-border-color': token.var('colors.border.subtle'),
+})
 
 const likec4Theme = createTheme({
   primaryColor: 'likec4',
@@ -196,11 +206,37 @@ const likec4Theme = createTheme({
         radius: 'sm',
         shadow: 'lg',
       },
+      classNames: {
+        dropdown: popoverDropdown,
+      },
     }),
     Menu: Menu.extend({
       defaultProps: {
         radius: 'sm',
         shadow: 'lg',
+      },
+      classNames: {
+        dropdown: popoverDropdown,
+        item: css({
+          '--menu-item-hover': token.var('colors.control.hover'),
+        }),
+        divider: css({
+          borderColor: 'border.subtle',
+        }),
+      },
+    }),
+    Combobox: Combobox.extend({
+      classNames: {
+        dropdown: popoverDropdown,
+        option: css({
+          _hover: {
+            backgroundColor: 'control.hover',
+          },
+          '&[data-combobox-selected]': {
+            backgroundColor: 'control',
+            color: 'text',
+          },
+        }),
       },
     }),
     ActionBar: ActionBar.extend({
