@@ -429,11 +429,11 @@ catalogs:
       version: 0.8.1
   langium:
     langium:
-      specifier: 4.4.0
-      version: 4.4.0
+      specifier: 4.5.0
+      version: 4.5.0
     langium-cli:
-      specifier: 4.4.0
-      version: 4.4.0
+      specifier: 4.5.0
+      version: 4.5.0
   mantine:
     '@mantine/colors-generator':
       specifier: 9.9.1
@@ -1025,7 +1025,7 @@ importers:
         version: 4.2.0
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       miniflare:
         specifier: 4.20260730.0
         version: 4.20260730.0
@@ -1625,7 +1625,7 @@ importers:
         version: 2.2.3
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       pako:
         specifier: 'catalog:'
         version: 2.2.0
@@ -1746,7 +1746,7 @@ importers:
         version: 2.2.3
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       nano-spawn:
         specifier: catalog:externals
         version: 3.0.0
@@ -1840,7 +1840,7 @@ importers:
         version: 2.7.0
       langium-cli:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       memfs:
         specifier: 'catalog:'
         version: 4.80.1
@@ -1891,7 +1891,7 @@ importers:
         version: 6.1.7
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       pathe:
         specifier: catalog:utils
         version: 2.0.3
@@ -2294,7 +2294,7 @@ importers:
         version: 1.14.3
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       mkdirp:
         specifier: ^3.0.1
         version: 3.0.1
@@ -2693,7 +2693,7 @@ importers:
         version: 22.20.8
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       tsdown:
         specifier: catalog:tsdown
         version: 0.23.10(@tsdown/css@0.23.10)(@volar/typescript@2.4.28(typescript@6.0.3))(postcss-import@17.0.0(postcss@8.5.34))(postcss@8.5.34)(tsrs@7.1.0-beta.tsrs5)(tsx@4.23.15)(typescript@6.0.3)
@@ -2820,7 +2820,7 @@ importers:
         version: 7.5.0
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -3069,7 +3069,7 @@ importers:
         version: 2.2.3
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       nano-spawn:
         specifier: catalog:externals
         version: 3.0.0
@@ -3251,7 +3251,7 @@ importers:
         version: 6.4.4
       langium:
         specifier: catalog:langium
-        version: 4.4.0
+        version: 4.5.0
       nano-spawn:
         specifier: catalog:externals
         version: 3.0.0
@@ -7288,10 +7288,6 @@ packages:
     resolution: {integrity: sha512-dLitG79d+GV1Nb/VYcCDFivJeK1hiukt9QjRNVOsUtTy1rR1YJsmpGGTZ3qJos+uw7WmWF4wUwBd9jxjocFC2w==}
     engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
 
-  chalk@5.6.2:
-    resolution: {integrity: sha512-7NzBL0rN6fMUW+f7A6Io4h40qQlG+xGmtMxfbnH/K7TAtt8JQWVQK+6g0UXKMeVJoyV5EkkNsErQ8pVD3bLHbA==}
-    engines: {node: ^12.17.0 || ^14.13 || >=16.0.0}
-
   chalk@6.0.1:
     resolution: {integrity: sha512-/Ce6KNm3vIbWdMlNna6RVIZ/ICQxnJxCicet5LBKK9ZffBkqzDw0xh9EiKSljdRtiIQ1S1z4YgcscUUGzNCWrA==}
     engines: {node: '>=22'}
@@ -7391,8 +7387,8 @@ packages:
     resolution: {integrity: sha512-Vw8qHK3bZM9y/P10u3Vib8o/DdkvA2OtPtZvD871QKjy74Wj1WSKFILMPRPSdUSx5RFK1arlJzEtA4PkFgnbuA==}
     engines: {node: '>=18'}
 
-  commander@15.0.0:
-    resolution: {integrity: sha512-z67u4ZhzCL/Tydu1lJARtEZYWbWaN7oYLHbsuzocr6y4N6WZAagG3RQ4FW61V1/0+jImpj293XfrcYnd1qxtPg==}
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
     engines: {node: '>=22.12.0'}
 
   commander@8.3.0:
@@ -8456,17 +8452,17 @@ packages:
     resolution: {integrity: sha512-9zy9lkjac+TR1c2tG+mkNSVlyOpInnWdSMiue4F+kq8TwJSgv6o8jhLRg8Ho6SnZ9wOYUq/yozts9qQCfk7bIw==}
     engines: {node: '>=18'}
 
-  langium-cli@4.4.0:
-    resolution: {integrity: sha512-CSqwKebp8qWa9Y5s1xgEl4qxGPH71Wf4yMXKPuwICoL2yRfVtUl2zpTwF4O5WhYOxnuSpf0rJrxzjQRK5whL7Q==}
-    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+  langium-cli@4.5.0:
+    resolution: {integrity: sha512-DQ4cVfYgrqWEtRw6qhccAnZjLDJm+RffPviL/5bDtJOoCAgpu5Wd/poBgQqCx2rZRBHHIYpw+/ckPnvDwfWAMw==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26, npm: '>=10.2.3'}
     hasBin: true
 
-  langium-railroad@4.4.0:
-    resolution: {integrity: sha512-5dZINWslRqUkQaVtn+45SdZyOZ2+LwBGrzWKbRkVf76IZPCRTBzbmNYaCFW09Nwl5dMmv+iQvwkUwViljN0hvg==}
+  langium-railroad@4.5.0:
+    resolution: {integrity: sha512-F4GfunGlmfX9+bux7ikTZ9M2dJBXjcJhwvrHAenXjl4QkGfldVCgLK0q01M3MWvDYoLiSmaaSv5mPqupYe1T+A==}
 
-  langium@4.4.0:
-    resolution: {integrity: sha512-VFIFtohpsmJeQ+LkaeuUNtyvkklecklI0FSLxFS8JfiGABE9XCpUJwYUNnLk6C2aOyk0w99tNlvd0pmbJ2AW/w==}
-    engines: {node: '>=20.10.0', npm: '>=10.2.3'}
+  langium@4.5.0:
+    resolution: {integrity: sha512-qj8VmrLLln2nAswh0YMKO4SN6z1Czr6EEdKlS4KWoQ8ljcD4xIJ7NVHCUzMuEq2i1KO7JmSkqW31WIxBVKuAQg==}
+    engines: {node: ^22.22.2 || ^24.15.0 || >=26, npm: '>=10.2.3'}
 
   launch-editor@2.14.2:
     resolution: {integrity: sha512-NHJEb30MGBCkmZXLZwz25t37QR4aY03ZzPYUJXOJaOa92uWwExI9SBQUuIznBYc1xkD7cJNGX7oc3Nl3sq2kQQ==}
@@ -14530,8 +14526,6 @@ snapshots:
 
   chalk@5.3.0: {}
 
-  chalk@5.6.2: {}
-
   chalk@6.0.1: {}
 
   character-entities-html4@2.1.0: {}
@@ -14631,7 +14625,7 @@ snapshots:
 
   commander@12.1.0: {}
 
-  commander@15.0.0: {}
+  commander@15.1.0: {}
 
   commander@8.3.0: {}
 
@@ -15718,22 +15712,22 @@ snapshots:
 
   ky@1.14.3: {}
 
-  langium-cli@4.4.0:
+  langium-cli@4.5.0:
     dependencies:
-      chalk: 5.6.2
-      commander: 15.0.0
+      chalk: 6.0.1
+      commander: 15.1.0
       fs-extra: 11.4.1
       jsonschema: 1.5.0
-      langium: 4.4.0
-      langium-railroad: 4.4.0
+      langium: 4.5.0
+      langium-railroad: 4.5.0
       lodash: 4.18.1
 
-  langium-railroad@4.4.0:
+  langium-railroad@4.5.0:
     dependencies:
-      langium: 4.4.0
+      langium: 4.5.0
       railroad-diagrams: 1.0.0
 
-  langium@4.4.0:
+  langium@4.5.0:
     dependencies:
       '@chevrotain/regexp-to-ast': 13.2.0
       chevrotain: 13.2.0
