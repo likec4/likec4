@@ -333,6 +333,35 @@ describe('formating', () => {
     )
 
     it(
+      'formats description, summary and technology in extends',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            extend    sys1   {
+              summary    'short'
+              description:'long'   ;
+              technology   'Go'
+            }
+            extend sys1 -> sys2 'calls' {
+              technology  'gRPC'
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            extend sys1 {
+              summary 'short'
+              description: 'long';
+              technology 'Go'
+            }
+            extend sys1 -> sys2 'calls' {
+              technology 'gRPC'
+            }
+          }"
+        `),
+    )
+    it(
       'formats metadata',
       async ({ expect, format }) =>
         expect(
