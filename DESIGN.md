@@ -66,7 +66,8 @@ Mantine component styles are overridden by slot recipes `mantine*` in `styled-sy
 exactly what `Component.extend({ classNames })` takes; variants mirror props and the theme passes them from
 `classNames: (theme, props) => recipe({ ... })`. The rules land in the `recipes` layer: above Mantine, below
 `css()` in components, so a component can always refine the theme. Do not style Mantine internals with `css()`
-in the theme.
+in the theme. Menu items keep the hover color under the keyboard (`:focus`, `data-menu-active`) even when they
+use the `listItem` recipe.
 
 ### Contrast
 
@@ -75,6 +76,8 @@ When you add or change a color, measure it on the surfaces it actually sits on.
 
 - Hover and the "on" fill (`surface.hover`, `control`) are translucent in both themes, so they show on any surface.
 - Selection (`accent.light`) is a visible step above hover, and is also marked by weight 500.
+- Secondary text on `accent.light` uses `accent.light.text.dimmed`: `text.dimmed` is below 4.5:1 there.
+  An activated `listItem` maps `text.dimmed` to it, so a `caption` inside the current row needs no override.
 - Filled states go darker on hover and press (`accent.filled` → `.hover` → `.active`), so white text keeps its contrast.
 - Warning is amber, danger is a darker red than the red and tomato tags.
 - Tag text colors are not yet tuned for contrast (known gap).
@@ -145,6 +148,8 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
 The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
 `aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
 Recipes and layer styles react to it through the `_activated` condition: weight 500 and the variant's active fill.
+A button that opens a menu is marked expanded (`aria-expanded`, which Mantine sets on its targets) while the
+menu is open, and keeps the gray `control` fill.
 
 One accent point per list. In nested lists (a folder column next to its contents), the path is not a selection:
 open folders are marked expanded (`aria-expanded` / `data-expanded`) and get the gray `control` fill; only the

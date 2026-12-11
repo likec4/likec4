@@ -2,7 +2,7 @@ import { defineSlotRecipe } from '@pandacss/dev'
 import { dropdownSearch, mantineClassName } from './_common.ts'
 
 export const mantineMenu = defineSlotRecipe({
-  description: 'Mantine Menu: popover surface, control hover, subtle dividers',
+  description: 'Mantine Menu: popover surface, control hover (also under the keyboard), subtle dividers',
   slots: ['dropdown', 'search', 'item', 'divider'],
   className: mantineClassName('menu'),
   jsx: [],
@@ -14,6 +14,15 @@ export const mantineMenu = defineSlotRecipe({
     search: dropdownSearch,
     item: {
       '--menu-item-hover': '{colors.control.hover}',
+      // Mantine marks the item under the keyboard with :focus (arrows between items)
+      // or data-menu-active (arrows in Menu.Search). Repeat its hover here,
+      // so items styled with the listItem recipe keep it.
+      '&:is(:focus, [data-menu-active]):not(:disabled, [data-disabled])': {
+        backgroundColor: 'control.hover',
+        _activated: {
+          backgroundColor: 'accent.light.hover',
+        },
+      },
     },
     divider: {
       borderColor: 'border.subtle',

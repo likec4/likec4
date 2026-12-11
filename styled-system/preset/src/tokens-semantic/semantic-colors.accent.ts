@@ -72,6 +72,12 @@ export const { accent } = defineSemanticTokens.colors({
           value: '{colors.likec4.accent.8}',
           dark: '{colors.likec4.accent.1}',
         }),
+        dimmed: value({
+          description: 'Secondary text (captions, paths) on `accent.light`, ≥4.5:1 also on its hover. ' +
+            'An activated `listItem` maps `text.dimmed` to it, so captions inside need no change',
+          value: 'color-mix(in oklab, {colors.likec4.accent.7} 70%, {colors.text.dimmed})',
+          dark: 'color-mix(in oklab, {colors.likec4.accent.2} 50%, {colors.text.dimmed})',
+        }),
       },
       border: value({
         description: 'Border of a light accent element (chip, selected card): softer than `accent.filled.border`',

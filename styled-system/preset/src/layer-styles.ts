@@ -83,10 +83,12 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
 
   button: {
     default: {
-      description: 'Default button: no background until hover, active (pressed, current) gets a gray fill',
+      description: 'Default button: no background until hover, active (pressed, current) ' +
+        'and expanded (its menu is open) get a gray fill',
       value: {
         color: {
           base: 'control.text',
+          _expanded: 'text.bright',
           _activated: 'text.bright',
           _disabled: 'control.text.disabled',
           _notDisabled: {
@@ -95,9 +97,16 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         },
         backgroundColor: {
           base: 'transparent',
+          _expanded: 'control',
           _activated: 'control',
           _notDisabled: {
             _hover: 'control.hover',
+            _expanded: {
+              _hover: 'control',
+            },
+            _activated: {
+              _hover: 'control',
+            },
           },
         },
       },
@@ -148,8 +157,12 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
 
   listItem: {
     description: 'List row: hover tint; expanded row (open folder, part of the path) in gray `control`; ' +
-      'selected / current row in light accent. Only one row per list should be activated',
+      'selected / current row in light accent. Only one row per list should be activated. ' +
+      'Inside an activated row `text.dimmed` (and `caption`) becomes `accent.light.text.dimmed`',
     value: {
+      '--colors-text-dimmed': {
+        _activated: '{colors.accent.light.text.dimmed}',
+      },
       color: {
         base: 'text.default',
         _activated: 'accent.light.text',

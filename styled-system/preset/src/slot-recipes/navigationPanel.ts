@@ -106,8 +106,8 @@ export const navigationPanel = defineSlotRecipe({
       },
     },
     label: {
-      fontSize: 'sm',
-      fontWeight: '500',
+      textStyle: 'control',
+      fontWeight: 'medium',
       transition: 'fast',
       userSelect: 'none',
       color: 'control.text',
