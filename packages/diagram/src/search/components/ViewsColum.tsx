@@ -7,13 +7,12 @@
 
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
-import { cx } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { Box, HStack } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type ElementProps,
   type UnstyledButtonProps,
-  Badge,
   createScopedKeydownHandler,
   Highlight,
   UnstyledButton,
@@ -140,7 +139,7 @@ export function ViewButton(
           <Highlight component="div" highlight={search} className={btn.buttonTitle!} lineClamp={2} title={label}>
             {label}
           </Highlight>
-          {isCurrentView && <Badge size="xs" fz={9} radius={'sm'}>current</Badge>}
+          {isCurrentView && <span className={currentBadge}>current</span>}
         </HStack>
         <Highlight
           highlight={view.description.nonEmpty ? search : ''}
@@ -153,3 +152,13 @@ export function ViewButton(
     </UnstyledButton>
   )
 }
+
+// "you are here" mark: the quiet accent of the current item
+const currentBadge = css({
+  flexShrink: 0,
+  textStyle: 'count',
+  color: 'accent.light.text',
+  backgroundColor: 'accent.light',
+  paddingInline: '1.5',
+  borderRadius: 'sm',
+})

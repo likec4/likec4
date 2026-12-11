@@ -317,23 +317,19 @@ const ElementTitle = Highlight.withProps({
 
 const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [string, ...string[]] }) => {
   return (
-    <Tooltip label={elementId} withinPortal={false} fz={'xs'} disabled={!elementId.includes('.')}>
+    <Tooltip label={elementId} withinPortal={false} disabled={!elementId.includes('.')}>
       <Highlight
         component="div"
         highlight={last(highlight)}
         className={cx(
           css({
-            fontSize: 'xxs',
+            fontSize: 'xs',
             lineHeight: 'sm',
             display: 'block',
-            fontWeight: 'medium',
             whiteSpace: 'nowrap',
             padding: '[1px 5px]',
             borderRadius: 'sm',
-            background: `mantine.dark[9]/30`,
-            _light: {
-              background: `mantine.gray[3]/20`,
-            },
+            background: 'control',
             [whenContainerIsNarrow]: {
               display: 'none',
             },
@@ -359,8 +355,7 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
       className={cx(
         css({
           flex: 'none',
-          fontSize: 'xxs',
-          fontWeight: 'medium',
+          textStyle: 'count',
           whiteSpace: 'nowrap',
           lineHeight: '[1.1]',
           [styles.whenContainerIsNarrow]: {
@@ -368,8 +363,7 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
           },
         }),
         btn.buttonMeta,
-      )}
-      size={'xs'}>
+      )}>
       {label}
     </Txt>
   )

@@ -10,9 +10,7 @@ export const root = css({
   border: 'default',
   borderColor: {
     base: 'border.default',
-    _light: 'mantine.gray[4]',
-    _dark: 'mantine.dark[4]',
-    _hover: 'border.default',
+    _hover: 'border.strong',
   },
   cursor: 'pointer',
   background: {
@@ -37,10 +35,9 @@ export const root = css({
 })
 
 export const placeholder = css({
-  fontSize: 'sm', // mantine.fontSizes.sm,
-  fontWeight: 'medium',
+  textStyle: 'control',
+  color: 'text.subtle',
   paddingRight: '2.5', // 10px
-  color: 'text.non-essential',
   flex: '1',
   sm: {
     paddingRight: '[30px]',
@@ -51,27 +48,14 @@ export const placeholder = css({
 })
 
 export const shortcut = css({
-  fontSize: 'xxs',
-  fontWeight: 'bold',
+  textStyle: 'count',
   lineHeight: 'tight',
   padding: '[4px 7px]',
   borderRadius: 'sm',
-  border: 'default',
+  border: 'subtle',
   transition: 'fast',
-  _light: {
-    color: 'mantine.gray[7]',
-    borderColor: 'mantine.gray[2]',
-  },
-  _dark: {
-    color: 'mantine.dark[0]',
-    borderColor: 'mantine.dark[7]',
-  },
   backgroundColor: {
-    _light: 'mantine.gray[2]/70',
-    _dark: 'mantine.dark[8]/70',
-    _groupHover: {
-      _light: 'mantine.gray[2]',
-      _dark: 'mantine.dark[8]',
-    },
+    base: 'surface.sunken',
+    _groupHover: 'control',
   },
 })
