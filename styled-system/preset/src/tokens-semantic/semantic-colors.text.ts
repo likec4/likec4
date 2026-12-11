@@ -35,14 +35,15 @@ export const { text } = defineSemanticTokens.colors({
       dark: white,
     }),
     dimmed: value({
-      description: 'Secondary text: captions, metadata, paths, inactive tabs and icons',
+      description: 'Secondary text: captions, metadata, paths, inactive tabs and icons. ' +
+        'Kept a clear step below `text` in both themes, so a description reads apart from its label',
       value: '#686e74',
-      dark: '#a3a3a3',
+      dark: dark[2],
     }),
     subtle: value({
       description: 'Non-essential text: placeholders, hints, separators. Never for anything the user must read',
       value: gray[5],
-      dark: '#808080',
+      dark: dark[3],
     }),
     disabled: value({
       description: 'Text and icons of disabled controls',

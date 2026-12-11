@@ -89,9 +89,13 @@ deprecated aliases. Do not use them in new code; the IDE shows the replacement i
 
 The canvas is `#161616`, panels `#1e1e1e` with a hairline border, popovers a step lighter (`#242424`) because a
 shadow does not read on a dark background. Insets (`surface.sunken`, `#1a1a1a`) go the other way, darker than the
-panel, so a sidebar or a tab bar inside a card reads as recessed, not raised. Text never uses pure white: three steps, `text.heading` (`#d4d4d4`),
-`text.default` (`#c4c4c4`) and `text.dimmed` (`#a3a3a3`), all at least 6:1 on a panel. The dark theme stays
-deliberately calm: body text is below the APCA body threshold (Lc ≈ 69), by choice.
+panel, so a sidebar or a tab bar inside a card reads as recessed, not raised.
+
+Text never uses pure white: three steps, `text.heading` (`#d4d4d4`), `text.default` (`#c4c4c4`, 9.6:1 on a panel)
+and `text.dimmed` (`#8c8c8c`, 5.0:1 on a panel, 4.6:1 on a popover). `text.dimmed` sits a clear step below
+`text.default`, as in the light theme, so a description reads apart from its label; it is the darkest gray that
+still passes AA on a popover. `text.subtle` (`#696969`) is below AA and only for what the user need not read.
+The dark theme stays deliberately calm: body text is below the APCA body threshold (Lc ≈ 69), by choice.
 
 ## Surfaces
 
