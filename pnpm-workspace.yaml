@@ -138,8 +138,8 @@ catalogs:
     hono: ^4.13.23
     hono-sessions: ^0.8.1
   langium:
-    langium: 4.4.0
-    langium-cli: 4.4.0
+    langium: 4.5.0
+    langium-cli: 4.5.0
   mantine:
     "@mantine/colors-generator": 9.9.1
     "@mantine/core": 9.9.1
