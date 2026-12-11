@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../test'
+import { describe } from 'vitest'
+import { test as it } from '../test'
 
 const spec = `
   specification {
@@ -10,8 +10,8 @@ const spec = `
 `
 
 describe('extend with description, summary and technology', () => {
-  it('accepts fields the element does not have', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('accepts fields the element does not have', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -32,8 +32,8 @@ describe('extend with description, summary and technology', () => {
     expect(errors).toEqual([])
   })
 
-  it('reports fields the element already has', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports fields the element already has', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -60,8 +60,8 @@ describe('extend with description, summary and technology', () => {
     ])
   })
 
-  it('reports a field set by several extends', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports a field set by several extends', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -87,8 +87,8 @@ describe('extend with description, summary and technology', () => {
     ])
   })
 
-  it('reports fields the relationship already has', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports fields the relationship already has', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -117,8 +117,8 @@ describe('extend with description, summary and technology', () => {
     ])
   })
 
-  it('reports a relationship field set by several extends', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports a relationship field set by several extends', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -141,8 +141,8 @@ describe('extend with description, summary and technology', () => {
     ])
   })
 
-  it('reports the fields inside a diff', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports the fields inside a diff', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -161,8 +161,8 @@ describe('extend with description, summary and technology', () => {
     expect(errors).toEqual(['Inside a diff, extend can only add tags, links and metadata'])
   })
 
-  it('reports the title', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports the title', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       ${spec}
       model {
@@ -189,8 +189,8 @@ describe('extend with description, summary and technology', () => {
     ])
   })
 
-  it('reports the fields in a deployment extend', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('reports the fields in a deployment extend', async ({ t, expect }) => {
+    const { addDocument, validateAll } = t
     await addDocument(`
       specification {
         deploymentNode node

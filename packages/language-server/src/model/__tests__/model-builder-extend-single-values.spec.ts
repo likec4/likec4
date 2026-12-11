@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 const spec = `
   specification {
@@ -15,8 +15,8 @@ const spec = `
 `
 
 describe('LikeC4ModelBuilder - extend with description, summary and technology', () => {
-  it('sets the fields the element does not have', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('sets the fields the element does not have', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -39,8 +39,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.technology).toBe('Go')
   })
 
-  it('replaces the defaults of the element kind', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('replaces the defaults of the element kind', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -60,8 +60,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.description).toEqual({ txt: 'Default description' })
   })
 
-  it('keeps what the element defines itself', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('keeps what the element defines itself', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -86,8 +86,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.technology).toBe('Rust')
   })
 
-  it('takes the first extend when several set the same field', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('takes the first extend when several set the same field', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -105,8 +105,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.technology).toBe('First')
   })
 
-  it('skips an empty technology when taking the first extend', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('skips an empty technology when taking the first extend', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -125,8 +125,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(api.technology).toBe('Rust')
   })
 
-  it('sets description and technology of a relationship', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('sets description and technology of a relationship', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {
@@ -157,8 +157,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(publishes.technology).toBe('RabbitMQ')
   })
 
-  it('matches a relationship whose title comes from its kind', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('matches a relationship whose title comes from its kind', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       specification {
         element plain
@@ -184,8 +184,8 @@ describe('LikeC4ModelBuilder - extend with description, summary and technology',
     expect(rel!.$relationship.technology).toBe('RabbitMQ')
   })
 
-  it('keeps what the relationship defines itself', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model } = createTestServices()
+  it('keeps what the relationship defines itself', async ({ t, expect }) => {
+    const { addDocument, buildLikeC4Model } = t
     await addDocument(`
       ${spec}
       model {

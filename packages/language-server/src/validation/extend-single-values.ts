@@ -1,6 +1,7 @@
 import type { LikeC4Services } from '../module'
 import { FqnRef } from '@likec4/core'
 import { type LangiumDocument, type ValidationAcceptor, type ValidationCheck, AstUtils } from 'langium'
+import { once } from 'remeda'
 import { ast } from '../ast'
 import { relationFingerprint } from '../model/relationFingerprint'
 import { projectIdFrom, safeCall } from '../utils'
@@ -89,17 +90,20 @@ export const extendElementChecks = (services: LikeC4Services): ValidationCheck<a
       return
     }
 
-    const doc = AstUtils.getDocument(el)
-    const isThis = isSameExtend(doc, modelParser.forDocument(doc).getAstNodePath(el))
-    const otherExtends = projectDocs(services, doc).flatMap(d =>
-      (d.c4ExtendElements ?? []).filter(ext => ext.id === parsedElement.id && !isThis(d, ext.astPath))
-    )
+    // Reading every document of the project is expensive, only do it when a field is not set by the element
+    const otherExtends = once(() => {
+      const doc = AstUtils.getDocument(el)
+      const isThis = isSameExtend(doc, modelParser.forDocument(doc).getAstNodePath(el))
+      return projectDocs(services, doc).flatMap(d =>
+        (d.c4ExtendElements ?? []).filter(ext => ext.id === parsedElement.id && !isThis(d, ext.astPath))
+      )
+    })
 
     reportConflicts(
       props,
       'element',
       field => defines(parsedElement, field),
-      field => otherExtends.some(ext => defines(ext, field)),
+      field => otherExtends().some(ext => defines(ext, field)),
       accept,
     )
   })
@@ -137,18 +141,22 @@ export const extendRelationSingleValueChecks = (services: LikeC4Services): Valid
       isBidirectional: el.isBidirectional || undefined,
     })
 
-    const isThis = isSameExtend(doc, parser.getAstNodePath(el))
-    const docs = projectDocs(services, doc)
-    const relations = docs.flatMap(d => (d.c4Relations ?? []).filter(rel => relationFingerprint(rel) === fingerprint))
-    const otherExtends = docs.flatMap(d =>
-      (d.c4ExtendRelations ?? []).filter(ext => ext.id === fingerprint && !isThis(d, ext.astPath))
+    const docs = once(() => projectDocs(services, doc))
+    const relations = once(() =>
+      docs().flatMap(d => (d.c4Relations ?? []).filter(rel => relationFingerprint(rel) === fingerprint))
     )
+    const otherExtends = once(() => {
+      const isThis = isSameExtend(doc, parser.getAstNodePath(el))
+      return docs().flatMap(d =>
+        (d.c4ExtendRelations ?? []).filter(ext => ext.id === fingerprint && !isThis(d, ext.astPath))
+      )
+    })
 
     reportConflicts(
       props,
       'relationship',
-      field => relations.some(rel => defines(rel, field)),
-      field => otherExtends.some(ext => defines(ext, field)),
+      field => relations().some(rel => defines(rel, field)),
+      field => otherExtends().some(ext => defines(ext, field)),
       accept,
     )
   })
