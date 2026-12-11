@@ -17,6 +17,7 @@ import { Route as WebcomponentSplatRouteImport } from './routes/webcomponent.$'
 import { Route as ProjectProjectIdIndexRouteImport } from './routes/project.$projectId/index'
 import { Route as ProjectProjectIdEmbedViewIdRouteImport } from './routes/project.$projectId/embed.$viewId'
 import { Route as ProjectProjectIdExportViewIdRouteImport } from './routes/project.$projectId/export.$viewId'
+import { Route as ProjectProjectIdNextViewIdRouteImport } from './routes/project.$projectId/next.$viewId'
 import { Route as ProjectProjectIdViewViewIdRouteImport } from './routes/project.$projectId/view.$viewId'
 import { Route as ProjectProjectIdViewViewIdIndexRouteImport } from './routes/project.$projectId/view.$viewId.index'
 import { Route as ProjectProjectIdViewViewIdD2RouteImport } from './routes/project.$projectId/view.$viewId.d2'
@@ -66,6 +67,12 @@ const ProjectProjectIdExportViewIdRoute =
     path: '/export/$viewId',
     getParentRoute: () => ProjectProjectIdRouteRoute,
   } as any)
+const ProjectProjectIdNextViewIdRoute =
+  ProjectProjectIdNextViewIdRouteImport.update({
+    id: '/next/$viewId',
+    path: '/next/$viewId',
+    getParentRoute: () => ProjectProjectIdRouteRoute,
+  } as any)
 const ProjectProjectIdViewViewIdRoute =
   ProjectProjectIdViewViewIdRouteImport.update({
     id: '/view/$viewId',
@@ -112,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/project/$projectId/': typeof ProjectProjectIdIndexRoute
   '/project/$projectId/embed/$viewId': typeof ProjectProjectIdEmbedViewIdRoute
   '/project/$projectId/export/$viewId': typeof ProjectProjectIdExportViewIdRoute
+  '/project/$projectId/next/$viewId': typeof ProjectProjectIdNextViewIdRoute
   '/project/$projectId/view/$viewId': typeof ProjectProjectIdViewViewIdRouteWithChildren
   '/project/$projectId/view/$viewId/d2': typeof ProjectProjectIdViewViewIdD2Route
   '/project/$projectId/view/$viewId/dot': typeof ProjectProjectIdViewViewIdDotRoute
@@ -127,6 +135,7 @@ export interface FileRoutesByTo {
   '/project/$projectId': typeof ProjectProjectIdIndexRoute
   '/project/$projectId/embed/$viewId': typeof ProjectProjectIdEmbedViewIdRoute
   '/project/$projectId/export/$viewId': typeof ProjectProjectIdExportViewIdRoute
+  '/project/$projectId/next/$viewId': typeof ProjectProjectIdNextViewIdRoute
   '/project/$projectId/view/$viewId/d2': typeof ProjectProjectIdViewViewIdD2Route
   '/project/$projectId/view/$viewId/dot': typeof ProjectProjectIdViewViewIdDotRoute
   '/project/$projectId/view/$viewId/mmd': typeof ProjectProjectIdViewViewIdMmdRoute
@@ -143,6 +152,7 @@ export interface FileRoutesById {
   '/project/$projectId/': typeof ProjectProjectIdIndexRoute
   '/project/$projectId/embed/$viewId': typeof ProjectProjectIdEmbedViewIdRoute
   '/project/$projectId/export/$viewId': typeof ProjectProjectIdExportViewIdRoute
+  '/project/$projectId/next/$viewId': typeof ProjectProjectIdNextViewIdRoute
   '/project/$projectId/view/$viewId': typeof ProjectProjectIdViewViewIdRouteWithChildren
   '/project/$projectId/view/$viewId/d2': typeof ProjectProjectIdViewViewIdD2Route
   '/project/$projectId/view/$viewId/dot': typeof ProjectProjectIdViewViewIdDotRoute
@@ -161,6 +171,7 @@ export interface FileRouteTypes {
     | '/project/$projectId/'
     | '/project/$projectId/embed/$viewId'
     | '/project/$projectId/export/$viewId'
+    | '/project/$projectId/next/$viewId'
     | '/project/$projectId/view/$viewId'
     | '/project/$projectId/view/$viewId/d2'
     | '/project/$projectId/view/$viewId/dot'
@@ -176,6 +187,7 @@ export interface FileRouteTypes {
     | '/project/$projectId'
     | '/project/$projectId/embed/$viewId'
     | '/project/$projectId/export/$viewId'
+    | '/project/$projectId/next/$viewId'
     | '/project/$projectId/view/$viewId/d2'
     | '/project/$projectId/view/$viewId/dot'
     | '/project/$projectId/view/$viewId/mmd'
@@ -191,6 +203,7 @@ export interface FileRouteTypes {
     | '/project/$projectId/'
     | '/project/$projectId/embed/$viewId'
     | '/project/$projectId/export/$viewId'
+    | '/project/$projectId/next/$viewId'
     | '/project/$projectId/view/$viewId'
     | '/project/$projectId/view/$viewId/d2'
     | '/project/$projectId/view/$viewId/dot'
@@ -265,6 +278,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProjectProjectIdExportViewIdRouteImport
       parentRoute: typeof ProjectProjectIdRouteRoute
     }
+    '/project/$projectId/next/$viewId': {
+      id: '/project/$projectId/next/$viewId'
+      path: '/next/$viewId'
+      fullPath: '/project/$projectId/next/$viewId'
+      preLoaderRoute: typeof ProjectProjectIdNextViewIdRouteImport
+      parentRoute: typeof ProjectProjectIdRouteRoute
+    }
     '/project/$projectId/view/$viewId': {
       id: '/project/$projectId/view/$viewId'
       path: '/view/$viewId'
@@ -336,6 +356,7 @@ interface ProjectProjectIdRouteRouteChildren {
   ProjectProjectIdIndexRoute: typeof ProjectProjectIdIndexRoute
   ProjectProjectIdEmbedViewIdRoute: typeof ProjectProjectIdEmbedViewIdRoute
   ProjectProjectIdExportViewIdRoute: typeof ProjectProjectIdExportViewIdRoute
+  ProjectProjectIdNextViewIdRoute: typeof ProjectProjectIdNextViewIdRoute
   ProjectProjectIdViewViewIdRoute: typeof ProjectProjectIdViewViewIdRouteWithChildren
 }
 
@@ -343,6 +364,7 @@ const ProjectProjectIdRouteRouteChildren: ProjectProjectIdRouteRouteChildren = {
   ProjectProjectIdIndexRoute: ProjectProjectIdIndexRoute,
   ProjectProjectIdEmbedViewIdRoute: ProjectProjectIdEmbedViewIdRoute,
   ProjectProjectIdExportViewIdRoute: ProjectProjectIdExportViewIdRoute,
+  ProjectProjectIdNextViewIdRoute: ProjectProjectIdNextViewIdRoute,
   ProjectProjectIdViewViewIdRoute: ProjectProjectIdViewViewIdRouteWithChildren,
 }
 
