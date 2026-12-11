@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LikeC4ProjectsOverview, useChangeLikeC4Project } from '@likec4/diagram'
+import { LikeC4ProjectsOverview, projectSearchHighlights, useChangeLikeC4Project } from '@likec4/diagram'
 import { useStore } from '@likec4/vite-plugin/internal'
 import { IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { isDevelopment } from 'likec4:app-config'
@@ -20,9 +20,11 @@ import {
   Toolbar,
   ToolbarSpacer,
 } from '../components/ui/Page'
+import { EmptyNote } from '../components/ui/Text'
 import { type SortOption, type ViewModeOption, SortMenu, ViewModeSwitch } from '../components/ui/Toolbar'
 import { type CatalogSort, createWorkspaceCatalog } from '../components/workspace-overview/catalog'
 import { ProjectsCards } from '../components/workspace-overview/ProjectsCards'
+import { ProjectsFilter } from '../components/workspace-overview/ProjectsFilter'
 import { ProjectsTable } from '../components/workspace-overview/ProjectsTable'
 import { WorkspaceSearchTrigger } from '../components/workspace-search/SearchTrigger'
 import { WorkspaceSearchProvider } from '../components/workspace-search/WorkspaceSearchProvider'
@@ -47,8 +49,10 @@ const onOpenSource = openProjectInEditor ?? undefined
 const {
   $totals,
   $sort,
+  $query,
   $visible,
   setSort,
+  setQuery,
 } = createWorkspaceCatalog($projects, $viewdata)
 
 export function WorkspaceOverviewPage({ view, onViewChange }: {
@@ -57,7 +61,9 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
 }) {
   const totals = useStore($totals)
   const visible = useStore($visible)
+  const query = useStore($query)
   const isMap = view === 'map'
+  const highlight = projectSearchHighlights(query)
 
   const top = (
     <>
@@ -74,6 +80,7 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
       </PageHeader>
 
       <Toolbar role="toolbar" aria-label="Projects">
+        {!isMap && <ProjectsFilter value={query} onChange={setQuery} total={totals.projects} />}
         <WorkspaceSearchTrigger />
         {!isMap && <WorkspaceSortMenu />}
         <ToolbarSpacer />
@@ -100,9 +107,11 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
         <PageScroll>
           {top}
           <PageSection as="main">
-            {view === 'table'
-              ? <ProjectsTable projects={visible} />
-              : <ProjectsCards projects={visible} onOpenSource={onOpenSource} />}
+            {visible.length === 0
+              ? <EmptyNote>No project matches “{query.trim()}”</EmptyNote>
+              : view === 'table'
+              ? <ProjectsTable projects={visible} highlight={highlight} />
+              : <ProjectsCards projects={visible} onOpenSource={onOpenSource} highlight={highlight} />}
           </PageSection>
         </PageScroll>
       )

@@ -1,7 +1,7 @@
 import type { ProjectId } from '@likec4/core/types'
 import type { CatalogProject, ProjectLink } from './catalog'
 import { styled } from '@likec4/styles/jsx'
-import { HoverCard, Tooltip } from '@mantine/core'
+import { Highlight, HoverCard, Tooltip } from '@mantine/core'
 import { IconFolder, IconUser } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
@@ -33,19 +33,26 @@ export interface ProjectsCardsProps {
    * Opens the project config in the editor; the path is plain text without it
    */
   onOpenSource?: ((projectId: ProjectId) => void) | undefined
+  /**
+   * Search terms to highlight in the title and id
+   */
+  highlight?: string[] | undefined
 }
 
-export function ProjectsCards({ projects, onOpenSource }: ProjectsCardsProps) {
+export function ProjectsCards({ projects, onOpenSource, highlight = [] }: ProjectsCardsProps) {
   return (
     <CardGrid equalHeight>
-      {projects.map(project => <ProjectCard key={project.id} project={project} onOpenSource={onOpenSource} />)}
+      {projects.map(project => (
+        <ProjectCard key={project.id} project={project} onOpenSource={onOpenSource} highlight={highlight} />
+      ))}
     </CardGrid>
   )
 }
 
-function ProjectCard({ project, onOpenSource }: {
+function ProjectCard({ project, onOpenSource, highlight }: {
   project: CatalogProject
   onOpenSource: ((projectId: ProjectId) => void) | undefined
+  highlight: string[]
 }) {
   const [expanded, setExpanded] = useState(false)
   const panelId = `project-deps-${project.id}`
@@ -56,10 +63,12 @@ function ProjectCard({ project, onOpenSource }: {
         <CardTitles>
           <CardTitle>
             <Link to="/project/$projectId/" params={{ projectId: project.id }} title={project.title}>
-              {project.title}
+              <Highlight component="span" highlight={highlight} inherit>{project.title}</Highlight>
             </Link>
           </CardTitle>
-          <CardSubtitle>{project.id}</CardSubtitle>
+          <CardSubtitle>
+            <Highlight component="span" highlight={highlight} inherit>{project.id}</Highlight>
+          </CardSubtitle>
         </CardTitles>
         <CardOpenIndicator />
       </CardHead>

@@ -1,10 +1,17 @@
 import type { CatalogProject } from './catalog'
+import { Highlight } from '@mantine/core'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { DataTable, TableName } from '../ui/DataTable'
 import { formatCount } from '../ui/Text'
 import { ProjectMonogram } from './ProjectMonogram'
 
-export function ProjectsTable({ projects }: { projects: ReadonlyArray<CatalogProject> }) {
+export function ProjectsTable({ projects, highlight = [] }: {
+  projects: ReadonlyArray<CatalogProject>
+  /**
+   * Search terms to highlight in the title and id
+   */
+  highlight?: string[] | undefined
+}) {
   const navigate = useNavigate()
   return (
     <DataTable>
@@ -34,11 +41,13 @@ export function ProjectsTable({ projects }: { projects: ReadonlyArray<CatalogPro
                 onClick={e => e.stopPropagation()}>
                 <TableName>
                   <ProjectMonogram project={project} size="sm" aria-hidden />
-                  <span>{project.title}</span>
+                  <Highlight component="span" highlight={highlight} inherit>{project.title}</Highlight>
                 </TableName>
               </Link>
             </td>
-            <td data-dimmed>{project.id}</td>
+            <td data-dimmed>
+              <Highlight component="span" highlight={highlight} inherit>{project.id}</Highlight>
+            </td>
             <td data-num>{formatCount(project.elements)}</td>
             <td data-num>{formatCount(project.relationships)}</td>
             <td data-num>{formatCount(project.views)}</td>

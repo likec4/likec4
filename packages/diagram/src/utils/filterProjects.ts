@@ -1,5 +1,3 @@
-import type { LikeC4ProjectData } from '../LikeC4ProjectsProvider'
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.+?^${}()|[\]\\]/g, '\\$&')
 }
@@ -14,7 +12,9 @@ export function projectSearchTerms(query: string): string[] {
 /**
  * Keeps the projects whose id, title or path match every term of the query.
  */
-export function filterProjects<P extends Pick<LikeC4ProjectData, 'id' | 'title' | 'path'>>(
+export function filterProjects<
+  P extends { readonly id: string; readonly title?: string | undefined; readonly path?: string | null | undefined },
+>(
   projects: ReadonlyArray<P>,
   query: string,
 ): ReadonlyArray<P> {
