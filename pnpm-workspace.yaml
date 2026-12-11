@@ -158,7 +158,7 @@ catalogs:
     "@tabler/icons-react": 3.53.0
     "@types/react": 19.3.3
     "@types/react-dom": 19.3.0
-    "@babel/core": ^7.29.13
+    "@babel/core": ^7.29.17
     babel-plugin-react-compiler: ^1.0.0
     clsx: ^2.1.1
     motion: ^14.14.0
