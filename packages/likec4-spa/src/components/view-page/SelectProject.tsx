@@ -54,16 +54,12 @@ const rowTitleClass = css({
 })
 
 /**
- * `caption` (`text.dimmed`) is below 4.5:1 on `accent.light`,
- * so on the current row the path takes the row's accent text.
+ * On the current row `caption` takes `accent.light.text.dimmed` from the `listItem` layer style.
  */
 const rowPathClass = css({
   textStyle: 'caption',
   truncate: true,
   maxWidth: '[250px]',
-  '[data-current] &': {
-    color: 'accent.light.text',
-  },
 })
 
 const emptyClass = css({
