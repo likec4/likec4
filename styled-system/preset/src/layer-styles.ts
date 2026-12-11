@@ -69,8 +69,8 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       description: 'LikeC4 warning surface layer',
       value: {
         color: {
-          base: 'likec4.panel.action.warning',
-          _hover: 'likec4.panel.action.warning.hover',
+          base: 'status.warning.light.text',
+          _hover: 'status.warning.light.text',
         },
         borderRadius: 'sm',
         backgroundColor: 'status.warning.light',
@@ -147,7 +147,8 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
   },
 
   listItem: {
-    description: 'List row: hover tint, selected / current row in light accent',
+    description: 'List row: hover tint; expanded row (open folder, part of the path) in gray `control`; ' +
+      'selected / current row in light accent. Only one row per list should be activated',
     value: {
       color: {
         base: 'text.default',
@@ -156,9 +157,13 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       },
       backgroundColor: {
         base: 'transparent',
+        _expanded: 'control',
         _activated: 'accent.light',
         _notDisabled: {
           _hover: 'control.hover',
+          _expanded: {
+            _hover: 'control',
+          },
           _activated: {
             _hover: 'accent.light.hover',
           },
@@ -201,7 +206,7 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
           padding: '1',
           borderRadius: '0',
           backgroundColor: 'surface.default',
-          border: '1px solid {colors.likec4.panel.border}',
+          border: '1px solid {colors.border.subtle}',
           '@/sm': {
             boxShadow: 'lg',
             borderRadius: 'md',
@@ -270,7 +275,7 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         zIndex: 'dropdown',
         padding: '2',
         backgroundColor: 'surface.popover',
-        border: '1px solid {colors.likec4.dropdown.border}',
+        border: '1px solid {colors.border.subtle}',
         boxShadow: 'lg',
         borderRadius: 'md',
       },

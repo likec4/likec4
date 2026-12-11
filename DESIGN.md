@@ -85,13 +85,13 @@ deliberately calm: body text is below the APCA body threshold (Lc ≈ 69), by ch
 
 A component picks a surface level, not individual properties. Use the layer styles:
 
-| Layer style       | What                                           | Border                  | Radius | Shadow                               |
-| ----------------- | ---------------------------------------------- | ----------------------- | ------ | ------------------------------------ |
-| `surface.canvas`  | diagram canvas, page background                | none                    | 0      | none                                 |
-| `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`     | 12px   | soft; none when marked `data-docked` |
-| `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`     | 10px   | one; dark: also a lighter fill       |
-| `surface.sunken`  | an inset area inside a panel                   | `surface.sunken.border` | —      | none                                 |
-| `surface.field`   | inputs and field-like boxes                    | 1px `border.field`      | —      | none                                 |
+| Layer style       | What                                           | Border                      | Radius | Shadow                               |
+| ----------------- | ---------------------------------------------- | --------------------------- | ------ | ------------------------------------ |
+| `surface.canvas`  | diagram canvas, page background                | none                        | 0      | none                                 |
+| `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`         | 12px   | soft; none when marked `data-docked` |
+| `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`         | 10px   | one; dark: also a lighter fill       |
+| `surface.sunken`  | an inset area inside a panel                   | `surface.sunken.border`     | —      | none                                 |
+| `surface.field`   | inputs and field-like boxes                    | form inputs: `border.field` | —      | none                                 |
 
 - No glow and no backdrop blur on panels.
 - The top bar is not a panel: logo, tabs and buttons sit directly on the canvas.
@@ -137,6 +137,11 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
 The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
 `aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
 Recipes and layer styles react to it through the `_activated` condition: weight 500 and the variant's active fill.
+
+One accent point per list. In nested lists (a folder column next to its contents), the path is not a selection:
+open folders are marked expanded (`aria-expanded` / `data-expanded`) and get the gray `control` fill; only the
+current item is activated and gets `accent.light`. Never mark the current item with `accent.filled`: that is
+the main action, not "you are here".
 
 Shared components live in `packages/diagram` and are exported, so the app and VS Code build their shell from them.
 

@@ -35,8 +35,8 @@ export const navigationPanelActionIcon = defineRecipe({
       'default': {},
       'warning': {
         color: {
-          base: 'likec4.panel.action.warning',
-          _hover: 'likec4.panel.action.warning.hover',
+          base: 'status.warning.light.text',
+          _hover: 'status.warning.light.text',
         },
       },
     },

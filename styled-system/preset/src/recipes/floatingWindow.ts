@@ -82,10 +82,7 @@ export const floatingWindow = defineRecipe({
       left: '0',
       width: 'full',
       height: '[16px]',
-      backgroundColor: {
-        base: 'mantine.gray[2]',
-        _dark: 'mantine.dark[8]',
-      },
+      backgroundColor: 'control',
       cursor: 'move',
       borderBottom: 'default',
     },

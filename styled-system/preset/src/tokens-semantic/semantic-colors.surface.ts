@@ -46,15 +46,16 @@ export const { surface } = defineSemanticTokens.colors({
     },
     field: {
       DEFAULT: value({
-        description: 'Fill of inputs, selects and textareas placed on `default`. ' +
-          'Scoped role, not a general surface level',
+        description: 'Fill of inputs, selects and textareas. Scoped role, not a general surface level. ' +
+          'Dark: translucent, so a field stays a step lighter on a panel and on a popover. ' +
+          'Form inputs also get `border.field`; a search field inside a menu does not need it',
         value: gray[1],
-        dark: dark[6],
+        dark: 'rgba(255,255,255,0.05)',
       }),
       hover: value({
         description: 'Hover state of `surface.field`',
         value: `color-mix(in oklab, ${gray[1]} 10%, ${gray[2]})`,
-        dark: dark[5],
+        dark: 'rgba(255,255,255,0.08)',
       }),
     },
     hover: value({

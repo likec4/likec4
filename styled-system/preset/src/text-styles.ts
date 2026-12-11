@@ -146,7 +146,7 @@ export const textStyles = defineTextStyles({
           fontSize: 'sm',
           lineHeight: 'sm',
           fontWeight: 'medium',
-          color: 'likec4.panel.text',
+          color: 'control.text',
         },
       },
       action: {

@@ -73,14 +73,8 @@ export const searchOverlay = defineSlotRecipe({
       border: '[1px solid transparent]',
       background: {
         base: 'transparent',
-        _focusWithin: {
-          base: 'mantine.gray[4]/55',
-          _dark: 'mantine.dark[5]/55',
-        },
-        _groupHover: {
-          base: 'mantine.gray[3]/35',
-          _dark: 'mantine.dark[5]/35',
-        },
+        _focusWithin: 'control',
+        _groupHover: 'control.hover',
       },
       '& > svg': {
         flexShrink: '0',
