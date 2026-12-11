@@ -14,10 +14,7 @@ const stepBadgeBase = css.raw({
   paddingInline: '1',
   rounded: 'sm',
   bg: 'surface.sunken',
-  color: 'text.dimmed',
-  fontSize: '[10px]',
-  fontWeight: 'bold',
-  fontVariantNumeric: 'tabular-nums',
+  textStyle: 'count',
   userSelect: 'none',
 })
 
@@ -25,9 +22,9 @@ const stepBadgeActive = css.raw(stepBadgeBase, {
   minWidth: '[22px]',
   height: '[20px]',
   // Composited over the panel rather than the tinted card, so the alpha lands predictably.
-  background: '[linear-gradient(var(--seq-badge-bg), var(--seq-badge-bg)), {colors.likec4.panel.bg}]',
+  background: '[linear-gradient(var(--seq-badge-bg), var(--seq-badge-bg)), {colors.surface.default}]',
   color: '[var(--seq-badge-fg)]',
-  fontSize: '[11px]',
+  fontSize: 'tiny',
 })
 
 /** The step number pill. The active one carries the shared `layoutId`, so it travels between steps. */

@@ -545,7 +545,6 @@ export const LikeC4View = customizable('LikeC4View')(<A extends t.Any = t.Any>(p
             onClick={stopPropagation}>
             <ActionIcon
               variant="default"
-              color="gray"
               onClick={closeBrowser}>
               <IconX />
             </ActionIcon>

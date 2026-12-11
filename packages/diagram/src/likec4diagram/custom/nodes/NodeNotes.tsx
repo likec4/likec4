@@ -124,7 +124,7 @@ function NodeNotesInternal({ data }: Pick<NodeNotesProps, 'data'> & {
                 display: 'flex',
                 pointerEvents: 'all',
                 rounded: 'sm',
-                backgroundColor: 'likec4.overlay.body',
+                backgroundColor: 'surface.default',
                 padding: '0',
                 alignItems: 'stretch',
                 justifyContent: 'stretch',

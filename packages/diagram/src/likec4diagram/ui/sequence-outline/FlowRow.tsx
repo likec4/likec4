@@ -15,11 +15,9 @@ const flowTagBase = cva({
     rounded: 'sm',
     bg: 'colorPalette.label',
     color: 'colorPalette.text',
-    fontSize: '[9px]',
-    fontWeight: 'bold',
+    fontSize: 'tiny',
+    fontWeight: 'medium',
     lineHeight: 'xs',
-    letterSpacing: 'tight',
-    textTransform: 'uppercase',
     userSelect: 'none',
   },
   variants: {

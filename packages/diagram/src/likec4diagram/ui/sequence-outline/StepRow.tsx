@@ -128,12 +128,7 @@ const ActiveStepCard = ({ node }: { node: OutlineTreeNodeStep }) => {
           className={css({
             marginTop: '1',
             marginLeft: '[30px]',
-            textStyle: 'dimmed.xxs',
-            fontSize: '[8px]',
-            color: '[color-mix(in srgb, {colors.text}, transparent 20%)]',
-            fontWeight: 'medium',
-            letterSpacing: 'caps.sm',
-            textTransform: 'uppercase',
+            textStyle: 'caption',
             userSelect: 'none',
           })}>
           {source}
