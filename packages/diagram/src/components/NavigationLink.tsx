@@ -15,7 +15,7 @@ export interface NavigationLinkProps
    */
   expanded?: boolean
   /**
-   * Row is the current item: activated, light accent and weight 500.
+   * Row is the current item: activated, light accent.
    * Only one row per list should be current
    */
   current?: boolean
@@ -27,15 +27,14 @@ export interface NavigationLinkProps
 const linkClasses = {
   root: css({
     layerStyle: 'listItem',
-    _activated: {
-      fontWeight: 'medium',
-    },
   }),
+  // Labels are medium in every row: the current row stands out by the accent fill, not by weight
   label: css({
-    fontWeight: 'inherit',
+    fontWeight: 'medium',
   }),
   description: css({
     fontSize: 'xs',
+    fontWeight: 'normal',
     color: 'text.dimmed',
   }),
 }
