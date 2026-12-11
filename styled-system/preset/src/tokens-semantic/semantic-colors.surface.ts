@@ -29,15 +29,16 @@ export const { surface } = defineSemanticTokens.colors({
     }),
     sunken: {
       DEFAULT: value({
-        description: 'Inset into `default`: wells, table headers, inline chips. ' +
-          'In dark mode a step lighter than `default`',
+        description: 'Inset into `default`: wells, sidebars inside a card, tab bars, table headers, inline chips. ' +
+          'Darker than `default` in both themes, so it reads as recessed; in dark mode it sits between ' +
+          '`default` and `canvas`',
         value: gray[0],
-        dark: '#232323',
+        dark: dark[8],
       }),
       hover: value({
-        description: 'Hover state of an interactive `surface.sunken` element',
+        description: 'Hover state of an interactive `surface.sunken` element: a step lighter than it',
         value: gray[1],
-        dark: dark[6],
+        dark: '#232323',
       }),
       border: value({
         description: 'Border around a `surface.sunken` element',

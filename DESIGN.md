@@ -88,7 +88,8 @@ deprecated aliases. Do not use them in new code; the IDE shows the replacement i
 ### Dark theme
 
 The canvas is `#161616`, panels `#1e1e1e` with a hairline border, popovers a step lighter (`#242424`) because a
-shadow does not read on a dark background. Text never uses pure white: three steps, `text.heading` (`#d4d4d4`),
+shadow does not read on a dark background. Insets (`surface.sunken`, `#1a1a1a`) go the other way, darker than the
+panel, so a sidebar or a tab bar inside a card reads as recessed, not raised. Text never uses pure white: three steps, `text.heading` (`#d4d4d4`),
 `text.default` (`#c4c4c4`) and `text.dimmed` (`#a3a3a3`), all at least 6:1 on a panel. The dark theme stays
 deliberately calm: body text is below the APCA body threshold (Lc ≈ 69), by choice.
 
@@ -101,7 +102,7 @@ A component picks a surface level, not individual properties. Use the layer styl
 | `surface.canvas`  | diagram canvas, page background                | none                        | 0      | none                                 |
 | `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`         | 12px   | soft; none when marked `data-docked` |
 | `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`         | 10px   | one; dark: also a lighter fill       |
-| `surface.sunken`  | an inset area inside a panel                   | `surface.sunken.border`     | —      | none                                 |
+| `surface.sunken`  | an inset inside a panel, darker than it        | `surface.sunken.border`     | —      | none                                 |
 | `surface.field`   | inputs and field-like boxes                    | form inputs: `border.field` | —      | none                                 |
 
 - No glow and no backdrop blur on panels.
