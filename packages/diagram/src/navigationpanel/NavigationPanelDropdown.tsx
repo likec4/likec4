@@ -232,10 +232,23 @@ const foundedViewClass = cx(
   listItem({ size: 'sm' }),
   css({
     gap: 'xxs',
-    // keyboard navigation moves focus through the rows: the focused row looks hovered
+    // Keyboard navigation moves focus through the rows while the pointer may hover another row:
+    // the focused row (the one Enter opens) gets the light accent, so it never looks like a hovered one.
+    // Breadcrumbs take their colors from `control.text` and `text.dimmed`: remap them to accent text.
     _focus: {
       outline: 'none',
-      backgroundColor: 'control.hover',
+      backgroundColor: {
+        base: 'accent.light',
+        _hover: 'accent.light.hover',
+      },
+      color: 'accent.light.text',
+      '--colors-control-text': '{colors.accent.light.text}',
+      '--colors-control-text-hover': '{colors.accent.light.text.hover}',
+      '--colors-text-dimmed': '{colors.accent.light.text.dimmed}',
+      '& mark': {
+        backgroundColor: 'transparent',
+        color: 'inherit',
+      },
     },
   }),
 )
