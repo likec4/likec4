@@ -1,5 +1,5 @@
 import { useViewContext } from '../../hooks'
-import { useDockShell, useDockShellActions } from './store'
+import { useDockShell } from './store'
 import { SideDock } from './ui'
 import { ViewsNav } from './ViewsNav'
 
@@ -9,11 +9,10 @@ import { ViewsNav } from './ViewsNav'
 export function LeftColumn() {
   const { projectId, viewId } = useViewContext()
   const { open, width } = useDockShell(s => s.left)
-  const trigger = useDockShellActions()
 
   return (
     <SideDock side="left" aria-label="Views" data-open={open} style={{ width }}>
-      <ViewsNav currentViewId={viewId} projectId={projectId} onPick={() => trigger.closeInspector()} />
+      <ViewsNav currentViewId={viewId} projectId={projectId} />
     </SideDock>
   )
 }

@@ -38,11 +38,9 @@ const FilterInput = styled('input', {
 export function ViewsNav({
   currentViewId,
   projectId,
-  onPick,
 }: {
   currentViewId: ViewId
   projectId: ProjectId
-  onPick: () => void
 }) {
   const model = useProjectModel()
   const [query, setQuery] = useState('')
@@ -78,7 +76,6 @@ export function ViewsNav({
                 to="/project/$projectId/next/$viewId/"
                 params={{ projectId, viewId: v.id }}
                 search
-                onClick={onPick}
                 aria-current={v.id === currentViewId ? 'page' : undefined}
               >
                 <span>{v.titleOrId}</span>

@@ -1,4 +1,4 @@
-import type { Fqn, ProjectId } from '@likec4/core/types'
+import type { Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import { styled } from '@likec4/styles/jsx'
 import { useProjectModel } from '../../hooks'
 import { DockBody, RowLink, RowMeta, Section, SectionTitle } from './ui'
@@ -12,9 +12,9 @@ const Stat = styled('div', {
 })
 
 /**
- * Right dock: details of the selected element.
+ * Inspector of the selected element
  */
-export function Inspector({ fqn, projectId }: { fqn: Fqn; projectId: ProjectId }) {
+export function ElementInspector({ fqn, projectId }: { fqn: Fqn; projectId: ProjectId }) {
   const model = useProjectModel()
   const element = model.findElement(fqn)
   if (!element) {
@@ -71,6 +71,64 @@ export function Inspector({ fqn, projectId }: { fqn: Fqn; projectId: ProjectId }
           ))}
         </Section>
       )}
+    </DockBody>
+  )
+}
+
+const viewKinds = {
+  element: 'Element view',
+  deployment: 'Deployment view',
+  dynamic: 'Dynamic view',
+} as const
+
+/**
+ * Inspector of the current view: shown while no element is selected
+ */
+export function ViewInspector({ viewId }: { viewId: ViewId }) {
+  const model = useProjectModel()
+  const view = model.findView(viewId)
+  if (!view) {
+    return null
+  }
+  const description = view.description
+  const nodes = [...view.nodes()].length
+  const edges = [...view.edges()].length
+  const viewOf = view.viewOf
+
+  return (
+    <DockBody padding="4" paddingTop="3">
+      <styled.header paddingRight="8" marginBottom="4">
+        <styled.div textStyle="caption" color="text.dimmed">{viewKinds[view._type]}</styled.div>
+        <styled.h1 textStyle="sectionTitle" color="text.heading">{view.titleOrUntitled}</styled.h1>
+        {viewOf && (
+          <styled.div textStyle="caption" color="text.subtle" marginTop="1">
+            View of {viewOf.title}
+          </styled.div>
+        )}
+      </styled.header>
+
+      {description.nonEmpty && (
+        <Section>
+          <SectionTitle>Description</SectionTitle>
+          <styled.p textStyle="body" color="text" whiteSpace="pre-line">{description.text}</styled.p>
+        </Section>
+      )}
+
+      <Section>
+        <SectionTitle>Identifier</SectionTitle>
+        <styled.code textStyle="caption" color="text" fontFamily="mono">{view.id}</styled.code>
+      </Section>
+
+      <Section display="grid" gridTemplateColumns="1fr 1fr" gap="2" marginBottom="0">
+        <Stat>
+          <SectionTitle marginBottom="0">Nodes</SectionTitle>
+          <styled.div textStyle="count" color="text.heading">{nodes}</styled.div>
+        </Stat>
+        <Stat>
+          <SectionTitle marginBottom="0">Relationships</SectionTitle>
+          <styled.div textStyle="count" color="text.heading">{edges}</styled.div>
+        </Stat>
+      </Section>
     </DockBody>
   )
 }

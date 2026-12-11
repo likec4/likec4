@@ -5,6 +5,7 @@ import {
   createStoreLogic,
   useSelector,
 } from '@xstate/store-react'
+import { persist } from '@xstate/store/persist'
 import { shallowEqual } from 'fast-equals'
 import { createContext, use } from 'react'
 
@@ -33,10 +34,14 @@ export interface DockShellState {
     readonly width: number
   }
   readonly right: {
+    /**
+     * The inspector is shown or hidden only by the user; selection does not open or close it
+     */
+    readonly open: boolean
     readonly width: number
   }
   /**
-   * Element shown in the inspector; the right dock is open while it is set
+   * Element shown in the inspector; with none the inspector shows the current view
    */
   readonly selected: Fqn | null
   /**
@@ -47,15 +52,20 @@ export interface DockShellState {
 
 const initialState: DockShellState = {
   left: { open: true, width: LEFT_WIDTH.default },
-  right: { width: RIGHT_WIDTH.default },
+  right: { open: true, width: RIGHT_WIDTH.default },
   selected: null,
-  center: { top: 60, right: DOCK_GAP, bottom: DOCK_GAP, left: LEFT_WIDTH.default + DOCK_GAP * 2 },
+  center: {
+    top: 60,
+    right: RIGHT_WIDTH.default + DOCK_GAP * 2,
+    bottom: DOCK_GAP,
+    left: LEFT_WIDTH.default + DOCK_GAP * 2,
+  },
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, Math.round(value)))
 
-export const dockShellLogic = createStoreLogic({
+const baseLogic = createStoreLogic({
   schemas: {
     context: {} as StandardSchemaV1<DockShellState, DockShellState>,
   },
@@ -68,14 +78,34 @@ export const dockShellLogic = createStoreLogic({
     }),
     resizeRight: (context, { width }: { width: number }) => ({
       ...context,
-      right: { width: clamp(width, RIGHT_WIDTH) },
+      right: { ...context.right, width: clamp(width, RIGHT_WIDTH) },
     }),
-    select: (context, { fqn }: { fqn: Fqn | null }) => ({ ...context, selected: fqn }),
-    closeInspector: context => ({ ...context, selected: null }),
+    toggleRight: context => ({ ...context, right: { ...context.right, open: !context.right.open } }),
+    select: (context, { fqn }: { fqn: Fqn | null }) =>
+      context.selected === fqn ? context : { ...context, selected: fqn },
     centerMeasured: (context, { insets }: { insets: Insets }) =>
       shallowEqual(context.center, insets) ? context : { ...context, center: insets },
   },
 })
+
+/**
+ * Shell logic with the docks (open, width) kept in localStorage.
+ * Selection and the measured center are not kept: they belong to the current page.
+ */
+export const dockShellLogic: typeof baseLogic = {
+  createStore: () =>
+    baseLogic.createStore().with(persist({
+      name: 'likec4.next.dock-shell',
+      version: 1,
+      pick: context => ({ left: context.left, right: context.right }),
+      // Keep new fields of a dock when the stored value predates them
+      merge: (stored, current) => ({
+        ...current,
+        left: { ...current.left, ...stored.left },
+        right: { ...current.right, ...stored.right },
+      }),
+    })),
+}
 
 export type DockShellStore = StoreFromStoreLogicCreator<typeof dockShellLogic>
 
@@ -108,7 +138,7 @@ export function useDockShellActions(): DockShellStore['trigger'] {
  */
 export function selectGridColumns(state: DockShellState): string {
   const left = state.left.open ? state.left.width + DOCK_GAP : 0
-  const right = state.selected !== null ? state.right.width + DOCK_GAP : 0
+  const right = state.right.open ? state.right.width + DOCK_GAP : 0
   return `${left}px minmax(0, 1fr) ${right}px`
 }
 

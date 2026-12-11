@@ -20,7 +20,6 @@ export function ShellDiagram() {
     if (!next) {
       return
     }
-    trigger.closeInspector()
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId: next.id },
@@ -56,7 +55,7 @@ export function ShellDiagram() {
       onNavigateTo={onNavigateTo}
       onLayoutTypeChange={setLayoutType}
       onNodeClick={(node) => trigger.select({ fqn: node.modelRef ?? null })}
-      onCanvasClick={() => trigger.closeInspector()}
+      onCanvasClick={() => trigger.select({ fqn: null })}
     />
   )
 }

@@ -1,3 +1,4 @@
+import { ViewIcon } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { IconLayoutSidebar, IconLayoutSidebarRight, IconSearch } from '@tabler/icons-react'
 import { createLink } from '@tanstack/react-router'
@@ -18,22 +19,40 @@ const ProjectLink = createLink(styled('a', {
   },
 }))
 
+/** Tab of an open view */
+const ViewTab = styled('button', {
+  base: {
+    layerStyle: 'button.default',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1.5',
+    minWidth: '0',
+    maxWidth: '[240px]',
+    height: '[30px]',
+    paddingInline: '2',
+    borderRadius: 'sm',
+    textStyle: 'control',
+    fontWeight: 'medium',
+    '& > span': { truncate: true },
+  },
+})
+
 /**
- * Top bar: project and the views toggle, the current view, tools
+ * Top bar: one row over the whole width, laid out on its own (not by the dock columns).
+ * Left: views toggle and project; middle: tabs of open views; right: tools and the inspector toggle.
  */
 export function ShellHeader() {
   const project = useCurrentProject()
   const { view, projectId, viewId } = useViewContext()
-  const { leftOpen, leftWidth, rightOpen } = useDockShell(s => ({
+  const { leftOpen, rightOpen } = useDockShell(s => ({
     leftOpen: s.left.open,
-    leftWidth: s.left.width,
-    rightOpen: s.selected !== null,
+    rightOpen: s.right.open,
   }))
   const trigger = useDockShellActions()
 
   return (
     <TopBar>
-      <BarPanel flex="none" style={{ width: leftWidth }}>
+      <BarPanel flex="none" maxWidth="[280px]">
         <IconButton
           type="button"
           aria-label={leftOpen ? 'Hide views' : 'Show views'}
@@ -53,13 +72,11 @@ export function ShellHeader() {
       </BarPanel>
 
       {view && (
-        <BarPanel paddingInline="3" gap="2">
-          <styled.span textStyle="control" fontWeight="medium" color="text.heading" truncate>
-            {view.title ?? view.id}
-          </styled.span>
-          <styled.span textStyle="caption" color="text.subtle" flex="none">
-            {view._type}
-          </styled.span>
+        <BarPanel role="tablist" aria-label="Open views">
+          <ViewTab type="button" role="tab" aria-selected title={view.title ?? view.id}>
+            <ViewIcon view={view} size={15} />
+            <span>{view.title ?? view.id}</span>
+          </ViewTab>
         </BarPanel>
       )}
 
@@ -67,16 +84,15 @@ export function ShellHeader() {
         <IconButton type="button" aria-label="Search" disabled>
           <IconSearch size={16} stroke={1.5} />
         </IconButton>
+        <ColorSchemeToggle />
         <IconButton
           type="button"
-          aria-label="Close inspector"
+          aria-label={rightOpen ? 'Hide inspector' : 'Show inspector'}
           aria-pressed={rightOpen}
-          disabled={!rightOpen}
-          onClick={() => trigger.closeInspector()}
+          onClick={() => trigger.toggleRight()}
         >
           <IconLayoutSidebarRight size={16} stroke={1.5} />
         </IconButton>
-        <ColorSchemeToggle />
       </BarPanel>
     </TopBar>
   )
