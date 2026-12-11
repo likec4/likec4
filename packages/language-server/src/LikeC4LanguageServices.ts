@@ -15,7 +15,12 @@ import {
   type UnknownLayouted,
   nonexhaustive,
 } from '@likec4/core'
-import { type LayoutedProjectsView, computeProjectsView } from '@likec4/core/compute-view'
+import {
+  type ComputedProjectsView,
+  type LayoutedProjectsView,
+  type ProjectsOverviewOptions,
+  computeProjectsView,
+} from '@likec4/core/compute-view'
 import { LikeC4Model } from '@likec4/core/model'
 import { loggable } from '@likec4/log'
 import { TextDocument, URI } from 'langium'
@@ -85,7 +90,12 @@ export interface LikeC4LanguageServices {
    * Computes and layouts projects overview - a special diagram
    * that shows all projects and their relationships
    */
-  projectsOverview(cancelToken?: CancellationToken): Promise<LayoutedProjectsView>
+  projectsOverview(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<LayoutedProjectsView>
+
+  /**
+   * Returns the Graphviz DOT source of the projects overview
+   */
+  projectsOverviewDot(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<string>
 
   /**
    * Returns {@link LikeC4Model} of the specified project, with computed views {@link ComputedView}
@@ -344,7 +354,21 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     })
   }
 
-  async projectsOverview(cancelToken?: CancellationToken): Promise<LayoutedProjectsView> {
+  async projectsOverview(
+    options?: ProjectsOverviewOptions,
+    cancelToken?: CancellationToken,
+  ): Promise<LayoutedProjectsView> {
+    return await this.views.layouter.layoutProjectsView(await this.computeProjectsOverview(options, cancelToken))
+  }
+
+  async projectsOverviewDot(options?: ProjectsOverviewOptions, cancelToken?: CancellationToken): Promise<string> {
+    return await this.views.layouter.dotProjectsView(await this.computeProjectsOverview(options, cancelToken))
+  }
+
+  private async computeProjectsOverview(
+    options: ProjectsOverviewOptions | undefined,
+    cancelToken?: CancellationToken,
+  ): Promise<ComputedProjectsView> {
     const allProjects = this.services.shared.workspace.ProjectsManager.all
     const models = [] as LikeC4Model[]
     for (const project of allProjects) {
@@ -361,8 +385,11 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     if (!hasAtLeast(models, 1)) {
       throw new Error('No models found')
     }
-    const projectsView = computeProjectsView(models)
-    return await this.views.layouter.layoutProjectsView(projectsView)
+    const projectsView = computeProjectsView(models, options)
+    if (projectsView.nodes.length === 0) {
+      throw new Error('No projects left in the overview. Check the exclude option of projectsOverview')
+    }
+    return projectsView
   }
 
   getErrors(): Array<{

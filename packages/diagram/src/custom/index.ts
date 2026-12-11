@@ -75,3 +75,17 @@ export type {
   CustomComponents,
   Customizables,
 } from '../customization/customization-types'
+
+export { BaseXYFlow } from '../base/BaseXYFlow'
+
+export { ZIndexes } from '../base/const'
+
+export { memoEdge } from '../base-primitives/memoEdge'
+
+export { edgeEndFromNode } from '../utils/edge-endpoints'
+
+export { layoutedEdgePath } from '../utils/edge-path'
+
+export { bezierPath } from '../utils/xyflow'
+
+export { RootContainer } from '../components/RootContainer'
