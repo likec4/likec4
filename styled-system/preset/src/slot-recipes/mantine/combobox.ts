@@ -1,10 +1,10 @@
 import { defineSlotRecipe } from '@pandacss/dev'
-import { mantineClassName } from './_common.ts'
+import { dropdownSearch, mantineClassName } from './_common.ts'
 
 export const mantineCombobox = defineSlotRecipe({
   description: 'Mantine Combobox (Select, Autocomplete): popover surface, control hover; ' +
     'the keyboard-highlighted option is gray `control`, not the accent',
-  slots: ['dropdown', 'option'],
+  slots: ['dropdown', 'search', 'option'],
   className: mantineClassName('combobox'),
   jsx: [],
   base: {
@@ -12,6 +12,7 @@ export const mantineCombobox = defineSlotRecipe({
       layerStyle: 'surface.popover',
       '--popover-border-color': '{colors.border.subtle}',
     },
+    search: dropdownSearch,
     option: {
       _hover: {
         backgroundColor: 'control.hover',

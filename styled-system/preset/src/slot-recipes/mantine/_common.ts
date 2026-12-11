@@ -10,3 +10,18 @@
  * so a component can always refine the theme.
  */
 export const mantineClassName = (component: string) => `likec4-mnt-${component}`
+
+/**
+ * The search field Mantine pins to the top of a dropdown (Menu.Search, Combobox.Search).
+ * It is pulled to the dropdown edges, so it takes the dropdown's top corners and fill:
+ * no own background, a hairline under it.
+ */
+export const dropdownSearch = {
+  backgroundColor: 'transparent',
+  borderColor: 'border.subtle',
+  _focus: {
+    borderColor: 'border.subtle',
+  },
+  borderStartStartRadius: 'calc({radii.popover} - 1px)',
+  borderStartEndRadius: 'calc({radii.popover} - 1px)',
+} as const

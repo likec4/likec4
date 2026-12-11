@@ -1,9 +1,9 @@
 import { defineSlotRecipe } from '@pandacss/dev'
-import { mantineClassName } from './_common.ts'
+import { dropdownSearch, mantineClassName } from './_common.ts'
 
 export const mantineMenu = defineSlotRecipe({
   description: 'Mantine Menu: popover surface, control hover, subtle dividers',
-  slots: ['dropdown', 'item', 'divider'],
+  slots: ['dropdown', 'search', 'item', 'divider'],
   className: mantineClassName('menu'),
   jsx: [],
   base: {
@@ -11,6 +11,7 @@ export const mantineMenu = defineSlotRecipe({
       layerStyle: 'surface.popover',
       '--popover-border-color': '{colors.border.subtle}',
     },
+    search: dropdownSearch,
     item: {
       '--menu-item-hover': '{colors.control.hover}',
     },
