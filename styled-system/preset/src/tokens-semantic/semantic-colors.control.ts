@@ -13,8 +13,8 @@ export const { control } = defineSemanticTokens.colors({
   control: {
     DEFAULT: value({
       description: 'Gray fill of a control: the "on" state (pressed toggle, current tab) or a filled gray button. ' +
-        'One step stronger than `control.hover`',
-      value: gray[2],
+        'One step stronger than `control.hover`. Translucent, like the hover',
+      value: 'rgba(0,0,0,0.08)',
       dark: 'rgba(255,255,255,0.09)',
     }),
     hover: value({
@@ -32,7 +32,7 @@ export const { control } = defineSemanticTokens.colors({
       }),
       disabled: value({
         description: 'Icon and label of a disabled control',
-        value: '{colors.text.dimmed}',
+        value: '{colors.text.disabled}',
       }),
     },
   },

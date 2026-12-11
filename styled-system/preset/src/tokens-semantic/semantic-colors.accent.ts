@@ -22,12 +22,12 @@ export const { accent } = defineSemanticTokens.colors({
         value: '{colors.likec4.accent.6}',
       }),
       hover: value({
-        description: 'Hover state of `accent.filled`',
-        value: '{colors.likec4.accent.5}',
+        description: 'Hover state of `accent.filled`: one step darker, white text stays ≥4.5:1',
+        value: '{colors.likec4.accent.7}',
       }),
       active: value({
         description: 'Pressed / focused state of `accent.filled`',
-        value: '{colors.likec4.accent.7}',
+        value: '{colors.likec4.accent.8}',
       }),
       text: {
         DEFAULT: value({
@@ -48,29 +48,29 @@ export const { accent } = defineSemanticTokens.colors({
     light: {
       DEFAULT: value({
         description: 'Quiet accent tint: selected row, active chip, current item. Text on it: `accent.light.text`',
-        value: 'color-mix(in oklab, {colors.likec4.accent.6} 10%, transparent)',
-        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 15%, transparent)',
+        value: 'color-mix(in oklab, {colors.likec4.accent.6} 16%, transparent)',
+        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 20%, transparent)',
       }),
       hover: value({
         description: 'Hover state of `accent.light`',
-        value: 'color-mix(in oklab, {colors.likec4.accent.6} 16%, transparent)',
-        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 22%, transparent)',
+        value: 'color-mix(in oklab, {colors.likec4.accent.6} 22%, transparent)',
+        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 26%, transparent)',
       }),
       active: value({
         description: 'Pressed state of `accent.light`',
-        value: 'color-mix(in oklab, {colors.likec4.accent.6} 22%, transparent)',
-        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 28%, transparent)',
+        value: 'color-mix(in oklab, {colors.likec4.accent.6} 28%, transparent)',
+        dark: 'color-mix(in oklab, {colors.likec4.accent.4} 32%, transparent)',
       }),
       text: {
         DEFAULT: value({
           description: 'Accent-colored text and icons, on `accent.light` or on any surface',
           value: '{colors.likec4.accent.7}',
-          dark: '{colors.likec4.accent.3}',
+          dark: '{colors.likec4.accent.2}',
         }),
         hover: value({
           description: 'Accent-colored text and icons on a hovered `accent.light`',
           value: '{colors.likec4.accent.8}',
-          dark: '{colors.likec4.accent.2}',
+          dark: '{colors.likec4.accent.1}',
         }),
       },
       border: value({

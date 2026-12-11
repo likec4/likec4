@@ -7,17 +7,16 @@ import { darkRamp } from '../palette'
 /**
  * The LikeC4 accent, derived from the logo mark.
  *
- * The mark is `#5E98AF` — hue 197, 34% saturation — and sits at index 4, the
- * middle of the ramp. Mantine fills from index 6 and hovers from index 7, so
- * those are darkened into contrast range: `#34748d` carries white text at
- * 5.2:1, where the mark itself manages only 3.2:1. Dark mode moves *up* the
- * ramp (index 3) rather than down.
+ * Index 4 is the logo mark `#5E98AF`. Lightness steps are even in OKLCH (index 3 was
+ * darkened from `#97c2d3` to close the gap to 4). Fills use index 6 (`#34748d`, white
+ * text 5.2:1), hover 7 and active 8 in both themes. In dark mode accent text moves
+ * *up* the ramp (2 and 1), tints are mixed from index 4.
  */
 const likec4Accent = ramp([
   '#eff7fa',
   '#ddedf4',
   '#bcdae6',
-  '#97c2d3',
+  '#7db1c5',
   '#5e98af',
   '#4587a1',
   '#34748d',

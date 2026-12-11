@@ -45,7 +45,7 @@ belong in the preset, not in components.
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `surface` | backgrounds by level: `canvas`, `default` (panel), `popover`, `sunken`, `field`, plus `hover`, `selected`, `disabled`, `code`, `backdrop`                                        |
 | `text`    | text by emphasis: `display`, `heading`, `default`, `bright`, `dimmed`, `subtle`, `disabled`, `link`                                                                              |
-| `border`  | lines: `subtle` (hairlines, panel edges), `default` (inputs, dividers), `strong`, `focus`, `disabled`                                                                            |
+| `border`  | lines: `subtle` (hairlines, panel edges), `default` (cards, dividers), `strong`, `field` (input boundary, ≥3:1), `focus`, `disabled`                                             |
 | `accent`  | selection and the main action. Two variants with the same roles: `filled` and `light`, each with `DEFAULT`, `hover`, `active`, `text` (+`hover`), `border`                       |
 | `control` | neutral colors of anything clickable (buttons, tabs, toggles, list rows): `control` is the "on" fill, `control.hover` (= `surface.hover`), `control.text` (+`hover`, `disabled`) |
 | `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                |
@@ -60,13 +60,26 @@ Mantine components get these tokens through `cssVariablesResolver` in
 `packages/diagram/src/LikeC4MantineProvider.tsx` (text, dimmed, disabled, `variant="default"`, and the primary color
 mapped to `accent`). When a token changes meaning, check that mapping too.
 
+### Contrast
+
+Text pairs meet WCAG AA (4.5:1) in both themes; input borders, focus ring and status marks meet 3:1.
+When you add or change a color, measure it on the surfaces it actually sits on.
+
+- Hover and the "on" fill (`surface.hover`, `control`) are translucent in both themes, so they show on any surface.
+- Selection (`accent.light`) is a visible step above hover, and is also marked by weight 500.
+- Filled states go darker on hover and press (`accent.filled` → `.hover` → `.active`), so white text keeps its contrast.
+- Warning is amber, danger is a darker red than the red and tomato tags.
+- Tag text colors are not yet tuned for contrast (known gap).
+
 Old names (`primary.*`, `likec4.panel.*`, `highlight.*`, `disabled.*`, `text.non-essential` and others) are
 deprecated aliases. Do not use them in new code; the IDE shows the replacement in the token description.
 
 ### Dark theme
 
-The canvas is `#161616`, panels `#1e1e1e` with a hairline border. Text never uses pure white: three steps,
-`text.heading` (`#d4d4d4`), `text.default` (`#b8b8b8`) and `text.dimmed` (`#8c8c8c`), all at least 4.5:1 on a panel.
+The canvas is `#161616`, panels `#1e1e1e` with a hairline border, popovers a step lighter (`#242424`) because a
+shadow does not read on a dark background. Text never uses pure white: three steps, `text.heading` (`#d4d4d4`),
+`text.default` (`#c4c4c4`) and `text.dimmed` (`#a3a3a3`), all at least 6:1 on a panel. The dark theme stays
+deliberately calm: body text is below the APCA body threshold (Lc ≈ 69), by choice.
 
 ## Surfaces
 
@@ -76,9 +89,9 @@ A component picks a surface level, not individual properties. Use the layer styl
 | ----------------- | ---------------------------------------------- | ----------------------- | ------ | ------------------------------------ |
 | `surface.canvas`  | diagram canvas, page background                | none                    | 0      | none                                 |
 | `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`     | 12px   | soft; none when marked `data-docked` |
-| `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`     | 10px   | one                                  |
+| `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`     | 10px   | one; dark: also a lighter fill       |
 | `surface.sunken`  | an inset area inside a panel                   | `surface.sunken.border` | —      | none                                 |
-| `surface.field`   | inputs and field-like boxes                    | —                       | —      | none                                 |
+| `surface.field`   | inputs and field-like boxes                    | 1px `border.field`      | —      | none                                 |
 
 - No glow and no backdrop blur on panels.
 - The top bar is not a panel: logo, tabs and buttons sit directly on the canvas.

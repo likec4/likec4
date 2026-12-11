@@ -1,6 +1,6 @@
 import { mapValues } from 'remeda'
 import { tagColors } from './semantic-colors.tags.ts'
-import { alias, black, legacy, orange, yellow } from './value.ts'
+import { alias, black, legacy, orange, value, yellow } from './value.ts'
 
 /**
  * Deprecated color tokens, kept until all consumers are migrated.
@@ -14,7 +14,10 @@ export const deprecatedColors = {
   text: {
     'non-essential': alias('text.subtle'),
     'on-primary': alias('accent.filled.text'),
-    'on-inverse': legacy('accent.filled.text', {
+    'on-inverse': value({
+      description: 'Deprecated, no direct replacement: use `accent.filled.text` on accent fills, ' +
+        '`status.*.filled.text` on status fills',
+      deprecated: 'no direct replacement, see description',
       value: 'rgba(255,255,255,0.92)',
       dark: 'rgba(0,0,0,0.88)',
     }),

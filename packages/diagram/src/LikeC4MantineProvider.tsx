@@ -10,6 +10,7 @@ import {
   Card,
   Code,
   createTheme,
+  Input,
   MantineProvider,
   Menu,
   mergeThemeOverrides,
@@ -67,7 +68,7 @@ const likec4Theme = createTheme({
   primaryColor: 'likec4',
   cursorType: 'pointer',
   autoContrast: true,
-  primaryShade: { light: 5, dark: 6 },
+  primaryShade: 6,
   colors: {
     likec4: mapColor('likec4.accent'),
     dark: darkPalette,
@@ -129,6 +130,17 @@ const likec4Theme = createTheme({
     //     }),
     //   },
     // }),
+    // Mantine sets the input border on the wrapper from its own gray palette, bypassing the resolver.
+    // Error state keeps Mantine's own --input-bd (mapped to status via --mantine-color-error).
+    Input: Input.extend({
+      classNames: {
+        wrapper: css({
+          '&[data-variant="default"]:not([data-error])': {
+            '--input-bd': token.var('colors.border.field'),
+          },
+        }),
+      },
+    }),
     Code: Code.extend({
       classNames: {
         root: css({

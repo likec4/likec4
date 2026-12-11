@@ -22,8 +22,10 @@ export const { surface } = defineSemanticTokens.colors({
     }),
     popover: value({
       description: 'Raised above `default`: menus, dropdowns, link previews. ' +
-        'Same color as `default` today; elevation comes from the shadow. Pair with layer style `likec4.dropdown`',
+        'Light: same color as `default`, elevation comes from the shadow. Dark: a step lighter, ' +
+        'because a shadow does not read on a dark background. Pair with layer style `surface.popover`',
       value: '{colors.surface.default}',
+      dark: '#242424',
     }),
     sunken: {
       DEFAULT: value({
@@ -56,8 +58,10 @@ export const { surface } = defineSemanticTokens.colors({
       }),
     },
     hover: value({
-      description: 'Hovered row or list item on `default`. Selected item uses `surface.selected`',
-      value: gray[1],
+      description:
+        'Hovered row or list item. Translucent, so it shows on any surface (`default`, `field`, `canvas`). ' +
+        'Selected item uses `surface.selected`',
+      value: 'rgba(0,0,0,0.04)',
       dark: 'rgba(255,255,255,0.06)',
     }),
     selected: value({
@@ -67,13 +71,13 @@ export const { surface } = defineSemanticTokens.colors({
     }),
     disabled: value({
       description: 'Background of a disabled control. Text on it: `text.disabled`',
-      value: gray[2],
+      value: gray[1],
       dark: dark[6],
     }),
     code: value({
       description: 'Background of inline code and code blocks',
       value: gray[2],
-      dark: dark[9],
+      dark: '{colors.surface.sunken}',
     }),
     backdrop: value({
       description: 'Backdrop behind modal overlays, used with opacity. Never as a surface for content',

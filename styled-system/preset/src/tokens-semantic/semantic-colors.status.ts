@@ -15,8 +15,8 @@ export const { status, mark } = defineSemanticTokens.colors({
     success: {
       filled: {
         DEFAULT: value({
-          description: 'Success marks: frames, outlines, dots, badges',
-          value: green[8],
+          description: 'Success marks: frames, outlines, dots, badges. White text on it ≥4.5:1',
+          value: '#237a35',
         }),
         text: value({
           description: 'Text and icons on `status.success.filled`',
@@ -32,46 +32,47 @@ export const { status, mark } = defineSemanticTokens.colors({
         text: value({
           description: 'Success text and icons. Readable on `surface.default` and `status.success.light`',
           value: `color-mix(in oklab, ${green[8]} 70%, ${black})`,
-          dark: `color-mix(in oklab, ${green[8]} 70%, ${white})`,
+          dark: `color-mix(in oklab, ${green[8]} 50%, ${white})`,
         }),
       },
     },
     warning: {
       filled: {
         DEFAULT: value({
-          description: 'Warning marks: frames, outlines, dots, badges (manual layout drift)',
-          value: orange[8],
-          dark: orange[6],
+          description: 'Warning marks: frames, outlines, dots, badges (manual layout drift). ' +
+            'Amber, so it never reads as danger',
+          value: '#b45f06',
+          dark: yellow[7],
         }),
         text: value({
-          description: 'Text and icons on `status.warning.filled`',
+          description: 'Text and icons on `status.warning.filled`: white in light mode, near-black in dark mode',
           value: white,
+          dark: '#1a1a1a',
         }),
       },
       light: {
         DEFAULT: value({
           description: 'Tinted warning background, e.g. a warning action. Text on it: `status.warning.light.text`',
           value: alpha(orange[1], 90),
-          dark: alpha(orange[9], 10),
+          dark: alpha(yellow[7], 12),
         }),
         hover: value({
           description: 'Hover state of `status.warning.light`',
           value: alpha(orange[3], 70),
-          dark: alpha(orange[9], 20),
+          dark: alpha(yellow[7], 20),
         }),
         text: value({
-          description: 'Warning text and icons. Orange leaned toward bright text, ≥4.5:1 on `surface.default` ' +
-            'and `status.warning.light`',
-          value: `color-mix(in oklab, ${orange[8]} 70%, ${black})`,
-          dark: `color-mix(in oklab, ${orange[8]} 70%, ${white})`,
+          description: 'Warning text and icons, ≥4.5:1 on `surface.default` and `status.warning.light`',
+          value: `color-mix(in oklab, #b45f06 75%, ${black})`,
+          dark: `color-mix(in oklab, ${yellow[7]} 50%, ${white})`,
         }),
       },
     },
     danger: {
       filled: {
         DEFAULT: value({
-          description: 'Error marks: frames, outlines, dots, badges',
-          value: red[8],
+          description: 'Error marks: frames, outlines, dots, badges. Darker than the red / tomato tags',
+          value: red[9],
         }),
         text: value({
           description: 'Text and icons on `status.danger.filled`',
@@ -87,7 +88,7 @@ export const { status, mark } = defineSemanticTokens.colors({
         text: value({
           description: 'Error text and icons. Readable on `surface.default` and `status.danger.light`',
           value: `color-mix(in oklab, ${red[8]} 70%, ${black})`,
-          dark: `color-mix(in oklab, ${red[8]} 70%, ${white})`,
+          dark: `color-mix(in oklab, ${red[8]} 50%, ${white})`,
         }),
       },
     },
