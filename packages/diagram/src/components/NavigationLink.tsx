@@ -27,7 +27,6 @@ export interface NavigationLinkProps
 const linkClasses = {
   root: css({
     layerStyle: 'listItem',
-    transition: 'fast',
     _activated: {
       fontWeight: 'medium',
     },
