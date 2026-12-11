@@ -8,7 +8,6 @@ import {
   Popover,
   PopoverDropdown,
   PopoverTarget,
-  Text,
   UnstyledButton,
 } from '@mantine/core'
 import {
@@ -129,7 +128,7 @@ export const ChangeAutoLayoutButton = () => {
                 className={css.autolayoutIndicator}
               />
               <Box mb={10}>
-                <Text inline fz={'xs'} c={'dimmed'} fw={500}>Auto layout:</Text>
+                <span className={css.autolayoutLabel}>Auto layout:</span>
               </Box>
               <Flex gap={2} wrap={'wrap'} justify={'stretch'} maw={160}>
                 <UnstyledButton
@@ -158,7 +157,7 @@ export const ChangeAutoLayoutButton = () => {
                 </UnstyledButton>
               </Flex>
               <Box my={10}>
-                <Text inline fz={'xs'} c={'dimmed'} fw={500}>Spacing:</Text>
+                <span className={css.autolayoutLabel}>Spacing:</span>
               </Box>
               <SpacingSliders
                 ref={ref}
@@ -176,7 +175,7 @@ export const ChangeAutoLayoutButton = () => {
             className={css.autolayoutIndicator}
           />
           <Box mt={isManualLayout ? 0 : 10} mb={10}>
-            <Text inline fz={'xs'} c={'dimmed'} fw={500}>Routing:</Text>
+            <span className={css.autolayoutLabel}>Routing:</span>
           </Box>
           <Flex gap={2} wrap={'wrap'} justify={'stretch'} maw={160}>
             <UnstyledButton
@@ -251,7 +250,7 @@ const SpacingSliders = forwardRef<HTMLDivElement | null, {
         }}
       />
       <Box pos={'absolute'} left={2} bottom={2}>
-        <Text component="div" fz={8} c={'dimmed'} fw={500}>{rankSepValue}, {nodeSepValue}</Text>
+        <div className={css.spacingSliderValue}>{rankSepValue}, {nodeSepValue}</div>
       </Box>
     </Box>
   )

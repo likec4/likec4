@@ -28,9 +28,7 @@ function WithProjectsMenu({
     <HStack gap="1" alignItems="baseline">
       <Box
         css={{
-          fontWeight: 'normal',
-          fontSize: 'xxs',
-          color: 'text.dimmed',
+          textStyle: 'caption',
           userSelect: 'none',
         }}>
         Project
@@ -59,7 +57,7 @@ function WithProjectsMenu({
             classNames={{
               root: css({
                 fontWeight: 'normal',
-                fontSize: 'xxs',
+                fontSize: 'xs',
                 height: 'auto',
                 lineHeight: 'tight',
                 px: '1',
@@ -94,9 +92,10 @@ function WithProjectsMenu({
             {found.map(({ id, title }) => (
               <MenuItem
                 key={id}
-                fw={projectId === id ? 600 : undefined}
+                {...(projectId === id && { 'aria-current': 'true' })}
+                className={css({ _activated: { fontWeight: 'medium' } })}
                 rightSection={title && title !== id && (
-                  <Highlight component="span" highlight={highlight} fz={'10px'} c="dimmed">
+                  <Highlight component="span" highlight={highlight} className={css({ textStyle: 'caption' })}>
                     {id}
                   </Highlight>
                 )}

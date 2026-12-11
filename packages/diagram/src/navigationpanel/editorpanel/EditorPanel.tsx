@@ -41,10 +41,10 @@ export function EditorPanel() {
           layout="position"
           className={vstack({
             gap: 'xs',
-            layerStyle: 'likec4.panel',
+            layerStyle: 'surface.panel',
             position: 'relative',
             cursor: 'pointer',
-            padding: 'xxs',
+            padding: '1',
             pointerEvents: 'all',
           })}
           initial="hidden"

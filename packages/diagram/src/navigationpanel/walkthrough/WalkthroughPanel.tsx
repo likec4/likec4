@@ -12,9 +12,7 @@ import { selectDiagramContext, useDiagramSelector } from '../../hooks/useDiagram
 
 const SectionHeader = styled('div', {
   base: {
-    fontSize: 'xs',
-    color: 'text.dimmed',
-    fontWeight: 'medium',
+    textStyle: 'caption',
     userSelect: 'none',
     mb: 'xxs',
   },
@@ -44,7 +42,7 @@ export const WalkthroughPanel = memo(() => {
           layout="position"
           className={vstack({
             position: 'relative',
-            layerStyle: 'likec4.dropdown',
+            layerStyle: 'surface.panel',
             gap: 'sm',
             padding: 'md',
             paddingTop: 'xxs',

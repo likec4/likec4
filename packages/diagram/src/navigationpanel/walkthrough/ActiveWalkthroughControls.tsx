@@ -76,8 +76,8 @@ export function ActiveWalkthroughControls() {
         key="stop-walkthrough"
         variant="light"
         size="xs"
-        color="orange"
         mr={'sm'}
+        className={css({ layerStyle: 'surface.warning' })}
         onClick={e => {
           e.stopPropagation()
           diagram.stopWalkthrough()
@@ -103,12 +103,12 @@ export function ActiveWalkthroughControls() {
         size="md"
         radius="sm"
         // fw={500}
-        variant={isParallel ? 'gradient' : 'transparent'}
-        gradient={{ from: 'red', to: 'orange', deg: 90 }}
+        variant={isParallel ? 'outline' : 'transparent'}
         rightSection={
           <m.div
             className={css({
-              fontSize: 'xxs',
+              fontSize: 'xs',
+              textTransform: 'none',
               display: isParallel ? 'block' : 'none',
             })}>
             parallel
@@ -116,6 +116,11 @@ export function ActiveWalkthroughControls() {
         }
         className={css({
           alignItems: 'baseline',
+          // parallel steps: the badge takes the color of the parallel frame
+          '&:is([data-variant="outline"])': {
+            color: 'likec4.walkthrough.parallelFrame',
+            borderColor: 'likec4.walkthrough.parallelFrame',
+          },
         })}
       >
         {currentStep} / {totalSteps}

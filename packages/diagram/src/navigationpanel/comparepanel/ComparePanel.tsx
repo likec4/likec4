@@ -1,4 +1,4 @@
-import { Box, Txt } from '@likec4/styles/jsx'
+import { Box } from '@likec4/styles/jsx'
 import { hstack, vstack } from '@likec4/styles/patterns'
 import { ActionBar, Button, CloseButton, Code } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
@@ -125,7 +125,7 @@ export const ComparePanel = memo(() => {
               rightSection={<IconInfoCircle size={14} stroke={1.7} opacity={0.5} />}
             >
               Sync with latest
-              {!ctx.canApplyLatest && <Box textStyle={'xs'}>view type is changed</Box>}
+              {!ctx.canApplyLatest && <Box textStyle={'caption'} color="inherit">view type is changed</Box>}
             </Button>
           </Tooltip>
           <Button
@@ -153,7 +153,7 @@ export const ComparePanel = memo(() => {
               exit="exit"
               layout="position"
               className={vstack({
-                layerStyle: 'likec4.panel',
+                layerStyle: 'surface.panel',
                 position: 'relative',
                 px: '0',
                 py: '0',
@@ -178,13 +178,12 @@ export const ComparePanel = memo(() => {
                   pr: '2',
                   mt: '2',
                 })}>
-                <Txt medium size={'sm'} flex="1">
+                <Box textStyle={'control'} fontWeight={'medium'} flex="1">
                   Layout drifts
-                </Txt>
+                </Box>
                 <Button
                   variant="default"
                   size="compact-xs"
-                  fz="xxs"
                   style={{
                     flex: 0,
                     // Ensure button has minimum width to prevent layout shifts

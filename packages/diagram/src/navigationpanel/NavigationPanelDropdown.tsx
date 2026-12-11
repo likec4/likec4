@@ -9,11 +9,10 @@ import {
 import { compareNaturalHierarchically, ifilter, ifirst, nonexhaustive, toArray } from '@likec4/core/utils'
 import { css, cx } from '@likec4/styles/css'
 import { Box, HStack, VStack } from '@likec4/styles/jsx'
-import { hstack, vstack } from '@likec4/styles/patterns'
-import { navigationPanel } from '@likec4/styles/recipes'
+import { vstack } from '@likec4/styles/patterns'
+import { button, listItem, navigationPanel } from '@likec4/styles/recipes'
 import {
   Breadcrumbs,
-  Button,
   createScopedKeydownHandler,
   Divider,
   Highlight,
@@ -87,7 +86,8 @@ export const NavigationPanelDropdown = memo(() => {
       className={cx(
         'nowheel',
         vstack({
-          layerStyle: 'likec4.dropdown',
+          layerStyle: 'surface.popover',
+          padding: '2',
           gap: 'xs',
           pointerEvents: 'all',
         }),
@@ -228,32 +228,17 @@ interface FoundedViewProps {
   highlight: string[]
 }
 
-const foundedViewClass = hstack({
-  gap: 'xxs',
-  rounded: 'sm',
-  px: 'xs',
-  py: 'xxs',
-  backgroundColor: {
-    _hover: {
-      _light: 'mantine.gray[1]',
-      _dark: 'mantine.dark[5]',
-    },
+const foundedViewClass = cx(
+  listItem({ size: 'sm' }),
+  css({
+    gap: 'xxs',
+    // keyboard navigation moves focus through the rows: the focused row looks hovered
     _focus: {
-      _light: 'primary.body.lightHover',
-      _dark: 'primary.body.lightHover',
+      outline: 'none',
+      backgroundColor: 'control.hover',
     },
-  },
-  _focus: {
-    outline: 'none',
-    color: 'primary.text.light!',
-  },
-})
-const inheritColor = css({
-  _groupFocus: {
-    color: '[inherit!]',
-    transition: 'none',
-  },
-})
+  }),
+)
 
 const breadcrumbTitle = navigationPanel().breadcrumb
 
@@ -268,17 +253,11 @@ function FoundedView(
       key={view.id}
       component={'div'}
       className={cx(
-        inheritColor,
         breadcrumbTitle,
         css({
           '& > mark': {
-            backgroundColor: {
-              base: 'highlight.body/80',
-              _groupFocus: 'transparent',
-            },
-            color: {
-              _groupFocus: 'inherit!',
-            },
+            backgroundColor: 'mark',
+            color: 'mark.text',
           },
         }),
       )}
@@ -316,8 +295,11 @@ function FoundedView(
           _groupHover: {
             color: 'text.dimmed',
           },
+          '& > mark': {
+            backgroundColor: 'mark',
+            color: 'mark.text',
+          },
         }),
-        inheritColor,
         breadcrumbTitle,
       )}
       maw={170}
@@ -512,7 +494,7 @@ const layoutDriftedIcon = (
     size={10}
     className={css({
       position: 'absolute',
-      color: 'text.warning',
+      color: 'status.warning.light.text',
     })}
     style={{
       left: -3,
@@ -541,8 +523,7 @@ function FolderColumnItem({
       return (
         <NavigationLink
           key={columnItem.folderPath}
-          variant="light"
-          active={columnItem.selected}
+          expanded={columnItem.selected}
           label={columnItem.title}
           leftSection={folderIcon}
           rightSection={btnRightSection}
@@ -561,8 +542,7 @@ function FolderColumnItem({
         >
           <NavigationLink
             key={columnItem.viewId}
-            variant="filled"
-            active={columnItem.selected}
+            current={columnItem.selected}
             label={columnItem.title}
             description={columnItem.description}
             leftSection={viewIconWithLayoutDrift(columnItem)}
@@ -618,18 +598,15 @@ const SearchInput = memo(() => {
       rightSection={isEmpty(value)
         ? null
         : (
-          <Button
-            variant="default"
-            h="100%"
-            size={'compact-xs'}
-            fz="xxs"
+          <UnstyledButton
+            className={button({ size: 'sm' })}
             onClick={(e) => {
               e.stopPropagation()
               actor.clearSearch()
             }}
           >
             clear
-          </Button>
+          </UnstyledButton>
         )}
     />
   )

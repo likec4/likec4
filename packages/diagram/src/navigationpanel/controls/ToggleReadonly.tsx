@@ -1,5 +1,5 @@
 import { css, cx } from '@likec4/styles/css'
-import { hstack } from '@likec4/styles/patterns'
+import { button } from '@likec4/styles/recipes'
 import { UnstyledButton } from '@mantine/core'
 import { IconLock, IconLockOpen2 } from '@tabler/icons-react'
 import { type HTMLMotionProps, AnimatePresence, m } from 'motion/react'
@@ -40,22 +40,10 @@ const iconTransition = { type: 'spring', duration: 0.35, bounce: 0.4 } as const
 
 const labelTransition = { duration: 0.18, ease: easeOut } as const
 
+// Edit mode is on: a warning tint instead of the gray "on" fill
 const editingStyle = css({
-  color: 'warning.text',
-  backgroundColor: {
-    base: 'warning.body',
-    _light: 'mantine.yellow[5]',
-  },
-  _notDisabled: {
-    _hover: {
-      color: 'warning.text',
-      backgroundColor: {
-        base: 'warning.body',
-        _light: 'mantine.yellow[5]',
-      },
-      filter: '[brightness(1.08)]',
-    },
-  },
+  layerStyle: 'surface.warning',
+  borderRadius: 'sm',
   // Keep the "editing" hint, but muted, while the toggle is unavailable
   _disabled: {
     opacity: '0.3!',
@@ -84,13 +72,7 @@ export function ToggleReadonly({ disabled, isReadOnly }: { disabled: boolean; is
         : 'Editing is on, click to lock'}
       className={cx(
         'group',
-        hstack({
-          gap: '0.5',
-          paddingInline: 'xxs',
-          paddingBlock: 'xxs',
-          userSelect: 'none',
-          layerStyle: 'likec4.panel.action',
-        }),
+        button({ size: 'sm' }),
         buttonStyle,
         !isReadOnly && editingStyle,
       )}>
@@ -111,12 +93,11 @@ export function ToggleReadonly({ disabled, isReadOnly }: { disabled: boolean; is
         <m.div
           key={isReadOnly ? 'edit' : 'editing'}
           className={css({
-            fontSize: 'xxs',
-            fontWeight: 'bold',
-            lineHeight: 'snug',
+            fontSize: 'xs',
+            lineHeight: 'xs',
           })}
           initial={{ opacity: 0, y: isReadOnly ? -8 : 8 }}
-          animate={{ opacity: 0.9, y: 0 }}
+          animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: isReadOnly ? 8 : -8 }}
           transition={labelTransition}
         >

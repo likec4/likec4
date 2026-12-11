@@ -44,38 +44,50 @@ export const autolayoutIcon = css({
 export const autolayoutButton = css({
   flex: '[1 1 40%]',
   textAlign: 'center',
-  fontWeight: 'medium',
-  padding: '[4px 6px]',
-  fontSize: '[11px]',
+  paddingBlock: '1',
+  paddingInline: '1.5',
+  fontSize: 'xs',
+  lineHeight: 'xs',
+  color: {
+    base: 'control.text',
+    _hover: 'control.text.hover',
+  },
   zIndex: 'base',
 })
 
+/**
+ * Marks the selected option: the gray "on" fill of a control
+ */
 export const autolayoutIndicator = css({
-  background: 'mantine.gray[2]',
+  backgroundColor: 'control',
   borderRadius: 'sm',
-  border: `default`,
-  borderColor: 'mantine.gray[4]',
-  _dark: {
-    background: 'mantine.dark[5]',
-    borderColor: 'mantine.dark[4]',
-  },
+  border: 'default',
+  borderColor: 'border.default',
+})
+
+export const autolayoutLabel = css({
+  display: 'block',
+  textStyle: 'caption',
 })
 
 export const spacingSliderBody = css({
   position: 'relative',
   borderRadius: 'sm',
-  background: 'mantine.gray[3]',
-  boxShadow: '[inset 1px 1px 3px 0px #00000024]',
-  _dark: {
-    background: 'mantine.dark[7]',
-  },
+  backgroundColor: 'surface.sunken',
+  borderWidth: 'default',
+  borderStyle: 'solid',
+  borderColor: 'surface.sunken.border',
 })
 
 export const spacingSliderThumb = css({
   position: 'absolute',
   boxSize: '[8px]',
   border: `strong`,
-  borderColor: 'mantine.gray[5]',
+  borderColor: 'border.strong',
   borderRadius: 'sm',
   transform: 'translate(-50%, -50%)',
+})
+
+export const spacingSliderValue = css({
+  textStyle: 'count',
 })
