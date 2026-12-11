@@ -22,7 +22,7 @@ export const floatingWindow = defineRecipe({
       p: 'xs',
       pt: '18px',
       gap: '0',
-      background: 'likec4.overlay.body',
+      background: 'surface.default',
       border: 'default',
       borderColor: 'likec4.overlay.border',
       rounded: 'md',

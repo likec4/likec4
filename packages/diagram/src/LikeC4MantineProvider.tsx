@@ -48,6 +48,12 @@ const mapColor = (color: ColorsWithShades): MantineColorsTuple => {
   return map(shades, shade => t(`colors.${color}.${shade}`))
 }
 
+/**
+ * Mantine's `dark` palette comes from the preset (`mantine.dark[N]`), which is darker than Mantine's default.
+ * Inputs, default buttons and badges in dark mode follow the same ramp as our surfaces.
+ */
+const darkPalette: MantineColorsTuple = map(shades, shade => t(`colors.mantine.dark[${shade}]`))
+
 const titles = [
   css({ textStyle: 'h1' }),
   css({ textStyle: 'h2' }),
@@ -64,6 +70,7 @@ const likec4Theme = createTheme({
   primaryShade: { light: 5, dark: 6 },
   colors: {
     likec4: mapColor('likec4.accent'),
+    dark: darkPalette,
   },
   fontFamily: t('fonts.body'),
   fontFamilyMonospace: t('fonts.mono'),
@@ -206,6 +213,10 @@ const semantic = (variables: Record<string, string>) => ({
   light: variables,
 })
 
+/**
+ * Maps Mantine CSS variables to the preset tokens, so Mantine components follow DESIGN.md.
+ * Semantic tokens already switch between light and dark, so both schemes get the same values.
+ */
 const resolver: CSSVariablesResolver = (_) => ({
   variables: {
     '--mantine-radius-default': t('radii.sm'),
@@ -213,18 +224,34 @@ const resolver: CSSVariablesResolver = (_) => ({
   ...semantic({
     '--mantine-color-text': t('colors.text'),
     '--mantine-color-body': t('colors.surface.default'),
-    // '--mantine-color-error': t('colors.danger'),
-    '--mantine-color-placeholder': t('colors.text.non-essential'),
+    '--mantine-color-bright': t('colors.text.bright'),
+    '--mantine-color-dimmed': t('colors.text.dimmed'),
+    '--mantine-color-placeholder': t('colors.text.subtle'),
     '--mantine-color-anchor': t('colors.text.link'),
-    '--mantine-color-disabled': t('colors.disabled.body'),
-    '--mantine-color-disabled-color': t('colors.disabled.text'),
-    '--mantine-color-disabled-hover': t('colors.disabled.body'),
-    '--mantine-color-disabled-border': t('colors.disabled.border'),
+    '--mantine-color-error': t('colors.status.danger.light.text'),
+    '--mantine-color-success': t('colors.status.success.light.text'),
 
+    '--mantine-color-disabled': t('colors.surface.disabled'),
+    '--mantine-color-disabled-color': t('colors.text.disabled'),
+    '--mantine-color-disabled-border': t('colors.border.disabled'),
+
+    // variant="default"
     '--mantine-color-default': t('colors.surface.default'),
     '--mantine-color-default-color': t('colors.text'),
     '--mantine-color-default-border': t('colors.border.default'),
-    '--mantine-color-default-hover': t('colors.surface.hover'),
+    '--mantine-color-default-hover': t('colors.control.hover'),
+
+    // Primary color (likec4): Mantine derives these from the palette and primaryShade,
+    // we point them to the accent tokens. `--mantine-primary-color-*` reference these.
+    '--mantine-color-likec4-filled': t('colors.accent.filled'),
+    '--mantine-color-likec4-filled-hover': t('colors.accent.filled.hover'),
+    '--mantine-color-likec4-light': t('colors.accent.light'),
+    '--mantine-color-likec4-light-hover': t('colors.accent.light.hover'),
+    '--mantine-color-likec4-light-color': t('colors.accent.light.text'),
+    '--mantine-color-likec4-text': t('colors.accent.light.text'),
+    '--mantine-color-likec4-outline': t('colors.accent.filled.border'),
+    '--mantine-color-likec4-outline-hover': t('colors.accent.light'),
+    '--mantine-primary-color-contrast': t('colors.accent.filled.text'),
   }),
 })
 

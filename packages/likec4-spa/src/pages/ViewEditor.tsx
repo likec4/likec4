@@ -83,7 +83,7 @@ export function ViewEditor() {
   const hasNotations = notations.length > 0
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+    <div data-likec4-vignette style={{ position: 'relative', width: '100%', height: '100%' }}>
       <CompareModelProvider compareView={compareView}>
         <LikeC4EditorProvider editor={!isComparing ? editor : null}>
           <LikeC4Diagram

@@ -116,13 +116,13 @@ export const navigationPanel = defineSlotRecipe({
       fontWeight: 'medium',
       truncate: true,
       color: {
-        base: 'likec4.panel.action',
-        _hover: 'likec4.panel.action.hover',
+        base: 'control.text',
+        _hover: 'control.text.hover',
       },
       '&[data-dimmed="true"]': {
         color: {
-          base: 'likec4.panel.text.dimmed',
-          _hover: 'likec4.panel.action',
+          base: 'text.dimmed',
+          _hover: 'control.text',
         },
       },
     },

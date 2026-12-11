@@ -31,8 +31,9 @@ export const fonts = defineTokens.fonts({
 })
 
 export const fontSizes = defineTokens.fontSizes({
-  micro: { value: '9px', description: '9px — RESTRICTED: uppercase field labels only (textStyle fieldLabel)' },
-  'xxs': { value: '10px', description: '10px — table th, eyebrows, micro-labels' },
+  micro: { value: '9px', description: 'Deprecated: nothing below 11px. Was used by uppercase field labels' },
+  'xxs': { value: '10px', description: 'Deprecated: nothing below 11px, use `tiny` (numbers) or `xs`' },
+  tiny: { value: '11px', description: '11px — only numbers in counters (textStyle count)' },
   xs: { value: '12px', description: '12px — captions, metadata, dense table text' },
   sm: { value: '13px', description: '13px — secondary / labels' },
   md: { value: '14px', description: '14px — DEFAULT body' },

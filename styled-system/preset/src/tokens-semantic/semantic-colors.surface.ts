@@ -1,56 +1,84 @@
 import { defineSemanticTokens } from '@pandacss/dev'
-import { alpha } from '../helpers.ts'
 import { dark, gray, value, white } from './value.ts'
 
+/**
+ * Surfaces are backgrounds. A component picks a surface level, not a raw color.
+ *
+ * Levels, bottom to top: `canvas` → `default` → `popover`.
+ * Everything else (`sunken`, `field`, `hover`, `selected`) is relative to `default`.
+ */
 export const { surface } = defineSemanticTokens.colors({
   surface: {
     canvas: value({
-      description: 'Canvas surface color (Diagram background)',
+      description: 'Bottom layer: the diagram canvas and full-page backgrounds. Never use for panels',
+      value: '#f7f7f8',
+      dark: dark[9],
+    }),
+    default: value({
+      description: 'Base UI surface: side panels, inspector, cards, overlays. ' +
+        'Text on it: `text.*`; borders: `border.subtle` / `border.default`',
       value: white,
       dark: dark[7],
     }),
-    default: value({
-      description: 'Default surface color (ui/panels/cards)',
-      value: white,
-      dark: dark[6],
+    popover: value({
+      description: 'Raised above `default`: menus, dropdowns, link previews. ' +
+        'Same color as `default` today; elevation comes from the shadow. Pair with layer style `likec4.dropdown`',
+      value: '{colors.surface.default}',
     }),
     sunken: {
       DEFAULT: value({
-        description: 'Wells, inset areas, table headers · dark: between canvas & default',
+        description: 'Inset into `default`: wells, table headers, inline chips. ' +
+          'In dark mode a step lighter than `default`',
         value: gray[0],
-        dark: `color-mix(in oklab, ${dark[7]} 65%, ${dark[6]})`,
+        dark: '#232323',
       }),
       hover: value({
+        description: 'Hover state of an interactive `surface.sunken` element',
         value: gray[1],
-        dark: `color-mix(in oklab, ${dark[7]} 25%, ${dark[6]})`,
+        dark: dark[6],
+      }),
+      border: value({
+        description: 'Border around a `surface.sunken` element',
+        value: '{colors.border.subtle}',
       }),
     },
-    code: value({
-      description: 'Code background color',
-      value: gray[2],
-      dark: dark[7],
-    }),
     field: {
       DEFAULT: value({
-        description: 'Input / select / textarea fills (scoped role, not a 4th general surface)',
+        description: 'Fill of inputs, selects and textareas placed on `default`. ' +
+          'Scoped role, not a general surface level',
         value: gray[1],
-        dark: alpha(dark[5], 0.8),
+        dark: dark[6],
       }),
       hover: value({
-        description: 'Input / select / textarea hover color',
+        description: 'Hover state of `surface.field`',
         value: `color-mix(in oklab, ${gray[1]} 10%, ${gray[2]})`,
-        dark: `color-mix(in oklab, ${dark[4]} 25%, ${dark[5]})`,
+        dark: dark[5],
       }),
     },
     hover: value({
-      description: 'Row / item hover',
+      description: 'Hovered row or list item on `default`. Selected item uses `surface.selected`',
       value: gray[1],
-      dark: dark[5],
+      dark: 'rgba(255,255,255,0.06)',
     }),
     selected: value({
-      description: 'Selected / active item (quiet wash; selected border stays solid 2px)',
-      value: '{colors.likec4.accent.6}',
-      dark: '{colors.likec4.accent.5}',
+      description: 'Selected or current row / list item: a quiet accent tint (`accent.light`). ' +
+        'Text on it: `accent.light.text`. Keep the selection border solid (`accent.filled.border`)',
+      value: '{colors.accent.light}',
+    }),
+    disabled: value({
+      description: 'Background of a disabled control. Text on it: `text.disabled`',
+      value: gray[2],
+      dark: dark[6],
+    }),
+    code: value({
+      description: 'Background of inline code and code blocks',
+      value: gray[2],
+      dark: dark[9],
+    }),
+    backdrop: value({
+      description: 'Backdrop behind modal overlays, used with opacity. Never as a surface for content',
+      value: `rgb(15 15 15)`,
+      dark: `rgb(34 34 34)`,
     }),
   },
 })

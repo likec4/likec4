@@ -5,10 +5,53 @@ function defineTextStyles<const T extends CompositionStyles['textStyles']>(defin
   return _defineTextStyles(definition) as T
 }
 
+/**
+ * Text styles are roles: a component picks the role, not a size.
+ * Each role carries its color, so `textStyle: 'caption'` looks the same everywhere;
+ * set `color` next to it only to deviate (text styles are in the `compositions` layer, `color` wins).
+ *
+ * Two weights: 400 by default, 500 for titles and the active item. No uppercase.
+ * Nothing below 11px, and 11px only for numbers (`count`).
+ */
 export const textStyles = defineTextStyles({
+  pageTitle: {
+    description: 'Page title (26px / 500)',
+    value: { fontFamily: 'body', fontSize: 'h2', fontWeight: 'medium', lineHeight: 'xs', color: 'text.display' },
+  },
+  sectionTitle: {
+    description: 'Page section, inspector and panel title (18px / 500)',
+    value: { fontFamily: 'body', fontSize: 'xl', fontWeight: 'medium', lineHeight: 'xs', color: 'text.heading' },
+  },
+  body: {
+    description: 'Main text, descriptions, field values (14px / 400)',
+    value: { fontFamily: 'body', fontSize: 'md', fontWeight: 'normal', lineHeight: 'md', color: 'text.default' },
+  },
+  control: {
+    description: 'Controls: buttons, tabs, list rows (13px / 400; the active item is 500, set by recipes). ' +
+      'Used by recipes `button` and `listItem`, prefer them in components',
+    value: { fontFamily: 'body', fontSize: 'sm', fontWeight: 'normal', lineHeight: 'sm', color: 'text.default' },
+  },
+  caption: {
+    description: 'Captions, metadata, paths, field labels (12px / 400, dimmed)',
+    value: { fontFamily: 'body', fontSize: 'xs', fontWeight: 'normal', lineHeight: 'sm', color: 'text.dimmed' },
+  },
+  count: {
+    description: 'Numbers in counters only (11px / 500, tabular figures)',
+    value: {
+      fontFamily: 'body',
+      fontSize: 'tiny',
+      fontWeight: 'medium',
+      lineHeight: 'xs',
+      fontVariantNumeric: 'tabular-nums',
+      color: 'text.dimmed',
+    },
+  },
+
+  // ---- Deprecated: size-based and uppercase styles, replaced by the roles above ----
+
   dimmed: {
     DEFAULT: {
-      description: 'Text style for dimmed content',
+      description: 'Deprecated: use `caption`',
       value: {
         fontSize: 'md',
         lineHeight: 'md',
@@ -45,36 +88,42 @@ export const textStyles = defineTextStyles({
     },
   },
   xxs: {
+    description: 'Deprecated: use `caption`',
     value: {
       fontSize: 'xxs',
       lineHeight: 'xxs',
     },
   },
   xs: {
+    description: 'Deprecated: use `caption`',
     value: {
       fontSize: 'xs',
       lineHeight: 'xs',
     },
   },
   sm: {
+    description: 'Deprecated: use `control`',
     value: {
       fontSize: 'sm',
       lineHeight: 'sm',
     },
   },
   md: {
+    description: 'Deprecated: use `body`',
     value: {
       fontSize: 'md',
       lineHeight: 'md',
     },
   },
   lg: {
+    description: 'Deprecated: use `sectionTitle`',
     value: {
       fontSize: 'lg',
       lineHeight: 'lg',
     },
   },
   xl: {
+    description: 'Deprecated: use `sectionTitle`',
     value: {
       fontSize: 'xl',
       lineHeight: 'xl',
@@ -82,7 +131,7 @@ export const textStyles = defineTextStyles({
   },
   likec4: {
     DEFAULT: {
-      description: 'Text style for panel content',
+      description: 'Deprecated: use `body`',
       value: {
         fontSize: 'md',
         lineHeight: 'md',
@@ -92,7 +141,7 @@ export const textStyles = defineTextStyles({
     },
     panel: {
       DEFAULT: {
-        description: 'Text style for panel content',
+        description: 'Deprecated: use `control`',
         value: {
           fontSize: 'sm',
           lineHeight: 'sm',
@@ -101,21 +150,21 @@ export const textStyles = defineTextStyles({
         },
       },
       action: {
-        description: 'Text style for panel action items',
+        description: 'Deprecated: use recipe `button`',
         value: {
           fontSize: 'sm',
           lineHeight: 'sm',
           fontWeight: 'medium',
           color: {
-            base: 'likec4.panel.action',
-            _hover: 'likec4.panel.action.hover',
+            base: 'control.text',
+            _hover: 'control.text.hover',
           },
         },
       },
     },
   },
 
-  // type-colour axis (v1.8): h1/h2 carry the display tone, h3–h6 the heading tone
+  // Markdown headings (and Mantine Title until it moves to pageTitle / sectionTitle)
   h1: {
     value: {
       fontFamily: 'display',
@@ -148,21 +197,17 @@ export const textStyles = defineTextStyles({
   h6: {
     value: { fontFamily: 'display', fontWeight: 'bold', fontSize: 'h6', lineHeight: 'snug', color: 'text.heading' },
   },
-  body: {
-    value: { fontFamily: 'body', fontWeight: 'regular', fontSize: 'md', lineHeight: 'md', color: 'text' },
-  },
   lead: {
+    description: 'Deprecated: use `body`',
     // measure cap (sizes.measure.lead) is applied by consumers — textStyles cover typography only
     value: { fontFamily: 'body', fontSize: 'lg', lineHeight: 'lg', color: 'text.dimmed' },
   },
   small: {
+    description: 'Deprecated: use `caption`',
     value: { fontFamily: 'body', fontSize: 'sm', color: 'text.dimmed' },
   },
-  caption: {
-    value: { fontFamily: 'body', fontSize: 'xs', color: 'text.nonessential' },
-  },
   fieldLabel: {
-    description: 'Field label above a value (details sidebar, footer) — 9px, all-caps, letter-spaced',
+    description: 'Deprecated: no uppercase, use `caption` for the label and `body` for the value',
     value: {
       fontFamily: 'body',
       fontWeight: 'semibold',
@@ -174,14 +219,14 @@ export const textStyles = defineTextStyles({
     },
   },
   eyebrow: {
-    description: 'eyebrow / data label — Mono, all-caps, letter-spaced',
+    description: 'Deprecated: no uppercase, use `caption`',
     value: {
       fontFamily: 'mono',
       fontWeight: 'medium',
       fontSize: 'xxs',
       textTransform: 'uppercase',
       letterSpacing: 'caps',
-      color: 'text.nonessential',
+      color: 'text.subtle',
     },
   },
 })

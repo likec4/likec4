@@ -2,6 +2,7 @@ import { defineTokens } from '@pandacss/dev'
 import { mapToObj } from 'remeda'
 import { defaultMantineColors } from '../generated'
 import { type Shades, ramp } from '../helpers'
+import { darkRamp } from '../palette'
 
 /**
  * The LikeC4 accent, derived from the logo mark.
@@ -41,7 +42,7 @@ function createMantineColors<T extends string>(
 export const colors = defineTokens.colors({
   mantine: {
     ...createMantineColors('gray', defaultMantineColors.gray),
-    ...createMantineColors('dark', defaultMantineColors.dark),
+    ...createMantineColors('dark', darkRamp),
     ...createMantineColors('orange', defaultMantineColors.orange),
     ...createMantineColors('yellow', defaultMantineColors.yellow),
   },

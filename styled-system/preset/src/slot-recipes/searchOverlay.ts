@@ -299,7 +299,7 @@ export const searchOverlay = defineSlotRecipe({
       whiteSpace: 'nowrap',
       lineHeight: '[1.1]',
       color: {
-        base: 'text.non-essential',
+        base: 'text.subtle',
         _groupHover: 'likec4.accent.1',
         _groupFocus: 'likec4.accent.1',
         [treeNodeFocus]: 'likec4.accent.1',

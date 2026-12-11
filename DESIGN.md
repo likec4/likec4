@@ -1,0 +1,146 @@
+# LikeC4 design rules
+
+The rules for UI in `packages/diagram`, `packages/likec4-spa` and `packages/vscode-preview`.
+The source of truth for values is the Panda preset in `styled-system/preset`: every token, text style,
+layer style and recipe there has a description of where to use it. This file explains how they fit together.
+
+Goal: the app, the VS Code preview and an embedded diagram look like one product —
+one shell around the diagram and one set of rules for everything inside it.
+
+## Principles
+
+When two rules conflict, the one higher in the list wins.
+
+1. **The diagram is content, not the whole screen.** Navigation, search and details live in the shell around it.
+   The canvas only holds what is tied to geometry: nodes, edges, their buttons and popups.
+2. **Color carries meaning.** The interface is neutral gray. Color appears only for selection and focus,
+   status, entity type, and the model itself (see [Color](#color)).
+3. **One surface, one look.** A panel looks the same wherever it is. At most two floating levels on screen;
+   a third one means navigation is needed, not another popup.
+4. **Text is read, not decoded.** Sentence case, nothing below 11px, a small type scale with visible steps.
+5. **Same parts, different assembly.** The app, VS Code and embeds are built from the same components.
+   A host decides which parts to show and where, never how they look.
+6. **Only tokens.** No raw px, hex or `fz={10}` in components. If a token is missing, add it to the preset
+   with a description; do not work around it.
+
+## Color
+
+The interface is gray. Color appears for four reasons, and each has its own source:
+
+| Why                    | Source                                                 | Examples                                          |
+| ---------------------- | ------------------------------------------------------ | ------------------------------------------------- |
+| Selection and focus    | the single accent, `accent.*`                          | current navigation item, focus ring, selected row |
+| Status                 | `status.success / warning / danger`                    | view drift, diff changes, errors                  |
+| Entity type (the sign) | element kind style from the model; fixed per view type | search rows, inspector title, relationship lists  |
+| The model itself       | styles from the DSL                                    | nodes and edges on the canvas                     |
+
+Never use color for decoration. A tag in the shell gets a colored dot or `#`, its background stays neutral.
+
+### Token groups
+
+Use semantic tokens only. Raw palettes (`mantine.colors.*`, `likec4.accent.N`, `--mantine-color-*`)
+belong in the preset, not in components.
+
+| Group     | Use for                                                                                                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `surface` | backgrounds by level: `canvas`, `default` (panel), `popover`, `sunken`, `field`, plus `hover`, `selected`, `disabled`, `code`, `backdrop`                                        |
+| `text`    | text by emphasis: `display`, `heading`, `default`, `bright`, `dimmed`, `subtle`, `disabled`, `link`                                                                              |
+| `border`  | lines: `subtle` (hairlines, panel edges), `default` (inputs, dividers), `strong`, `focus`, `disabled`                                                                            |
+| `accent`  | selection and the main action. Two variants with the same roles: `filled` and `light`, each with `DEFAULT`, `hover`, `active`, `text` (+`hover`), `border`                       |
+| `control` | neutral colors of anything clickable (buttons, tabs, toggles, list rows): `control` is the "on" fill, `control.hover` (= `surface.hover`), `control.text` (+`hover`, `disabled`) |
+| `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                |
+| `mark`    | search match highlight: `mark` (background) and `mark.text`                                                                                                                      |
+| `diagram` | canvas background and pattern                                                                                                                                                    |
+| `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff, walkthrough                                           |
+
+All groups follow the Mantine-like naming of `accent`: the token itself is the background, `text` is the color
+on it, states are suffixes (`hover`, `active`, `disabled`). There are no `fg` / `bg` names.
+
+Mantine components get these tokens through `cssVariablesResolver` in
+`packages/diagram/src/LikeC4MantineProvider.tsx` (text, dimmed, disabled, `variant="default"`, and the primary color
+mapped to `accent`). When a token changes meaning, check that mapping too.
+
+Old names (`primary.*`, `likec4.panel.*`, `highlight.*`, `disabled.*`, `text.non-essential` and others) are
+deprecated aliases. Do not use them in new code; the IDE shows the replacement in the token description.
+
+### Dark theme
+
+The canvas is `#161616`, panels `#1e1e1e` with a hairline border. Text never uses pure white: three steps,
+`text.heading` (`#d4d4d4`), `text.default` (`#b8b8b8`) and `text.dimmed` (`#8c8c8c`), all at least 4.5:1 on a panel.
+
+## Surfaces
+
+A component picks a surface level, not individual properties. Use the layer styles:
+
+| Layer style       | What                                           | Border                  | Radius | Shadow                               |
+| ----------------- | ---------------------------------------------- | ----------------------- | ------ | ------------------------------------ |
+| `surface.canvas`  | diagram canvas, page background                | none                    | 0      | none                                 |
+| `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`     | 12px   | soft; none when marked `data-docked` |
+| `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`     | 10px   | one                                  |
+| `surface.sunken`  | an inset area inside a panel                   | `surface.sunken.border` | —      | none                                 |
+| `surface.field`   | inputs and field-like boxes                    | —                       | —      | none                                 |
+
+- No glow and no backdrop blur on panels.
+- The top bar is not a panel: logo, tabs and buttons sit directly on the canvas.
+- Floating panels keep an 8px gap from the screen edge and from each other.
+
+### Canvas vignette
+
+The canvas gets a soft vignette (`gradients.canvas.vignette`) only when the host marks an ancestor with
+`data-likec4-vignette`. The app does this for its view pages. Embedded diagrams, exports and transparent
+backgrounds never get it.
+
+## Typography
+
+The font is IBM Plex Sans. Text styles are roles: pick the role, not a size. Each role carries its color,
+so `textStyle: 'caption'` looks the same everywhere. Set `color` next to it only to deviate; it always wins,
+because text styles live in the lower `compositions` layer.
+
+| Text style     | Size / weight            | Color          | Where                                   |
+| -------------- | ------------------------ | -------------- | --------------------------------------- |
+| `pageTitle`    | 26px / 500               | `text.display` | page title                              |
+| `sectionTitle` | 18px / 500               | `text.heading` | page section, inspector and panel title |
+| `body`         | 14px / 400               | `text.default` | main text, descriptions, field values   |
+| `control`      | 13px / 400               | `text.default` | controls; used by the recipes below     |
+| `caption`      | 12px / 400               | `text.dimmed`  | captions, metadata, paths, field labels |
+| `count`        | 11px / 500, tabular nums | `text.dimmed`  | numbers in counters only                |
+
+- Two weights: 400 by default, 500 for titles and the active item. No 600 in the shell.
+- No uppercase. Hierarchy comes from color and size, not from capitals.
+- A field is `caption` for the label and `body` for the value.
+- `h1`–`h6` are for markdown. The size-based and uppercase styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`,
+  `eyebrow`, `likec4.panel*`) are deprecated.
+- `--md-scale` is only for markdown on nodes; the shell uses whole sizes.
+
+## Components
+
+Recipes compose a text style with a layer style and add sizes. Prefer them over hand-made styles.
+
+- **`button`** — every button in the shell: panel actions, toolbar buttons, tabs.
+  Variants: `default` (no fill until hover), `accent` (the main action, at most one per screen),
+  `light` (secondary emphasis, an active filter). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
+- **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
+
+The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
+`aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
+Recipes and layer styles react to it through the `_activated` condition: weight 500 and the variant's active fill.
+
+Shared components live in `packages/diagram` and are exported, so the app and VS Code build their shell from them.
+
+## Motion
+
+- When a mode opens (relationships, search, a description page), the diagram steps back:
+  `translateZ(-260px)`, opacity 0.14, `blur(6px)`, `saturate(0.3)`, 450ms, `cubic-bezier(0.2, 0, 0, 1)`.
+- The exit is asymmetric: the mode layer fades out in 150ms at once, the diagram returns after a 100ms delay.
+- Use the `durations` and `easings` tokens (and the `transition` utility) instead of raw timings.
+
+## Adding to the preset
+
+- New color: add it to the matching group in `styled-system/preset/src/tokens-semantic/` with `value()`
+  and a description of where to use it. A new group needs a reason none of the existing ones covers.
+- Renaming: keep the old name as a deprecated alias (`alias()` for an exact match, `legacy()` when the
+  replacement looks different), in `semantic-colors.deprecated.ts`.
+- Run `pnpm generate` after any change in the preset.
+- Update this file in the same change: a new, renamed or removed token group, text style, layer style, recipe
+  or condition, or a changed rule, must be reflected here. The preset descriptions hold the values;
+  this file holds the structure and the rules.

@@ -303,7 +303,7 @@ export const markdownBlock = defineRecipe({
       },
 
       _dark: {
-        ['--table-border-color']: '{colors.dark[4]}',
+        ['--table-border-color']: '{colors.mantine.dark[4]}',
       },
 
       '& :where(caption)': {
