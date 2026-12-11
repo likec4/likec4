@@ -58,8 +58,15 @@ on it, states are suffixes (`hover`, `active`, `disabled`). There are no `fg` / 
 
 Mantine components get these tokens through `cssVariablesResolver` in
 `packages/diagram/src/LikeC4MantineProvider.tsx` (text, dimmed, disabled, `variant="default"`, and the primary color
-mapped to `accent`). Its theme also styles Mantine dropdowns (Popover, Menu, Combobox) as `surface.popover` and
-input borders as `border.field`. When a token changes meaning, check that mapping too.
+mapped to `accent`). When a token changes meaning, check that mapping too.
+
+Mantine component styles are overridden by slot recipes `mantine*` in `styled-system/preset/src/slot-recipes/mantine/`
+(classes `likec4-mnt-<component>`): dropdowns as `surface.popover`, input borders as `border.field`, `Title` by
+`order` with `h1`–`h6`, and so on. Slots are named after the component's Mantine Styles API, so a recipe call is
+exactly what `Component.extend({ classNames })` takes; variants mirror props and the theme passes them from
+`classNames: (theme, props) => recipe({ ... })`. The rules land in the `recipes` layer: above Mantine, below
+`css()` in components, so a component can always refine the theme. Do not style Mantine internals with `css()`
+in the theme.
 
 ### Contrast
 

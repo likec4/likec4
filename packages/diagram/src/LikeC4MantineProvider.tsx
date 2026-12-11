@@ -1,5 +1,15 @@
 import type { Token, Tokens } from '@likec4/styles/types'
-import { css } from '@likec4/styles/css'
+import {
+  mantineCard,
+  mantineCode,
+  mantineCombobox,
+  mantineInput,
+  mantineMenu,
+  mantinePopover,
+  mantineTable,
+  mantineTitle,
+  mantineTooltip,
+} from '@likec4/styles/recipes'
 import { token } from '@likec4/styles/tokens'
 import {
   type CSSVariablesResolver,
@@ -56,23 +66,18 @@ const mapColor = (color: ColorsWithShades): MantineColorsTuple => {
  */
 const darkPalette: MantineColorsTuple = map(shades, shade => t(`colors.mantine.dark[${shade}]`))
 
-const titles = [
-  css({ textStyle: 'h1' }),
-  css({ textStyle: 'h2' }),
-  css({ textStyle: 'h3' }),
-  css({ textStyle: 'h4' }),
-  css({ textStyle: 'h5' }),
-  css({ textStyle: 'h6' }),
-] as const
-
 /**
- * Mantine dropdowns (Popover, Menu, Combobox) as the `surface.popover` level:
- * our fill, hairline border, radius and shadow instead of Mantine's palette.
+ * Mantine Input variant as a variant of the `mantineInput` recipe; custom variants fall back to `default`.
  */
-const popoverDropdown = css({
-  layerStyle: 'surface.popover',
-  '--popover-border-color': token.var('colors.border.subtle'),
-})
+function inputVariant(variant: string | undefined): 'default' | 'filled' | 'unstyled' {
+  switch (variant) {
+    case 'filled':
+    case 'unstyled':
+      return variant
+    default:
+      return 'default'
+  }
+}
 
 const likec4Theme = createTheme({
   primaryColor: 'likec4',
@@ -112,26 +117,16 @@ const likec4Theme = createTheme({
       defaultProps: {
         radius: 'md',
       },
-      classNames: {
-        root: css({
-          bg: 'surface.default',
-        }),
-      },
+      classNames: mantineCard(),
     }),
     Paper: Paper.extend({
       defaultProps: {
         radius: 'md',
       },
-      classNames: {
-        root: css({
-          bg: 'surface.default',
-        }),
-      },
+      classNames: mantineCard(),
     }),
     Title: Title.extend({
-      classNames: (_theme, props) => ({
-        root: titles[(props.order ?? 1) - 1],
-      }),
+      classNames: (_theme, props) => mantineTitle({ order: `${props.order ?? 1}` }),
     }),
     // Modal: Modal.extend({
     //   classNames: {
@@ -140,35 +135,14 @@ const likec4Theme = createTheme({
     //     }),
     //   },
     // }),
-    // Mantine sets the input border on the wrapper from its own gray palette, bypassing the resolver.
-    // Error state keeps Mantine's own --input-bd (mapped to status via --mantine-color-error).
     Input: Input.extend({
-      classNames: {
-        wrapper: css({
-          '&[data-variant="default"]:not([data-error])': {
-            '--input-bd': token.var('colors.border.field'),
-          },
-        }),
-      },
+      classNames: (_theme, props) => mantineInput({ variant: inputVariant(props.variant) }),
     }),
     Code: Code.extend({
-      classNames: {
-        root: css({
-          bg: 'surface.code',
-        }),
-      },
+      classNames: mantineCode(),
     }),
-    /* table column headers: all-caps eyebrow treatment (11px, letter-spaced) */
     Table: Table.extend({
-      classNames: {
-        th: css({
-          fontSize: 'xxs',
-          fontWeight: 'bold',
-          color: 'text.dimmed',
-          textTransform: 'uppercase',
-          letterSpacing: 'caps.sm',
-        }),
-      },
+      classNames: mantineTable(),
     }),
     Tooltip: Tooltip.extend({
       defaultProps: {
@@ -179,18 +153,7 @@ const likec4Theme = createTheme({
         closeDelay: 120,
         offset: 8,
       },
-      classNames: {
-        tooltip: css({
-          shadow: {
-            base: 'sm',
-            _dark: 'lg',
-          },
-          _dark: {
-            bg: 'surface.canvas',
-            border: 'subtle',
-          },
-        }),
-      },
+      classNames: mantineTooltip(),
     }),
     SegmentedControl: SegmentedControl.extend({
       vars: (theme, props) => ({
@@ -206,38 +169,17 @@ const likec4Theme = createTheme({
         radius: 'sm',
         shadow: 'lg',
       },
-      classNames: {
-        dropdown: popoverDropdown,
-      },
+      classNames: mantinePopover(),
     }),
     Menu: Menu.extend({
       defaultProps: {
         radius: 'sm',
         shadow: 'lg',
       },
-      classNames: {
-        dropdown: popoverDropdown,
-        item: css({
-          '--menu-item-hover': token.var('colors.control.hover'),
-        }),
-        divider: css({
-          borderColor: 'border.subtle',
-        }),
-      },
+      classNames: mantineMenu(),
     }),
     Combobox: Combobox.extend({
-      classNames: {
-        dropdown: popoverDropdown,
-        option: css({
-          _hover: {
-            backgroundColor: 'control.hover',
-          },
-          '&[data-combobox-selected]': {
-            backgroundColor: 'control',
-            color: 'text',
-          },
-        }),
-      },
+      classNames: mantineCombobox(),
     }),
     ActionBar: ActionBar.extend({
       defaultProps: {
