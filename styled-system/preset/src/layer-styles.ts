@@ -89,7 +89,11 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         color: {
           base: 'control.text',
           _expanded: 'text.bright',
-          _activated: 'text.bright',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'text.bright',
+            _disabled: 'control.text.disabled',
+          },
           _disabled: 'control.text.disabled',
           _notDisabled: {
             _hover: 'control.text.hover',
@@ -173,7 +177,10 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       },
       color: {
         base: 'text.default',
-        _activated: 'accent.light.text',
+        _activated: {
+          base: 'accent.light.text',
+          _disabled: 'text.disabled',
+        },
         _disabled: 'text.disabled',
       },
       backgroundColor: {

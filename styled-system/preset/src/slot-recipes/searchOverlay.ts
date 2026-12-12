@@ -27,6 +27,9 @@ export const searchOverlay = defineSlotRecipe({
     'buttonTitle',
     'buttonDescription',
     'buttonMeta',
+    'buttonCount',
+    'buttonChip',
+    'currentMark',
     'badge',
     'hint',
     'footer',
@@ -297,6 +300,55 @@ export const searchOverlay = defineSlotRecipe({
         _groupHover: 'likec4.accent.1',
         _groupFocus: 'likec4.accent.1',
         [treeNodeFocus]: 'likec4.accent.1',
+      },
+    },
+    // counters of a result ("3 views"): readable at rest, the light accent on the hovered / focused row
+    buttonCount: {
+      flex: 'none',
+      textStyle: 'count',
+      whiteSpace: 'nowrap',
+      lineHeight: '[1.1]',
+      color: {
+        base: 'text.dimmed',
+        _groupHover: 'likec4.accent.1',
+        _groupFocus: 'likec4.accent.1',
+        [treeNodeFocus]: 'likec4.accent.1',
+      },
+    },
+    // a chip on the gray `control` fill (element ID): the control label color at rest
+    buttonChip: {
+      display: 'block',
+      flexShrink: '0',
+      fontSize: 'xs',
+      lineHeight: 'sm',
+      fontWeight: 'medium',
+      whiteSpace: 'nowrap',
+      padding: '[1px 5px]',
+      borderRadius: 'sm',
+      backgroundColor: 'control',
+      color: {
+        base: 'control.text',
+        _groupHover: 'likec4.accent.1',
+        _groupFocus: 'likec4.accent.1',
+        [treeNodeFocus]: 'likec4.accent.1',
+      },
+    },
+    // "you are here" mark of the current item: the quiet light accent at rest,
+    // dark with light text on the hovered / focused row (a solid accent)
+    currentMark: {
+      flexShrink: '0',
+      textStyle: 'count',
+      paddingInline: '1.5',
+      borderRadius: 'sm',
+      color: {
+        base: 'accent.light.text',
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+      },
+      backgroundColor: {
+        base: 'accent.light',
+        _groupHover: 'likec4.accent.9',
+        _groupFocus: 'likec4.accent.9',
       },
     },
     badge: {

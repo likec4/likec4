@@ -7,7 +7,7 @@
 
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
-import { css, cx } from '@likec4/styles/css'
+import { cx } from '@likec4/styles/css'
 import { Box, HStack } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
@@ -139,7 +139,7 @@ export function ViewButton(
           <Highlight component="div" highlight={search} className={btn.buttonTitle!} lineClamp={2} title={label}>
             {label}
           </Highlight>
-          {isCurrentView && <span className={currentBadge}>current</span>}
+          {isCurrentView && <span className={btn.currentMark!}>current</span>}
         </HStack>
         <Highlight
           highlight={view.description.nonEmpty ? search : ''}
@@ -152,22 +152,3 @@ export function ViewButton(
     </UnstyledButton>
   )
 }
-
-// "you are here" mark: the quiet accent of the current item
-// on the hovered / focused row (a solid accent) it turns dark with light text, to stay readable
-const currentBadge = css({
-  flexShrink: 0,
-  textStyle: 'count',
-  color: {
-    base: 'accent.light.text',
-    _groupHover: 'likec4.accent.0',
-    _groupFocus: 'likec4.accent.0',
-  },
-  backgroundColor: {
-    base: 'accent.light',
-    _groupHover: 'likec4.accent.9',
-    _groupFocus: 'likec4.accent.9',
-  },
-  paddingInline: '1.5',
-  borderRadius: 'sm',
-})
