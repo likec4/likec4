@@ -1,10 +1,13 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
+import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
+import { ScrollArea } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconArrowRight, IconSearch } from '@tabler/icons-react'
+import { useVirtualizer } from '@tanstack/react-virtual'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectModel, useViewContext } from '../../../hooks'
 import { newTabId, useNavigateToTab, useNavigateToView } from '../shell.context'
@@ -13,6 +16,7 @@ import { useDockShell, useDockShellActions } from '../store'
 import { selectTabDiagram } from '../tab.machine'
 import { viewTitle } from '../ViewsBrowser'
 import {
+  type SearchGroup,
   type SearchHit,
   type SearchScope,
   createModelSearchIndex,
@@ -163,11 +167,6 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     return () => dialog?.close()
   }, [])
 
-  // the active row stays in sight
-  useEffect(() => {
-    document.getElementById(hitDomId(active))?.scrollIntoView({ block: 'nearest' })
-  }, [active])
-
   const changeQuery = (value: string) => {
     setQuery(value)
     setActive(0)
@@ -236,7 +235,6 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  let rowIndex = 0
   return (
     <Dialog
       ref={dialogRef}
@@ -248,6 +246,14 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       }}
       // a click on the backdrop closes it
       onClick={e => e.target === e.currentTarget && onClose()}
+      // a click on what takes no focus (the preview, around the rows) leaves it in the search field,
+      // where the keys work; the scrollbars and the controls keep theirs
+      onMouseDown={e => {
+        const target = e.target as Element
+        if (!target.closest('input, button, a, [class*="ScrollArea-scrollbar"]') && target !== e.currentTarget) {
+          e.preventDefault()
+        }
+      }}
     >
       <Header>
         <styled.span display="inline-flex" color="text.dimmed">
@@ -287,40 +293,17 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       </Header>
 
       <Body>
-        <Results id="likec4-search-results" role="listbox" aria-label="Results">
-          {groups.map(group => (
-            <div key={group.scope} role="group" aria-label={SCOPE_LABELS[group.scope]}>
-              <GroupTitle aria-hidden="true">
-                <span>{SCOPE_LABELS[group.scope]}</span>
-                <styled.span fontVariantNumeric="tabular-nums">
-                  {group.hits.length < group.total ? `${group.hits.length} of ${group.total}` : group.total}
-                </styled.span>
-              </GroupTitle>
-              {group.hits.map(hit => {
-                const i = rowIndex++
-                return (
-                  <HitRow
-                    key={`${hit.type}:${hit.id}`}
-                    hit={hit}
-                    index={i}
-                    query={deferredQuery}
-                    selected={i === Math.min(active, hits.length - 1)}
-                    onHover={() => setActive(i)}
-                    // the pointer made it the active one already: its first action
-                    onPick={() => i === Math.min(active, hits.length - 1) ? run(0) : setActive(i)}
-                  />
-                )
-              })}
-            </div>
-          ))}
-          {hits.length === 0 && (
-            <styled.p margin="0" padding="4" textStyle="control" color="text.dimmed">
-              {query.trim() === ''
-                ? 'Nothing to show here.'
-                : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
-            </styled.p>
-          )}
-        </Results>
+        <ResultList
+          groups={groups}
+          active={Math.min(active, hits.length - 1)}
+          query={deferredQuery}
+          onHover={setActive}
+          // the pointer made it the active one already: its first action
+          onPick={i => i === Math.min(active, hits.length - 1) ? run(0) : setActive(i)}
+          empty={query.trim() === ''
+            ? 'Nothing to show here.'
+            : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
+        />
 
         <Preview aria-live="polite">
           {current && <HitPreview hit={current} />}
@@ -368,6 +351,124 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
+type ListRow =
+  | { readonly type: 'title'; readonly group: SearchGroup }
+  | { readonly type: 'hit'; readonly hit: SearchHit; readonly index: number }
+
+const TITLE_HEIGHT = 30
+const HIT_HEIGHT = 44
+
+/**
+ * The results, with the titles of their groups, in a scroll area: only the rows in sight (and a few more)
+ * are rendered. The focus stays in the search field, the active row is scrolled into sight.
+ */
+function ResultList({ groups, active, query, onHover, onPick, empty }: {
+  groups: ReadonlyArray<SearchGroup>
+  /** Index of the active hit, -1 if none */
+  active: number
+  query: string
+  onHover: (index: number) => void
+  onPick: (index: number) => void
+  empty: string
+}) {
+  const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
+  const { rows, total } = useMemo(() => {
+    const rows: ListRow[] = []
+    let index = 0
+    for (const group of groups) {
+      rows.push({ type: 'title', group })
+      for (const hit of group.hits) {
+        rows.push({ type: 'hit', hit, index: index++ })
+      }
+    }
+    return { rows, total: index }
+  }, [groups])
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => viewport,
+    estimateSize: i => rows[i]?.type === 'title' ? TITLE_HEIGHT : HIT_HEIGHT,
+    getItemKey: i => {
+      const row = rows[i]
+      return !row ? i : row.type === 'title' ? `title:${row.group.scope}` : `${row.hit.type}:${row.hit.id}`
+    },
+    paddingStart: 6,
+    paddingEnd: 12,
+    overscan: 8,
+  })
+
+  // new results start from the top
+  useEffect(() => {
+    virtualizer.scrollToOffset(0)
+  }, [rows, virtualizer])
+
+  // the active row stays in sight (the first one with the title of its group)
+  const activeRow = rows.findIndex(r => r.type === 'hit' && r.index === active)
+  useEffect(() => {
+    if (activeRow === 1) {
+      virtualizer.scrollToOffset(0)
+    } else if (activeRow > 0) {
+      virtualizer.scrollToIndex(activeRow, { align: 'auto' })
+    }
+  }, [activeRow, virtualizer])
+
+  return (
+    <ScrollArea
+      viewportRef={setViewport}
+      scrollbars="y"
+      type="hover"
+      overscrollBehavior="contain"
+      className={resultsClass}
+    >
+      {rows.length === 0 && <styled.p margin="0" padding="4" textStyle="control" color="text.dimmed">{empty}</styled.p>}
+      <div
+        id="likec4-search-results"
+        role="listbox"
+        aria-label="Results"
+        style={{ height: virtualizer.getTotalSize(), position: 'relative' }}
+      >
+        {virtualizer.getVirtualItems().map(item => {
+          const row = rows[item.index]
+          if (!row) {
+            return null
+          }
+          return (
+            <VirtualRow
+              key={item.key}
+              data-index={item.index}
+              ref={virtualizer.measureElement}
+              style={{ transform: `translateY(${item.start}px)` }}
+            >
+              {row.type === 'title'
+                ? (
+                  <GroupTitle aria-hidden="true">
+                    <span>{SCOPE_LABELS[row.group.scope]}</span>
+                    <styled.span fontVariantNumeric="tabular-nums">
+                      {row.group.hits.length < row.group.total
+                        ? `${row.group.hits.length} of ${row.group.total}`
+                        : row.group.total}
+                    </styled.span>
+                  </GroupTitle>
+                )
+                : (
+                  <HitRow
+                    hit={row.hit}
+                    index={row.index}
+                    setSize={total}
+                    query={query}
+                    selected={row.index === active}
+                    onHover={() => onHover(row.index)}
+                    onPick={() => onPick(row.index)}
+                  />
+                )}
+            </VirtualRow>
+          )
+        })}
+      </div>
+    </ScrollArea>
+  )
+}
+
 function Highlighted({ text, query }: { text: string; query: string }) {
   const parts = splitMatch(text, query)
   if (!parts) {
@@ -382,9 +483,11 @@ function Highlighted({ text, query }: { text: string; query: string }) {
   )
 }
 
-function HitRow({ hit, index, query, selected, onHover, onPick }: {
+function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   hit: SearchHit
   index: number
+  /** All the hits: only some are rendered */
+  setSize: number
   query: string
   selected: boolean
   onHover: () => void
@@ -427,6 +530,8 @@ function HitRow({ hit, index, query, selected, onHover, onPick }: {
       id={hitDomId(index)}
       role="option"
       aria-selected={selected}
+      aria-setsize={setSize}
+      aria-posinset={index + 1}
       data-selected={selected || undefined}
       // the focus stays in the search field
       onMouseDown={e => e.preventDefault()}
@@ -563,6 +668,8 @@ const Dialog = styled('dialog', {
     flexDirection: 'column',
     overflow: 'hidden',
     color: 'text',
+    // in the top layer, but inside the shell grid, which lets the pointer through to the diagram
+    pointerEvents: 'auto',
     // the diagram recedes behind it instead
     '&::backdrop': { backgroundColor: 'transparent' },
   },
@@ -632,15 +739,18 @@ const Body = styled('div', {
   },
 })
 
-const Results = styled('div', {
+const resultsClass = css({
+  width: '[420px]',
+  flex: 'none',
+  height: 'full',
+  borderInlineEnd: '[1px solid {colors.border.subtle}]',
+})
+
+const VirtualRow = styled('div', {
   base: {
-    width: '[420px]',
-    flex: 'none',
-    overflowY: 'auto',
-    overscrollBehavior: 'contain',
-    padding: '1.5',
-    paddingBottom: '3',
-    borderInlineEnd: '[1px solid {colors.border.subtle}]',
+    position: 'absolute',
+    insetBlockStart: '0',
+    insetInline: '1.5',
   },
 })
 
