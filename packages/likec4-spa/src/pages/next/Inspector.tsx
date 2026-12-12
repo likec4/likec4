@@ -14,7 +14,7 @@ import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
-import { IconAlertTriangle, IconExternalLink, IconFolder } from '@tabler/icons-react'
+import { IconAlertTriangle, IconArrowRight, IconExternalLink, IconFolder } from '@tabler/icons-react'
 import { Fragment, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
@@ -293,6 +293,9 @@ const FactLink = styled('a', {
   },
 })
 
+const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
+const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
+
 /** A square of an element's color */
 function Swatch({ fill }: { fill: string }) {
   return (
@@ -359,13 +362,17 @@ function Relationships({
         ].filter(Boolean).join(' · ')
         return (
           <RowButton key={relation.id} alignItems="flex-start" onClick={() => onShow(other)}>
+            {/* outgoing: the arrow leads to the element; the direction is in the group title for assistive technology */}
+            {direction === 'outgoing' && (
+              <IconArrowRight size={14} stroke={2} aria-hidden="true" className={rowArrowClass} />
+            )}
             <Swatch fill={fill(other)} />
             <RowText wrap flex="1">
               <styled.span fontWeight="medium">
-                {/* the direction is in the group title for assistive technology, the arrow is for the eye */}
-                {direction === 'outgoing' && <styled.span aria-hidden="true" marginInlineEnd="1">→</styled.span>}
                 {other.title}
-                {direction === 'incoming' && <styled.span aria-hidden="true" marginInlineStart="1">→</styled.span>}
+                {direction === 'incoming' && (
+                  <IconArrowRight size={14} stroke={2} aria-hidden="true" className={inlineArrowClass} />
+                )}
               </styled.span>
               {caption && <RowCaption>{caption}</RowCaption>}
             </RowText>
