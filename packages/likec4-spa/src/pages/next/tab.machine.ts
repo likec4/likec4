@@ -53,7 +53,7 @@ export interface TabContext {
    */
   readonly viewId: ViewId
   /**
-   * The diagram actor, once created
+   * The diagram actor; `null` only while the tab starts, before its host creates it
    */
   readonly diagram: DiagramActorRef | null
   /**
@@ -136,17 +136,11 @@ export const tabMachine = machine.createMachine({
         src: 'diagram',
         input: ({ context }) => ({ view: context.initialView }),
       },
-      initial: 'creating',
-      states: {
-        creating: {
-          on: {
-            'diagram.created': {
-              target: 'ready',
-              actions: assign({ diagram: ({ event }) => event.diagram }),
-            },
-          },
+      on: {
+        // Sent by the host as it starts, before anyone reads the tab
+        'diagram.created': {
+          actions: assign({ diagram: ({ event }) => event.diagram }),
         },
-        ready: {},
       },
     },
     leftDock: {
