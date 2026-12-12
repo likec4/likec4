@@ -57,7 +57,8 @@ export function SearchControl() {
         css={{
           fontSize: 'xs',
           lineHeight: 'xs',
-          color: 'text.dimmed',
+          // the label color of a control: `text.dimmed` drops below 4.5:1 on the gray fill
+          color: 'control.text',
           _groupHover: {
             color: 'inherit',
           },

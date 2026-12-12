@@ -317,11 +317,19 @@ const ElementTitle = Highlight.withProps({
 
 /**
  * Meta text of a result row: `text.dimmed` at rest, the light accent on the hovered / focused row
- * (as `buttonMeta`, whose resting `text.subtle` is too faint on a fill).
+ * (as `buttonMeta`, whose resting `text.subtle` is too faint).
  * Set here because `textStyle` and atomic colors win over the slot recipe.
  */
 const metaColor = {
   base: 'text.dimmed',
+  _groupHover: 'likec4.accent.1',
+  _groupFocus: 'likec4.accent.1',
+  '[role=treeitem]:focus > .mantine-Tree-label &': 'likec4.accent.1',
+} as const
+
+/** The ID chip sits on the gray `control` fill: at rest it takes the control label color */
+const chipColor = {
+  base: 'control.text',
   _groupHover: 'likec4.accent.1',
   _groupFocus: 'likec4.accent.1',
   '[role=treeitem]:focus > .mantine-Tree-label &': 'likec4.accent.1',
@@ -342,7 +350,7 @@ const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [st
             padding: '[1px 5px]',
             borderRadius: 'sm',
             background: 'control',
-            color: metaColor,
+            color: chipColor,
             [whenContainerIsNarrow]: {
               display: 'none',
             },
