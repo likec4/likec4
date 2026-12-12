@@ -1,0 +1,197 @@
+import type { DiagramView } from '@likec4/core/types'
+import type { DiagramActorRef } from '@likec4/diagram'
+import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
+import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
+
+/**
+ * An open view: a diagram actor of its own
+ */
+export interface ShellTab {
+  readonly id: string
+  /**
+   * A root actor with its own system, created by {@link ShellInput.createDiagram}:
+   * the diagram registers system-wide ids (`diagram`, `overlays`...), two of them cannot share a system
+   */
+  readonly diagram: DiagramActorRef
+  /**
+   * A walkthrough runs in this tab
+   */
+  readonly walkthrough: boolean
+}
+
+export interface ShellInput {
+  /**
+   * Creates and starts the diagram actor of a new tab.
+   * The shell owns it: stops it when the tab closes or the shell is destroyed.
+   */
+  createDiagram: (view: DiagramView) => DiagramActorRef
+}
+
+export interface ShellContext extends ShellInput {
+  readonly tabs: ReadonlyArray<ShellTab>
+  readonly activeTabId: string | null
+  readonly lastTabNum: number
+}
+
+export type ShellEvents =
+  | { type: 'tab.open'; view: DiagramView }
+  | { type: 'tab.close'; tabId: string }
+  /**
+   * Relayed from a diagram by its bridge
+   */
+  | { type: 'diagram.walkthroughStarted'; tabId: string }
+  | { type: 'diagram.walkthroughStopped'; tabId: string }
+  /**
+   * Stops every diagram, the shell is done
+   */
+  | { type: 'destroy' }
+
+export type ShellEmitted =
+  /**
+   * The active tab started or stopped a walkthrough (or another tab became active)
+   */
+  { type: 'activeWalkthroughChanged'; active: boolean }
+
+/**
+ * Listens to the events a diagram emits and sends them to the shell, tagged with the tab.
+ * One per tab, stopped with it.
+ */
+export const diagramBridge = fromCallback<AnyEventObject, { tabId: string; diagram: DiagramActorRef }>(
+  ({ input: { tabId, diagram }, sendBack }) => {
+    const subscriptions = [
+      diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted', tabId })),
+      diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped', tabId })),
+    ]
+    return () => {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe()
+      }
+    }
+  },
+)
+
+const bridgeId = (tabId: string) => `bridge-${tabId}`
+
+const machine = setup({
+  types: {
+    context: {} as ShellContext,
+    input: {} as ShellInput,
+    events: {} as ShellEvents,
+    emitted: {} as ShellEmitted,
+  },
+  actors: {
+    diagramBridge,
+  },
+})
+
+const setWalkthrough = (active: boolean) =>
+  machine.enqueueActions(({ context, event, enqueue }) => {
+    assertEvent(event, ['diagram.walkthroughStarted', 'diagram.walkthroughStopped'])
+    const tab = context.tabs.find(t => t.id === event.tabId)
+    if (!tab || tab.walkthrough === active) {
+      return
+    }
+    enqueue.assign({
+      tabs: context.tabs.map(t => t === tab ? { ...t, walkthrough: active } : t),
+    })
+    if (tab.id === context.activeTabId) {
+      enqueue.emit({ type: 'activeWalkthroughChanged', active })
+    }
+  })
+
+/**
+ * The docking shell: owns the diagram actors of its tabs and relays what they emit.
+ *
+ * Each diagram actor is a root of its own system (see {@link ShellTab.diagram}): the shell keeps
+ * a reference, stops it with its tab, and hears it through a {@link diagramBridge} child.
+ */
+export const shellMachine = machine.createMachine({
+  id: 'shell',
+  context: ({ input }) => ({
+    ...input,
+    tabs: [],
+    activeTabId: null,
+    lastTabNum: 0,
+  }),
+  initial: 'running',
+  states: {
+    running: {
+      on: {
+        'tab.open': {
+          // Creates the diagram actor: a side effect, run once when the event is processed
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const num = context.lastTabNum + 1
+            const tab: ShellTab = {
+              id: `tab-${num}`,
+              diagram: context.createDiagram(event.view),
+              walkthrough: false,
+            }
+            const wasWalkthrough = context.tabs.find(t => t.id === context.activeTabId)?.walkthrough ?? false
+            enqueue.assign({
+              tabs: [...context.tabs, tab],
+              activeTabId: tab.id,
+              lastTabNum: num,
+            })
+            enqueue.spawnChild('diagramBridge', {
+              id: bridgeId(tab.id),
+              input: { tabId: tab.id, diagram: tab.diagram },
+            })
+            if (wasWalkthrough) {
+              enqueue.emit({ type: 'activeWalkthroughChanged', active: false })
+            }
+          }),
+        },
+        'tab.close': {
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const tab = context.tabs.find(t => t.id === event.tabId)
+            if (!tab) {
+              return
+            }
+            enqueue.stopChild(bridgeId(tab.id))
+            enqueue(() => tab.diagram.stop())
+            const tabs = context.tabs.filter(t => t !== tab)
+            if (tab.id !== context.activeTabId) {
+              enqueue.assign({ tabs })
+              return
+            }
+            const next = tabs.at(-1) ?? null
+            enqueue.assign({ tabs, activeTabId: next?.id ?? null })
+            if (tab.walkthrough !== (next?.walkthrough ?? false)) {
+              enqueue.emit({ type: 'activeWalkthroughChanged', active: next?.walkthrough ?? false })
+            }
+          }),
+        },
+        'diagram.walkthroughStarted': {
+          actions: setWalkthrough(true),
+        },
+        'diagram.walkthroughStopped': {
+          actions: setWalkthrough(false),
+        },
+        'destroy': {
+          target: 'destroyed',
+          actions: enqueueActions(({ context, enqueue }) => {
+            for (const tab of context.tabs) {
+              enqueue.stopChild(bridgeId(tab.id))
+              enqueue(() => tab.diagram.stop())
+            }
+            enqueue.assign({ tabs: [], activeTabId: null })
+          }),
+        },
+      },
+    },
+    destroyed: {
+      type: 'final',
+    },
+  },
+})
+
+export type ShellActorRef = ActorRefFrom<typeof shellMachine>
+export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
+
+/**
+ * The tab shown in the shell, if any
+ */
+export function selectActiveTab(snapshot: ShellSnapshot): ShellTab | null {
+  const { tabs, activeTabId } = snapshot.context
+  return tabs.find(t => t.id === activeTabId) ?? null
+}

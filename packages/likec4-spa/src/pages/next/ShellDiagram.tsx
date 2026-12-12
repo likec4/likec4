@@ -1,17 +1,16 @@
-import type { LayoutedDynamicView, LayoutedView, ViewId } from '@likec4/core'
+import type { ViewId } from '@likec4/core'
+import type { ViewContext } from '../../hooks'
 import {
   LikeC4DiagramCanvas,
   LikeC4DiagramProvider,
   LikeC4DiagramUI,
   useCallbackRef,
   useDiagram,
-  useOnDiagramEvent,
 } from '@likec4/diagram'
-import { useRafCallback } from '@react-hookz/web'
 import { useNavigate } from '@tanstack/react-router'
 import { type PropsWithChildren, Activity, createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { type ViewContext, useViewContext } from '../../hooks'
-import { useDockShellActions, useDockShellStore } from './store'
+import { useActiveTab } from './shell.context'
+import { useDockShellStore } from './store'
 
 /**
  * TEMP (debug): hides the canvas as a background tab would (`Activity` hidden),
@@ -26,6 +25,7 @@ export function useCanvasToggle() {
 /**
  * The diagram providers around the whole shell: the canvas fills the shell under the grid,
  * and the docks and the top bar (the children) read the diagram through its hooks.
+ * The diagram actor is the active tab's, owned by the shell actor; nothing renders until the first tab opens.
  */
 export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
   const navigate = useNavigate()
@@ -48,12 +48,19 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
     })
   })
 
+  const tab = useActiveTab()
+
   if (!view) {
     return <div>View not found</div>
+  }
+  if (!tab) {
+    return null
   }
 
   return (
     <LikeC4DiagramProvider
+      key={tab.id}
+      actorRef={tab.diagram}
       view={view}
       projectId={projectId}
       zoomable
@@ -84,22 +91,11 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
       </Activity>
       {/* Only for the overlays (relationships), until the shell shows them itself */}
       <LikeC4DiagramUI />
-      <WalkthroughSync />
       <CanvasToggleContext.Provider value={canvasToggle}>
         {children}
       </CanvasToggleContext.Provider>
     </LikeC4DiagramProvider>
   )
-}
-
-/**
- * Tells the shell when a walkthrough starts and stops, so the left dock shows its outline
- */
-function WalkthroughSync() {
-  const trigger = useDockShellActions()
-  useOnDiagramEvent('walkthroughStarted', () => trigger.walkthroughChanged({ active: true }))
-  useOnDiagramEvent('walkthroughStopped', () => trigger.walkthroughChanged({ active: false }))
-  return null
 }
 
 function Sync() {

@@ -1,12 +1,15 @@
-import { LikeC4ModelProvider } from '@likec4/diagram'
+import type { DiagramView } from '@likec4/core/types'
+import type { ViewContext } from '../../hooks'
+import type { ShellActorRef } from './shell.machine'
+import { createDiagramActor, useCallbackRef, useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useDidUpdate } from '@mantine/hooks'
-import { useStore } from '@nanostores/react'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
-import { useCurrentViewId, useViewContext } from '../../hooks'
+import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
+import { ShellActorContext, useShellActorRef } from './shell.context'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
@@ -24,17 +27,50 @@ export function DockShell() {
     store.trigger.viewChanged()
   }, [store, viewctx.viewId])
 
+  const shell = useShell(viewctx)
+
+  // The left dock shows the outline while the active tab runs a walkthrough
+  useEffect(() => {
+    const subscription = shell.on('activeWalkthroughChanged', ({ active }) => {
+      store.trigger.walkthroughChanged({ active })
+    })
+    return () => subscription.unsubscribe()
+  }, [shell, store])
+
   return (
-    <DockShellContext value={store}>
-      <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
-        <CompareModelProvider compareView={viewctx.compareView}>
-          <ShellDiagram viewctx={viewctx}>
-            <ShellLayout />
-          </ShellDiagram>
-        </CompareModelProvider>
-      </styled.div>
-    </DockShellContext>
+    <ShellActorContext value={shell}>
+      <DockShellContext value={store}>
+        <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
+          <CompareModelProvider compareView={viewctx.compareView}>
+            <ShellDiagram viewctx={viewctx}>
+              <ShellLayout />
+            </ShellDiagram>
+          </CompareModelProvider>
+        </styled.div>
+      </DockShellContext>
+    </ShellActorContext>
   )
+}
+
+/**
+ * The shell actor, its diagrams created with the logic and project of this page.
+ * Opens the first tab once the view is known (the URL then drives the view of that tab).
+ */
+function useShell({ view, projectId }: ViewContext): ShellActorRef {
+  const logic = useDiagramActorLogic()
+  // Stable, calls the latest closure: diagrams get the logic and project of the moment they are created
+  const createDiagram = useCallbackRef((initialView: DiagramView) =>
+    createDiagramActor({ logic, projectId, view: initialView })
+  )
+  const shell = useShellActorRef({ createDiagram })
+
+  useEffect(() => {
+    if (view && shell.getSnapshot().context.tabs.length === 0) {
+      shell.send({ type: 'tab.open', view })
+    }
+  }, [shell, view])
+
+  return shell
 }
 
 function ShellLayout() {
