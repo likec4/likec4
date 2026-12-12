@@ -1,5 +1,21 @@
 # @likec4/mcp
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3680](https://github.com/likec4/likec4/pull/3680) [`c23bd00`](https://github.com/likec4/likec4/commit/c23bd00ee9b7aacf698cb078441ac7543fe81557) Thanks [@parisni](https://github.com/parisni)! - `--allowed-origins` for the MCP http server
+  
+  `likec4 mcp --http --allowed-origins https://a.example,https://b.example` (or `likec4-mcp`) restricts the
+  browser origins allowed to call the server: a request with another `Origin` header is rejected with 403, and
+  CORS only allows the listed origins. Clients that send no `Origin` (CLI agents, IDEs) are not affected. Without
+  the flag, any origin is still allowed.
+
+- [#3681](https://github.com/likec4/likec4/pull/3681) [`f31ed47`](https://github.com/likec4/likec4/commit/f31ed47bd06aef468ead483097dd2c85d61e0b99) Thanks [@parisni](https://github.com/parisni)! - `--read-only` for the MCP server
+  
+  `likec4 mcp --read-only` (or `likec4-mcp --read-only`) does not register the tools and prompts that write to
+  the workspace (`apply-semantic-layout`, which saves a layout snapshot), for a server shared over http.
+
 ## 1.61.1
 
 No changes in this release.

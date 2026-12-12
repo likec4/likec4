@@ -1,5 +1,19 @@
 # @likec4/playground
 
+## 1.61.2
+
+### Patch Changes
+
+- Updated dependencies [[`8e14d01`](https://github.com/likec4/likec4/commit/8e14d01f06d4323b5a0339d4223a77981c3df41c), [`cfe136a`](https://github.com/likec4/likec4/commit/cfe136a86079bd89fec98a832d87f46e00097f43), [`0ae42a3`](https://github.com/likec4/likec4/commit/0ae42a39f3734a4ad575a8547d4d7ce52a4b865d), [`479a957`](https://github.com/likec4/likec4/commit/479a957e54f4fbd7cda1b60f5dfd5cfd8610475b), [`2352083`](https://github.com/likec4/likec4/commit/23520837ab9846a9d33677338dcb87990caffb97), [`7768601`](https://github.com/likec4/likec4/commit/776860107347b42153538d5b30c687647bc3fbb8), [`3e9c2fc`](https://github.com/likec4/likec4/commit/3e9c2fc4b8ba0795b526576dc38e586336d1ba86), [`5a71bd3`](https://github.com/likec4/likec4/commit/5a71bd3d1480804e8390dfbba0867167d29ae7a2), [`05efafe`](https://github.com/likec4/likec4/commit/05efafe05ff677f67186047814dcc531ca61a31a), [`afa9ee1`](https://github.com/likec4/likec4/commit/afa9ee1009297baddbf0ed37611b03c698b3c091), [`386401e`](https://github.com/likec4/likec4/commit/386401ed0f550a2c10140ddf5e85555c5ba430b3), [`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91), [`6853c03`](https://github.com/likec4/likec4/commit/6853c038b2dc5a8b6311e469ee51f91c72723a32), [`f7228e8`](https://github.com/likec4/likec4/commit/f7228e8f5114e2f995c4349bc5e38677042fb10a), [`30c84de`](https://github.com/likec4/likec4/commit/30c84de117b5516dd6855bd39d51d51e109d4681), [`35b0036`](https://github.com/likec4/likec4/commit/35b00369b19907a6851d311dc6a4ddf27232e026), [`ee06da4`](https://github.com/likec4/likec4/commit/ee06da4b95720cbf4bbe7c2b3a998a4debb25d73), [`8e4dc7d`](https://github.com/likec4/likec4/commit/8e4dc7d615944188b348d888ddcd62751d5dc874), [`7945a71`](https://github.com/likec4/likec4/commit/7945a713a5e7ee0c2bada3852b07c3f4ca21a9d5), [`9c5d75f`](https://github.com/likec4/likec4/commit/9c5d75f87bec9df87dd0ebb6001c3e8caae9c5a4), [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0), [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0), [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0), [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce), [`c05f75f`](https://github.com/likec4/likec4/commit/c05f75f3c9063793a8f593eee23d1e7641305699), [`4c72bd9`](https://github.com/likec4/likec4/commit/4c72bd940eefdb36a0a68c5e4778fc68505047ae), [`8ec6a6c`](https://github.com/likec4/likec4/commit/8ec6a6cf6cbb1bf1445c34f13e829c46d5f71830), [`cd373e9`](https://github.com/likec4/likec4/commit/cd373e9132b186cca52e4345d84139d9b09a20f8), [`8da6c54`](https://github.com/likec4/likec4/commit/8da6c5496407a605f803ec7863a52dbfbf31d9ac), [`c0a2caf`](https://github.com/likec4/likec4/commit/c0a2cafd333b1c50bd7c82e7c7c186c0332a6b28), [`e65ce76`](https://github.com/likec4/likec4/commit/e65ce76338a01077b24b855978bd6bc697a1efcf), [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a), [`b71e4fe`](https://github.com/likec4/likec4/commit/b71e4fed18f00e672cb85b5ec495ce7d99e59662)]:
+  - @likec4/core@1.61.2
+  - @likec4/language-server@1.61.2
+  - @likec4/generators@1.61.2
+  - @likec4/diagram@1.61.2
+  - @likec4/style-preset@1.61.2
+  - @likec4/styles@1.61.2
+  - @likec4/log@1.61.2
+  - @likec4/tsconfig@1.61.2
+
 ## 1.61.1
 
 ### Patch Changes

@@ -1,5 +1,113 @@
 # likec4
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3630](https://github.com/likec4/likec4/pull/3630) [`8e14d01`](https://github.com/likec4/likec4/commit/8e14d01f06d4323b5a0339d4223a77981c3df41c) Thanks [@hanoii](https://github.com/hanoii)! - Add an optional third number to `autoLayout` that sets the space between top-level compounds, `autoLayout TopBottom 120 110 150`. A compound is an element shown with its children, a deployment node with its children, or a group. The space applies next to other compounds and elements on the same level, in element, dynamic and deployment views; compounds nested in another compound keep their spacing. Views without it keep their layout. Changing the layout direction or spacing in the diagram keeps a compound distance written in the source.
+
+- [#3667](https://github.com/likec4/likec4/pull/3667) [`e328adf`](https://github.com/likec4/likec4/commit/e328adf1cab5c41ddbb2616863fe844fdd2834f7) Thanks [@elennaro](https://github.com/elennaro)! - The color scheme toggle stays on the current view when the page is opened with `?theme=light` or `?theme=dark`. Before, it opened a "Project not found" page.
+
+- [#3637](https://github.com/likec4/likec4/pull/3637) [`479a957`](https://github.com/likec4/likec4/commit/479a957e54f4fbd7cda1b60f5dfd5cfd8610475b) Thanks [@davydkov](https://github.com/davydkov)! - UI customization (experimental) has a new API: the customization file default-exports `createCustomization({ components })`, and the overrides are defined with `customizeComponents`, which takes the same object or the `wrap` function as before. In your own React app, render the provider returned by `createCustomization` above the diagrams.
+  
+  `defineCustomComponents` and `CustomizationProvider` are removed. The logo slots are renamed: `LogoSvg` to `Logo`, and `LogoIconSvg` to `LogoIcon`.
+  
+  Migration of a customization file:
+  
+  ```tsx
+  // before
+  export default defineCustomComponents(({ wrap }) => ({ ... }))
+  // after
+  export default createCustomization({
+    components: customizeComponents(({ wrap }) => ({ ... })),
+  })
+  ```
+  
+  The edge primitives (`EdgeContainer`, `EdgePath`, `EdgeLabel`, `EdgeLabelContainer`, `EdgeMarkers`, `EdgeActionButton`) are exported from `@likec4/diagram/custom` and `likec4/react`.
+
+- [#3626](https://github.com/likec4/likec4/pull/3626) [`5a71bd3`](https://github.com/likec4/likec4/commit/5a71bd3d1480804e8390dfbba0867167d29ae7a2) Thanks [@amandomv](https://github.com/amandomv)! - Deployment views support `rank` blocks, like element views. `rank same` can align nodes in different zones, for example a database and its replica: `rank same { prod.eu.db, prod.us.dbReplica }`. An instance listed in a `rank` block is no longer aligned with the other instances of its element. Writing a model back to DSL also prints `rank` rules of element views now, instead of failing.
+
+- [#3640](https://github.com/likec4/likec4/pull/3640) [`5c751f1`](https://github.com/likec4/likec4/commit/5c751f1f1a8662e27b7830da7eec9e6580c492cc) Thanks [@D0ktay](https://github.com/D0ktay)! - `likec4 start` now opens a dynamic view that a `diff` introduces instead of saying it does not exist, and the overview page keeps the `?diff=` parameter.
+
+- [`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91) Thanks [@davydkov](https://github.com/davydkov)! - A long relationship technology no longer makes the edge label very wide. It is shown on one line, cut with an ellipsis at the label's maximum width, and the full text appears on hover. In the relationship details popover, a long title or technology wraps instead of overflowing.
+
+- [#3673](https://github.com/likec4/likec4/pull/3673) [`f7228e8`](https://github.com/likec4/likec4/commit/f7228e8f5114e2f995c4349bc5e38677042fb10a) Thanks [@amandomv](https://github.com/amandomv)! - Element kinds in `specification` can define `metadata`. Every element of the kind gets it, and the element's own metadata wins key by key, also in models made with the `Builder`. Generating DSL from the model writes the metadata on the kind.
+
+- [#3655](https://github.com/likec4/likec4/pull/3655) [`30c84de`](https://github.com/likec4/likec4/commit/30c84de117b5516dd6855bd39d51d51e109d4681) Thanks [@amandomv](https://github.com/amandomv)! - `extend` can set `description`, `summary` and `technology` of an element, and `description` and `technology` of a relationship, when they do not have them yet. Setting a field that the element or relationship already defines, or that another `extend` sets, is a validation error. A value that comes from the element or relationship kind is a default, and `extend` replaces it.
+  
+  Relationship `extend` now also matches a relationship whose title comes from its kind, so its tags, links and metadata are no longer dropped.
+
+- [#3631](https://github.com/likec4/likec4/pull/3631) [`ee06da4`](https://github.com/likec4/likec4/commit/ee06da4b95720cbf4bbe7c2b3a998a4debb25d73) Thanks [@davydkov](https://github.com/davydkov)! - Projects that have no files of their own and only use `include` paths are now listed with the other projects, so the app shows them instead of failing with `Unknown projectId`.
+
+- [#3637](https://github.com/likec4/likec4/pull/3637) [`392f39d`](https://github.com/likec4/likec4/commit/392f39d8908c6f4118c597347753edb9205aa408) Thanks [@davydkov](https://github.com/davydkov)! - The dev server (`likec4 start --project`, the Vite plugin with `includeProjects` or a `LikeC4` instance) ignores validation errors in projects it does not serve: such errors no longer block hot reload of the included projects and are not shown in the error overlay. With `includeProjects`, `printErrors` and `throwIfInvalid` of `fromWorkspace` also check only the included projects.
+  
+  `getErrors`, `getWarnings`, `hasErrors` and `printErrors` of `LikeC4` accept `{ scope: 'included' }` to check only documents of the included projects.
+
+- [#3637](https://github.com/likec4/likec4/pull/3637) [`8e4dc7d`](https://github.com/likec4/likec4/commit/8e4dc7d615944188b348d888ddcd62751d5dc874) Thanks [@davydkov](https://github.com/davydkov)! - `LikeC4.fromWorkspace` and the Vite plugin accept `includeProjects` (a project id or a list of ids) to limit the instance to these projects. The whole workspace is still parsed, so imports from other projects keep working. With a single project, it is used when no project is given, and sources outside of every project belong to it.
+  
+  The Vite plugin accepts a ready `LikeC4` instance with the new `likec4` option, which respects included projects. The `languageServices` option is deprecated.
+  
+  CLI commands with `--project` now load the workspace limited to that project, and accept the path to the project folder in every command. Sources outside of every project are now part of the selected project.
+  
+  `ProjectsManager.defaultProjectId` can no longer be set; pass `workspaceSettings.includeProjects` when creating the language services instead.
+
+- [#3666](https://github.com/likec4/likec4/pull/3666) [`6473d45`](https://github.com/likec4/likec4/commit/6473d457cbd5d7c74f8e83402f4634ff35526485) Thanks [@efemelar](https://github.com/efemelar)! - The PlantUML preview now uses its own Kroki URL. Set `VITE_KROKI_PUML_SVG_URL` to choose it. If only `VITE_KROKI_D2_SVG_URL` is set and ends with `/d2/svg`, the PlantUML preview uses the same server with `/plantuml/svg`. Before, the PlantUML preview sent its source to the D2 URL and failed.
+
+- [#3682](https://github.com/likec4/likec4/pull/3682) [`0ed6ae7`](https://github.com/likec4/likec4/commit/0ed6ae7ee430dae0e884a6043db085ea8e0b2b40) Thanks [@parisni](https://github.com/parisni)! - An edge Graphviz could not route (`triangulation failed`, no `_draw_` in its output) no longer fails the whole view: it is drawn as a straight segment between the borders of its nodes, its label in the middle, with a warning.
+
+- [#3637](https://github.com/likec4/likec4/pull/3637) [`d337956`](https://github.com/likec4/likec4/commit/d337956973756b87ba07ee4bba09992cd98ccab1) Thanks [@davydkov](https://github.com/davydkov)! - Icons of the project are loaded together with its model, before the diagram is shown. Nodes no longer appear without icons first, and `likec4 export png` and `export jpg` no longer take screenshots before the icons are drawn.
+  
+  The `likec4:icons` virtual module exports `loadProjectIcons(projectId)`, which loads the icon renderer of the project and returns it, ready to render without `Suspense`.
+
+- [#3680](https://github.com/likec4/likec4/pull/3680) [`c23bd00`](https://github.com/likec4/likec4/commit/c23bd00ee9b7aacf698cb078441ac7543fe81557) Thanks [@parisni](https://github.com/parisni)! - `--allowed-origins` for the MCP http server
+  
+  `likec4 mcp --http --allowed-origins https://a.example,https://b.example` (or `likec4-mcp`) restricts the
+  browser origins allowed to call the server: a request with another `Origin` header is rejected with 403, and
+  CORS only allows the listed origins. Clients that send no `Origin` (CLI agents, IDEs) are not affected. Without
+  the flag, any origin is still allowed.
+
+- [#3681](https://github.com/likec4/likec4/pull/3681) [`f31ed47`](https://github.com/likec4/likec4/commit/f31ed47bd06aef468ead483097dd2c85d61e0b99) Thanks [@parisni](https://github.com/parisni)! - `--read-only` for the MCP server
+  
+  `likec4 mcp --read-only` (or `likec4-mcp --read-only`) does not register the tools and prompts that write to
+  the workspace (`apply-semantic-layout`, which saves a layout snapshot), for a server shared over http.
+
+- [#3643](https://github.com/likec4/likec4/pull/3643) [`d48102b`](https://github.com/likec4/likec4/commit/d48102bdd185ccd5a384d9eda5cc1be6940b1e03) Thanks [@davydkov](https://github.com/davydkov)! - **Save as PNG** and **Copy as PNG** keep the LikeC4 CLI and browser open between exports, so the next diagram does not pay for startup again. `likec4.export.sessionTimeout` sets how many minutes to keep them (default 10). `0` closes the process after every export.
+  
+  The session client also resolves whether the LikeC4 CLI is installed in a project. The VS Code extension and the CLI share it, and it starts the project's own binary when one is installed.
+  
+  `likec4 export png --session` serves those repeated captures: one Vite server, one browser, and a JSON request per view on stdin. Each request chooses PNG or JPEG, so one session can serve both. The process exits when stdin closes or `--idle-timeout` elapses.
+  
+  `LikeC4.syncDocumentsFromDisk()` re-reads workspace sources from disk and returns a revision that changes when a document changes, so a long-lived process can capture what was just saved.
+
+- [#3631](https://github.com/likec4/likec4/pull/3631) [`84fb050`](https://github.com/likec4/likec4/commit/84fb050a0c85ad46c795f0e2761ea0248eca63f4) Thanks [@davydkov](https://github.com/davydkov)! - `likec4 export png` and `likec4 export jpg` start one browser for all projects instead of one per project, and capture views in parallel. Use the new `--concurrency` (`-j`) option to set how many views are captured at once (default 4). If some views fail, the export now finishes all projects first and then reports the failures for each project.
+
+- [#3613](https://github.com/likec4/likec4/pull/3613) [`c4195a5`](https://github.com/likec4/likec4/commit/c4195a5f7b7c71552c3392162d12ae37e87df82d) Thanks [@amandomv](https://github.com/amandomv)! - The landing page of a single-project workspace has an Elements tab next to Views. It lists every element of the project with its kind, parent, technology, tags, relationship counts and the views it appears in. You can filter by kind or text, or show only the elements that are in no view, and clicking a row opens the element focused in its first view.
+
+- [`c05f75f`](https://github.com/likec4/likec4/commit/c05f75f3c9063793a8f593eee23d1e7641305699) Thanks [@davydkov](https://github.com/davydkov)! - Search and navigation panel polish:
+  
+  - Search results get a clearer look: a light highlight on hover and an accent on the focused result. Workspace search uses the same style.
+  - Search keeps its state when you navigate between views. It is reset when you switch to another project. An error in search no longer breaks the whole diagram.
+  - In the navigation panel, clicking a folder in the breadcrumbs toggles the views list, and search also matches the folder path of a view.
+
+- [#3648](https://github.com/likec4/likec4/pull/3648) [`cd373e9`](https://github.com/likec4/likec4/commit/cd373e9132b186cca52e4345d84139d9b09a20f8) Thanks [@davydkov](https://github.com/davydkov)! - Faster and more predictable app navigation:
+  
+  - Switching between projects now fits the diagram of the new project, instead of keeping the zoom and position of the previous one when both views have the same id (for example `index`)
+  - The app re-renders less: pages subscribe only to the data they show
+  - The sidebar with the diagrams tree is removed; use search (`Ctrl+K` / `/`) or the project overview to open views
+  - An unknown project in the URL shows "not found" instead of silently opening the first project
+  - Browser tab title shows the view and the project
+  - `LikeC4Diagram` and `StaticLikeC4Diagram` accept a `projectId` prop, and the `navigateTo` event includes the project id
+  - `IconRendererProvider` can be nested: the inner renderer is used first, and falls back to the outer one
+  - Fixed types of `likec4:*` virtual modules (`likec4/vite-plugin/modules`), where `LikeC4Model` resolved to `any`
+
+- [#3614](https://github.com/likec4/likec4/pull/3614) [`f643a23`](https://github.com/likec4/likec4/commit/f643a236558306e124b931d08a48b5e45a6ad6bf) Thanks [@amandomv](https://github.com/amandomv)! - Editing `.c4` files with the Vite plugin now updates server-rendered pages too. The plugin only reloaded the model for the browser, so a page that reads the model on the server, such as an Astro or Starlight page, kept showing the old model until the dev server was restarted.
+
+- [#3631](https://github.com/likec4/likec4/pull/3631) [`78a0a62`](https://github.com/likec4/likec4/commit/78a0a623178acb920ecaed9e001aa24b8829be2f) Thanks [@davydkov](https://github.com/davydkov)! - In dev mode, `likec4:single-project` and `likec4:react` now update when projects are added, removed or renamed, instead of keeping the previous project until a full reload.
+
+- [#3695](https://github.com/likec4/likec4/pull/3695) [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a) Thanks [@davydkov](https://github.com/davydkov)! - The dynamic view walkthrough now always uses the step outline, in both the Diagram and the Sequence variant. The outline shows the steps, the notes of the current step and the nested flows. The old walkthrough controls in the top bar (Stop, Previous, step counter, Next), the separate notes panel and the orange frame for parallel steps are gone. The `likec4.walkthrough.parallelFrame` color token is removed.
+- Updated dependencies []:
+  - @likec4/log@1.61.2
+
 ## 1.61.1
 
 ### Patch Changes
