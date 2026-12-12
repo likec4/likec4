@@ -343,7 +343,7 @@ function Relationships({
 
   return (
     <RowList marginTop="1.5" _first={{ marginTop: '0' }}>
-      <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.subtle">{title}</styled.h3>
+      <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.dimmed">{title}</styled.h3>
       {shown.map(relation => {
         const [other, own] = direction === 'incoming'
           ? [relation.source, relation.target]

@@ -225,7 +225,7 @@ function RelationshipRows({ element, relationships, direction, fill }: {
   const hidden = relationships.length - RELATIONSHIPS_LIMIT
   return (
     <RowList marginTop="1.5" _first={{ marginTop: '0' }}>
-      <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.subtle">
+      <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.dimmed">
         {direction === 'incoming' ? 'Incoming' : 'Outgoing'}
       </styled.h3>
       {relationships.slice(0, RELATIONSHIPS_LIMIT).map(relation => {

@@ -294,7 +294,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         run(e.metaKey || e.ctrlKey ? 1 : e.altKey ? 2 : 0)
         break
       // to the actions of the hit; the caret moves in the text until its end
-      case e.key === 'ArrowRight' && atEnd && actions.length > 0:
+      // the actions are in the preview, hidden in a narrow window
+      case e.key === 'ArrowRight' && atEnd && actions.length > 0 && actionsRef.current?.offsetParent != null:
         e.preventDefault()
         actionsRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
         break
@@ -508,16 +509,16 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             </span>
           )}
           {actions[1] && (
-            <span>
+            <styled.span hideBelow="sm">
               <Kbd size="xs">⌘↵</Kbd> {actions[1].label}
-            </span>
+            </styled.span>
           )}
-          <span>
+          <styled.span hideBelow="sm">
             <Kbd size="xs">→</Kbd> Actions
-          </span>
-          <span>
+          </styled.span>
+          <styled.span hideBelow="sm">
             <Kbd size="xs">Tab</Kbd> Scope
-          </span>
+          </styled.span>
           <styled.span flex="1" />
           <span>
             <Kbd size="xs">Esc</Kbd> Close
@@ -860,6 +861,8 @@ const Header = styled('div', {
     flex: 'none',
     minHeight: '[52px]',
     paddingInline: '3.5',
+    // narrow: the scopes go under the field
+    smDown: { flexWrap: 'wrap', rowGap: '0', paddingBottom: '2' },
     borderBottom: '[1px solid {colors.border.subtle}]',
   },
 })
@@ -868,6 +871,7 @@ const Field = styled('div', {
   base: {
     flex: '1',
     minWidth: '0',
+    smDown: { flexBasis: '[calc(100% - 40px)]' },
     display: 'flex',
     alignItems: 'center',
   },
@@ -942,6 +946,7 @@ const Scopes = styled('div', {
     gap: '0.5',
     borderRadius: 'sm',
     backgroundColor: 'surface.sunken',
+    smDown: { maxWidth: 'full', overflowX: 'auto' },
   },
 })
 
@@ -977,6 +982,8 @@ const resultsClass = css({
   flex: 'none',
   height: 'full',
   borderInlineEnd: '[1px solid {colors.border.subtle}]',
+  // narrow: the results alone, the keys still run the actions
+  smDown: { width: 'auto', flex: '1', borderInlineEnd: 'none' },
 })
 
 const VirtualRow = styled('div', {
@@ -1041,6 +1048,7 @@ const Preview = styled('div', {
     paddingInline: '6',
     display: 'flex',
     flexDirection: 'column',
+    smDown: { display: 'none' },
   },
 })
 
@@ -1068,5 +1076,6 @@ const Footer = styled('div', {
     borderTop: '[1px solid {colors.border.subtle}]',
     textStyle: 'caption',
     color: 'text.dimmed',
+    '& > span': { whiteSpace: 'nowrap' },
   },
 })

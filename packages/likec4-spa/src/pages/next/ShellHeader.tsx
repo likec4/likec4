@@ -55,7 +55,8 @@ function ProjectButton(props: UnstyledButtonProps) {
       height="[28px]"
       paddingInline="2"
       borderRadius="sm"
-      css={{ '& > span': { truncate: true } }}
+      // narrow: the mark (and the chevron) only, the title stays for assistive technology
+      css={{ '& > span': { truncate: true, smDown: { srOnly: true } } }}
       {...props}
     />
   )
@@ -72,7 +73,7 @@ const ProjectTitle = styled('span', {
     paddingInline: '2',
     textStyle: 'control',
     fontWeight: 'medium',
-    '& > span': { truncate: true },
+    '& > span': { truncate: true, smDown: { srOnly: true } },
   },
 })
 
