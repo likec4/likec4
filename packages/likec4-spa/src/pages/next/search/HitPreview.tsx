@@ -1,19 +1,18 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
-import { MarkdownWithRefs, StaticLikeC4Diagram, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
+import { MarkdownWithRefs, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
-import { useDebouncedValue } from '@mantine/hooks'
 import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
-import { LikeC4ModelContext } from '../../../context/LikeC4ModelContext'
 import { useProjectModel } from '../../../hooks'
 import { ElementMark, FactList, RowList, Swatch, Tags } from '../Inspector'
 import { useNavigateToView } from '../shell.context'
 import { RowButton, RowCaption, RowMeta, RowText, Section, SectionTitle } from '../ui'
 import { viewTitle } from '../ViewsBrowser'
+import { ViewThumbnail } from './ViewThumbnail'
 
 /** How many relationships of each direction the preview lists, the inspector has them all */
 const RELATIONSHIPS_LIMIT = 5
@@ -300,31 +299,11 @@ function ViewRows({ views, meta, onClose }: {
   )
 }
 
-/**
- * The diagram of the view, drawn once the view stays active for a moment: ↑ ↓ through the results do not draw
- * every view on the way
- */
+/** The diagram of the view, as a plain SVG of its layout */
 function Thumbnail({ view }: { view: LikeC4Model.View }) {
-  const [settled] = useDebouncedValue(view.id, 150)
   // the project model is layouted: its views have their diagrams
   const layouted = useProjectModel().findView(view.id)?.$view
-  return (
-    <ThumbnailBox aria-hidden="true">
-      {settled === view.id && layouted && (
-        // the model brings the styles of the project (its palette)
-        <LikeC4ModelContext>
-          <StaticLikeC4Diagram
-            key={view.id}
-            background="transparent"
-            view={layouted}
-            fitView
-            fitViewPadding="12px"
-            reduceGraphics
-          />
-        </LikeC4ModelContext>
-      )}
-    </ThumbnailBox>
-  )
+  return <ThumbnailBox aria-hidden="true">{layouted && <ViewThumbnail view={layouted} />}</ThumbnailBox>
 }
 
 const Caption = styled('div', {
@@ -355,6 +334,7 @@ const ThumbnailBox = styled('div', {
     height: '[200px]',
     marginBottom: '4',
     overflow: 'hidden',
+    padding: '2',
     borderRadius: 'md',
     border: '[1px solid {colors.border.subtle}]',
     backgroundColor: 'surface.canvas',
