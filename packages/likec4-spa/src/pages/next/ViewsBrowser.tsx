@@ -17,6 +17,7 @@ import {
   type NavColumns,
   type NavPosition,
   entryPosition,
+  followPath,
   isNavKey,
   isTypingKey,
   navigate,
@@ -70,8 +71,8 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
   const results = q === '' ? null : searchViews(model, q)
   const folders = folderChain(model, folderPath)
   const nav: NavColumns = results
-    ? { columns: [{ path: '', rows: results.map(() => ({ folder: null })) }], visible: 1 }
-    : { columns: folders.map(navColumn), visible: VISIBLE_COLUMNS }
+    ? { columns: [{ path: '', rows: results.map(() => ({ folder: null })) }], visible: 1, follow: false }
+    : { columns: folders.map(navColumn), visible: VISIBLE_COLUMNS, follow: true }
   const tabbable = tabbablePosition(nav, lastFocused)
 
   const updateQuery = (value: string) => {
@@ -88,6 +89,18 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     if (row) {
       row.focus({ preventScroll: true })
       row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+  }
+
+  /** Focuses a row, after opening `openPath` when it is not the open folder yet */
+  const focusAt = (position: NavPosition, openPath?: string) => {
+    if (openPath !== undefined && openPath !== folderPath) {
+      // the columns change with the key: focus the row once they are rendered
+      focusRequest.current = position
+      setFolderPath(openPath)
+    } else {
+      // the folder is open already (setting the same path would not render again)
+      focusRow(position)
     }
   }
 
@@ -116,14 +129,7 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     const move = navigate(nav, from, key)
     switch (move.type) {
       case 'focus': {
-        if (move.openPath !== undefined && move.openPath !== folderPath) {
-          // the column opens with the key: focus its row once it is rendered
-          focusRequest.current = move.position
-          setFolderPath(move.openPath)
-        } else {
-          // the folder is open already (setting the same path would not render again)
-          focusRow(move.position)
-        }
+        focusAt(move.position, move.openPath)
         break
       }
       case 'field': {
@@ -142,7 +148,7 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     switch (true) {
       case e.key === 'ArrowDown' && entry !== null: {
         e.preventDefault()
-        focusRow(entry)
+        focusAt(entry, followPath(nav, entry))
         break
       }
       // Enter opens the first search result
