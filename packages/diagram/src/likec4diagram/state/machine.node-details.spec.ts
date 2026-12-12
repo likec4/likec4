@@ -1,130 +1,65 @@
-import type { DiagramView, LayoutedDeploymentView } from '@likec4/core'
-import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
+import type { DiagramView } from '@likec4/core'
 import type { OverlayActorEvent } from '../../overlays/overlaysActor'
+import type { CreateDiagramOptions } from './__tests__/fixtures'
 import { GroupElementKind, nonNullable, scalar } from '@likec4/core'
-import { describe, expect, it, vi } from 'vitest'
-import { createActor, fromCallback } from 'xstate'
-import { DefaultFeatures } from '../../context/DiagramFeatures'
-import { diagramToXY } from '../xyflow-diagram/diagram-view'
-import { DiagramApi } from './diagram-api'
-import { diagramMachine } from './machine'
+import { describe, expect, vi } from 'vitest'
+import { deploymentNode, deploymentView, it as baseIt, stubActor } from './__tests__/fixtures'
 
-const view = {
-  _type: 'deployment',
-  _stage: 'layouted',
-  id: scalar.ViewId('production'),
-  title: 'Production',
-  description: null,
-  tags: null,
-  links: null,
-  hash: 'production',
-  autoLayout: { direction: 'TB' },
-  nodes: [{
-    id: scalar.NodeId('prod'),
-    deploymentRef: scalar.DeploymentFqn('prod'),
-    kind: 'environment',
-    title: 'Production',
-    description: { txt: 'Production deployment' },
-    technology: null,
-    color: 'primary',
-    shape: 'rectangle',
-    style: {},
-    tags: [],
-    parent: null,
-    children: [],
-    inEdges: [],
-    outEdges: [],
-    level: 0,
-    x: 0,
-    y: 0,
-    width: 300,
-    height: 200,
-    labelBBox: { x: 0, y: 0, width: 100, height: 24 },
-  }],
-  edges: [],
-  bounds: { x: 0, y: 0, width: 800, height: 600 },
-} satisfies LayoutedDeploymentView
+const prod = deploymentNode('prod', { title: 'Production', width: 300, height: 200 })
+const view = deploymentView({ id: scalar.ViewId('production'), nodes: [prod] })
 
-const deploymentNode = nonNullable(view.nodes[0])
+/**
+ * Opens the diagram with element details enabled, the overlays actor records the events it receives
+ */
+const it = baseIt.extend('openDiagram', ({ createDiagram }) => {
+  return (currentView: DiagramView = view, options: CreateDiagramOptions = {}) => {
+    const overlays = stubActor<OverlayActorEvent>()
+    const diagram = createDiagram({
+      view: currentView,
+      features: { enableElementDetails: true },
+      ...options,
+      actors: { overlays: overlays.logic },
+    })
+    return {
+      diagram,
+      api: diagram.api,
+      events: overlays.events,
+      node: nonNullable(diagram.context.xynodes[0]),
+    }
+  }
+})
 
-function createDiagram(enableElementDetails = true, currentView: DiagramView = view) {
-  const events: OverlayActorEvent[] = []
-  const { xynodes, xyedges } = diagramToXY({ view: currentView, currentViewId: undefined, where: null })
-  const actor = createActor(
-    diagramMachine.provide({
-      actors: {
-        mediaPrint: fromCallback(() => {}),
-        hotkey: fromCallback(() => {}),
-        overlays: fromCallback<OverlayActorEvent>(({ receive }) => {
-          receive(event => events.push(event))
-        }) as never,
-      },
-    }),
-    {
-      input: {
-        view: currentView,
-        zoomable: true,
-        pannable: true,
-        nodesDraggable: false,
-        nodesSelectable: false,
-        fitViewPadding: {},
-        where: null,
-        features: { ...DefaultFeatures, enableElementDetails, enableReadOnly: true },
-      },
-    },
-  ).start()
-  actor.send({
-    type: 'canvas.attach',
-    instance: { getViewport: () => ({ x: 0, y: 0, zoom: 1 }) } as XYFlowInstance,
-    xystore: {
-      getState: () => ({
-        width: 800,
-        height: 600,
-        transform: [0, 0, 1],
-        nodeLookup: new Map(),
-      }),
-      setState: () => {},
-      subscribe: () => () => {},
-    } as unknown as XYStoreApi,
+/**
+ * The event the overlays get, `initiatedFrom` (the node on the canvas) is left out
+ */
+const opened = (subject: unknown, currentView: DiagramView = view) =>
+  expect.objectContaining({
+    type: 'open.elementDetails',
+    subject,
+    currentView,
   })
-  actor.send({ type: 'update.view', view: currentView, source: 'external', xynodes, xyedges })
-
-  return { actor, events, api: DiagramApi.withActor(actor), node: xynodes[0]! }
-}
 
 describe('node details API', () => {
-  it('opens details on repeated clicks on a deployment node without a logical reference', () => {
-    const { actor, events, node } = createDiagram()
-    actor.send({ type: 'xyflow.nodeClick', node })
-    actor.send({ type: 'xyflow.nodeClick', node })
+  it('opens details on repeated clicks on a deployment node without a logical reference', ({ openDiagram, expect }) => {
+    const { diagram, events, node } = openDiagram()
+    diagram.send({ type: 'xyflow.nodeClick', node })
+    diagram.send({ type: 'xyflow.nodeClick', node })
 
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'prod' },
-      currentView: view,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod' }))
   })
 
-  it('opens details when clicking a focused deployment node', () => {
-    const { actor, events, node } = createDiagram()
-    actor.send({
-      type: 'update.features',
-      features: { ...actor.getSnapshot().context.features, enableFocusMode: true },
-    })
-    actor.send({ type: 'focus.node', nodeId: deploymentNode.id })
-    expect(actor.getSnapshot().matches({ ready: 'focused' })).toBe(true)
-    actor.send({ type: 'xyflow.nodeClick', node })
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'prod' },
-      currentView: view,
-    })
-    actor.stop()
+  it('opens details when clicking a focused deployment node', ({ openDiagram, expect }) => {
+    const { diagram, events, node } = openDiagram()
+    diagram.setFeatures({ enableFocusMode: true })
+    diagram.send({ type: 'focus.node', nodeId: prod.id })
+    expect(diagram.snapshot.matches({ ready: 'focused' })).toBe(true)
+
+    diagram.send({ type: 'xyflow.nodeClick', node })
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod' }))
   })
 
-  it('sends the unified event and resolves a node ID to deployment details', () => {
-    const { actor, api, events } = createDiagram()
+  it('sends the unified event and resolves a node ID to deployment details', ({ openDiagram, expect }) => {
+    const { api, events } = openDiagram()
     const send = vi.spyOn(api, 'send')
     api.openNodeDetails(scalar.NodeId('prod'))
     expect(send).toHaveBeenCalledWith({
@@ -132,116 +67,73 @@ describe('node details API', () => {
       target: 'prod',
       fromNode: undefined,
     })
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'prod' },
-      currentView: view,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod' }))
   })
 
-  it('keeps logical references distinct from deployment references with the same name', () => {
-    const { actor, api, events } = createDiagram()
+  it('keeps logical references distinct from deployment references with the same name', ({ openDiagram, expect }) => {
+    const { api, events } = openDiagram()
     api.openNodeDetails({ type: 'element', element: scalar.Fqn('prod') })
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'element', element: 'prod' },
-      currentView: view,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'element', element: 'prod' }))
   })
 
-  it('opens explicit deployment subjects outside the current view', () => {
-    const { actor, api, events } = createDiagram()
+  it('opens explicit deployment subjects outside the current view', ({ openDiagram, expect }) => {
+    const { api, events } = openDiagram()
     api.openNodeDetails({ type: 'deployment', deployment: scalar.DeploymentFqn('staging') })
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'staging' },
-      currentView: view,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'staging' }))
   })
 
-  it('opens explicit logical subjects outside the current view', () => {
-    const { actor, api, events } = createDiagram()
+  it('opens explicit logical subjects outside the current view', ({ openDiagram, expect }) => {
+    const { api, events } = openDiagram()
     api.openNodeDetails({ type: 'element', element: scalar.Fqn('service') })
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'element', element: 'service' },
-      currentView: view,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'element', element: 'service' }))
   })
 
-  it('prefers deployment details for a deployed instance with a logical reference', () => {
-    const currentView = {
-      ...view,
-      nodes: [{
-        ...deploymentNode,
-        id: scalar.NodeId('instance-node'),
-        deploymentRef: scalar.DeploymentFqn('prod.service'),
-        modelRef: scalar.Fqn('service'),
-      }],
-    }
-    const { actor, api, events } = createDiagram(true, currentView)
+  it('prefers deployment details for a deployed instance with a logical reference', ({ openDiagram, expect }) => {
+    const currentView = deploymentView({
+      nodes: [
+        deploymentNode('instance-node', {
+          deploymentRef: scalar.DeploymentFqn('prod.service'),
+          modelRef: scalar.Fqn('service'),
+        }),
+      ],
+    })
+    const { api, events } = openDiagram(currentView)
     api.openNodeDetails(scalar.NodeId('instance-node'))
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'prod.service' },
-      currentView,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod.service' }, currentView))
   })
 
-  it('resolves logical nodes using their model reference rather than their node ID', () => {
-    const { deploymentRef: _, ...node } = deploymentNode
+  it('resolves logical nodes using their model reference rather than their node ID', ({ openDiagram, expect }) => {
+    const { deploymentRef: _, ...node } = prod
     const currentView = {
       ...view,
       _type: 'element',
       nodes: [{ ...node, modelRef: scalar.Fqn('service') }],
     } satisfies DiagramView
-    const { actor, api, events } = createDiagram(true, currentView)
+    const { api, events } = openDiagram(currentView)
     api.openNodeDetails(node.id)
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'element', element: 'service' },
-      currentView,
-    })
-    actor.stop()
+    expect(events).toContainEqual(opened({ type: 'element', element: 'service' }, currentView))
   })
 
-  it('resolves compound deployment nodes', () => {
+  it('resolves compound deployment nodes', ({ openDiagram, expect }) => {
     const childId = scalar.NodeId('prod.service')
-    const currentView = {
-      ...view,
+    const currentView = deploymentView({
       nodes: [
-        { ...deploymentNode, children: [childId] },
-        {
-          ...deploymentNode,
-          id: childId,
-          parent: deploymentNode.id,
-          deploymentRef: scalar.DeploymentFqn('prod.service'),
-        },
+        { ...prod, children: [childId] },
+        deploymentNode('prod.service', { parent: prod.id }),
       ],
-    }
-    const { actor, api, events, node } = createDiagram(true, currentView)
-    expect(node.type).toBe('compound-deployment')
-    api.openNodeDetails(deploymentNode.id)
-    expect(events).toContainEqual({
-      type: 'open.elementDetails',
-      subject: { type: 'deployment', deployment: 'prod' },
-      currentView,
     })
-    actor.stop()
+    const { api, events, node } = openDiagram(currentView)
+    expect(node.type).toBe('compound-deployment')
+    api.openNodeDetails(prod.id)
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod' }, currentView))
   })
 
-  it('warns without opening details for unknown nodes or groups without references', () => {
-    const { deploymentRef: _, ...node } = deploymentNode
-    const currentView = {
-      ...view,
+  it('warns without opening details for unknown nodes or groups without references', ({ openDiagram, expect }) => {
+    const { deploymentRef: _, ...node } = prod
+    const currentView = deploymentView({
       nodes: [{ ...node, kind: GroupElementKind }],
-    }
-    const { actor, api, events } = createDiagram(true, currentView)
+    })
+    const { api, events } = openDiagram(currentView)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       api.openNodeDetails(scalar.NodeId('missing'))
@@ -251,16 +143,14 @@ describe('node details API', () => {
       expect(events).not.toContainEqual(expect.objectContaining({ type: 'open.elementDetails' }))
     } finally {
       warn.mockRestore()
-      actor.stop()
     }
   })
 
-  it('respects the details feature flag', () => {
-    const { actor, api, events } = createDiagram(false)
+  it('respects the details feature flag', ({ openDiagram, expect }) => {
+    const { api, events } = openDiagram(view, { features: { enableElementDetails: false } })
     api.openNodeDetails(scalar.NodeId('prod'))
     api.openNodeDetails({ type: 'element', element: scalar.Fqn('service') })
     api.openNodeDetails({ type: 'deployment', deployment: scalar.DeploymentFqn('prod') })
     expect(events).not.toContainEqual(expect.objectContaining({ type: 'open.elementDetails' }))
-    actor.stop()
   })
 })
