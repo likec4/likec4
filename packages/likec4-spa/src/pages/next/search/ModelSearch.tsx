@@ -4,7 +4,7 @@ import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
-import { ScrollArea } from '@mantine/core'
+import { Combobox, Pill, ScrollArea, useCombobox } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconArrowRight, IconSearch } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -16,13 +16,17 @@ import { useDockShell, useDockShellActions } from '../store'
 import { selectTabDiagram } from '../tab.machine'
 import { viewTitle } from '../ViewsBrowser'
 import {
+  type SearchFilter,
   type SearchGroup,
   type SearchHit,
   type SearchScope,
   createModelSearchIndex,
+  filterToken,
   SEARCH_SCOPES,
   searchModel,
   splitMatch,
+  suggestFilters,
+  typedFilterToken,
 } from './model-search'
 
 const SCOPE_LABELS: Record<SearchScope, string> = {
@@ -147,13 +151,47 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const model = useProjectModel()
   const index = useMemo(() => createModelSearchIndex(model), [model])
   const [query, setQuery] = useState('')
+  const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>([])
   const [scope, setScope] = useState<SearchScope>('all')
   const [active, setActive] = useState(0)
   const deferredQuery = useDeferredValue(query)
   const { groups, counts } = useMemo(
-    () => searchModel(index, deferredQuery, scope),
-    [index, deferredQuery, scope],
+    () => searchModel(index, { text: deferredQuery, filters }, scope),
+    [index, deferredQuery, filters, scope],
   )
+
+  // The filter typed at the end of the text has suggestions, until Escape dismisses them
+  const typedToken = typedFilterToken(query)
+  const suggestions = useMemo(
+    () => typedToken ? suggestFilters(index.facets, typedToken, filters) : [],
+    [index, typedToken, filters],
+  )
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const suggesting = suggestions.length > 0 && typedToken !== dismissed
+  const combobox = useCombobox({
+    opened: suggesting,
+    onOpenedChange: opened => !opened && setDismissed(typedToken),
+  })
+  useEffect(() => {
+    if (suggesting) {
+      combobox.selectFirstOption()
+    }
+  }, [suggesting, suggestions, combobox])
+
+  /** A suggestion picked: the typed filter becomes a chip */
+  const addFilter = (token: string) => {
+    const facet = suggestions.find(f => filterToken(f.filter) === token)
+    if (!facet || !typedToken) {
+      return
+    }
+    setFilters(current => [...current, facet.filter])
+    setQuery(q => q.slice(0, q.length - typedToken.length))
+    setActive(0)
+  }
+  const removeFilter = (filter: SearchFilter) => {
+    setFilters(current => current.filter(f => f !== filter))
+    setActive(0)
+  }
   const hits = groups.flatMap(g => g.hits)
   const current = hits[Math.min(active, hits.length - 1)] ?? null
   const actions = useActions(current, onClose)
@@ -181,7 +219,28 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const input = e.currentTarget
     const atEnd = input.selectionStart === input.value.length && input.selectionEnd === input.value.length
+    // The suggestions are open: the combobox has ↑ ↓ and Enter, Tab picks too, Escape closes them (not the search)
+    if (suggesting) {
+      if (e.key === 'Tab') {
+        e.preventDefault()
+        combobox.clickSelectedOption()
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setDismissed(typedToken)
+      }
+      return
+    }
     switch (true) {
+      // the last chip goes, once the text is empty
+      case e.key === 'Backspace' && input.value === '' && filters.length > 0: {
+        e.preventDefault()
+        const last = filters.at(-1)
+        if (last) {
+          removeFilter(last)
+        }
+        break
+      }
       case e.key === 'ArrowDown':
         e.preventDefault()
         move(1)
@@ -259,21 +318,67 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         <styled.span display="inline-flex" color="text.dimmed">
           <IconSearch size={18} stroke={1.5} aria-hidden="true" />
         </styled.span>
-        <SearchInput
-          ref={inputRef}
-          autoFocus
-          role="combobox"
-          aria-label="Search elements, views and relationships"
-          aria-expanded="true"
-          aria-controls="likec4-search-results"
-          aria-autocomplete="list"
-          {...current && { 'aria-activedescendant': hitDomId(Math.min(active, hits.length - 1)) }}
-          placeholder="Search, or type #tag, kind:name, meta:key=value"
-          value={query}
-          spellCheck={false}
-          onChange={e => changeQuery(e.target.value)}
-          onKeyDown={onInputKeyDown}
-        />
+        <Field>
+          {filters.length > 0 && (
+            <styled.div display="contents" role="group" aria-label="Filters">
+              {filters.map(filter => (
+                <Pill
+                  key={filterToken(filter)}
+                  withRemoveButton
+                  onRemove={() => removeFilter(filter)}
+                  removeButtonProps={{ 'aria-label': `Remove ${filterToken(filter)}`, tabIndex: -1 }}
+                >
+                  <FilterLabel filter={filter} />
+                </Pill>
+              ))}
+            </styled.div>
+          )}
+          <Combobox
+            store={combobox}
+            withinPortal={false}
+            position="bottom-start"
+            offset={10}
+            width={300}
+            onOptionSubmit={addFilter}
+          >
+            {/* the combobox has the keys and the aria of its options only while they are open */}
+            <Combobox.Target withKeyboardNavigation={suggesting} withAriaAttributes={suggesting}>
+              <SearchInput
+                ref={inputRef}
+                autoFocus
+                role="combobox"
+                aria-label="Search elements, views and relationships"
+                aria-expanded="true"
+                aria-controls="likec4-search-results"
+                aria-autocomplete="list"
+                {...current && { 'aria-activedescendant': hitDomId(Math.min(active, hits.length - 1)) }}
+                placeholder={filters.length > 0 ? 'Search' : 'Search, or type #tag, kind:name, meta:key=value'}
+                value={query}
+                spellCheck={false}
+                onChange={e => changeQuery(e.target.value)}
+                onKeyDown={onInputKeyDown}
+              />
+            </Combobox.Target>
+            <Combobox.Dropdown>
+              <Combobox.Options aria-label="Filters">
+                <ScrollArea.Autosize mah={280} type="hover" overscrollBehavior="contain">
+                  {suggestions.map(facet => (
+                    <Combobox.Option key={filterToken(facet.filter)} value={filterToken(facet.filter)}>
+                      <styled.span display="flex" alignItems="center" gap="2">
+                        <styled.span flex="1" minWidth="0" truncate>
+                          <FilterLabel filter={facet.filter} />
+                        </styled.span>
+                        <styled.span textStyle="caption" color="text.dimmed" fontVariantNumeric="tabular-nums">
+                          {facet.count}
+                        </styled.span>
+                      </styled.span>
+                    </Combobox.Option>
+                  ))}
+                </ScrollArea.Autosize>
+              </Combobox.Options>
+            </Combobox.Dropdown>
+          </Combobox>
+        </Field>
         <Scopes role="tablist" aria-label="Search in">
           {SEARCH_SCOPES.map(s => (
             <ScopeButton
@@ -300,8 +405,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           onHover={setActive}
           // the pointer made it the active one already: its first action
           onPick={i => i === Math.min(active, hits.length - 1) ? run(0) : setActive(i)}
-          empty={query.trim() === ''
+          empty={query.trim() === '' && filters.length === 0
             ? 'Nothing to show here.'
+            : query.trim() === ''
+            ? 'Nothing has all these filters. Remove one with Backspace.'
             : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
         />
 
@@ -466,6 +573,26 @@ function ResultList({ groups, active, query, onHover, onPick, empty }: {
         })}
       </div>
     </ScrollArea>
+  )
+}
+
+/** A filter as the field shows it: its prefix dimmed, `kind:` app, `owner:` checkout */
+function FilterLabel({ filter }: { filter: SearchFilter }) {
+  const [prefix, name] = (() => {
+    switch (filter.type) {
+      case 'tag':
+        return ['#', filter.tag]
+      case 'kind':
+        return ['kind: ', filter.kind]
+      case 'metadata':
+        return [`${filter.key}: `, filter.value]
+    }
+  })()
+  return (
+    <>
+      <styled.span color="text.dimmed">{prefix}</styled.span>
+      {name}
+    </>
   )
 }
 
@@ -681,17 +808,30 @@ const Header = styled('div', {
     alignItems: 'center',
     gap: '2.5',
     flex: 'none',
-    height: '[52px]',
+    minHeight: '[52px]',
     paddingInline: '3.5',
     borderBottom: '[1px solid {colors.border.subtle}]',
+  },
+})
+
+/** The chips of the filters and the text, wrapping when there are many */
+const Field = styled('div', {
+  base: {
+    flex: '1',
+    minWidth: '0',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: '1.5',
+    paddingBlock: '2',
   },
 })
 
 const SearchInput = styled('input', {
   base: {
     flex: '1',
-    minWidth: '0',
-    height: 'full',
+    minWidth: '[160px]',
+    height: '[32px]',
     border: 'none',
     outline: 'none',
     background: 'transparent',

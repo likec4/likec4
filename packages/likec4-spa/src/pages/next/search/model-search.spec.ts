@@ -1,6 +1,14 @@
 import { Builder } from '@likec4/core/builder'
 import { describe, expect, it } from 'vitest'
-import { ALL_SCOPE_LIMIT, createModelSearchIndex, searchModel, splitMatch } from './model-search'
+import {
+  type SearchFilter,
+  ALL_SCOPE_LIMIT,
+  createModelSearchIndex,
+  searchModel as search,
+  splitMatch,
+  suggestFilters,
+  typedFilterToken,
+} from './model-search'
 
 const model = Builder
   .specification({
@@ -35,7 +43,13 @@ const model = Builder
   .toLikeC4Model()
 
 const index = createModelSearchIndex(model)
-const ids = (result: ReturnType<typeof searchModel>, scope: string) =>
+const searchModel = (
+  idx: typeof index,
+  text: string,
+  scope: Parameters<typeof search>[2],
+  filters: SearchFilter[] = [],
+) => search(idx, { text, filters }, scope)
+const ids = (result: ReturnType<typeof search>, scope: string) =>
   result.groups.find(g => g.scope === scope)?.hits.map(h => h.id) ?? []
 
 describe('searchModel', () => {
@@ -103,6 +117,46 @@ describe('searchModel', () => {
     expect(all).toMatchObject({ total: ALL_SCOPE_LIMIT + 4 })
     expect(all?.hits).toHaveLength(ALL_SCOPE_LIMIT)
     expect(searchModel(many, 'card', 'elements').groups[0]?.hits).toHaveLength(ALL_SCOPE_LIMIT + 4)
+  })
+})
+
+describe('filters', () => {
+  it('match exactly when picked, as typed when written in the text, together with the words', () => {
+    const picked = searchModel(index, '', 'elements', [{ type: 'tag', tag: 'legacy' }])
+    expect(ids(picked, 'elements')).toEqual(['shop.db'])
+    expect(ids(searchModel(index, '', 'elements', [{ type: 'tag', tag: 'leg' }]), 'elements')).toEqual([])
+    expect(ids(searchModel(index, '#leg', 'elements'), 'elements')).toEqual(['shop.db'])
+    // words and a filter: both
+    expect(ids(searchModel(index, 'orders', 'all', [{ type: 'kind', kind: 'component' }]), 'elements'))
+      .toEqual(['shop.db'])
+    expect(ids(searchModel(index, '', 'elements', [{ type: 'metadata', key: 'owner', value: 'checkout' }]), 'elements'))
+      .toEqual(['shop.api'])
+  })
+
+  it('with filters only, every element that has them, not only the top ones', () => {
+    expect(ids(searchModel(index, '', 'elements', [{ type: 'kind', kind: 'component' }]), 'elements'))
+      .toEqual(['shop.web', 'shop.api', 'shop.db'])
+  })
+})
+
+describe('suggestions', () => {
+  it('know the filter typed at the end of the text', () => {
+    expect(typedFilterToken('orders #le')).toBe('#le')
+    expect(typedFilterToken('kind:')).toBe('kind:')
+    expect(typedFilterToken('orders ')).toBeNull()
+    expect(typedFilterToken('orders')).toBeNull()
+  })
+
+  it('suggest the tags, kinds and metadata of the model that contain it, the most used first', () => {
+    const tokens = (token: string, applied: SearchFilter[] = []) =>
+      suggestFilters(index.facets, token, applied).map(f => [f.filter, f.count])
+    // legacy: an element and a relationship
+    expect(tokens('#')).toEqual([[{ type: 'tag', tag: 'legacy' }, 2], [{ type: 'tag', tag: 'api' }, 1]])
+    expect(tokens('#ap')).toEqual([[{ type: 'tag', tag: 'api' }, 1]])
+    expect(tokens('kind:ac')).toEqual([[{ type: 'kind', kind: 'actor' }, 1]])
+    expect(tokens('meta:own')).toEqual([[{ type: 'metadata', key: 'owner', value: 'checkout' }, 1]])
+    // not the applied ones
+    expect(tokens('#', [{ type: 'tag', tag: 'legacy' }])).toEqual([[{ type: 'tag', tag: 'api' }, 1]])
   })
 })
 

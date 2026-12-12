@@ -2,13 +2,14 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
 import { parentFqn } from '@likec4/core'
 import { isLikeC4ViewsFolder } from '@likec4/core/model'
-import { someTagIncludes } from '@likec4/core/utils'
 import { createFuzzySearch, matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
 
 export type SearchScope = 'all' | 'elements' | 'views' | 'relationships'
 
 /** Scopes in the order Tab goes through them */
 export const SEARCH_SCOPES: ReadonlyArray<SearchScope> = ['all', 'elements', 'views', 'relationships']
+
+type Metadata = Readonly<Record<string, string | ReadonlyArray<string>>>
 
 export interface ElementHit {
   readonly type: 'element'
@@ -18,7 +19,7 @@ export interface ElementHit {
   readonly kind: string
   readonly summary: string
   readonly tags: ReadonlyArray<string>
-  readonly metadata: LikeC4Model.Element['metadata']
+  readonly metadata: Metadata
   /** Titles of the ancestors, from the top */
   readonly path: ReadonlyArray<string>
 }
@@ -44,7 +45,7 @@ export interface RelationshipHit {
   readonly source: { readonly id: Fqn; readonly title: string }
   readonly target: { readonly id: Fqn; readonly title: string }
   readonly tags: ReadonlyArray<string>
-  readonly metadata: LikeC4Model.Relationship['metadata']
+  readonly metadata: Metadata
 }
 
 export type SearchHit = ElementHit | ViewHit | RelationshipHit
@@ -57,10 +58,45 @@ export interface SearchGroup<T extends SearchHit = SearchHit> {
   readonly hits: ReadonlyArray<T>
 }
 
+/**
+ * A filter of the search: a tag, a kind (of elements and relationships) or a metadata value.
+ * Picked from the suggestions, a filter is exact; typed in the text (`#ap`, `kind:app`, `meta:owner=ch`),
+ * it is partial and matches as the text goes.
+ */
+export type SearchFilter =
+  | { readonly type: 'tag'; readonly tag: string }
+  | { readonly type: 'kind'; readonly kind: string }
+  | { readonly type: 'metadata'; readonly key: string; readonly value: string }
+
+export interface SearchQuery {
+  readonly text: string
+  readonly filters: ReadonlyArray<SearchFilter>
+}
+
+/** What a filter is written as in the text: `#tag`, `kind:name`, `meta:key=value` */
+export function filterToken(filter: SearchFilter): string {
+  switch (filter.type) {
+    case 'tag':
+      return `#${filter.tag}`
+    case 'kind':
+      return `kind:${filter.kind}`
+    case 'metadata':
+      return `${METADATA_SEARCH_PREFIX}${filter.key}=${filter.value}`
+  }
+}
+
+export interface Facet {
+  readonly filter: SearchFilter
+  /** How many elements, views and relationships have it */
+  readonly count: number
+}
+
 export interface ModelSearchIndex {
   readonly elements: ReadonlyArray<ElementHit>
   readonly views: ReadonlyArray<ViewHit>
   readonly relationships: ReadonlyArray<RelationshipHit>
+  /** Tags, kinds and metadata values of the model, the most used first */
+  readonly facets: ReadonlyArray<Facet>
   fuzzyElements(text: string): ElementHit[]
   fuzzyViews(text: string): ViewHit[]
   fuzzyRelationships(text: string): RelationshipHit[]
@@ -70,6 +106,35 @@ export interface ModelSearchIndex {
 export const ALL_SCOPE_LIMIT = 8
 /** How many hits a single scope shows */
 export const SCOPE_LIMIT = 200
+
+/** Values of a metadata entry: a list, or a text with a value per line */
+function metadataValues(value: string | ReadonlyArray<string>): string[] {
+  const values = typeof value === 'string' ? value.split('\n') : [...value]
+  return values.map(v => v.trim()).filter(Boolean)
+}
+
+function collectFacets(hits: ReadonlyArray<SearchHit>): Facet[] {
+  const counts = new Map<string, Facet>()
+  const add = (filter: SearchFilter) => {
+    const token = filterToken(filter)
+    const facet = counts.get(token)
+    counts.set(token, { filter, count: (facet?.count ?? 0) + 1 })
+  }
+  for (const hit of hits) {
+    hit.tags.forEach(tag => add({ type: 'tag', tag }))
+    if (hit.type !== 'view') {
+      if (hit.kind) {
+        add({ type: 'kind', kind: hit.kind })
+      }
+      for (const [key, value] of Object.entries(hit.metadata)) {
+        metadataValues(value).forEach(v => add({ type: 'metadata', key, value: v }))
+      }
+    }
+  }
+  return [...counts.values()].sort((a, b) =>
+    b.count - a.count || filterToken(a.filter).localeCompare(filterToken(b.filter))
+  )
+}
 
 /**
  * Flattens the model of a project into what the search looks through (imported elements are left out)
@@ -122,6 +187,7 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
     elements,
     views,
     relationships,
+    facets: collectFacets([...elements, ...views, ...relationships]),
     fuzzyElements: createFuzzySearch(elements, [
       { name: 'name', weight: 8, getFn: e => e.name },
       { name: 'title', weight: 4, getFn: e => e.title },
@@ -147,75 +213,59 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
   }
 }
 
+/** A filter and whether it matches partially (typed) or exactly (picked) */
+type Condition = { readonly filter: SearchFilter; readonly partial: boolean }
+
 /**
- * What a query asks for: a tag (`#tag`), a kind (`kind:name`), metadata (`meta:key=value`) or text
+ * The words of the text, and the filters typed in it (`#tag`, `kind:name`, `meta:key=value`)
  */
-type Query =
-  | { readonly type: 'browse' }
-  | { readonly type: 'tag'; readonly tag: string }
-  | { readonly type: 'kind'; readonly kind: string }
-  | { readonly type: 'metadata'; readonly text: string }
-  | { readonly type: 'text'; readonly text: string }
-
-function parseQuery(query: string): Query {
-  const text = query.trim().toLowerCase()
-  switch (true) {
-    case text === '':
-      return { type: 'browse' }
-    case text.startsWith('#'):
-      return { type: 'tag', tag: text.slice(1) }
-    case text.startsWith('kind:'):
-      return { type: 'kind', kind: text.slice(5) }
-    case text.startsWith(METADATA_SEARCH_PREFIX):
-      return { type: 'metadata', text }
-    default:
-      return { type: 'text', text }
+export function parseSearchText(text: string): { words: string; typed: SearchFilter[] } {
+  const words: string[] = []
+  const typed: SearchFilter[] = []
+  for (const token of text.trim().toLowerCase().split(/\s+/).filter(Boolean)) {
+    switch (true) {
+      case token.startsWith('#'):
+        typed.push({ type: 'tag', tag: token.slice(1) })
+        break
+      case token.startsWith('kind:'):
+        typed.push({ type: 'kind', kind: token.slice(5) })
+        break
+      case token.startsWith(METADATA_SEARCH_PREFIX): {
+        const [key = '', value = ''] = token.slice(METADATA_SEARCH_PREFIX.length).split('=')
+        typed.push({ type: 'metadata', key, value })
+        break
+      }
+      default:
+        words.push(token)
+    }
   }
+  return { words: words.join(' '), typed }
 }
 
-function findElements(index: ModelSearchIndex, query: Query): readonly ElementHit[] {
-  switch (query.type) {
-    case 'browse':
-      // the top of the model: what there is to dig into
-      return index.elements.filter(e => !parentFqn(e.id))
-    case 'tag':
-      return index.elements.filter(someTagIncludes(query.tag))
-    case 'kind':
-      return index.elements.filter(e => e.kind.toLowerCase().includes(query.kind))
-    case 'metadata':
-      return index.elements.filter(e => matchesMetadataSearch(e.metadata, query.text))
-    case 'text':
-      return rankByTitle(index.fuzzyElements(query.text), query.text)
-  }
-}
-
-function findViews(index: ModelSearchIndex, query: Query): readonly ViewHit[] {
-  switch (query.type) {
-    case 'browse':
-      return index.views
-    case 'tag':
-      return index.views.filter(someTagIncludes(query.tag))
-    case 'kind':
-    case 'metadata':
-      return []
-    case 'text':
-      return rankByTitle(index.fuzzyViews(query.text), query.text)
-  }
-}
-
-function findRelationships(index: ModelSearchIndex, query: Query): readonly RelationshipHit[] {
-  switch (query.type) {
-    // there are too many to browse: they are found by what they connect or say
-    case 'browse':
-      return []
-    case 'tag':
-      return index.relationships.filter(someTagIncludes(query.tag))
-    case 'kind':
-      return index.relationships.filter(r => r.kind.toLowerCase().includes(query.kind))
-    case 'metadata':
-      return index.relationships.filter(r => matchesMetadataSearch(r.metadata, query.text))
-    case 'text':
-      return rankByTitle(index.fuzzyRelationships(query.text), query.text)
+function matches(hit: SearchHit, { filter, partial }: Condition): boolean {
+  switch (filter.type) {
+    case 'tag': {
+      const tag = filter.tag.toLowerCase()
+      return hit.tags.some(t => partial ? t.toLowerCase().includes(tag) : t.toLowerCase() === tag)
+    }
+    case 'kind': {
+      if (hit.type === 'view') {
+        return false
+      }
+      const kind = filter.kind.toLowerCase()
+      return partial ? hit.kind.toLowerCase().includes(kind) : hit.kind.toLowerCase() === kind
+    }
+    case 'metadata': {
+      if (hit.type === 'view') {
+        return false
+      }
+      if (partial) {
+        const eq = filter.value !== '' ? `=${filter.value}` : ''
+        return matchesMetadataSearch(hit.metadata, `${METADATA_SEARCH_PREFIX}${filter.key}${eq}`)
+      }
+      const value = hit.metadata[filter.key]
+      return value !== undefined && metadataValues(value).includes(filter.value)
+    }
   }
 }
 
@@ -231,6 +281,16 @@ function rankByTitle<T extends SearchHit>(hits: ReadonlyArray<T>, text: string):
   return hits.toSorted((a, b) => rank(a) - rank(b))
 }
 
+function find<T extends SearchHit>(
+  all: ReadonlyArray<T>,
+  fuzzy: (text: string) => T[],
+  words: string,
+  conditions: ReadonlyArray<Condition>,
+): T[] {
+  const found = words === '' ? [...all] : rankByTitle(fuzzy(words), words)
+  return conditions.length === 0 ? found : found.filter(hit => conditions.every(c => matches(hit, c)))
+}
+
 function group<T extends SearchHit>(
   scope: SearchGroup['scope'],
   hits: ReadonlyArray<T>,
@@ -241,16 +301,27 @@ function group<T extends SearchHit>(
 
 /**
  * Searches the model: the groups of the scope, empty ones left out.
+ * With neither text nor filters it browses: the top of the model and every view.
  * `counts` has the matches of every scope, for the scope switch.
  */
-export function searchModel(index: ModelSearchIndex, query: string, scope: SearchScope): {
+export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: SearchScope): {
   groups: SearchGroup[]
   counts: Readonly<Record<SearchScope, number>>
 } {
-  const parsed = parseQuery(query)
-  const elements = findElements(index, parsed)
-  const views = findViews(index, parsed)
-  const relationships = findRelationships(index, parsed)
+  const { words, typed } = parseSearchText(query.text)
+  const conditions: Condition[] = [
+    ...query.filters.map(filter => ({ filter, partial: false })),
+    ...typed.map(filter => ({ filter, partial: true })),
+  ]
+  const browsing = words === '' && conditions.length === 0
+
+  const elements = browsing
+    ? index.elements.filter(e => !parentFqn(e.id))
+    : find(index.elements, index.fuzzyElements, words, conditions)
+  const views = find(index.views, index.fuzzyViews, words, conditions)
+  // there are too many to browse: they are found by what they connect, say or carry
+  const relationships = browsing ? [] : find(index.relationships, index.fuzzyRelationships, words, conditions)
+
   const limit = scope === 'all' ? ALL_SCOPE_LIMIT : SCOPE_LIMIT
   const groups: SearchGroup[] = []
   if (scope === 'all' || scope === 'elements') {
@@ -273,18 +344,58 @@ export function searchModel(index: ModelSearchIndex, query: string, scope: Searc
   }
 }
 
+/** How many suggestions the field shows at most */
+export const SUGGESTIONS_LIMIT = 30
+
 /**
- * Where the text is in a title, to mark it: before, the match, after. Null if the title has no such text
- * (a fuzzy match, a tag...)
+ * The filter being typed at the end of the text, if any: `#ap`, `kind:`, `meta:owner=`
+ */
+export function typedFilterToken(text: string): string | null {
+  const last = /(\S+)$/.exec(text)?.[1] ?? ''
+  const token = last.toLowerCase()
+  const isFilter = token.startsWith('#') || token.startsWith('kind:') || token.startsWith(METADATA_SEARCH_PREFIX)
+  return isFilter ? last : null
+}
+
+/**
+ * The filters to suggest for what is typed: those of its type that contain it, not applied yet
+ */
+export function suggestFilters(
+  facets: ReadonlyArray<Facet>,
+  token: string,
+  applied: ReadonlyArray<SearchFilter>,
+): Facet[] {
+  const lower = token.toLowerCase()
+  const appliedTokens = new Set(applied.map(filterToken))
+  const [type, typed] = lower.startsWith('#')
+    ? ['tag', lower.slice(1)] as const
+    : lower.startsWith('kind:')
+    ? ['kind', lower.slice(5)] as const
+    : ['metadata', lower.slice(METADATA_SEARCH_PREFIX.length)] as const
+  return facets
+    .filter(facet => {
+      if (facet.filter.type !== type || appliedTokens.has(filterToken(facet.filter))) {
+        return false
+      }
+      // the part of the token after its prefix: `ap` of `#ap`, `owner=ch` of `meta:owner=ch`
+      const text = filterToken(facet.filter).toLowerCase().slice(lower.length - typed.length)
+      return text.includes(typed)
+    })
+    .slice(0, SUGGESTIONS_LIMIT)
+}
+
+/**
+ * Where the words of the query are in a title, to mark them: before, the match, after.
+ * Null if the title has no such text (a fuzzy match, filters only...)
  */
 export function splitMatch(title: string, query: string): [string, string, string] | null {
-  const text = query.trim().toLowerCase()
-  if (text === '' || text.startsWith('#') || text.includes(':')) {
+  const { words } = parseSearchText(query)
+  if (words === '') {
     return null
   }
-  const at = title.toLowerCase().indexOf(text)
+  const at = title.toLowerCase().indexOf(words)
   if (at < 0) {
     return null
   }
-  return [title.slice(0, at), title.slice(at, at + text.length), title.slice(at + text.length)]
+  return [title.slice(0, at), title.slice(at, at + words.length), title.slice(at + words.length)]
 }
