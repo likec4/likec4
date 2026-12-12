@@ -8,6 +8,7 @@
 import type { Fqn } from '@likec4/core/types'
 import type { KeyboardEvent } from 'react'
 import type { DetailsSubject } from './element-details/subject'
+import type { RelationshipsBrowserRequest } from './relationships-browser/actor'
 import type { Overlays } from './types'
 import { getHotkeyHandler } from '@mantine/hooks'
 import { isString, last, reverse } from 'remeda'
@@ -17,8 +18,11 @@ import {
   type StateMachine,
   assertEvent,
   fromCallback,
+  raise,
+  sendTo,
   setup,
 } from 'xstate'
+import { typedSystem } from '../likec4diagram/state/utils'
 import { isEventFromSearch } from '../utils/search-event'
 import { elementDetailsLogic } from './element-details/actor'
 import { relationshipDetailsLogic } from './relationship-details/actor'
@@ -34,6 +38,10 @@ export type OverlayActorEvent =
   | { type: 'change.elementDetails'; actorId: string; subject: DetailsSubject }
   | { type: 'close'; actorId?: string | undefined } // Close last overlay if actorId is not provided
   | { type: 'close.all' }
+  /**
+   * From an open relationships browser
+   */
+  | RelationshipsBrowserRequest
 
 export interface OverlaysContext {
   seq: number
@@ -325,6 +333,21 @@ const _overlaysActorLogic = machine.createMachine({
     'close.all': {
       actions: closeAllOverlays(),
       target: '#idle',
+    },
+    // The relationships browser asks, the overlays of the diagram do it
+    'relationshipsBrowser.openRelationshipDetails': {
+      actions: raise(({ event }) => ({
+        type: 'open.relationshipDetails' as const,
+        viewId: event.viewId,
+        source: event.source,
+        target: event.target,
+      })),
+    },
+    'relationshipsBrowser.openSource': {
+      actions: sendTo(typedSystem.diagramActor, ({ event }) => ({
+        type: 'open.source' as const,
+        relation: event.relation,
+      })),
     },
   },
   states: {

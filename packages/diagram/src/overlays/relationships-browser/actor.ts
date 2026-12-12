@@ -1,4 +1,4 @@
-import type { BBox, Fqn, ViewId } from '@likec4/core'
+import type { BBox, Fqn, RelationId, ViewId } from '@likec4/core'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { LayoutRelationshipsViewResult } from './layout'
 import { delay, invariant, nonNullable } from '@likec4/core/utils'
@@ -23,13 +23,13 @@ import {
   enqueueActions,
   fromPromise,
   raise,
+  sendParent,
   setup,
 } from 'xstate'
 import { Base } from '../../base'
 import { MinZoom, ZIndexes } from '../../base/const'
 import { updateEdges } from '../../base/updateEdges'
 import { updateNodes } from '../../base/updateNodes'
-import { typedSystem } from '../../likec4diagram/state/utils'
 import { getNodeCenter } from '../../utils/xyflow'
 import { ViewPadding } from './const'
 import { viewToNodesEdge } from './useViewToNodesEdges'
@@ -236,6 +236,20 @@ export type Events =
   | { type: 'update.view'; layouted: LayoutRelationshipsViewResult }
   | { type: 'close' }
 
+/**
+ * What the browser asks of the actor that spawned it (its parent): it does not reach the diagram itself,
+ * so any owner may host it (the overlays of a diagram, or an app showing it on its own)
+ */
+export type RelationshipsBrowserRequest =
+  /**
+   * Show the details of the relationships between two elements
+   */
+  | { type: 'relationshipsBrowser.openRelationshipDetails'; viewId: ViewId; source: Fqn; target: Fqn }
+  /**
+   * Open the source of a relationship
+   */
+  | { type: 'relationshipsBrowser.openSource'; relation: RelationId }
+
 type Tags = 'active'
 
 const machine = setup({
@@ -350,14 +364,18 @@ const xyflowApplyEdgeChanges = () =>
   })
 
 const openRelationshipSource = () =>
-  machine.enqueueActions(({ system, event }) => {
+  machine.enqueueActions(({ event, enqueue }) => {
     if (event.type !== 'xyflow.edgeClick') {
       return
     }
-    const diagramActor = typedSystem(system).diagramActorRef
     const relations = event.edge.data.relations
     if (hasAtLeast(relations, 1)) {
-      diagramActor.send({ type: 'open.source', relation: relations[0] })
+      enqueue(sendParent(
+        {
+          type: 'relationshipsBrowser.openSource',
+          relation: relations[0],
+        } satisfies RelationshipsBrowserRequest,
+      ))
     }
   })
 
@@ -441,17 +459,19 @@ const _relationshipsBrowserLogic = machine.createMachine({
         'xyflow.edgeClick': [
           {
             guard: 'hasViewId',
-            actions: enqueueActions(({ event, context, system, enqueue }) => {
+            actions: enqueueActions(({ event, context, enqueue }) => {
               if (
                 event.edge.selected || event.edge.data.relations.length > 1
                 // (context.xyedges.some(e => e.data.dimmed === true || e.data.dimmed === 'immediate') && !event.edge.data.dimmed)
               ) {
-                enqueue.sendTo(typedSystem(system).overlaysActorRef!, {
-                  type: 'open.relationshipDetails',
-                  viewId: context.viewId!,
-                  source: event.edge.data.sourceFqn,
-                  target: event.edge.data.targetFqn,
-                })
+                enqueue(sendParent(
+                  {
+                    type: 'relationshipsBrowser.openRelationshipDetails',
+                    viewId: nonNullable(context.viewId),
+                    source: event.edge.data.sourceFqn,
+                    target: event.edge.data.targetFqn,
+                  } satisfies RelationshipsBrowserRequest,
+                ))
               } else {
                 enqueue(openRelationshipSource())
               }
