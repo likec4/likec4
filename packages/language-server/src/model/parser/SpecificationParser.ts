@@ -94,7 +94,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           const tag = tagSpec.tag.name as c4.Tag
           const astPath = this.getAstNodePath(tagSpec.tag)
           const color = toColor(tagSpec) ?? (tagSpec.color && this.parseColorLiteral(tagSpec.color))
-          if (tag in c4Specification.tags) {
+          if (Object.hasOwn(c4Specification.tags, tag)) {
             this.logError(`Tag ${tag} is already defined, skipping duplicate`, tagSpec, 'specification')
             continue
           }
@@ -117,7 +117,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
         }
         try {
           const tag = tagNameOfTagRef(node)
-          if (!tag || tag in c4Specification.tags) {
+          if (!tag || Object.hasOwn(c4Specification.tags, tag)) {
             continue
           }
           c4Specification.tags[tag] = {

@@ -155,4 +155,60 @@ describe('IndexManager', () => {
       expect(project2.docs.diagnostics).toBe(project2Diagnostics)
     })
   })
+
+  describe('isAffected by specification tag declarations', () => {
+    // The `#shared` use in `model` is a local inline declaration (no Langium reference
+    // to specTag), so only the tag-declaration check in IndexManager can mark it affected
+    // when specTag changes. The element kind comes from specKind, not from specTag.
+    const setup = async () => {
+      const services = await createMultiProjectTestServices({
+        project1: {
+          specKind: spec,
+          specTag: `
+            specification {
+              tag other
+            }
+          `,
+          model: `
+            model {
+              component cloud {
+                #shared
+              }
+            }
+          `,
+        },
+      })
+      await services.validateAll()
+      const { specTag, model } = services.projects.project1
+      const indexManager = services.services.shared.workspace.IndexManager
+      const textDocuments = services.services.shared.workspace.TextDocuments!
+      const setFreshText = (content: string) =>
+        textDocuments.set(TextDocument.create(
+          specTag.uri.toString(),
+          specTag.textDocument.languageId,
+          specTag.textDocument.version + 1,
+          content,
+        ))
+      return { specTag, model, indexManager, textDocuments, setFreshText }
+    }
+
+    it('invalidates conservatively when fresh text of a closed changed file is unavailable', async ({ expect }) => {
+      const { specTag, model, indexManager, textDocuments } = await setup()
+      // Closed file: no open-editor text, cached Langium text still says `tag other`
+      expect(textDocuments.get(specTag.uri.toString())).toBeUndefined()
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a compact declaration separated by a tab', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag\tshared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not invalidate when fresh text declares no matching tag', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+  })
 })

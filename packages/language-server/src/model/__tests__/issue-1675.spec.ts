@@ -150,4 +150,48 @@ describe('issue #1675: inline tag declaration', () => {
     expect(model.elements['a']?.tags).toEqual(['probe'])
     expect(keys(model.specification.tags).sort()).toEqual(['absent', 'probe'])
   })
+
+  it('registers inline tags named like Object.prototype members', async ({ expect, t }) => {
+    const { diagnostics } = await t.validate(`
+    specification {
+      element component
+    }
+    model {
+      component a {
+        #constructor
+        #toString
+        #__proto__
+      }
+    }
+    `)
+    expect(diagnostics).to.be.empty
+
+    const model = await t.buildModel()
+    expect(model.elements['a']?.tags).toEqual(['constructor', 'toString', '__proto__'])
+    expect(keys(model.specification.tags).sort()).toEqual(['__proto__', 'constructor', 'toString'])
+    expect(model.specification.tags['constructor']?.color).to.be.a('string')
+    expect(model.specification.tags['toString']?.color).to.be.a('string')
+    expect(model.specification.tags['__proto__']?.color).to.be.a('string')
+  })
+
+  it('registers an explicit specification tag named like an Object.prototype member', async ({ expect, t }) => {
+    const { diagnostics } = await t.validate(`
+    specification {
+      element component
+      tag constructor {
+        color gray
+      }
+    }
+    model {
+      component a {
+        #constructor
+      }
+    }
+    `)
+    expect(diagnostics).to.be.empty
+
+    const model = await t.buildModel()
+    expect(model.elements['a']?.tags).toEqual(['constructor'])
+    expect(model.specification.tags['constructor']).toEqual({ color: 'gray' })
+  })
 })

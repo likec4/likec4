@@ -124,7 +124,8 @@ export class MergedSpecification {
     },
   ) {
     this.descriptionFileResolver = opts?.descriptionFile ?? (() => undefined)
-    const tags = {} as ParsedAstSpecification['tags']
+    // Null-prototype storage so tags named e.g. `constructor` or `__proto__` are own entries
+    const tags = Object.create(null) as ParsedAstSpecification['tags']
     let projectIds = [] as c4.ProjectId[]
     for (const doc of docs) {
       const {
@@ -142,7 +143,7 @@ export class MergedSpecification {
 
       for (const [tag, tagSpec] of Object.entries(spec.tags)) {
         const key = tag as c4.Tag
-        const existing = tags[key]
+        const existing = Object.hasOwn(tags, key) ? tags[key] : undefined
         // An inline declaration in one document must not overwrite a specification
         // declaration (with its color) from another document, and vice versa
         if (!existing || tagSpec.color || !existing.color) {

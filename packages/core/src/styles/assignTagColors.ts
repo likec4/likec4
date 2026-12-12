@@ -1,7 +1,7 @@
 import type { ColorLiteral, TagSpecification } from '../types'
 import type { Tag } from '../types/scalar'
 import { DefaultTagColors } from '@likec4/style-preset/defaults'
-import { concat, entries, isTruthy, map, pipe, prop, pullObject, sort } from 'remeda'
+import { concat, entries, isTruthy, map, pipe, sort } from 'remeda'
 import { compareNatural } from '../utils/compare-natural'
 import { nonNullable } from '../utils/invariant'
 
@@ -27,7 +27,7 @@ export function assignTagColors(tags: {
       tagsWithoutColors.push(tag as Tag)
     }
   }
-  return pipe(
+  const colored = pipe(
     tagsWithoutColors,
     sort(compareNatural),
     map((tag, idx) => {
@@ -41,6 +41,17 @@ export function assignTagColors(tags: {
     }),
     concat(tagsWithColors),
     sort((a, b) => compareNatural(a.tag, b.tag)),
-    pullObject(prop('tag'), prop('spec')),
   )
+  const result = {} as Record<Tag, TagSpecification>
+  for (const { tag, spec } of colored) {
+    // defineProperty (not assignment) so a tag named `__proto__` becomes an own entry
+    // instead of mutating the result's prototype; `constructor`/`toString` shadow as own entries too
+    Object.defineProperty(result, tag, {
+      value: spec,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
+  }
+  return result
 }

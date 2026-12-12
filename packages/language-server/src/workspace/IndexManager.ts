@@ -7,7 +7,6 @@ import {
   type Stream,
   DefaultIndexManager,
   stream,
-  URI,
 } from 'langium'
 
 export class IndexManager extends DefaultIndexManager {
@@ -56,17 +55,23 @@ export class IndexManager extends DefaultIndexManager {
     if (!text.includes('#')) {
       return false
     }
-    const { TextDocuments, LangiumDocuments } = this.services.workspace
+    const { TextDocuments } = this.services.workspace
     for (const uri of changedUris) {
       if (!projects.isIncluded(projectId, uri)) {
         continue
       }
+      // Only TextDocuments carries fresh text here: for a closed file changed on disk,
+      // the cached Langium document still holds the previous text (it is refreshed in
+      // the parse phase, after affected documents are selected), so falling back to it
+      // could miss a newly declared tag. Invalidate conservatively instead.
       const changedText = TextDocuments?.get(uri)?.getText()
-        ?? LangiumDocuments.getDocument(URI.parse(uri))?.textDocument.getText()
-      if (!changedText?.includes('tag ')) {
-        continue
+      if (changedText === undefined) {
+        return true
       }
-      for (const match of changedText.matchAll(/^\s*tag\s+([-\w]+)/gm)) {
+      // Any grammar-supported position and whitespace (including tabs and compact
+      // `specification { tag shared }`): no line-start anchor, `\s+` after `tag`.
+      // False positives (e.g. `where tag is ...`) only cause a harmless relink.
+      for (const match of changedText.matchAll(/\btag\s+([-\w]+)/g)) {
         const defined = match[1]
         if (defined && text.includes(`#${defined}`)) {
           return true
