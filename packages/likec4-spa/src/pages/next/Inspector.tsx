@@ -75,14 +75,17 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header display="flex" alignItems="flex-start" gap="3" paddingInlineEnd="16" marginBottom="4">
-        <ElementMark element={element} fill={fill(element)} />
-        <styled.div minWidth="0">
-          <styled.h1 textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">{element.title}</styled.h1>
-          <styled.div textStyle="caption" color="text.dimmed" marginTop="0.5">
-            {[element.kind, ...technologies].join(' · ')}
+      <styled.header marginBottom="4">
+        {/* where the element is, above what it is: the ancestors open in the inspector */}
+        <FqnPath element={element} onShow={show} />
+        <styled.div display="flex" alignItems="flex-start" gap="3" marginTop="2.5">
+          <ElementMark element={element} fill={fill(element)} />
+          <styled.div minWidth="0">
+            <styled.h1 textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">{element.title}</styled.h1>
+            <styled.div textStyle="caption" color="text.dimmed" marginTop="0.5">
+              {[element.kind, ...technologies].join(' · ')}
+            </styled.div>
           </styled.div>
-          <FqnPath element={element} onShow={show} />
         </styled.div>
       </styled.header>
 
@@ -238,7 +241,13 @@ function FqnPath({ element, onShow }: { element: LikeC4Model.Element; onShow: (e
   return (
     <styled.div
       aria-label="Identifier"
-      marginTop="1"
+      // on the line of the back and close buttons, clear of them
+      marginTop="-1"
+      minHeight="[28px]"
+      display="flex"
+      alignItems="center"
+      flexWrap="wrap"
+      paddingInlineEnd="16"
       textStyle="caption"
       fontFamily="mono"
       color="text.dimmed"
