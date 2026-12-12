@@ -122,9 +122,11 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   let { width, height, panZoom, transform } = nonNullable(context.xystore).getState()
   let left = undefined
 
-  // Keep the active step clear of the step outline
+  // Keep the active step clear of the step outline.
+  // The outline is capped at 85% of the canvas (maxWidth in SequenceOutlinePanel),
+  // so the stored width may be wider than the panel after the canvas shrinks.
   if (isActiveWalkthrough(context)) {
-    left = context.activeWalkthrough.outlinePanelWidth
+    left = Math.min(context.activeWalkthrough.outlinePanelWidth, Math.round(width * 0.85))
     width -= left
   }
 
