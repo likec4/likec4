@@ -1,9 +1,10 @@
 import type { RichTextNonEmpty, RichTextOrEmpty } from '@likec4/core/types'
 import type { MarkdownProps } from '../../base-primitives/Markdown'
 import { css, cx } from '@likec4/styles/css'
-import { Box, Txt } from '@likec4/styles/jsx'
+import { button } from '@likec4/styles/recipes'
 import { token } from '@likec4/styles/tokens'
-import { Button, Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
+import { Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
+import { IconArrowRight } from '@tabler/icons-react'
 import { useAtom } from '@xstate/store-react'
 import { deepEqual, shallowEqual } from 'fast-equals'
 import {
@@ -11,6 +12,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
   type SyntheticEvent,
+  Fragment,
   memo,
   useEffect,
   useLayoutEffect,
@@ -208,6 +210,7 @@ function MarkdownRefPopover({ interactivity }: { interactivity: Interactivity })
       onClose={() => close()}
       position="bottom-start"
       offset={6}
+      width={320}
       shadow="md"
       // Above dropdowns and panels that host Markdown (e.g. relationship popover)
       zIndex={token.var('zIndex.tooltip')}
@@ -250,24 +253,27 @@ function PopoverAnchor({ element }: { element: HTMLElement }) {
 }
 
 const previewStyles = css({
-  maxWidth: '[320px]',
-  paddingX: '3',
-  paddingY: '2',
+  maxWidth: '[calc(100vw - 32px)]',
+  padding: '0',
+  overflow: 'hidden',
 })
 
-const previewHeaderStyles = css({
-  display: 'flex',
-  alignItems: 'flex-start',
-  gap: '2',
+const previewSectionStyles = css({
+  paddingInline: '3.5',
+  paddingBlock: '3',
 })
 
 const previewIconStyles = css({
-  flex: '[0 0 20px]',
-  boxSize: '[20px]',
-  marginTop: '[1px]',
+  flex: 'none',
+  boxSize: '[28px]',
+  padding: '[5px]',
+  borderRadius: 'sm',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
+  color: 'text.dimmed',
+  // Tinted with the color of the element (palette variables are set by `data-likec4-color`)
+  background: '[color-mix(in oklab, var(--likec4-palette-fill, currentColor) 22%, transparent)]',
   '& :where(svg, img)': {
     width: '100%',
     height: 'auto',
@@ -279,12 +285,95 @@ const previewIconStyles = css({
   },
 })
 
+/** A square of the element color, when the element has no icon */
+const previewSwatchStyles = css({
+  boxSize: '[10px]',
+  borderRadius: '[3px]',
+  background: '[var(--likec4-palette-fill, currentColor)]',
+})
+
+const previewLabelStyles = css({
+  flex: '1',
+  minWidth: '0',
+  textStyle: 'caption',
+  color: 'text.dimmed',
+  truncate: true,
+})
+
+const previewBadgeStyles = css({
+  flex: 'none',
+  maxWidth: '[45%]',
+  truncate: true,
+  textStyle: 'caption',
+  fontFamily: 'mono',
+  paddingInline: '1.5',
+  paddingBlock: '[1px]',
+  borderRadius: 'sm',
+  border: '[1px solid {colors.border.subtle}]',
+  color: 'text.dimmed',
+})
+
+const previewTitleStyles = css({
+  marginTop: '2.5',
+  marginBottom: '0',
+  fontSize: 'md',
+  fontWeight: 'semibold',
+  lineHeight: '[1.3]',
+  color: 'text',
+  overflowWrap: 'anywhere',
+})
+
 const previewBodyStyles = css({
   marginTop: '1.5',
-  lineClamp: 4,
+  color: 'text.dimmed',
+  lineClamp: 3,
   '& :where(p:last-child)': {
     marginBottom: '0',
   },
+})
+
+const previewFactsStyles = css({
+  display: 'grid',
+  gridTemplateColumns: '[minmax(64px, auto) minmax(0, 1fr)]',
+  alignItems: 'baseline',
+  columnGap: '3',
+  rowGap: '1.5',
+  margin: '0',
+  borderTop: '[1px solid {colors.border.subtle}]',
+  '& dt': {
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    truncate: true,
+  },
+  '& dd': {
+    margin: '0',
+    minWidth: '0',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '1',
+    textStyle: 'caption',
+    color: 'text',
+    overflowWrap: 'anywhere',
+  },
+})
+
+const previewChipStyles = css({
+  fontFamily: 'mono',
+  paddingInline: '1.5',
+  borderRadius: 'sm',
+  border: '[1px solid {colors.border.subtle}]',
+  background: 'surface.sunken',
+  maxWidth: '100%',
+  truncate: true,
+})
+
+const previewFooterStyles = css({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: '2',
+  borderTop: '[1px solid {colors.border.subtle}]',
+  paddingBlock: '2.5',
 })
 
 /**
@@ -296,37 +385,74 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
     return null
   }
   if (resolved.state === 'missing') {
-    return <p className={css({ textStyle: 'caption', margin: '0' })}>{resolved.message}</p>
+    return (
+      <p className={cx(previewSectionStyles, css({ textStyle: 'caption', margin: '0' }))}>
+        {resolved.message}
+      </p>
+    )
   }
-  const { title, meta, body } = resolved.preview
+  const { title, label, badge, body, facts } = resolved.preview
   const icon = resolved.kind === 'element'
-    ? <IconRenderer element={{ id: resolved.fqn, title, icon: resolved.icon }} className={previewIconStyles} />
-    : (
-      <div className={previewIconStyles}>
-        <ViewIcon type={resolved.viewType} size={16} />
+    ? (
+      <div className={previewIconStyles} data-likec4-color={resolved.color}>
+        {resolved.icon
+          ? <IconRenderer element={{ id: resolved.fqn, title, icon: resolved.icon }} />
+          : <span className={previewSwatchStyles} />}
       </div>
     )
+    : (
+      <div className={previewIconStyles}>
+        <ViewIcon type={resolved.viewType} colored size={16} />
+      </div>
+    )
+  const defaultView = resolved.kind === 'element' && interactivity.canOpenView() ? resolved.defaultView : null
 
   return (
     <>
-      <div className={previewHeaderStyles}>
-        {icon}
-        <Box minW="0">
-          <p className={css({ textStyle: 'control', fontWeight: 'medium', lineHeight: '[1.3]', margin: '0' })}>
-            {title}
-          </p>
-          <Txt textStyle="caption" mt={'1'}>{meta}</Txt>
-        </Box>
+      <div className={previewSectionStyles}>
+        <div className={css({ display: 'flex', alignItems: 'center', gap: '2.5' })}>
+          {icon}
+          <span className={previewLabelStyles}>{label}</span>
+          {badge && <span className={previewBadgeStyles} title={badge}>{badge}</span>}
+        </div>
+        <p className={previewTitleStyles}>{title}</p>
+        {body.nonEmpty && <Markdown value={body} fontSize="sm" textScale={0.9} className={previewBodyStyles} />}
       </div>
-      {body.nonEmpty && <Markdown value={body} fontSize="sm" textScale={0.8} className={previewBodyStyles} />}
-      <Button
-        size="compact-xs"
-        variant="default"
-        mt="xs"
-        onClick={() => interactivity.openRef(resolved)}
-      >
-        {resolved.kind === 'element' ? 'Open details' : 'Open view'}
-      </Button>
+      {facts.length > 0 && (
+        <dl className={cx(previewSectionStyles, previewFactsStyles)}>
+          {facts.map(fact => (
+            <Fragment key={fact.label}>
+              <dt title={fact.label}>{fact.label}</dt>
+              <dd>
+                {typeof fact.value === 'string'
+                  ? fact.value
+                  : fact.value.map(v => <span key={v} className={previewChipStyles}>{fact.tags ? `#${v}` : v}</span>)}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      <div className={cx(previewSectionStyles, previewFooterStyles)}>
+        {defaultView && (
+          <button
+            type="button"
+            className={button({ variant: 'light', size: 'sm' })}
+            title="Open the view of this element"
+            onClick={() => interactivity.openView(defaultView)}
+          >
+            <ViewIcon type="element" size={14} />
+            Diagram
+          </button>
+        )}
+        <button
+          type="button"
+          className={button({ variant: 'accent', size: 'sm' })}
+          onClick={() => interactivity.openRef(resolved)}
+        >
+          {resolved.kind === 'element' ? 'Open details' : 'Open view'}
+          <IconArrowRight size={13} stroke={2} />
+        </button>
+      </div>
     </>
   )
 }

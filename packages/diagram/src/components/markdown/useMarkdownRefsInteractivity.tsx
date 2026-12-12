@@ -1,3 +1,4 @@
+import type { ViewId } from '@likec4/core/types'
 import type { MarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
 import { nonexhaustive } from '@likec4/core'
 import { useSyncedRef, useUnmountEffect } from '@react-hookz/web'
@@ -126,6 +127,14 @@ export function useMarkdownRefsInteractivity(
     }
 
     /**
+     * Opens a view from the preview (the view of an element)
+     */
+    const openView = (viewId: ViewId) => {
+      close()
+      actionsRef.current?.openView?.(viewId)
+    }
+
+    /**
      * @returns true if the event activated a ref
      */
     const activate = (e: SyntheticEvent): boolean => {
@@ -152,6 +161,8 @@ export function useMarkdownRefsInteractivity(
       open,
       close,
       openRef,
+      openView,
+      canOpenView: () => !!actionsRef.current?.openView,
       activate,
       isInsidePreview,
       clearTimer,

@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn, IconUrl, RichTextOrEmpty, ViewId, ViewType } from '@likec4/core/types'
+import type { Color, Fqn, IconUrl, RichTextOrEmpty, ViewId, ViewType } from '@likec4/core/types'
 
 /**
  * Ref anchor, as rendered by `markdownToHtml` from `@likec4/core`:
@@ -27,20 +27,55 @@ export type MarkdownRefAnchor = {
 export type MarkdownRefPreview = {
   title: string
   /**
-   * Secondary line: element kind and technology, or view type
+   * What it is: element kind, or view type ("dynamic view")
    */
-  meta: string
+  label: string
+  /**
+   * Shown beside the label: technology of an element
+   */
+  badge: string | null
   /**
    * Element summary (or description), view description
    */
   body: RichTextOrEmpty
+  /**
+   * Facts under the body: tags, metadata, the folder of a view
+   */
+  facts: ReadonlyArray<MarkdownRefFact>
 }
+
+/**
+ * A labelled fact of the preview: plain text, or chips (tags, several metadata values)
+ */
+export type MarkdownRefFact = {
+  label: string
+  value: string | ReadonlyArray<string>
+  /**
+   * Chips are tags (`#tag`)
+   */
+  tags?: boolean
+}
+
+/** Metadata entries shown in the preview, the rest is in element details */
+const MAX_METADATA_FACTS = 3
 
 export type ResolvedMarkdownRef =
   /**
    * Target exists and can be opened (element details or navigation)
    */
-  | { state: 'link'; kind: 'element'; fqn: Fqn; icon: IconUrl | null; text: string; preview: MarkdownRefPreview }
+  | {
+    state: 'link'
+    kind: 'element'
+    fqn: Fqn
+    icon: IconUrl | null
+    color: Color
+    /**
+     * The view of the element, if any (to open it from the preview)
+     */
+    defaultView: ViewId | null
+    text: string
+    preview: MarkdownRefPreview
+  }
   | { state: 'link'; kind: 'view'; viewId: ViewId; viewType: ViewType; text: string; preview: MarkdownRefPreview }
   /**
    * Target exists, but opening it is not available (canvas, disabled feature, or no model)
@@ -91,11 +126,20 @@ export function createMarkdownRefResolver(
           kind: 'element',
           fqn: element.id,
           icon: element.icon,
+          color: element.color,
+          defaultView: element.defaultView?.id ?? null,
           text,
           preview: {
             title: element.title,
-            meta: element.technology ? `${element.id} · ${element.technology}` : element.id,
+            label: element.kind,
+            badge: element.technology,
             body: element.summary,
+            facts: [
+              ...(element.tags.length > 0 ? [{ label: 'Tags', value: element.tags, tags: true }] : []),
+              ...Object.entries(element.getMetadata())
+                .slice(0, MAX_METADATA_FACTS)
+                .map(([label, value]) => ({ label, value })),
+            ],
           },
         }
       }
@@ -111,6 +155,7 @@ export function createMarkdownRefResolver(
         if (!options.views) {
           return { state: 'text', text }
         }
+        const folder = view.folder.isRoot ? null : view.folder.path.split('/').join(' / ')
         return {
           state: 'link',
           kind: 'view',
@@ -119,8 +164,13 @@ export function createMarkdownRefResolver(
           text,
           preview: {
             title: text,
-            meta: `${view._type} view`,
+            label: `${view._type} view`,
+            badge: null,
             body: view.description,
+            facts: [
+              ...(folder ? [{ label: 'Folder', value: folder }] : []),
+              ...(view.tags.length > 0 ? [{ label: 'Tags', value: view.tags, tags: true }] : []),
+            ],
           },
         }
       }

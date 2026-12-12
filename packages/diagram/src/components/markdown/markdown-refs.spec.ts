@@ -43,12 +43,12 @@ describe('createMarkdownRefResolver', () => {
       text: 'Public <API> & "Co"',
       preview: {
         title: 'Public <API> & "Co"',
-        meta: 'cloud.api · REST',
+        badge: 'REST',
       },
     })
     expect(resolved.state === 'link' && resolved.preview.body.md).toBe('Public **API**')
     expect(interactive({ kind: 'element', target: 'cloud', namespace: null, hasLabel: false })).toMatchObject({
-      preview: { title: 'Cloud', meta: 'cloud' },
+      preview: { title: 'Cloud', badge: null },
     })
   })
 
@@ -59,7 +59,7 @@ describe('createMarkdownRefResolver', () => {
       viewId: 'index',
       viewType: 'element',
       text: 'Landscape',
-      preview: { title: 'Landscape', meta: 'element view' },
+      preview: { title: 'Landscape', label: 'element view', badge: null, facts: [] },
     })
     expect(interactive({ kind: 'view', target: 'index', namespace: 'view', hasLabel: false })).toHaveProperty(
       'preview.body.text',
@@ -140,7 +140,7 @@ describe('resolveMarkdownRefs', () => {
       viewId: ref.target as ViewId,
       viewType: 'dynamic',
       text: 'Steps',
-      preview: { title: 'Steps', meta: 'dynamic view', body: RichText.EMPTY },
+      preview: { title: 'Steps', label: 'dynamic view', badge: null, body: RichText.EMPTY, facts: [] },
     }))
     expect(html).toContain('data-likec4-ref-view-type="dynamic" data-likec4-ref-state="link"')
     expect(markdownToHtml('[[view:steps]]')).not.toContain('data-likec4-ref-view-type')
