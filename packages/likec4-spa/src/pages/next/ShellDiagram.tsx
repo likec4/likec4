@@ -1,73 +1,84 @@
 import type { ViewId } from '@likec4/core'
+import type { DiagramView } from '@likec4/core/types'
 import type { ViewContext } from '../../hooks'
 import {
+  type EnabledFeatures,
+  DefaultFeatures,
+  DiagramActorProvider,
   LikeC4DiagramCanvas,
-  LikeC4DiagramProvider,
+  LikeC4DiagramContainer,
   LikeC4DiagramUI,
   useCallbackRef,
   useDiagram,
 } from '@likec4/diagram'
-import { type PropsWithChildren, useEffect } from 'react'
+import { type PropsWithChildren, useEffect, useId } from 'react'
 import { useNavigateToView } from './shell.context'
 import { selectTabSnapshot, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
 
+/**
+ * What the diagrams of the shell offer, the same for every view: the shell sets them when it creates
+ * a diagram, and the UI reads them from the container
+ */
+export const ShellFeatures: EnabledFeatures = {
+  ...DefaultFeatures,
+  enableReadOnly: true,
+  enableFitView: true,
+  enableFocusMode: true,
+  enableNavigateTo: true,
+  enableRelationshipDetails: true,
+  enableRelationshipBrowser: true,
+  enableDynamicViewWalkthrough: true,
+  enableElementTags: true,
+  enableCompareWithLatest: true,
+  enableNotes: true,
+}
+
 const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
-  projectId: s.context.projectId,
   view: s.context.view,
 }))
 
 /**
- * The diagram providers around the whole shell: the canvas fills the shell under the grid,
+ * A big diagram with compounds is drawn with less effects, as `LikeC4Diagram` does
+ */
+const isBigDiagram = (view: DiagramView) =>
+  view.bounds.width * view.bounds.height > 16_000_000 && view.nodes.some(n => n.children.length > 0)
+
+/**
+ * The diagram around the whole shell: the canvas fills the shell under the grid,
  * and the docks and the top bar (the children) read the diagram through its hooks.
- * Shows the tab of the shell: its diagram, its view, its project.
+ * Shows the diagram of the tab, which the tab feeds: nothing here sends it anything.
  */
 export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
+  const id = useId()
   const navigateToView = useNavigateToView()
-  const { setLayoutType, dynamicViewVariant } = viewctx
-  const { trigger, use } = useDockShellStore()
-  const padding = use.fitPadding()
+  const { trigger } = useDockShellStore()
 
-  const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
-
-  const { diagram, projectId, view } = useTabSelector(selectTabDiagram)
+  const { diagram, view } = useTabSelector(selectTabDiagram)
 
   return (
-    <LikeC4DiagramProvider
-      // Another tab, or the tab in another project: another diagram, so another provider (its actor must not change)
-      key={diagram.sessionId}
-      actorRef={diagram}
-      view={view}
-      projectId={projectId}
-      zoomable
-      pannable
-      controls={false}
-      showNavigationButtons={false}
-      fitViewPadding={padding}
-      enableSearch={false}
-      enableFocusMode
-      enableElementDetails={false}
-      enableDynamicViewWalkthrough
-      enableWalkthroughOutline={false}
-      enableRelationshipDetails
-      enableRelationshipBrowser
-      enableElementTags
-      enableCompareWithLatest
-      nodesSelectable
-      dynamicViewVariant={dynamicViewVariant}
-      onNavigateTo={onNavigateTo}
-      onLayoutTypeChange={setLayoutType}
-      onNodeClick={(node) => trigger.select({ fqn: node.modelRef ?? null })}
-      onCanvasClick={() => trigger.select({ fqn: null })}
+    <LikeC4DiagramContainer
+      id={id}
+      isReducedGraphicsMode={isBigDiagram(view)}
+      features={ShellFeatures}
+      handlers={{
+        onNavigateTo: useCallbackRef((target: string) => navigateToView(target as ViewId)),
+        onLayoutTypeChange: viewctx.setLayoutType,
+        onNodeClick: useCallbackRef((node) => trigger.select({ fqn: node.modelRef ?? null })),
+        onCanvasClick: useCallbackRef(() => trigger.select({ fqn: null })),
+      }}
     >
-      <LikeC4DiagramCanvas>
-        <Sync />
-      </LikeC4DiagramCanvas>
-      {/* Only for the overlays (relationships), until the shell shows them itself */}
-      <LikeC4DiagramUI />
-      {children}
-    </LikeC4DiagramProvider>
+      {/* Another tab, or the tab in another project: another diagram, so another provider (its actor must not change) */}
+      <DiagramActorProvider key={diagram.sessionId} actorRef={diagram}>
+        <LikeC4DiagramCanvas>
+          <Sync />
+        </LikeC4DiagramCanvas>
+        {/* Only for the overlays (relationships), until the shell shows them itself */}
+        <LikeC4DiagramUI />
+        {children}
+      </DiagramActorProvider>
+    </LikeC4DiagramContainer>
   )
 }
 

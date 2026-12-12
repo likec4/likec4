@@ -1,5 +1,5 @@
 import type { DiagramView, ProjectId } from '@likec4/core/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, fakeDiagramLogic, startWalkthrough } from './fakeDiagram'
 import { selectActiveTab, shellMachine } from './shell.machine'
@@ -12,7 +12,7 @@ const projectB = 'b' as ProjectId
 
 function createShell(leftOpen = false) {
   const shell = createActor(shellMachine, {
-    input: { diagramLogic: fakeDiagramLogic, leftOpen },
+    input: { diagramLogic: fakeDiagramLogic, leftOpen, diagramInput: {} },
   }).start()
   const activeTab = () => selectActiveTab(shell.getSnapshot())
   const tab = (id: string) => shell.getSnapshot().context.tabs.find(t => t.id === id)!
@@ -131,6 +131,21 @@ describe('shellMachine', () => {
     url('t2', otherView)
 
     expect(selectLeftDockOpen(tab('t2').getSnapshot())).toBe(false)
+  })
+
+  it('gives the padding to fit into to the diagrams of all tabs, and keeps it for the next ones', () => {
+    const { shell, diagramOf, url } = createShell()
+    url('main')
+    url('t2', otherView)
+    const sends = [vi.spyOn(diagramOf('main'), 'send'), vi.spyOn(diagramOf('t2'), 'send')]
+    const padding = { top: '10px', right: '10px', bottom: '10px', left: '10px' } as const
+
+    shell.send({ type: 'fitPadding.changed', padding })
+
+    for (const send of sends) {
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'update.inputs', inputs: { fitViewPadding: padding } })
+    }
+    expect(shell.getSnapshot().context.diagramInput).toEqual({ fitViewPadding: padding })
   })
 
   it('stops every tab and diagram when stopped', () => {

@@ -12,9 +12,10 @@ import { useShellActorRef, useUrlTabId } from './shell.context'
 import { ShellActorContext, TabActorContext, useShellSelector } from './shell.ctx'
 import { type ShellActorRef, selectActiveTab } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
-import { ShellDiagram } from './ShellDiagram'
+import { ShellDiagram, ShellFeatures } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
 import {
+  type DockShellStore,
   createDockStore,
   DockShellContext,
   useDockShellStore,
@@ -26,7 +27,7 @@ export function DockShell() {
   const store = useMemo(() => createDockStore(), [])
   const viewctx = useViewContext()
 
-  const shell = useShell(viewctx, store.getSnapshot().context.left.open)
+  const shell = useShell(viewctx, store)
 
   // The layout shows the left dock of the active tab: follows the tab, and moves to another when it changes.
   // Subscriptions, not an effect per tab: the layout changes with the tab, in the same render
@@ -73,13 +74,33 @@ export function DockShell() {
 }
 
 /**
- * The shell actor, its diagrams created with the logic of this page (taken once, when it is created).
- * The URL drives it: the tab it shows, in its project and view, is created if needed.
+ * The shell actor, its diagrams created with the logic of this page and the features of the shell
+ * (taken once, when it is created). The URL drives it: the tab it shows, in its project and view,
+ * is created if needed. The layout tells it where the diagrams fit.
  */
-function useShell({ view, viewId, projectId }: ViewContext, leftOpen: boolean): ShellActorRef {
+function useShell({ view, viewId, projectId }: ViewContext, store: DockShellStore): ShellActorRef {
   const diagramLogic = useDiagramActorLogic()
-  const shell = useShellActorRef({ diagramLogic, leftOpen })
+  const shell = useShellActorRef(() => ({
+    diagramLogic,
+    leftOpen: store.getSnapshot().context.left.open,
+    diagramInput: {
+      features: ShellFeatures,
+      zoomable: true,
+      pannable: true,
+      fitView: true,
+      nodesDraggable: true,
+      nodesSelectable: true,
+      fitViewPadding: store.selectors.fitPadding.get(),
+    },
+  }))
   const tabId = useUrlTabId()
+
+  useEffect(() => {
+    const subscription = store.selectors.fitPadding.subscribe(padding => {
+      shell.send({ type: 'fitPadding.changed', padding })
+    })
+    return () => subscription.unsubscribe()
+  }, [shell, store])
 
   useEffect(() => {
     // the view of the URL, once loaded

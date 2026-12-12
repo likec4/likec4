@@ -64,9 +64,9 @@ export function useNavigateToView(): (viewId: ViewId) => void {
  *
  * @param input read once, when the actor is created
  */
-export function useShellActorRef(input: ShellInput): ShellActorRef {
+export function useShellActorRef(input: () => ShellInput): ShellActorRef {
   // Created on every first render (twice in StrictMode), started only once: creating does nothing
-  const [actor] = useState(() => createActor(shellMachine, { input }))
+  const [actor] = useState(() => createActor(shellMachine, { input: input() }))
   const started = useRef(false)
   const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
 

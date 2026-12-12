@@ -30,10 +30,10 @@ import {
 import { useUpdateEffect } from '../../hooks/useUpdateEffect'
 import { DiagramApi } from './diagram-api'
 import { type DiagramMachineLogic, diagramMachine } from './machine'
-import { deriveToggledFeatures, isComparingLayouts } from './machine.setup'
+import { type Input, deriveToggledFeatures, isComparingLayouts } from './machine.setup'
 import { DiagramToggledFeaturesPersistence } from './persistence'
 
-export type DiagramActorProviderProps = {
+export type DiagramActorSyncProps = {
   projectId?: ProjectId | undefined
   view: DiagramView
   zoomable: boolean
@@ -49,8 +49,7 @@ export type DiagramActorProviderProps = {
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   relationshipBrowserScope: RelationshipBrowserScope
   /**
-   * The diagram actor. The provider feeds it the props (on mount too) and never stops it:
-   * whoever created it owns it. Must not change between renders.
+   * The actor to feed the props
    */
   actorRef: DiagramActorRef
 }
@@ -65,20 +64,27 @@ export function useDiagramActorLogic(): DiagramMachineLogic {
 }
 
 /**
- * Creates a diagram actor owned by the host, started and waiting for its canvas.
- * Pass it to `LikeC4DiagramProvider` as `actorRef`; the provider sends it the props on mount.
- * Stop it when it is no longer needed.
+ * What a host sets on the diagram actor it creates, besides the view and the project:
+ * features, padding, zoom... (the defaults for what it omits)
  */
-export function createDiagramActor({ logic, view, projectId = 'default' as ProjectId }: {
+export type DiagramActorInput = Partial<Omit<Input, 'view' | 'projectId'>>
+
+/**
+ * Creates a diagram actor owned by the host, started and waiting for its canvas.
+ * Pass it to {@link DiagramActorProvider}: nothing feeds it then, the host sends it what changes
+ * (`update.view`, `update.inputs`, `update.features`). Stop it when it is no longer needed.
+ *
+ * @param input what differs from the defaults: features, padding, zoom...
+ */
+export function createDiagramActor({ logic, view, projectId = 'default' as ProjectId, input }: {
   logic: DiagramMachineLogic
   view: DiagramView
   projectId?: ProjectId | undefined
+  input?: DiagramActorInput | undefined
 }): DiagramActorRef {
   const actor = createActor(logic, {
     systemId: 'diagram',
     input: {
-      view,
-      projectId,
       zoomable: true,
       pannable: true,
       fitView: true,
@@ -88,6 +94,9 @@ export function createDiagramActor({ logic, view, projectId = 'default' as Proje
       where: null,
       relationshipBrowserScope: 'view',
       features: DefaultFeatures,
+      ...input,
+      view,
+      projectId,
     },
   })
   actor.start()
@@ -96,10 +105,10 @@ export function createDiagramActor({ logic, view, projectId = 'default' as Proje
 }
 
 /**
- * Provides the diagram actor to the children and feeds it the props.
- * Creates no actor: `LikeC4DiagramProvider` creates the default one, a host may pass its own.
+ * Feeds the props to the diagram actor, on mount too. Renders nothing.
+ * Only for the actor `LikeC4Diagram` creates from its props: a host-owned actor is fed by its host.
  */
-export function DiagramActorProvider({
+export function DiagramActorSync({
   actorRef: actor,
   projectId = 'default' as ProjectId,
   view,
@@ -113,10 +122,9 @@ export function DiagramActorProvider({
   where = null,
   minZoom = MinZoom,
   maxZoom = MaxZoom,
-  children,
   dynamicViewVariant: _defaultVariant,
   relationshipBrowserScope,
-}: PropsWithChildren<DiagramActorProviderProps>) {
+}: DiagramActorSyncProps): null {
   const features = useEnabledFeatures()
   const nodesSelectable = _nodesSelectable ?? (features.enableEditor || features.enableFocusMode)
   useEffect(() => {
@@ -166,6 +174,15 @@ export function DiagramActorProvider({
     [view, projectId],
   )
 
+  return null
+}
+
+/**
+ * Provides the diagram actor to the children: the actor, its API, the view model, the features it toggled,
+ * and its events to the handlers. Feeds it nothing and never stops it: whoever created it owns it.
+ * The actor must not change between renders.
+ */
+export function DiagramActorProvider({ actorRef: actor, children }: PropsWithChildren<{ actorRef: DiagramActorRef }>) {
   const api = useMemo(() => DiagramApi.withActor(actor), [actor])
 
   return (

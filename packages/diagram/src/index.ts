@@ -9,15 +9,24 @@ export { DefaultIconRenderer, IconRendererProvider } from './context/IconRendere
 
 export { MaxZoom, MinZoom } from './base/const'
 
+export { DefaultFeatures, type EnabledFeatures } from './context/DiagramFeatures'
 export {
   LikeC4Diagram,
   LikeC4DiagramCanvas,
+  type LikeC4DiagramCanvasProps,
+  LikeC4DiagramContainer,
+  type LikeC4DiagramContainerProps,
   type LikeC4DiagramProps,
   LikeC4DiagramProvider,
   type LikeC4DiagramProviderProps,
 } from './LikeC4Diagram'
 export { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
-export { createDiagramActor, useDiagramActorLogic } from './likec4diagram/state/DiagramActorProvider'
+export {
+  createDiagramActor,
+  type DiagramActorInput,
+  DiagramActorProvider,
+  useDiagramActorLogic,
+} from './likec4diagram/state/DiagramActorProvider'
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'
 

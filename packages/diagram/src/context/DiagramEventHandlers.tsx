@@ -32,7 +32,7 @@ const defaultHandlers: Required<LikeC4DiagramEventHandlers> = {
 
 const HandlerNames = keys(defaultHandlers)
 
-type DiagramEventHandlersRef = RefObject<Required<LikeC4DiagramEventHandlers>>
+type DiagramEventHandlersRef = RefObject<LikeC4DiagramEventHandlers>
 
 export type DiagramEventHandlersContext = RequiredOrNull<LikeC4DiagramEventHandlers> & {
   handlersRef: DiagramEventHandlersRef
@@ -48,10 +48,13 @@ const DiagramEventHandlersReactContext = createContext<DiagramEventHandlersConte
 export function DiagramEventHandlers({
   handlers,
   children,
-}: PropsWithChildren<{ handlers: Required<LikeC4DiagramEventHandlers> }>) {
-  const handlersRef = useSyncedRef(
-    handlers as Required<LikeC4DiagramEventHandlers>,
-  )
+}: PropsWithChildren<{
+  /**
+   * The handlers the diagram calls; one left out is not handled
+   */
+  handlers: LikeC4DiagramEventHandlers
+}>) {
+  const handlersRef = useSyncedRef(handlers)
 
   const deps = HandlerNames.map((name) => isFunction(handlers[name]) ? name : '-').join(',')
 

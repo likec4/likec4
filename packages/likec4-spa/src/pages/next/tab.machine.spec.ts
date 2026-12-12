@@ -1,5 +1,5 @@
 import type { DiagramView, ProjectId } from '@likec4/core/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import {
@@ -40,10 +40,32 @@ describe('tabMachine', () => {
     expect(diagram.getSnapshot().status).toBe('stopped')
   })
 
-  it('moves to another view', () => {
-    const { tab } = createTab(false)
+  it('moves to another view, and shows it on its diagram', () => {
+    const { tab, diagram } = createTab(false)
+    const send = vi.spyOn(diagram, 'send')
+
     tab.send({ type: 'view.changed', view: otherView })
     expect(tab.getSnapshot().context.view).toBe(otherView)
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'update.view',
+      view: otherView,
+      projectId: 'a',
+      source: 'external',
+    })
+
+    // the same view: nothing to show
+    tab.send({ type: 'view.changed', view: otherView })
+    expect(send).toHaveBeenCalledOnce()
+  })
+
+  it('gives its diagram the padding to fit into', () => {
+    const { tab, diagram } = createTab(false)
+    const send = vi.spyOn(diagram, 'send')
+    const padding = { top: '10px', right: '10px', bottom: '10px', left: '10px' } as const
+
+    tab.send({ type: 'fitPadding.changed', padding })
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'update.inputs', inputs: { fitViewPadding: padding } })
   })
 
   it('moves to another project with a new diagram, the old one stopped and its walkthrough gone', () => {

@@ -1,7 +1,12 @@
 import type { DiagramView, ProjectId } from '@likec4/core/types'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
-import { type useDiagramActorLogic, createDiagramActor } from '@likec4/diagram'
-import { assertEvent, setup } from 'xstate'
+import {
+  type DiagramActorInput,
+  type useDiagramActorLogic,
+  type ViewPaddings,
+  createDiagramActor,
+} from '@likec4/diagram'
+import { assertEvent, enqueueActions, setup } from 'xstate'
 import { type TabActorRef, selectLeftDockPreferredOpen, tabMachine } from './tab.machine'
 
 /**
@@ -19,6 +24,11 @@ export interface ShellInput {
    * The shell creates the diagram of each tab from this logic
    */
   readonly diagramLogic: DiagramLogic
+  /**
+   * What the diagrams are created with: the features of the shell, the padding of the layout...
+   * The shell decides it once; only the padding changes later, with `fitPadding.changed`.
+   */
+  readonly diagramInput: DiagramActorInput
   /**
    * Whether the left dock of the first tab starts open; later tabs take it from the active one
    */
@@ -43,6 +53,10 @@ export type ShellEvents =
    */
   | { type: 'url.changed'; tabId: string; projectId: ProjectId; view: DiagramView }
   | { type: 'tab.close'; tabId: string }
+  /**
+   * The area the diagrams fit into changed (the docks around them): for the open tabs and the ones to come
+   */
+  | { type: 'fitPadding.changed'; padding: ViewPaddings }
 
 const machine = setup({
   types: {
@@ -67,7 +81,8 @@ const showUrlTab = () =>
     const { tabId, projectId, view } = event
     const tab = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
-    const createDiagram = () => createDiagramActor({ logic: context.diagramLogic, projectId, view })
+    const createDiagram = () =>
+      createDiagramActor({ logic: context.diagramLogic, projectId, view, input: context.diagramInput })
     if (!tab) {
       const active = findTab(context, context.activeTabId)
       // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
@@ -125,6 +140,16 @@ export const shellMachine = machine.createMachine({
     tabs: [],
     activeTabId: null,
   }),
+  on: {
+    'fitPadding.changed': {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        enqueue.assign({ diagramInput: { ...context.diagramInput, fitViewPadding: event.padding } })
+        for (const tab of context.tabs) {
+          enqueue.sendTo(tab, event)
+        }
+      }),
+    },
+  },
   initial: 'idle',
   states: {
     idle: {

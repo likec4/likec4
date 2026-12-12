@@ -52,6 +52,7 @@ import { navigationPanelActorLogic } from '../../navigationpanel/actor'
 import { overlaysActorLogic } from '../../overlays/overlaysActor'
 import { searchActorLogic } from '../../search/searchActor'
 import { defineActors } from '../../utils/defineActors'
+import { convertToXYFlow } from '../convert-to-xyflow'
 import { type HotKeyEvent, hotkeyActorLogic } from './hotkeyActor'
 import { type MediaPrintEvent, mediaPrintActorLogic } from './mediaPrintActor'
 import { DiagramToggledFeaturesPersistence } from './persistence'
@@ -199,14 +200,31 @@ export interface Context extends Input {
  */
 export const notInitialized: never = null as never
 
+/**
+ * The context of a new diagram: its nodes and edges are those of its view already,
+ * it waits only for its canvas (`canvas.attach`)
+ */
 export function Context({ input }: { input: Input }): Context {
+  const dynamicViewVariant = input.dynamicViewVariant ?? (
+    input.view._type === 'dynamic' ? input.view.variant : 'diagram'
+  ) ?? 'diagram'
+  const where = input.where ?? null
+  const { xynodes, xyedges } = convertToXYFlow({
+    view: input.view,
+    currentViewId: input.view.id,
+    dynamicViewVariant,
+    elementViewVariant: 'diagram',
+    where,
+    collapsedSequenceFlows: {},
+  })
   return {
     ...input,
+    where,
     projectId: input.projectId ?? 'default' as ProjectId,
     fitView: input.fitView ?? true,
     relationshipBrowserScope: input.relationshipBrowserScope ?? 'view',
-    xynodes: [],
-    xyedges: [],
+    xynodes,
+    xyedges,
     features: {
       ...DefaultFeatures,
       ...input.features,
@@ -215,7 +233,7 @@ export function Context({ input }: { input: Input }): Context {
       enableReadOnly: true,
     },
     initialized: {
-      xydata: false,
+      xydata: true,
       xyflow: false,
     },
     viewportChangedManually: false,
@@ -235,9 +253,7 @@ export function Context({ input }: { input: Input }): Context {
     viewport: { x: 0, y: 0, zoom: 1 },
     xyflow: notInitialized,
     xystore: notInitialized,
-    dynamicViewVariant: input.dynamicViewVariant ?? (
-      input.view._type === 'dynamic' ? input.view.variant : 'diagram'
-    ) ?? 'diagram',
+    dynamicViewVariant,
     elementViewVariant: 'diagram',
     activeWalkthrough: null,
     collapsedSequenceFlows: {},

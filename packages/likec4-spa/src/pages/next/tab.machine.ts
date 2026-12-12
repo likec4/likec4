@@ -1,7 +1,7 @@
 import type { DiagramView, ProjectId } from '@likec4/core/types'
-import type { DiagramActorRef } from '@likec4/diagram'
+import type { DiagramActorRef, ViewPaddings } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
-import { assign, fromCallback, raise, setup } from 'xstate'
+import { assign, enqueueActions, fromCallback, raise, setup } from 'xstate'
 
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
@@ -66,9 +66,13 @@ export interface TabContext {
 
 export type TabEvents =
   /**
-   * The tab navigated to another view
+   * The tab navigated to another view: the tab shows it on its diagram
    */
   | { type: 'view.changed'; view: DiagramView }
+  /**
+   * The area the diagram fits into changed (the docks around it)
+   */
+  | { type: 'fitPadding.changed'; padding: ViewPaddings }
   /**
    * The tab moved to another project: a new diagram, created by the shell, replaces the old one
    */
@@ -124,7 +128,20 @@ export const tabMachine = machine.createMachine({
     'view.changed': {
       // another view, or the same in another layout
       guard: ({ context, event }) => context.view !== event.view,
-      actions: assign({ view: ({ event }) => event.view }),
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        enqueue.assign({ view: event.view })
+        // Nothing else feeds the diagram: the tab owns it
+        context.diagram.send({
+          type: 'update.view',
+          view: event.view,
+          projectId: context.projectId,
+          source: 'external',
+        })
+      }),
+    },
+    'fitPadding.changed': {
+      actions: ({ context, event }) =>
+        context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } }),
     },
   },
   type: 'parallel',

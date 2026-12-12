@@ -114,7 +114,8 @@ function createTestActor(xyedges: Types.Edge[]) {
     }),
     {
       input: {
-        view: mockDiagramDynamicView,
+        // Its edges join nodes it does not have: the test gives the diagram its xyflow edges below
+        view: { ...mockDiagramDynamicView, edges: [] },
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -126,7 +127,6 @@ function createTestActor(xyedges: Types.Edge[]) {
     },
   )
   actor.start()
-  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore })
   actor.send({
     type: 'update.view',
     view: mockDiagramDynamicView,
@@ -134,6 +134,7 @@ function createTestActor(xyedges: Types.Edge[]) {
     xynodes: [],
     xyedges,
   })
+  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore })
   return actor
 }
 

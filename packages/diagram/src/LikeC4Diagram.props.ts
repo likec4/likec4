@@ -542,10 +542,9 @@ export function useNormalizedDiagramProps(
       enableRelationshipBrowser: enableRelationshipBrowser && hasLikeC4Model,
       enableSearch: enableSearch && hasLikeC4Model,
       enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
-      enableDynamicViewWalkthrough: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
-        hasLikeC4Model,
-      enableWalkthroughOutline: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
-        hasLikeC4Model && enableWalkthroughOutline,
+      // Not by the type of the view: the diagram may navigate to a dynamic view
+      enableDynamicViewWalkthrough: enableDynamicViewWalkthrough && hasLikeC4Model,
+      enableWalkthroughOutline: enableDynamicViewWalkthrough && hasLikeC4Model && enableWalkthroughOutline,
       enableNotations,
       enableVscode: !!onOpenSource,
       enableControls: controls,

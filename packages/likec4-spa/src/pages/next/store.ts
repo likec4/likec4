@@ -1,5 +1,5 @@
 import type { Fqn } from '@likec4/core/types'
-import type { ViewPadding } from '@likec4/diagram'
+import type { ViewPaddings } from '@likec4/diagram'
 import {
   type StandardSchemaV1,
   createStore,
@@ -85,7 +85,7 @@ function selectGridColumns(state: DockShellState): string {
 /**
  * Padding for the diagram to fit into the free center
  */
-function selectFitPadding(state: DockShellState): ViewPadding {
+function selectFitPadding(state: DockShellState): ViewPaddings {
   const { top, right, bottom, left } = state.center
   return {
     top: `${top + FIT_MARGIN}px`,
