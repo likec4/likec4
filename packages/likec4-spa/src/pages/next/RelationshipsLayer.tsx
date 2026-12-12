@@ -98,6 +98,12 @@ export function RelationshipsLayer() {
  * The dots of the canvas are not part of them and stay.
  */
 const receding = 'blur(6px) saturate(0.3)'
+/**
+ * The prototype's `perspective(1600px) translateZ(-260px)`, flat: the diagram is flat, so it is the same
+ * (a CSS transform from 'none' to a perspective goes through tiny ones, and the diagram shrinks to a dot)
+ */
+const recededTransform = `translateY(-12px) scale(${1600 / (1600 + 260)})`
+const inPlaceTransform = 'translateY(0px) scale(1)'
 const inPlace = 'blur(0px) saturate(1)'
 
 const selectCanvasReady = selectDiagramContext(c => c.initialized.xyflow)
@@ -119,6 +125,10 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
     if (receded === isReceded) {
       return
     }
+    // From where it is: in place, or midway when it reverses
+    const current = getComputedStyle(pane)
+    const fromFilter = current.filter === 'none' ? inPlace : current.filter
+    const fromTransform = current.transform === 'none' ? inPlaceTransform : current.transform
     const controls = reducedMotion
       ? animate(pane, { opacity: receded ? 0.14 : 1 }, { duration: 0.2, ease: 'easeOut' })
       : animate(
@@ -126,11 +136,11 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
         receded
           ? {
             opacity: 0.14,
-            // from the same functions: from 'none' the filter would jump
-            filter: [inPlace, receding],
-            transform: 'perspective(1600px) translateZ(-260px) translateY(-12px)',
+            // never from 'none': the filter would jump
+            filter: [fromFilter, receding],
+            transform: [fromTransform, recededTransform],
           }
-          : { opacity: 1, filter: [receding, inPlace], transform: 'none' },
+          : { opacity: 1, filter: [fromFilter, inPlace], transform: [fromTransform, inPlaceTransform] },
         { duration: 0.45, ease, delay: receded ? 0 : 0.1 },
       )
     // Back in place: no styles left (a transform or a filter makes a layer to compose).
