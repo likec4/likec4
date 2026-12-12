@@ -3,10 +3,11 @@ import type { Fqn, ViewId } from '@likec4/core/types'
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
+import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
-import { Combobox, Pill, ScrollArea, useCombobox } from '@mantine/core'
+import { Combobox, ScrollArea, useCombobox } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
-import { IconArrowRight, IconSearch } from '@tabler/icons-react'
+import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectModel, useViewContext } from '../../../hooks'
@@ -188,6 +189,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     setQuery(q => q.slice(0, q.length - typedToken.length))
     setActive(0)
   }
+  const clearFilters = () => {
+    setFilters([])
+    setActive(0)
+  }
   const removeFilter = (filter: SearchFilter) => {
     setFilters(current => current.filter(f => f !== filter))
     setActive(0)
@@ -319,20 +324,6 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           <IconSearch size={18} stroke={1.5} aria-hidden="true" />
         </styled.span>
         <Field>
-          {filters.length > 0 && (
-            <styled.div display="contents" role="group" aria-label="Filters">
-              {filters.map(filter => (
-                <Pill
-                  key={filterToken(filter)}
-                  withRemoveButton
-                  onRemove={() => removeFilter(filter)}
-                  removeButtonProps={{ 'aria-label': `Remove ${filterToken(filter)}`, tabIndex: -1 }}
-                >
-                  <FilterLabel filter={filter} />
-                </Pill>
-              ))}
-            </styled.div>
-          )}
           <Combobox
             store={combobox}
             withinPortal={false}
@@ -396,6 +387,35 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
           ))}
         </Scopes>
       </Header>
+
+      {filters.length > 0 && (
+        <FilterRow role="group" aria-label="Filters">
+          {filters.map(filter => (
+            <FilterChip
+              key={filterToken(filter)}
+              type="button"
+              tabIndex={-1}
+              aria-label={`Remove ${filterToken(filter)}`}
+              title="Remove"
+              onMouseDown={e => e.preventDefault()}
+              onClick={() => removeFilter(filter)}
+            >
+              <span>
+                <FilterLabel filter={filter} />
+              </span>
+              <IconX size={12} stroke={2} aria-hidden="true" />
+            </FilterChip>
+          ))}
+          <ClearFilters
+            type="button"
+            tabIndex={-1}
+            onMouseDown={e => e.preventDefault()}
+            onClick={clearFilters}
+          >
+            Clear
+          </ClearFilters>
+        </FilterRow>
+      )}
 
       <Body>
         <ResultList
@@ -814,23 +834,66 @@ const Header = styled('div', {
   },
 })
 
-/** The chips of the filters and the text, wrapping when there are many */
 const Field = styled('div', {
   base: {
     flex: '1',
     minWidth: '0',
     display: 'flex',
+    alignItems: 'center',
+  },
+})
+
+/** The applied filters, under the field: each chip removes its filter */
+const FilterRow = styled('div', {
+  base: {
+    display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: '1.5',
-    paddingBlock: '2',
+    flex: 'none',
+    paddingBlock: '1.5',
+    paddingInline: '2.5',
+    borderBottom: '[1px solid {colors.border.subtle}]',
   },
+})
+
+const FilterChip = styled('button', {
+  base: unstyledButton.raw({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1.5',
+    height: '[24px]',
+    paddingInlineStart: '2',
+    paddingInlineEnd: '1.5',
+    borderRadius: '[999px]',
+    textStyle: 'caption',
+    color: 'text',
+    backgroundColor: 'surface.selected',
+    boxShadow: '[inset 0 0 0 1px {colors.border.default}]',
+    cursor: 'pointer',
+    '& > svg': { color: 'text.dimmed' },
+    _hover: { '& > svg': { color: 'text' } },
+    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
+  }),
+})
+
+const ClearFilters = styled('button', {
+  base: unstyledButton.raw({
+    height: '[24px]',
+    paddingInline: '2',
+    borderRadius: 'sm',
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    cursor: 'pointer',
+    _hover: { color: 'text', backgroundColor: 'control.hover' },
+    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
+  }),
 })
 
 const SearchInput = styled('input', {
   base: {
     flex: '1',
-    minWidth: '[160px]',
+    minWidth: '0',
     height: '[32px]',
     border: 'none',
     outline: 'none',
