@@ -29,6 +29,8 @@ export const ShellFeatures: EnabledFeatures = {
   enableNavigateTo: true,
   enableRelationshipDetails: true,
   enableRelationshipBrowser: true,
+  // the details of an element show in the inspector (see the guards in `DockShell`)
+  enableElementDetails: true,
   enableDynamicViewWalkthrough: true,
   enableElementTags: true,
   enableCompareWithLatest: true,
