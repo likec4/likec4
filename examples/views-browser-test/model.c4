@@ -4,6 +4,8 @@
 specification {
   element system
   element service
+  tag platform
+  tag billing
 }
 
 model {
@@ -51,8 +53,11 @@ views {
     include *
   }
   view svc_5 of shop {
+    #platform #billing
     title 'Services / Service 05'
     description 'Owned by the platform team'
+    link https://example.com/runbooks/service-05 'Runbook'
+    link https://example.com/dashboards/service-05
     include *
   }
   view svc_6 of shop {
