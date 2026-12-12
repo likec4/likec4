@@ -1,0 +1,397 @@
+// Synthetic model for the views browser of the docking shell:
+// a folder with many views, deep folders, long titles and descriptions
+
+specification {
+  element system
+  element service
+}
+
+model {
+  system shop 'Shop' {
+    service api 'API'
+    service web 'Web'
+    service billing 'Billing'
+  }
+  shop.web -> shop.api 'calls'
+  shop.api -> shop.billing 'charges'
+}
+
+views {
+  view index {
+    title 'Landscape'
+    include *
+  }
+  view root_0 of shop {
+    title 'Overview'
+    description 'Top-level view'
+    include *
+  }
+  view root_1 of shop {
+    title 'Glossary'
+    include *
+  }
+  view root_2 of shop {
+    title 'A very long view title that keeps going to test how the column handles it'
+    include *
+  }
+  view svc_1 of shop {
+    title 'Services / Service 01'
+    include *
+  }
+  view svc_2 of shop {
+    title 'Services / Service 02'
+    include *
+  }
+  view svc_3 of shop {
+    title 'Services / Service 03'
+    include *
+  }
+  view svc_4 of shop {
+    title 'Services / Service 04'
+    include *
+  }
+  view svc_5 of shop {
+    title 'Services / Service 05'
+    description 'Owned by the platform team'
+    include *
+  }
+  view svc_6 of shop {
+    title 'Services / Service 06'
+    include *
+  }
+  dynamic view svc_7 {
+    title 'Services / Service 07'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view svc_8 of shop {
+    title 'Services / Service 08'
+    include *
+  }
+  view svc_9 of shop {
+    title 'Services / Service 09'
+    include *
+  }
+  view svc_10 of shop {
+    title 'Services / Service 10'
+    description 'Owned by the platform team'
+    include *
+  }
+  view svc_11 of shop {
+    title 'Services / Service 11'
+    include *
+  }
+  view svc_12 of shop {
+    title 'Services / Service 12'
+    include *
+  }
+  view svc_13 of shop {
+    title 'Services / Service 13'
+    include *
+  }
+  dynamic view svc_14 {
+    title 'Services / Service 14'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view svc_15 of shop {
+    title 'Services / Service 15'
+    description 'Owned by the platform team'
+    include *
+  }
+  view svc_16 of shop {
+    title 'Services / Service 16'
+    include *
+  }
+  view svc_17 of shop {
+    title 'Services / Service 17'
+    include *
+  }
+  view svc_18 of shop {
+    title 'Services / Service 18'
+    include *
+  }
+  view svc_19 of shop {
+    title 'Services / Service 19'
+    include *
+  }
+  view svc_20 of shop {
+    title 'Services / Service 20'
+    description 'Owned by the platform team'
+    include *
+  }
+  dynamic view svc_21 {
+    title 'Services / Service 21'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view svc_22 of shop {
+    title 'Services / Service 22'
+    include *
+  }
+  view svc_23 of shop {
+    title 'Services / Service 23'
+    include *
+  }
+  view svc_24 of shop {
+    title 'Services / Service 24'
+    include *
+  }
+  view svc_25 of shop {
+    title 'Services / Service 25'
+    description 'Owned by the platform team'
+    include *
+  }
+  view svc_26 of shop {
+    title 'Services / Service 26'
+    include *
+  }
+  view svc_27 of shop {
+    title 'Services / Service 27'
+    include *
+  }
+  dynamic view svc_28 {
+    title 'Services / Service 28'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view svc_29 of shop {
+    title 'Services / Service 29'
+    include *
+  }
+  view svc_30 of shop {
+    title 'Services / Service 30'
+    description 'Owned by the platform team'
+    include *
+  }
+  view svc_31 of shop {
+    title 'Services / Service 31'
+    include *
+  }
+  view svc_32 of shop {
+    title 'Services / Service 32'
+    include *
+  }
+  view svc_33 of shop {
+    title 'Services / Service 33'
+    include *
+  }
+  view svc_34 of shop {
+    title 'Services / Service 34'
+    include *
+  }
+  dynamic view svc_35 {
+    title 'Services / Service 35'
+    description 'Owned by the platform team'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view svc_36 of shop {
+    title 'Services / Service 36'
+    include *
+  }
+  view svc_37 of shop {
+    title 'Services / Service 37'
+    include *
+  }
+  view svc_38 of shop {
+    title 'Services / Service 38'
+    include *
+  }
+  view svc_39 of shop {
+    title 'Services / Service 39'
+    include *
+  }
+  view svc_40 of shop {
+    title 'Services / Service 40'
+    description 'Owned by the platform team'
+    include *
+  }
+  view deep_1_1 of shop {
+    title 'Domains / View 1.1'
+    include *
+  }
+  view deep_1_2 of shop {
+    title 'Domains / View 1.2'
+    include *
+  }
+  view deep_1_3 of shop {
+    title 'Domains / View 1.3'
+    include *
+  }
+  view deep_2_1 of shop {
+    title 'Domains / Payments / View 2.1'
+    include *
+  }
+  view deep_2_2 of shop {
+    title 'Domains / Payments / View 2.2'
+    include *
+  }
+  view deep_2_3 of shop {
+    title 'Domains / Payments / View 2.3'
+    include *
+  }
+  view deep_3_1 of shop {
+    title 'Domains / Payments / Ledger / View 3.1'
+    include *
+  }
+  view deep_3_2 of shop {
+    title 'Domains / Payments / Ledger / View 3.2'
+    include *
+  }
+  view deep_3_3 of shop {
+    title 'Domains / Payments / Ledger / View 3.3'
+    include *
+  }
+  view deep_4_1 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / View 4.1'
+    include *
+  }
+  view deep_4_2 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / View 4.2'
+    include *
+  }
+  view deep_4_3 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / View 4.3'
+    include *
+  }
+  view deep_5_1 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / View 5.1'
+    include *
+  }
+  view deep_5_2 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / View 5.2'
+    include *
+  }
+  view deep_5_3 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / View 5.3'
+    include *
+  }
+  view deep_6_1 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / Reports / View 6.1'
+    include *
+  }
+  view deep_6_2 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / Reports / View 6.2'
+    include *
+  }
+  view deep_6_3 of shop {
+    title 'Domains / Payments / Ledger / Reconciliation / Daily / Reports / View 6.3'
+    include *
+  }
+  view long_1 of shop {
+    title 'Long / An extremely long title of a view that describes everything it shows in detail'
+    description 'A description that is also long enough to be cut: it explains the purpose, the audience and the scope of this view'
+    include *
+  }
+  view long_2 of shop {
+    title 'Long / Short'
+    description 'Short'
+    include *
+  }
+  view teams_1 of shop {
+    title 'Teams / Team 1'
+    include *
+  }
+  view teams_2 of shop {
+    title 'Teams / Team 2'
+    include *
+  }
+  view teams_3 of shop {
+    title 'Teams / Team 3'
+    include *
+  }
+  view teams_4 of shop {
+    title 'Teams / Team 4'
+    include *
+  }
+  view teams_5 of shop {
+    title 'Teams / Team 5'
+    include *
+  }
+  dynamic view flows_1 {
+    title 'Flows / Flow 1'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  dynamic view flows_2 {
+    title 'Flows / Flow 2'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  dynamic view flows_3 {
+    title 'Flows / Flow 3'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  dynamic view flows_4 {
+    title 'Flows / Flow 4'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  dynamic view flows_5 {
+    title 'Flows / Flow 5'
+    shop.web -> shop.api
+    shop.api -> shop.billing
+  }
+  view archive_1 of shop {
+    title 'Archive / Archiv 1'
+    include *
+  }
+  view archive_2 of shop {
+    title 'Archive / Archiv 2'
+    include *
+  }
+  view archive_3 of shop {
+    title 'Archive / Archiv 3'
+    include *
+  }
+  view archive_4 of shop {
+    title 'Archive / Archiv 4'
+    include *
+  }
+  view archive_5 of shop {
+    title 'Archive / Archiv 5'
+    include *
+  }
+  view experiments_1 of shop {
+    title 'Experiments / Experiment 1'
+    include *
+  }
+  view experiments_2 of shop {
+    title 'Experiments / Experiment 2'
+    include *
+  }
+  view experiments_3 of shop {
+    title 'Experiments / Experiment 3'
+    include *
+  }
+  view experiments_4 of shop {
+    title 'Experiments / Experiment 4'
+    include *
+  }
+  view experiments_5 of shop {
+    title 'Experiments / Experiment 5'
+    include *
+  }
+  view integrations_1 of shop {
+    title 'Integrations / Integration 1'
+    include *
+  }
+  view integrations_2 of shop {
+    title 'Integrations / Integration 2'
+    include *
+  }
+  view integrations_3 of shop {
+    title 'Integrations / Integration 3'
+    include *
+  }
+  view integrations_4 of shop {
+    title 'Integrations / Integration 4'
+    include *
+  }
+  view integrations_5 of shop {
+    title 'Integrations / Integration 5'
+    include *
+  }
+}
