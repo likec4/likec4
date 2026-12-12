@@ -71,16 +71,12 @@ export const rememberViewport = () =>
   })
 
 /**
- * Puts the view back on a canvas that attached again: the viewport the user left,
- * or a fit when they had not moved it (during a walkthrough, a fit of the active step)
+ * Puts the viewport kept by {@link rememberViewport} on a canvas that attached again, without animation:
+ * the view comes back exactly as it was left, fitted or moved by the user
  */
 export const restoreViewport = () =>
   machine.enqueueActions(({ context, enqueue }) => {
-    if (context.viewportChangedManually) {
-      enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
-    } else {
-      enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0 })
-    }
+    enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
   })
 
 export const setViewportCenter = (params?: { x: number; y: number }) =>

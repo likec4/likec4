@@ -1,5 +1,5 @@
 import type { NodeId } from '@likec4/core'
-import { enqueueActions, raise } from 'xstate/actions'
+import { assign, enqueueActions, raise } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignFocusedNode,
@@ -28,7 +28,7 @@ import { isCanvasDetach, machine, targetState, to } from './machine.setup'
  * The session (the viewport to return to, opening the source, the auto-unfocus timer) starts
  * in `starting` and ends on exit, unless the canvas detaches: then the focus survives in
  * `detached` and comes back to `active` through the history of `ready`. `active` holds what
- * needs the canvas or the document: the dimming, the fit, the hotkeys; its entry runs again on that return.
+ * needs the canvas or the document: the dimming and the hotkeys; its entry runs again on that return.
  */
 export const focused = machine.createStateConfig({
   id: targetState.focused.slice(1),
@@ -40,14 +40,17 @@ export const focused = machine.createStateConfig({
         assignViewportBefore(),
         openSourceOfFocusedOrLastClickedNode(),
         startAutoUnfocusTimer(),
+        // the focused bounds are the nodes left undimmed: highlight first, then fit
+        focusOnNodesAndEdges(),
+        fitFocusedBounds(),
       ],
       always: 'active',
     },
     active: {
       entry: [
         // also after a return from `detached`: the nodes may have been rebuilt meanwhile
+        // (the viewport comes back as it was, no fit here)
         focusOnNodesAndEdges(),
-        fitFocusedBounds(),
         startHotKeyActor(),
       ],
       exit: [
@@ -74,6 +77,19 @@ export const focused = machine.createStateConfig({
     },
     'focus.autoUnfocus': {
       ...to.idle,
+    },
+    // Fitting in focus mode keeps the focused node in view, not the whole diagram
+    // (a canvas attached again, a dock opened beside it)
+    'xyflow.fitDiagram': {
+      guard: 'enabled: FitView',
+      actions: [
+        assign({
+          viewportChangedManually: false,
+        }),
+        enqueueActions(({ event, enqueue }) => {
+          enqueue(fitFocusedBounds(event.duration !== undefined ? { duration: event.duration } : undefined))
+        }),
+      ],
     },
     'xyflow.nodeClick': [
       {

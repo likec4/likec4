@@ -8,7 +8,8 @@ import { machine, targetState } from './machine.setup'
  * Entered from `ready` on `canvas.detach`; `canvas.attach` returns to where `ready` was,
  * through its deep history, with the new canvas. States that hold a session (walkthrough, focus)
  * keep it across the trip: their teardown skips `canvas.detach` (see `isCanvasDetach`),
- * and their resources (hotkeys, fit) come back with their entry.
+ * and their resources (highlight, hotkeys) come back with their entry. The viewport comes back
+ * exactly as it was left, without animation (kept on detach).
  *
  * Model updates of the same view are taken in; another view waits for a canvas
  * (only the visible tab navigates).

@@ -67,6 +67,40 @@ describe('detached state - canvas detach and attach', () => {
     expect(diagram.context.focusedNode).toBeNull()
   })
 
+  it('fits the focused node again, not the whole diagram', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ ...withDynamicView, features: { enableFitView: true, enableFocusMode: true } })
+    const [node] = diagram.context.view.nodes
+    diagram.send({ type: 'focus.node', nodeId: node!.id })
+    vi.runAllTimers()
+    const focusedViewport = diagram.canvas?.viewport
+    diagram.detachCanvas()
+
+    const second = diagram.attachCanvas()
+    vi.runAllTimers()
+
+    expect(diagram.context.viewportChangedManually).toBe(false)
+    expect(second.viewport).toEqual(focusedViewport)
+    // one move, without animation
+    expect(second.setViewport).toHaveBeenCalledTimes(1)
+    expect(second.setViewport.mock.lastCall?.[1]).toBeUndefined()
+  })
+
+  it('puts back the viewport the user left during a walkthrough', ({ createDiagram, expect }) => {
+    const diagram = createDiagram(withDynamicView)
+    diagram.send({ type: 'walkthrough.start', stepId: stepId(1) })
+    vi.runAllTimers()
+    diagram.moveViewport({ x: 30, y: 40, zoom: 0.5 })
+    diagram.detachCanvas()
+
+    const second = diagram.attachCanvas()
+    vi.runAllTimers()
+
+    expect(second.viewport).toEqual({ x: 30, y: 40, zoom: 0.5 })
+    expect(second.setViewport).toHaveBeenCalledTimes(1)
+    expect(second.setViewport.mock.lastCall?.[1]).toBeUndefined()
+    expect(diagram.snapshot.matches({ ready: { walkthrough: 'active' } })).toBe(true)
+  })
+
   it('takes model updates of the same view while detached', ({ createDiagram, expect }) => {
     const diagram = createDiagram(withDynamicView)
     const stopped = vi.fn<() => void>()
@@ -85,9 +119,11 @@ describe('detached state - canvas detach and attach', () => {
     expect(stopped).toHaveBeenCalledTimes(1)
   })
 
-  it('fits the new canvas when the user had not moved the view', ({ createDiagram, expect }) => {
+  it('puts the fitted viewport on the new canvas, without animation', ({ createDiagram, expect }) => {
     const diagram = createDiagram(withDynamicView)
+    vi.runAllTimers()
     const first = diagram.canvas
+    const fitted = first?.viewport
     diagram.detachCanvas()
     first?.setViewport.mockClear()
 
@@ -95,7 +131,12 @@ describe('detached state - canvas detach and attach', () => {
 
     expect(diagram.snapshot.matches({ ready: 'idle' })).toBe(true)
     expect(diagram.context.xystore).toBe(second.xystore)
-    expect(second.setViewport).toHaveBeenCalled()
+    // one move, no animation options, to the fitted viewport (rounded to whole pixels)
+    expect(second.setViewport).toHaveBeenCalledTimes(1)
+    expect(second.setViewport).toHaveBeenCalledWith(
+      { x: Math.round(fitted!.x), y: Math.round(fitted!.y), zoom: fitted!.zoom },
+      undefined,
+    )
     expect(first?.setViewport).not.toHaveBeenCalled()
   })
 

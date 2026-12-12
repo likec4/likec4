@@ -239,7 +239,7 @@ const emitWalkthroughStep = () =>
  * `walkthroughStopped` events) starts in `starting` and ends on exit, unless the canvas
  * detaches: then the walkthrough survives in `detached` and comes back to `active`
  * through the history of `ready`. `active` holds what needs the canvas or the document:
- * the step highlight, the fit, the hotkeys; its entry runs again on that return.
+ * the step highlight and the hotkeys; its entry runs again on that return.
  */
 export const walkthrough = machine.createStateConfig({
   id: targetState.walkthrough.slice(1),
@@ -266,6 +266,8 @@ export const walkthrough = machine.createStateConfig({
               : null,
           }
         }),
+        updateActiveWalkthroughState(),
+        fitFocusedBounds(),
         emitWalkthroughStarted(),
       ],
       always: 'active',
@@ -273,8 +275,8 @@ export const walkthrough = machine.createStateConfig({
     active: {
       entry: [
         // also after a return from `detached`: the edges may have been rebuilt meanwhile
+        // (the viewport comes back as it was, no fit here)
         updateActiveWalkthroughState(),
-        fitFocusedBounds(),
         startHotKeyActor(),
       ],
       exit: [
@@ -316,7 +318,9 @@ export const walkthrough = machine.createStateConfig({
         assign({
           viewportChangedManually: false,
         }),
-        fitFocusedBounds(),
+        enqueueActions(({ event, enqueue }) => {
+          enqueue(fitFocusedBounds(event.duration !== undefined ? { duration: event.duration } : undefined))
+        }),
       ],
     },
     'sequence.flow.*': {

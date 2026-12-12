@@ -126,6 +126,24 @@ describe('focus mode - every exit ends the focus', () => {
     return diagram
   }
 
+  it('fits the focused node and its neighbours on start', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({
+      view,
+      features: { enableFitView: true, enableFocusMode: true },
+    })
+    const [a, , c] = view.nodes
+    diagram.send({ type: 'focus.node', nodeId: a!.id })
+    vi.runAllTimers()
+    const onA = diagram.canvas?.viewport
+
+    diagram.send({ type: 'key.esc' })
+    diagram.send({ type: 'focus.node', nodeId: c!.id })
+    vi.runAllTimers()
+
+    // `a` with `b` and `c` alone are different bounds: a fit of every node would give the same viewport
+    expect(diagram.canvas?.viewport).not.toEqual(onA)
+  })
+
   function expectFocusEnded(diagram: TestDiagram, expect: ExpectStatic) {
     expect(diagram.snapshot.matches({ ready: 'idle' })).toBe(true)
     expect(diagram.context.focusedNode).toBeNull()
