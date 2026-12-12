@@ -272,8 +272,6 @@ const previewIconStyles = css({
   alignItems: 'center',
   justifyContent: 'center',
   color: 'text.dimmed',
-  // Tinted with the color of the element (palette variables are set by `data-likec4-color`)
-  background: '[color-mix(in oklab, var(--likec4-palette-fill, currentColor) 22%, transparent)]',
   '& :where(svg, img)': {
     width: '100%',
     height: 'auto',
@@ -283,6 +281,20 @@ const previewIconStyles = css({
   '& img': {
     objectFit: 'contain',
   },
+})
+
+/**
+ * The square tinted with the color of what the ref links to: an element without an icon
+ * (palette variables are set by `data-likec4-color`), or a view.
+ * Not under an element icon: its own colors would clash with the tint.
+ */
+const previewIconTintStyles = css({
+  background: '[color-mix(in oklab, var(--likec4-palette-fill, currentColor) 22%, transparent)]',
+})
+
+const previewViewIconStyles = css({
+  color: 'likec4.view',
+  background: '[color-mix(in oklab, currentColor 18%, transparent)]',
 })
 
 /** A square of the element color, when the element has no icon */
@@ -394,14 +406,16 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
   const { title, label, badge, body, facts } = resolved.preview
   const icon = resolved.kind === 'element'
     ? (
-      <div className={previewIconStyles} data-likec4-color={resolved.color}>
+      <div
+        className={cx(previewIconStyles, !resolved.icon && previewIconTintStyles)}
+        data-likec4-color={resolved.color}>
         {resolved.icon
           ? <IconRenderer element={{ id: resolved.fqn, title, icon: resolved.icon }} />
           : <span className={previewSwatchStyles} />}
       </div>
     )
     : (
-      <div className={previewIconStyles}>
+      <div className={cx(previewIconStyles, previewViewIconStyles)}>
         <ViewIcon type={resolved.viewType} colored size={16} />
       </div>
     )
