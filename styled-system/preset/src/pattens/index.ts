@@ -1,5 +1,6 @@
 import type { Config } from '@pandacss/dev'
 import { txt } from './txt'
+import { unstyledButton } from './unstyledButton'
 
 type ExtendablePatternConfig = NonNullable<Config['patterns']>
 
@@ -17,5 +18,6 @@ export const patterns: ExtendablePatternConfig = {
       },
     },
     txt,
+    unstyledButton,
   },
 }

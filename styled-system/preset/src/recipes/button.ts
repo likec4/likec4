@@ -1,8 +1,10 @@
 import { defineRecipe } from '@pandacss/dev'
+import { buttonReset } from '../pattens/unstyledButton'
 
 /**
  * Button of the app shell: panel actions, toolbar buttons, tabs.
  * Composes text style `control` with layer style `button.<variant>` and adds sizes.
+ * Resets the browser look first (the same reset as pattern `unstyledButton`).
  *
  * The "on" state (pressed toggle, current item) is set with `aria-pressed`, `aria-current`
  * or `data-activated`: it gets weight 500 and the active fill of the variant.
@@ -11,6 +13,7 @@ export const button = defineRecipe({
   className: 'likec4-button',
   description: 'Button: default, accent (main action) and light variants',
   base: {
+    ...buttonReset,
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
@@ -19,9 +22,7 @@ export const button = defineRecipe({
     textStyle: 'control',
     whiteSpace: 'nowrap',
     userSelect: 'none',
-    border: 'none',
     borderRadius: 'sm',
-    cursor: 'pointer',
     transition: 'fast',
     _activated: {
       fontWeight: 'medium',

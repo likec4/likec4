@@ -150,6 +150,14 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   `light` (secondary emphasis, an active filter). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 
+A button that does not fit the recipe (a tab, a custom toggle) starts from the **`unstyledButton`** pattern
+(`<UnstyledButton>` in JSX), never from a bare `<button>`: the pattern drops the browser look (border, padding,
+background, native appearance), and the `button` recipe starts from the same reset. Give it a layer style for the
+surface, `<UnstyledButton layerStyle="button.default">`. The pattern resets background, color and font only when
+no style sets them, because atomic styles win over layer and text styles. Pass the layer style to the pattern
+itself, not through a `styled()` wrapper or a `css()` class: there the pattern cannot see it, and its transparent
+background hides the layer style's fills.
+
 The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
 `aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
 Recipes and layer styles react to it through the `_activated` condition: weight 500 and the variant's active fill.
