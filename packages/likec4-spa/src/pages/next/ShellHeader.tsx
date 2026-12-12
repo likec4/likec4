@@ -33,8 +33,9 @@ import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
 import { selectIsWalkthrough } from './tab.machine'
-import { IconButton } from './ui'
+import { IconButton, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
+import { ViewVariantMenu } from './ViewVariantMenu'
 import { WalkthroughBar } from './WalkthroughBar'
 
 /** Project title of the top bar: opens the projects menu */
@@ -54,26 +55,6 @@ function ProjectButton(props: UnstyledButtonProps) {
       paddingInline="2"
       borderRadius="sm"
       css={{ '& > span': { truncate: true } }}
-      {...props}
-    />
-  )
-}
-
-/** Button of the top bar with an icon and a label */
-function TextButton(props: UnstyledButtonProps) {
-  return (
-    <UnstyledButton
-      type="button"
-      layerStyle="button.default"
-      textStyle="control"
-      fontWeight="medium"
-      display="inline-flex"
-      alignItems="center"
-      flex="none"
-      gap="1.5"
-      height="[28px]"
-      paddingInline="2"
-      borderRadius="sm"
       {...props}
     />
   )
@@ -483,6 +464,7 @@ export function ShellHeader() {
 
       <TopBarStack>
         <StartWalkthrough placement="toolbar" />
+        <ViewVariantMenu />
         <IconButton aria-label="Search" disabled>
           <IconSearch size={16} stroke={1.5} />
         </IconButton>

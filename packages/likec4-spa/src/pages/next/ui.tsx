@@ -117,6 +117,26 @@ export const IconButton = styled('button', {
 //   )
 // }
 
+/** Button of the top bar with an icon and a label */
+export function TextButton(props: UnstyledButtonProps) {
+  return (
+    <UnstyledButton
+      type="button"
+      layerStyle="button.default"
+      textStyle="control"
+      fontWeight="medium"
+      display="inline-flex"
+      alignItems="center"
+      flex="none"
+      gap="1.5"
+      height="[28px]"
+      paddingInline="2"
+      borderRadius="sm"
+      {...props}
+    />
+  )
+}
+
 /** Scrollable body of a dock */
 export const DockBody = styled('div', {
   base: {

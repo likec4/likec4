@@ -1,0 +1,84 @@
+import type { DynamicViewDisplayVariant } from '@likec4/core/types'
+import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
+import { styled } from '@likec4/styles/jsx'
+import { Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
+import { type Icon, createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
+import { shallowEqual } from 'fast-equals'
+import { menuRowClass } from '../../components/view-page/menu-styles'
+import { TextButton } from './ui'
+
+/** A sequence diagram: two lifelines, a call and its response */
+const IconSequence = createReactComponent('outline', 'likec4-sequence', 'Likec4Sequence', [
+  ['path', { d: 'M6 3v18', key: 'svg-0' }],
+  ['path', { d: 'M18 3v18', key: 'svg-1' }],
+  ['path', { d: 'M6 8h12', key: 'svg-2' }],
+  ['path', { d: 'M15 5l3 3l-3 3', key: 'svg-3' }],
+  ['path', { d: 'M18 16h-12', key: 'svg-4' }],
+  ['path', { d: 'M9 13l-3 3l3 3', key: 'svg-5' }],
+])
+
+const variants: ReadonlyArray<{
+  value: DynamicViewDisplayVariant
+  label: string
+  hint: string
+  icon: Icon
+}> = [
+  { value: 'diagram', label: 'Diagram', hint: 'Elements and relationships', icon: IconSchema },
+  { value: 'sequence', label: 'Sequence', hint: 'Steps as a sequence diagram', icon: IconSequence },
+]
+
+const selectVariant = selectDiagramContext(
+  s => s.view._type === 'dynamic' ? s.dynamicViewVariant : null,
+  shallowEqual,
+)
+
+/**
+ * How a dynamic view is drawn: as a diagram or as a sequence. Shown only for dynamic views.
+ * The variant is the diagram's, so it is saved with the tab and comes back with it.
+ */
+export function ViewVariantMenu() {
+  const diagram = useDiagram()
+  const current = useDiagramSelector(selectVariant)
+  if (!current) {
+    return null
+  }
+  const active = variants.find(v => v.value === current) ?? variants[0]!
+
+  return (
+    <Menu position="bottom-end" width={240}>
+      <MenuTarget>
+        <TextButton title="Show the view as a diagram or a sequence">
+          <active.icon size={16} stroke={1.5} />
+          {active.label}
+          <styled.span display="inline-flex" color="text.dimmed">
+            <IconChevronDown size={13} stroke={1.5} />
+          </styled.span>
+        </TextButton>
+      </MenuTarget>
+      <MenuDropdown aria-label="Show the view as">
+        {variants.map(v => {
+          const checked = v.value === current
+          return (
+            <MenuItem
+              key={v.value}
+              role="menuitemradio"
+              aria-checked={checked}
+              className={menuRowClass}
+              leftSection={
+                <styled.span display="inline-flex" width="[14px]" color="text.link">
+                  {checked && <IconCheck size={14} stroke={2} />}
+                </styled.span>
+              }
+              onClick={() => diagram.switchDynamicViewVariant(v.value)}
+            >
+              <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
+                <styled.span fontWeight="medium">{v.label}</styled.span>
+                <styled.span textStyle="caption" color="text.dimmed">{v.hint}</styled.span>
+              </styled.span>
+            </MenuItem>
+          )
+        })}
+      </MenuDropdown>
+    </Menu>
+  )
+}
