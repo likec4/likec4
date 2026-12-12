@@ -136,7 +136,10 @@ function createTestActor(canvas: ReturnType<typeof mockCanvas>, features: Partia
   return actor
 }
 
-describe('ready state - canvas detach and attach', () => {
+const attach = (actor: ReturnType<typeof createTestActor>, canvas: ReturnType<typeof mockCanvas>) =>
+  actor.send({ type: 'canvas.attach', instance: canvas.instance, xystore: canvas.xystore })
+
+describe('detached state - canvas detach and attach', () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
@@ -145,36 +148,89 @@ describe('ready state - canvas detach and attach', () => {
     vi.useRealTimers()
   })
 
-  it('keeps the walkthrough while the canvas is away and stops listening to hotkeys', () => {
+  it('waits in detached and releases the hotkeys and the print listener', () => {
     const actor = createTestActor(mockCanvas())
     actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
     expect(actor.getSnapshot().children['hotkey']).toBeDefined()
+    expect(actor.getSnapshot().children['mediaPrint']).toBeDefined()
 
     actor.send({ type: 'canvas.detach' })
 
     const snapshot = actor.getSnapshot()
-    expect(snapshot.matches({ ready: 'walkthrough' })).toBe(true)
-    expect(snapshot.context.activeWalkthrough?.stepId).toBe('step-01')
-    expect(snapshot.context.canvasAttached).toBe(false)
+    expect(snapshot.matches('detached')).toBe(true)
     expect(snapshot.children['hotkey']).toBeUndefined()
+    expect(snapshot.children['mediaPrint']).toBeUndefined()
 
     actor.stop()
   })
 
-  it('moves no viewport while detached, and fits the new canvas when it attaches', () => {
+  it('keeps the walkthrough session across the trip, without stop and start events', () => {
+    const actor = createTestActor(mockCanvas())
+    const started = vi.fn()
+    const stopped = vi.fn()
+    actor.on('walkthroughStarted', started)
+    actor.on('walkthroughStopped', stopped)
+    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('02') })
+    expect(started).toHaveBeenCalledTimes(1)
+
+    actor.send({ type: 'canvas.detach' })
+    expect(actor.getSnapshot().context.activeWalkthrough?.stepId).toBe('step-02')
+
+    attach(actor, mockCanvas())
+
+    const snapshot = actor.getSnapshot()
+    expect(snapshot.matches({ ready: { walkthrough: 'active' } })).toBe(true)
+    expect(snapshot.context.activeWalkthrough?.stepId).toBe('step-02')
+    expect(snapshot.children['hotkey']).toBeDefined()
+    expect(snapshot.children['mediaPrint']).toBeDefined()
+    expect(started).toHaveBeenCalledTimes(1)
+    expect(stopped).not.toHaveBeenCalled()
+
+    // and it still ends as usual
+    actor.send({ type: 'key.esc' })
+    expect(actor.getSnapshot().matches({ ready: 'idle' })).toBe(true)
+    expect(actor.getSnapshot().context.activeWalkthrough).toBeNull()
+    expect(stopped).toHaveBeenCalledTimes(1)
+
+    actor.stop()
+  })
+
+  it('takes model updates of the same view while detached', () => {
+    const actor = createTestActor(mockCanvas())
+    const stopped = vi.fn()
+    actor.on('walkthroughStopped', stopped)
+    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('02') })
+    actor.send({ type: 'canvas.detach' })
+
+    // the active step is gone from the model
+    actor.send({
+      type: 'update.view',
+      view: mockView,
+      source: 'external',
+      xynodes: [],
+      xyedges: [mockStepEdge(1)],
+    })
+    expect(actor.getSnapshot().matches('detached')).toBe(true)
+    expect(actor.getSnapshot().context.xyedges).toHaveLength(1)
+
+    // back on a canvas, the walkthrough finds no step and ends
+    attach(actor, mockCanvas())
+    expect(actor.getSnapshot().matches({ ready: 'idle' })).toBe(true)
+    expect(stopped).toHaveBeenCalledTimes(1)
+
+    actor.stop()
+  })
+
+  it('fits the new canvas when the user had not moved the view', () => {
     const first = mockCanvas()
     const actor = createTestActor(first)
     actor.send({ type: 'canvas.detach' })
     first.setViewport.mockClear()
 
-    actor.send({ type: 'xyflow.fitDiagram' })
-    vi.runAllTimers()
-    expect(first.setViewport).not.toHaveBeenCalled()
-
     const second = mockCanvas()
-    actor.send({ type: 'canvas.attach', instance: second.instance, xystore: second.xystore })
+    attach(actor, second)
 
-    expect(actor.getSnapshot().context.canvasAttached).toBe(true)
+    expect(actor.getSnapshot().matches({ ready: 'idle' })).toBe(true)
     expect(actor.getSnapshot().context.xystore).toBe(second.xystore)
     expect(second.setViewport).toHaveBeenCalled()
     expect(first.setViewport).not.toHaveBeenCalled()
@@ -182,30 +238,15 @@ describe('ready state - canvas detach and attach', () => {
     actor.stop()
   })
 
-  it('puts back the viewport the user left when the canvas attaches again', () => {
-    const first = mockCanvas([10, 20, 1.5])
-    const actor = createTestActor(first)
+  it('puts back the viewport the user left', () => {
+    const actor = createTestActor(mockCanvas([10, 20, 1.5]))
     actor.send({ type: 'xyflow.viewportMoved', manually: true, viewport: { x: 10, y: 20, zoom: 1.5 } })
     actor.send({ type: 'canvas.detach' })
 
     const second = mockCanvas()
-    actor.send({ type: 'canvas.attach', instance: second.instance, xystore: second.xystore })
+    attach(actor, second)
 
     expect(second.setViewport).toHaveBeenCalledWith({ x: 10, y: 20, zoom: 1.5 }, undefined)
-
-    actor.stop()
-  })
-
-  it('restarts the hotkeys when the canvas attaches during a walkthrough', () => {
-    const actor = createTestActor(mockCanvas())
-    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
-    actor.send({ type: 'canvas.detach' })
-
-    const second = mockCanvas()
-    actor.send({ type: 'canvas.attach', instance: second.instance, xystore: second.xystore })
-
-    expect(actor.getSnapshot().children['hotkey']).toBeDefined()
-    expect(actor.getSnapshot().matches({ ready: 'walkthrough' })).toBe(true)
 
     actor.stop()
   })
@@ -217,8 +258,7 @@ describe('ready state - canvas detach and attach', () => {
     actor.send({ type: 'canvas.detach' })
     expect(actor.getSnapshot().children['editor']).toBeUndefined()
 
-    const second = mockCanvas()
-    actor.send({ type: 'canvas.attach', instance: second.instance, xystore: second.xystore })
+    attach(actor, mockCanvas())
     expect(actor.getSnapshot().children['editor']).toBeDefined()
 
     actor.stop()

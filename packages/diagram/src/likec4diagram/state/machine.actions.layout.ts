@@ -47,9 +47,6 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
       duration = event.duration
     }
     duration = duration ?? 450
-    if (!context.canvasAttached) {
-      return
-    }
     const { panZoom } = context.xystore.getState()
     const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
@@ -62,6 +59,30 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
     })
   })
 
+/**
+ * Keeps the current viewport of the canvas in the context, to put it back on another canvas
+ */
+export const rememberViewport = () =>
+  machine.assign(({ context }) => {
+    const [x, y, zoom] = context.xystore.getState().transform
+    return {
+      viewport: { x, y, zoom },
+    }
+  })
+
+/**
+ * Puts the view back on a canvas that attached again: the viewport the user left,
+ * or a fit when they had not moved it (during a walkthrough, a fit of the active step)
+ */
+export const restoreViewport = () =>
+  machine.enqueueActions(({ context, enqueue }) => {
+    if (context.viewportChangedManually) {
+      enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
+    } else {
+      enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0 })
+    }
+  })
+
 export const setViewportCenter = (params?: { x: number; y: number }) =>
   machine.createAction(({ context, event }) => {
     let center: XYPoint
@@ -71,9 +92,6 @@ export const setViewportCenter = (params?: { x: number; y: number }) =>
       center = BBox.center(viewBounds(context, event.view))
     } else {
       center = BBox.center(viewBounds(context))
-    }
-    if (!context.canvasAttached) {
-      return
     }
     const zoom = context.xyflow.getZoom()
     context.xyflow.setCenter(
@@ -124,10 +142,6 @@ export const centerOnNodeOrEdge = () =>
   })
 
 function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
-  // No canvas, no viewport to move: the canvas fits again when it attaches
-  if (!context.canvasAttached) {
-    return
-  }
   let { width, height, panZoom, transform } = context.xystore.getState()
   let left = undefined
 

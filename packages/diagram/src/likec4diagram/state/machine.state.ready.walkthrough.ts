@@ -34,7 +34,7 @@ import {
   stopHotKeyActor,
   updateView,
 } from './machine.actions'
-import { type Context, machine, targetState, to } from './machine.setup'
+import { type Context, isCanvasDetach, machine, targetState, to } from './machine.setup'
 
 const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: { stepnum: number } } =>
   e.data.id === id && isNumber(e.data.stepnum)
@@ -232,41 +232,66 @@ const emitWalkthroughStep = () =>
     }
   })
 
+/**
+ * A dynamic view walkthrough: one step active at a time, the outline beside it.
+ *
+ * The session (active step, the viewport to return to, the `walkthroughStarted` /
+ * `walkthroughStopped` events) starts in `starting` and ends on exit, unless the canvas
+ * detaches: then the walkthrough survives in `detached` and comes back to `active`
+ * through the history of `ready`. `active` holds what needs the canvas or the document:
+ * the step highlight, the fit, the hotkeys; its entry runs again on that return.
+ */
 export const walkthrough = machine.createStateConfig({
   id: targetState.walkthrough.slice(1),
-  entry: [
-    cancelEditing(),
-    cancelFitDiagram(),
-    assignViewportBefore(),
-    assign(({ context, event }) => {
-      assertEvent(event, 'walkthrough.start')
-      const stepId = event.stepId
-        // or just take first
-        ?? firstBy(context.xyedges, (e) => isStepPath(e.data.id))?.data.id
+  initial: 'starting',
+  states: {
+    starting: {
+      entry: [
+        cancelEditing(),
+        cancelFitDiagram(),
+        assignViewportBefore(),
+        assign(({ context, event }) => {
+          assertEvent(event, 'walkthrough.start')
+          const stepId = event.stepId
+            // or just take first
+            ?? firstBy(context.xyedges, (e) => isStepPath(e.data.id))?.data.id
 
-      return {
-        activeWalkthrough: isStepPath(stepId)
-          ? {
-            stepId,
-            activeFlow: parentFlow(stepId),
-            outlinePanelWidth: outlinePanelWidth(context),
+          return {
+            activeWalkthrough: isStepPath(stepId)
+              ? {
+                stepId,
+                activeFlow: parentFlow(stepId),
+                outlinePanelWidth: outlinePanelWidth(context),
+              }
+              : null,
           }
-          : null,
-      }
-    }),
-    updateActiveWalkthroughState(),
-    fitFocusedBounds(),
-    emitWalkthroughStarted(),
-    startHotKeyActor(),
-  ],
-  exit: [
-    stopHotKeyActor(),
-    cancelFitDiagram(),
-    clearWalkthroughState(),
-    resetSelection(),
-    returnViewportBefore(),
-    emitWalkthroughStopped(),
-  ],
+        }),
+        emitWalkthroughStarted(),
+      ],
+      always: 'active',
+    },
+    active: {
+      entry: [
+        // also after a return from `detached`: the edges may have been rebuilt meanwhile
+        updateActiveWalkthroughState(),
+        fitFocusedBounds(),
+        startHotKeyActor(),
+      ],
+      exit: [
+        stopHotKeyActor(),
+        cancelFitDiagram(),
+      ],
+    },
+  },
+  exit: enqueueActions(({ event, enqueue }) => {
+    if (isCanvasDetach(event)) {
+      return
+    }
+    enqueue(clearWalkthroughState())
+    enqueue(resetSelection())
+    enqueue(returnViewportBefore())
+    enqueue(emitWalkthroughStopped())
+  }),
   on: {
     'key.esc': {
       target: targetState.idle,

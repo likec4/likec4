@@ -1,5 +1,5 @@
 import { invariant } from '@likec4/core/utils'
-import { assign, enqueueActions, sendTo, spawnChild, stopChild } from 'xstate/actions'
+import { assign, sendTo, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -33,23 +33,21 @@ import {
   onNodeMouseLeave,
   openOverlay,
   raiseFitDiagram,
+  rememberViewport,
   resetEdgesControlPoints,
   resetLastClickedNode,
   selectedNodesWithoutDescendants,
   selectNodesAndEdges,
   setViewport,
   startEditing,
-  startHotKeyActor,
   stopEditing,
-  stopEditorActor,
-  stopHotKeyActor,
   tagHighlight,
   triggerChange,
   undimEverything,
   updateFeatures,
   updateView,
 } from './machine.actions'
-import { machine, to } from './machine.setup'
+import { machine, targetState, to } from './machine.setup'
 import { comparing } from './machine.state.ready.comparing'
 import { focused } from './machine.state.ready.focused'
 import { idle } from './machine.state.ready.idle'
@@ -86,51 +84,29 @@ export const ready = machine.createStateConfig({
     walkthrough,
     printing,
     comparing,
+    // where `canvas.attach` returns from `detached`
+    history: {
+      id: targetState.readyHistory.slice(1),
+      type: 'history',
+      history: 'deep',
+    },
   },
   on: {
     /**
-     * The canvas unmounted (a hidden tab), the actor lives on: keep the viewport,
-     * stop what needs the canvas or listens to the whole document, and the editor sync
-     * (it comes back on attach). Search, navigation panel and overlays keep running:
-     * they hold what the user sees when the tab comes back.
+     * The canvas unmounted (a hidden tab), the actor lives on: wait in `detached`.
+     * Leaving `ready` releases what needs the canvas or the document (hotkeys, print listener,
+     * overlays, editor sync); sessions (walkthrough, focus) keep their state, see `isCanvasDetach`.
      */
     'canvas.detach': {
-      actions: [
-        cancelFitDiagram(),
-        stopHotKeyActor(),
-        stopEditorActor(),
-        assign(({ context }) => {
-          const [x, y, zoom] = context.xystore.getState().transform
-          return {
-            canvasAttached: false,
-            viewport: { x, y, zoom },
-          }
-        }),
-      ],
+      ...to.detached,
+      actions: rememberViewport(),
     },
-    /**
-     * A canvas mounted again: take it, then put the view back as it was
-     */
+    // Attached already (the canvas mounted again before its detach got here): take the new one
     'canvas.attach': {
-      actions: [
-        assign(({ event }) => ({
-          canvasAttached: true,
-          xyflow: event.instance,
-          xystore: event.xystore,
-        })),
-        ensureEditorActor(),
-        enqueueActions(({ context, enqueue, system }) => {
-          if ((context.activeWalkthrough || context.focusedNode) && !system.get('hotkey')) {
-            enqueue(startHotKeyActor())
-          }
-          if (context.viewportChangedManually) {
-            enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
-          } else {
-            // fits the active step during a walkthrough
-            enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0 })
-          }
-        }),
-      ],
+      actions: assign(({ event }) => ({
+        xyflow: event.instance,
+        xystore: event.xystore,
+      })),
     },
     'layout.align': {
       guard: and([

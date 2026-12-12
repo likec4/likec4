@@ -31,6 +31,7 @@ import {
   machine,
   notInitialized,
 } from './machine.setup'
+import { detached } from './machine.state.detached'
 import { initializing, isReady } from './machine.state.initializing'
 import { navigating } from './machine.state.navigating'
 import { ready } from './machine.state.ready'
@@ -42,6 +43,7 @@ const _diagramMachine = machine.createMachine({
     initializing,
     isReady,
     ready,
+    detached,
     navigating,
     final: {
       type: 'final',

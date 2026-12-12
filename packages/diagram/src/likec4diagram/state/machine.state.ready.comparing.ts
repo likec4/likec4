@@ -1,4 +1,4 @@
-import { assign } from 'xstate/actions'
+import { assign, enqueueActions } from 'xstate/actions'
 import { and, not, or } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -12,7 +12,7 @@ import {
   triggerChange,
   updateView,
 } from './machine.actions'
-import { ComparingTag, machine, targetState, to } from './machine.setup'
+import { ComparingTag, isCanvasDetach, machine, targetState, to } from './machine.setup'
 
 /**
  * State when comparing manual layout with the latest auto layout.
@@ -31,9 +31,12 @@ export const comparing = machine.createStateConfig({
     guard: not('can compare layouts'),
     ...to.idle,
   },
-  exit: [
-    exitComparingLayouts(),
-  ],
+  // Comparing survives a canvas detach: it comes back through the history of `ready`
+  exit: enqueueActions(({ event, enqueue }) => {
+    if (!isCanvasDetach(event)) {
+      enqueue(exitComparingLayouts())
+    }
+  }),
   on: {
     'compare.end': {
       ...to.idle,

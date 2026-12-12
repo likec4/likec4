@@ -169,18 +169,12 @@ export interface Context extends Input {
   }
 
   /**
-   * Set by `canvas.attach`. The machine enters `ready` only after it (checked on entry),
-   * so inside `ready` and its children both are always set. Before that they hold `notInitialized`.
-   * After `canvas.detach` they keep the last canvas: its state is still readable,
-   * but the viewport must not be moved (see {@link canvasAttached}).
+   * Set by `canvas.attach`. The machine enters `ready` only with a canvas (checked on entry),
+   * so inside `ready` and its children both are always set and live. Before the first attach
+   * they hold `notInitialized`; in `detached` they keep the last canvas, which must not be used.
    */
   xystore: XYStoreApi
   xyflow: XYFlowInstance
-  /**
-   * Whether a canvas is mounted. The actor outlives its canvas (a hidden tab):
-   * while detached it keeps its state, moves no viewport and listens to no hotkeys.
-   */
-  canvasAttached: boolean
 
   // If Dynamic View
   dynamicViewVariant: DynamicViewDisplayVariant
@@ -224,7 +218,6 @@ export function Context({ input }: { input: Input }): Context {
       xydata: false,
       xyflow: false,
     },
-    canvasAttached: false,
     viewportChangedManually: false,
     lastOnNavigate: null,
     lastClickedNode: null,
@@ -435,7 +428,20 @@ export const targetState = {
   printing: '#printing',
   comparing: '#comparing',
   navigating: '#navigating',
+  detached: '#detached',
+  /**
+   * Deep history of `ready`: where the canvas left it
+   */
+  readyHistory: '#readyHistory',
 }
+
+/**
+ * Whether a state is being left because the canvas detaches (`canvas.detach`).
+ * The machine then waits in `detached` and comes back to where it was through {@link targetState.readyHistory},
+ * so exit actions that end a session (walkthrough, focus, comparing) skip their teardown for it,
+ * and only release what needs the canvas or the document (hotkeys, fit timers).
+ */
+export const isCanvasDetach = (event: { type: string }): boolean => event.type === 'canvas.detach'
 
 type GuardArgs = { context: Context; event: Events }
 

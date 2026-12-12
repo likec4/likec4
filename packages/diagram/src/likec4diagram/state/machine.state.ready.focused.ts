@@ -1,5 +1,5 @@
 import type { NodeId } from '@likec4/core'
-import { assign, raise } from 'xstate/actions'
+import { enqueueActions, raise } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignFocusedNode,
@@ -20,29 +20,53 @@ import {
   stopHotKeyActor,
   undimEverything,
 } from './machine.actions'
-import { machine, targetState, to } from './machine.setup'
+import { isCanvasDetach, machine, targetState, to } from './machine.setup'
 
+/**
+ * Focus mode: a node and its neighbours stand out, the rest is dimmed.
+ *
+ * The session (the viewport to return to, opening the source, the auto-unfocus timer) starts
+ * in `starting` and ends on exit, unless the canvas detaches: then the focus survives in
+ * `detached` and comes back to `active` through the history of `ready`. `active` holds what
+ * needs the canvas or the document: the dimming, the fit, the hotkeys; its entry runs again on that return.
+ */
 export const focused = machine.createStateConfig({
   id: targetState.focused.slice(1),
-  entry: [
-    cancelFitDiagram(),
-    focusOnNodesAndEdges(),
-    assignViewportBefore(),
-    openSourceOfFocusedOrLastClickedNode(),
-    startHotKeyActor(),
-    fitFocusedBounds(),
-    startAutoUnfocusTimer(),
-  ],
-  exit: [
-    stopHotKeyActor(),
-    undimEverything(),
-    returnViewportBefore(),
-    cancelAutoUnfocusTimer(),
-    assign({
+  initial: 'starting',
+  states: {
+    starting: {
+      entry: [
+        cancelFitDiagram(),
+        assignViewportBefore(),
+        openSourceOfFocusedOrLastClickedNode(),
+        startAutoUnfocusTimer(),
+      ],
+      always: 'active',
+    },
+    active: {
+      entry: [
+        // also after a return from `detached`: the nodes may have been rebuilt meanwhile
+        focusOnNodesAndEdges(),
+        fitFocusedBounds(),
+        startHotKeyActor(),
+      ],
+      exit: [
+        stopHotKeyActor(),
+      ],
+    },
+  },
+  exit: enqueueActions(({ event, enqueue }) => {
+    if (isCanvasDetach(event)) {
+      return
+    }
+    enqueue(undimEverything())
+    enqueue(returnViewportBefore())
+    enqueue(cancelAutoUnfocusTimer())
+    enqueue.assign({
       focusedNode: null,
       autoUnfocusTimer: false,
-    }),
-  ],
+    })
+  }),
   on: {
     'compare.start': {
       guard: 'can compare layouts',
