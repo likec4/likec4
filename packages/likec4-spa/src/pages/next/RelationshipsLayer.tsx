@@ -1,0 +1,121 @@
+import { RelationshipsBrowser, useDiagram } from '@likec4/diagram'
+import { styled } from '@likec4/styles/jsx'
+import { animate } from 'motion'
+import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
+import { useEffect } from 'react'
+import { useTabSelector } from './shell.ctx'
+import { selectRelationshipsBrowser } from './tab.machine'
+
+const ease = [0.2, 0, 0, 1] as const
+
+/**
+ * The browser comes forward, out of the screen, and goes back quicker
+ */
+const browserMotion = {
+  initial: { opacity: 0, transformPerspective: 1600, z: 80 },
+  animate: {
+    opacity: 1,
+    z: 0,
+    transition: {
+      z: { duration: 0.4, ease, delay: 0.06 },
+      opacity: { duration: 0.3, ease: 'easeOut', delay: 0.06 },
+    } satisfies Transition,
+  },
+  exit: {
+    opacity: 0,
+    z: 80,
+    transition: { duration: 0.15, ease: 'easeOut' } satisfies Transition,
+  },
+}
+
+/**
+ * With reduced motion it only fades
+ */
+const browserFade = {
+  initial: { opacity: 0 },
+  animate: { opacity: 1, transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition },
+  exit: { opacity: 0, transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition },
+}
+
+const Layer = styled('section', {
+  base: {
+    position: 'absolute',
+    inset: '0',
+    pointerEvents: 'auto',
+  },
+})
+
+/**
+ * The relationships browser of the tab, over the whole diagram and with no background of its own:
+ * the diagram recedes behind it, the dots stay. The tab runs it; its close button and
+ * what it asks of the diagram go to the tab.
+ */
+export function RelationshipsLayer() {
+  const browser = useTabSelector(selectRelationshipsBrowser, Object.is)
+  const reducedMotion = useReducedMotion() ?? false
+  useRecedingDiagram(browser !== null, reducedMotion)
+
+  const motion = reducedMotion ? browserFade : browserMotion
+  return (
+    <AnimatePresence>
+      {browser && (
+        <Layer key={browser.sessionId} aria-label="Relationships">
+          <m.div {...motion} style={{ width: '100%', height: '100%' }}>
+            <RelationshipsBrowser actorRef={browser} background="transparent" />
+          </m.div>
+        </Layer>
+      )}
+    </AnimatePresence>
+  )
+}
+
+/**
+ * While the browser is open the nodes and edges of the diagram recede: back, blurred and faded.
+ * The dots of the canvas are not part of them and stay.
+ */
+const receding = 'blur(6px) saturate(0.3)'
+const inPlace = 'blur(0px) saturate(1)'
+
+function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
+  const diagram = useDiagram()
+
+  useEffect(() => {
+    const renderer = diagram.getContext().xystore?.getState().domNode
+      ?.querySelector<HTMLElement>('.react-flow__renderer')
+    if (!renderer) {
+      return
+    }
+    const controls = reducedMotion
+      ? animate(renderer, { opacity: receded ? 0.14 : 1 }, { duration: 0.2, ease: 'easeOut' })
+      : animate(
+        renderer,
+        receded
+          ? {
+            opacity: 0.14,
+            // from the same functions: from 'none' the filter would jump
+            filter: [inPlace, receding],
+            transform: 'perspective(1600px) translateZ(-260px) translateY(-12px)',
+          }
+          : { opacity: 1, filter: [receding, inPlace], transform: 'none' },
+        { duration: 0.45, ease, delay: receded ? 0 : 0.1 },
+      )
+    // Back in place: no styles left (a transform or a filter makes a layer to compose).
+    // A frame later: the animation writes its last values when it finishes
+    let frame: number | null = null
+    void controls.then(() => {
+      if (!receded) {
+        frame = requestAnimationFrame(() => {
+          renderer.style.removeProperty('transform')
+          renderer.style.removeProperty('filter')
+          renderer.style.removeProperty('opacity')
+        })
+      }
+    })
+    return () => {
+      controls.stop()
+      if (frame !== null) {
+        cancelAnimationFrame(frame)
+      }
+    }
+  }, [diagram, receded, reducedMotion])
+}

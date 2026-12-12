@@ -38,9 +38,14 @@ const edgeTypes = {
 }
 export type RelationshipsBrowserProps = {
   actorRef: RelationshipsBrowserActorRef
+  /**
+   * `transparent` to show it over what is behind (a host drawing it over its diagram)
+   * @default 'dots'
+   */
+  background?: 'transparent' | 'dots' | undefined
 }
 
-export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
+export function RelationshipsBrowser({ actorRef, background = 'dots' }: RelationshipsBrowserProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -62,7 +67,7 @@ export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipsBrowserXYFlow />
+            <RelationshipsBrowserXYFlow background={background} />
           </AnimatePresence>
         </LayoutGroup>
       </ReactFlowProvider>
@@ -80,7 +85,7 @@ const selectorEq = (a: ReturnType<typeof selector>, b: ReturnType<typeof selecto
   shallowEqual(a.nodes, b.nodes) &&
   shallowEqual(a.edges, b.edges)
 
-const RelationshipsBrowserXYFlow = memo(() => {
+const RelationshipsBrowserXYFlow = memo(({ background }: { background: 'transparent' | 'dots' }) => {
   const browser = useRelationshipsBrowser()
   const {
     isActive,
@@ -144,6 +149,7 @@ const RelationshipsBrowserXYFlow = memo(() => {
       nodesSelectable
       pannable
       zoomable
+      background={background}
     >
       <RelationshipsBrowserInner />
     </BaseXYFlow>

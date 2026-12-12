@@ -12,6 +12,7 @@ import {
 } from '@likec4/diagram'
 import { type PropsWithChildren, useEffect, useId } from 'react'
 import { useViewContext } from '../../hooks'
+import { RelationshipsLayer } from './RelationshipsLayer'
 import { useNavigateToView } from './shell.context'
 import { selectTabSnapshot, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
@@ -72,6 +73,8 @@ export function ShellDiagram({ children }: PropsWithChildren) {
         <LikeC4DiagramCanvas>
           <Sync />
         </LikeC4DiagramCanvas>
+        {/* Over the whole diagram, under the docks */}
+        <RelationshipsLayer />
         {/* Only for the overlays (relationships), until the shell shows them itself */}
         <LikeC4DiagramUI />
         {children}
