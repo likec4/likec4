@@ -309,6 +309,16 @@ describe('tabMachine', () => {
       expect(requested).toHaveBeenCalledTimes(2)
     })
 
+    it('asks the shell for its search with what the diagram asks to search', () => {
+      const { tab, diagram } = createTab(false)
+      const requested = vi.fn<(event: { search: string }) => void>()
+      tab.on('search.requested', requested)
+
+      diagram.send({ type: 'emit', event: { type: 'openSearch', search: '#api', viewId: 'index' } })
+
+      expect(requested).toHaveBeenCalledExactlyOnceWith({ type: 'search.requested', search: '#api' })
+    })
+
     it('shows the view of another view or project, but keeps the element when only the layout changes', () => {
       const { tab, diagram } = createTab(false)
       nodeClick(diagram, 'a')

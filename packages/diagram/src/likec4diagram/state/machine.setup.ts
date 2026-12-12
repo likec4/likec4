@@ -377,6 +377,11 @@ export type EmittedEvents =
    * unless the host shows them (see {@link OverridableGuards})
    */
   | { type: 'openElementDetails'; subject: DetailsSubject; viewId: ViewId }
+  /**
+   * The search is asked for, with what to search (a tag `#name`, `kind:name`, `meta:key=value` or text).
+   * Emitted whether the search of the diagram is enabled or not: a host with its own search opens it.
+   */
+  | { type: 'openSearch'; search: string; viewId: ViewId }
 
 /**
  * Guards a host may override with `provide`, on the logic it creates its diagram actors with

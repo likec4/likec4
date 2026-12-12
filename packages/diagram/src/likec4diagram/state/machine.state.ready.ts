@@ -1,5 +1,5 @@
 import { invariant } from '@likec4/core/utils'
-import { assign, sendTo, spawnChild, stopChild } from 'xstate/actions'
+import { assign, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -32,6 +32,7 @@ import {
   onNodeMouseEnter,
   onNodeMouseLeave,
   openOverlay,
+  openSearch,
   raiseFitDiagram,
   rememberViewport,
   resetEdgesControlPoints,
@@ -189,11 +190,7 @@ export const ready = machine.createStateConfig({
       actions: openOverlay(),
     },
     'open.search': {
-      guard: 'enabled: Search',
-      actions: sendTo(typedSystem.searchActor, ({ event }) => ({
-        type: 'open',
-        search: event.search,
-      })),
+      actions: openSearch(),
     },
     'open.source': {
       actions: emitOpenSource(),

@@ -228,7 +228,7 @@ const RelationshipPopoverInternal = ({
   onMouseLeave,
 }: RelationshipPopoverInternalProps) => {
   const ref = useRef<HTMLDivElement>(null)
-  const { enableNavigateTo, enableVscode, enableSearch } = useEnabledFeatures()
+  const { enableNavigateTo, enableVscode } = useEnabledFeatures()
 
   const containerRef = useRootContainerRef()
 
@@ -321,7 +321,7 @@ const RelationshipPopoverInternal = ({
             diagram.openSource({ relation: relationship.id })
           } :
           undefined}
-        onTagClick={enableSearch ? tag => diagram.openSearch(`#${tag}`) : undefined}
+        onTagClick={tag => diagram.openSearch(`#${tag}`)}
       />
     </Fragment>
   )

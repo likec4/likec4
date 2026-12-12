@@ -25,6 +25,7 @@ import {
   type SearchScope,
   createModelSearchIndex,
   filterToken,
+  queryFromRequest,
   SEARCH_SCOPES,
   searchModel,
   splitMatch,
@@ -164,8 +165,11 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const actionsRef = useRef<HTMLDivElement>(null)
   const model = useProjectModel()
   const index = useMemo(() => createModelSearchIndex(model), [model])
-  const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>([])
+  // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model
+  const request = useDockShell(s => s.searchRequest)
+  const [initial] = useState(() => queryFromRequest(index.facets, request))
+  const [query, setQuery] = useState(initial.text)
+  const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>(initial.filters)
   const [scope, setScope] = useState<SearchScope>('all')
   const [active, setActive] = useState(0)
   const deferredQuery = useDeferredValue(query)

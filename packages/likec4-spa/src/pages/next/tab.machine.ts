@@ -29,6 +29,8 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
         ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
       ),
       // the details of a deployment node stay in the overlay of the diagram (see the guard in `DockShell`)
+      // the diagram has no search of its own in the shell: the shell opens its search
+      diagram.on('openSearch', ({ search }) => sendBack({ type: 'diagram.openSearch', search })),
       diagram.on('openElementDetails', ({ subject }) => {
         if (subject.type === 'element') {
           sendBack({ type: 'diagram.openElementDetails', fqn: subject.element })
@@ -149,6 +151,10 @@ export type TabEvents =
    */
   | { type: 'diagram.openElementDetails'; fqn: Fqn }
   /**
+   * The diagram asks for the search (a tag clicked): the shell opens its search with it
+   */
+  | { type: 'diagram.openSearch'; search: string }
+  /**
    * Closes the relationships browser
    */
   | { type: 'relationships.close' }
@@ -181,7 +187,11 @@ export type TabEmitted =
   /**
    * The inspector shows what the diagram asked for: the shell opens the inspector, if closed
    */
-  { type: 'inspector.requested' }
+  | { type: 'inspector.requested' }
+  /**
+   * The diagram asked for the search, with what to search
+   */
+  | { type: 'search.requested'; search: string }
 
 const machine = setup({
   types: {
@@ -409,6 +419,11 @@ export const tabMachine = machine.createMachine({
               enqueue.raise({ type: 'inspector.show', subject: { type: 'element', fqn: event.fqn } })
             }
             enqueue.emit({ type: 'inspector.requested' })
+          }),
+        },
+        'diagram.openSearch': {
+          actions: enqueueActions(({ event, enqueue }) => {
+            enqueue.emit({ type: 'search.requested', search: event.search })
           }),
         },
         'inspector.show': {

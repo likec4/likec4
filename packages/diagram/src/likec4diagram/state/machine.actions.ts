@@ -920,6 +920,22 @@ export const openNodeDetails = () =>
     )
   })
 
+/**
+ * Asks for the search: the host hears it, and the diagram opens its own if enabled
+ */
+export const openSearch = () =>
+  machine.enqueueActions(({ context, event, enqueue, check }) => {
+    assertEvent(event, 'open.search')
+    enqueue.emit({
+      type: 'openSearch',
+      search: event.search ?? '',
+      viewId: context.view.id,
+    })
+    if (check('enabled: Search')) {
+      enqueue.sendTo(typedSystem.searchActor, { type: 'open', search: event.search })
+    }
+  })
+
 export const openOverlay = () =>
   machine.enqueueActions(({ context, event, enqueue, check }) => {
     assertEvent(event, [

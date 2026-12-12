@@ -62,6 +62,10 @@ export interface DockShellState {
    * The search is open over the shell (not kept between visits)
    */
   readonly search: boolean
+  /**
+   * What the search opens with: what the diagram asked for (a tag), empty from the top bar
+   */
+  readonly searchRequest: string
 }
 
 const initialState: DockShellState = {
@@ -75,6 +79,7 @@ const initialState: DockShellState = {
   },
   walkthrough: false,
   search: false,
+  searchRequest: '',
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -171,7 +176,8 @@ export function createDockStore() {
       setWalkthrough: (context, { walkthrough }: { walkthrough: boolean }) =>
         walkthrough === context.walkthrough ? context : { ...context, walkthrough },
 
-      openSearch: context => context.search ? context : { ...context, search: true },
+      openSearch: (context, { request = '' }: { request?: string }) =>
+        context.search ? context : { ...context, search: true, searchRequest: request },
       closeSearch: context => context.search ? { ...context, search: false } : context,
 
       /**

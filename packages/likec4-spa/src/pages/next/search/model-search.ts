@@ -344,6 +344,18 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
   }
 }
 
+/**
+ * What the search opens with when asked from elsewhere (a tag on the diagram): a filter of the model
+ * written alone (`#tag`, `kind:name`, `meta:key=value`) becomes its chip, anything else stays text
+ */
+export function queryFromRequest(facets: ReadonlyArray<Facet>, request: string): SearchQuery {
+  const text = request.trim()
+  const facet = text.includes(' ')
+    ? undefined
+    : facets.find(f => filterToken(f.filter).toLowerCase() === text.toLowerCase())
+  return facet ? { text: '', filters: [facet.filter] } : { text, filters: [] }
+}
+
 /** How many suggestions the field shows at most */
 export const SUGGESTIONS_LIMIT = 30
 

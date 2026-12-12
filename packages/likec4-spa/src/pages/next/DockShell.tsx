@@ -62,6 +62,7 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
       subscriptions = [
         tab.subscribe(update),
         tab.on('inspector.requested', () => store.trigger.showRight()),
+        tab.on('search.requested', ({ search }) => store.trigger.openSearch({ request: search })),
       ]
     }
     follow(selectActiveTab(shell.getSnapshot()))

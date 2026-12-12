@@ -4,6 +4,7 @@ import {
   type SearchFilter,
   ALL_SCOPE_LIMIT,
   createModelSearchIndex,
+  queryFromRequest,
   searchModel as search,
   splitMatch,
   suggestFilters,
@@ -136,6 +137,22 @@ describe('filters', () => {
   it('with filters only, every element that has them, not only the top ones', () => {
     expect(ids(searchModel(index, '', 'elements', [{ type: 'kind', kind: 'component' }]), 'elements'))
       .toEqual(['shop.web', 'shop.api', 'shop.db'])
+  })
+})
+
+describe('queryFromRequest', () => {
+  it('makes a chip of a filter of the model written alone, keeps the rest as text', () => {
+    expect(queryFromRequest(index.facets, '#Legacy')).toEqual({ text: '', filters: [{ type: 'tag', tag: 'legacy' }] })
+    expect(queryFromRequest(index.facets, 'kind:actor')).toEqual({
+      text: '',
+      filters: [{ type: 'kind', kind: 'actor' }],
+    })
+    expect(queryFromRequest(index.facets, 'meta:owner=checkout')).toEqual({
+      text: '',
+      filters: [{ type: 'metadata', key: 'owner', value: 'checkout' }],
+    })
+    expect(queryFromRequest(index.facets, '#unknown')).toEqual({ text: '#unknown', filters: [] })
+    expect(queryFromRequest(index.facets, ' orders ')).toEqual({ text: 'orders', filters: [] })
   })
 })
 
