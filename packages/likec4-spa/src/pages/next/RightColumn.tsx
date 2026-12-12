@@ -26,7 +26,7 @@ export function RightColumn() {
       {canGoBack && (
         <IconButton
           aria-label="Back"
-          style={{ position: 'absolute', top: 8, right: 40 }}
+          style={{ position: 'absolute', top: 8, insetInlineEnd: 40 }}
           onClick={() => tab.send({ type: 'inspector.back' })}
         >
           <IconArrowLeft size={16} stroke={1.5} />
@@ -34,7 +34,7 @@ export function RightColumn() {
       )}
       <IconButton
         aria-label="Hide inspector"
-        style={{ position: 'absolute', top: 8, right: 8 }}
+        style={{ position: 'absolute', top: 8, insetInlineEnd: 8 }}
         onClick={() => trigger.toggleRight()}
       >
         <IconX size={16} stroke={1.5} />

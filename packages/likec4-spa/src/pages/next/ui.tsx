@@ -154,6 +154,8 @@ export const Section = styled('section', {
 
 export const SectionTitle = styled('h2', {
   base: {
+    // no browser margin above: inside a padded box (a stat) it would not collapse
+    marginTop: '0',
     textStyle: 'caption',
     color: 'text.dimmed',
     marginBottom: '1',
@@ -218,6 +220,16 @@ export const RowText = styled('span', {
     flexDirection: 'column',
     minWidth: '0',
     '& > *': { truncate: true },
+  },
+  variants: {
+    /**
+     * The lines after the first wrap instead of being cut: for captions that are not shown anywhere else
+     */
+    wrap: {
+      true: {
+        '& > :not(:first-child)': { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+      },
+    },
   },
 })
 

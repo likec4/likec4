@@ -5,7 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-export { DefaultIconRenderer, IconRendererProvider } from './context/IconRenderer'
+export { DefaultIconRenderer, IconRenderer, IconRendererProvider } from './context/IconRenderer'
 
 export { MaxZoom, MinZoom } from './base/const'
 
