@@ -14,10 +14,11 @@ import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
-import { IconAlertTriangle, IconArrowRight, IconExternalLink, IconFolder } from '@tabler/icons-react'
+import { IconAlertTriangle, IconArrowRight, IconFolder } from '@tabler/icons-react'
 import { Fragment, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
+import { LinkButton } from './LinkButton'
 import { useNavigateToView } from './shell.context'
 import { useTab } from './shell.ctx'
 import { StartWalkthrough } from './StartWalkthrough'
@@ -405,17 +406,8 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
   return (
     <Section>
       <SectionTitle>Links</SectionTitle>
-      {/* filled, so they read as buttons; on the edge of the title, unlike plain rows */}
-      <styled.div display="flex" flexDirection="column" gap="1">
-        {links.map((link, i) => (
-          <RowAnchor key={`${link.url}-${i}`} href={link.url} target="_blank" rel="noopener noreferrer">
-            <RowText>
-              <span>{link.title ?? link.url}</span>
-              {link.title && <RowCaption>{link.url}</RowCaption>}
-            </RowText>
-            <IconExternalLink size={14} stroke={1.5} />
-          </RowAnchor>
-        ))}
+      <styled.div display="flex" flexWrap="wrap" gap="1.5">
+        {links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
       </styled.div>
     </Section>
   )
@@ -523,23 +515,6 @@ const Tag = styled('li', {
 })
 
 /** Row of an external link */
-const RowAnchor = styled('a', {
-  base: {
-    layerStyle: 'button.sunken',
-    textStyle: 'control',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '2',
-    minHeight: '[30px]',
-    paddingInline: '2',
-    paddingBlock: '1',
-    borderRadius: 'sm',
-    textDecoration: 'none',
-    '& > span:first-child': { flex: '1' },
-    '& > svg': { flex: 'none', color: 'text.dimmed' },
-  },
-})
-
 const viewKinds = {
   element: 'Element view',
   deployment: 'Deployment view',
