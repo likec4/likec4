@@ -350,9 +350,8 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
  */
 export function queryFromRequest(facets: ReadonlyArray<Facet>, request: string): SearchQuery {
   const text = request.trim()
-  const facet = text.includes(' ')
-    ? undefined
-    : facets.find(f => filterToken(f.filter).toLowerCase() === text.toLowerCase())
+  // a metadata value may have spaces (`meta:owner=Team Accounts`): the whole request is the token
+  const facet = facets.find(f => filterToken(f.filter).toLowerCase() === text.toLowerCase())
   return facet ? { text: '', filters: [facet.filter] } : { text, filters: [] }
 }
 

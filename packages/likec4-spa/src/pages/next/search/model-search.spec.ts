@@ -20,7 +20,7 @@ const model = Builder
     },
     relationships: { async: {} },
     tags: { legacy: {}, api: {} },
-    metadataKeys: ['owner'],
+    metadataKeys: ['owner', 'team'],
   })
   .model(({ actor, system, component, rel }, _) =>
     _(
@@ -29,7 +29,7 @@ const model = Builder
       component('shop.web', { title: 'Storefront', technology: 'React', tags: ['api'] }),
       component('shop.api', { title: 'Shop API', technology: 'Go', metadata: { owner: 'checkout' } }),
       component('shop.db', { title: 'Orders DB', tags: ['legacy'] }),
-      system('billing', 'Billing'),
+      system('billing', { title: 'Billing', metadata: { team: 'Team Billing' } }),
       rel('customer', 'shop.web', 'browses the catalog'),
       rel('shop.web', 'shop.api', { title: 'calls', technology: 'REST', kind: 'async' }),
       rel('shop.api', 'shop.db', { title: 'reads orders', tags: ['legacy'] }),
@@ -150,6 +150,11 @@ describe('queryFromRequest', () => {
     expect(queryFromRequest(index.facets, 'meta:owner=checkout')).toEqual({
       text: '',
       filters: [{ type: 'metadata', key: 'owner', value: 'checkout' }],
+    })
+    // a metadata value with a space is still one filter
+    expect(queryFromRequest(index.facets, 'meta:team=Team Billing')).toEqual({
+      text: '',
+      filters: [{ type: 'metadata', key: 'team', value: 'Team Billing' }],
     })
     expect(queryFromRequest(index.facets, '#unknown')).toEqual({ text: '#unknown', filters: [] })
     expect(queryFromRequest(index.facets, ' orders ')).toEqual({ text: 'orders', filters: [] })

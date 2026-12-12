@@ -6,6 +6,7 @@ import {
   type MarkdownRefActions,
   IconRenderer,
   MarkdownWithRefs,
+  METADATA_SEARCH_PREFIX,
   useDiagramCompareLayout,
   useLikeC4Styles,
   ViewIcon,
@@ -15,13 +16,14 @@ import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
 import { IconAlertTriangle, IconArrowRight, IconFolder } from '@tabler/icons-react'
-import { Fragment, useMemo, useState } from 'react'
+import { type ReactNode, Fragment, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
 import { LinkButton } from './LinkButton'
 import { useNavigateToView } from './shell.context'
 import { useTab } from './shell.ctx'
 import { StartWalkthrough } from './StartWalkthrough'
+import { useDockShellActions } from './store'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 import { viewTitle } from './ViewsBrowser'
 import { ViewVariantSwitch } from './ViewVariantMenu'
@@ -77,87 +79,78 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header marginBottom="4">
-        {/* where the element is, above what it is: the ancestors open in the inspector */}
-        <FqnPath element={element} onShow={show} />
-        {/* the mark on the line of the title, what it is under the title */}
-        <styled.div display="flex" alignItems="center" gap="3" marginTop="2">
+      <styled.header>
+        {/* the title leads, on the line of the back and close buttons, clear of them */}
+        <styled.div display="flex" alignItems="center" gap="3" minHeight="[28px]" paddingInlineEnd="16">
           <ElementMark element={element} fill={fill(element)} />
-          <styled.h1 minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
-            {element.title}
-          </styled.h1>
+          <styled.div minWidth="0">
+            <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
+              {element.title}
+            </styled.h1>
+            <styled.div textStyle="caption">{[element.kind, ...technologies].join(' · ')}</styled.div>
+          </styled.div>
         </styled.div>
-        <styled.div textStyle="caption" color="text.dimmed" marginTop="0.5" paddingInlineStart="[44px]">
-          {[element.kind, ...technologies].join(' · ')}
-        </styled.div>
+        {/* where the element is: the ancestors open in the inspector */}
+        <FqnPath element={element} onShow={show} marginTop="2" />
+        {element.tags.length > 0 && <Tags tags={element.tags} marginTop="3" />}
+        {(element.hasSummary || element.description.nonEmpty) && (
+          <styled.div display="flex" flexDirection="column" gap="2" marginTop="3.5">
+            {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
+            {element.description.nonEmpty && <MarkdownWithRefs value={element.description} refActions={refActions} />}
+          </styled.div>
+        )}
       </styled.header>
 
-      {element.tags.length > 0 && (
-        <Section>
-          <Tags tags={element.tags} marginTop="0" />
-        </Section>
-      )}
-
-      {(element.hasSummary || element.description.nonEmpty) && (
-        <Section display="flex" flexDirection="column" gap="2">
-          {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
-          {element.description.nonEmpty && <MarkdownWithRefs value={element.description} refActions={refActions} />}
-        </Section>
+      {/* what the element is: links and metadata; below the line, its place in the model */}
+      {element.links.length > 0 && (
+        <TitledSection title="Links" count={element.links.length}>
+          <styled.div display="flex" flexWrap="wrap" gap="1.5">
+            {element.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
+          </styled.div>
+        </TitledSection>
       )}
 
       {metadata.length > 0 && (
-        <Section>
-          <FactList>
-            {metadata.map(([key, value]) => (
-              <Fragment key={key}>
-                <styled.dt textStyle="caption" color="text.dimmed" truncate title={key}>{key}</styled.dt>
-                <styled.dd textStyle="control" overflowWrap="anywhere">
-                  {typeof value === 'string' ? value : value.join(', ')}
-                </styled.dd>
-              </Fragment>
-            ))}
-          </FactList>
-        </Section>
+        <TitledSection title="Metadata" count={metadata.length}>
+          <Metadata metadata={metadata} />
+        </TitledSection>
       )}
 
-      <Links links={element.links} />
-
       {(incoming.length > 0 || outgoing.length > 0) && (
-        <Section>
-          <SectionTitle>Relationships · {incoming.length} in, {outgoing.length} out</SectionTitle>
-          <Relationships
-            key={`incoming-${element.id}`}
-            title="Incoming"
-            element={element}
-            relationships={incoming}
-            direction="incoming"
-            fill={fill}
-            onShow={show} />
-          <Relationships
-            key={`outgoing-${element.id}`}
-            title="Outgoing"
-            element={element}
-            relationships={outgoing}
-            direction="outgoing"
-            fill={fill}
-            onShow={show} />
-        </Section>
+        <TitledSection divided title="Relationships" count={incoming.length + outgoing.length}>
+          <styled.div display="flex" flexDirection="column" gap="3">
+            <Relationships
+              key={`incoming-${element.id}`}
+              title={`Incoming · ${incoming.length}`}
+              element={element}
+              relationships={incoming}
+              direction="incoming"
+              fill={fill}
+              onShow={show} />
+            <Relationships
+              key={`outgoing-${element.id}`}
+              title={`Outgoing · ${outgoing.length}`}
+              element={element}
+              relationships={outgoing}
+              direction="outgoing"
+              fill={fill}
+              onShow={show} />
+          </styled.div>
+        </TitledSection>
       )}
 
       {children.length > 0 && (
-        <Section>
-          <SectionTitle>Nested elements · {children.length}</SectionTitle>
+        <TitledSection divided title="Nested elements" count={children.length}>
           <RowList>
             {children.map(child => (
               <ElementRow key={child.id} element={child} fill={fill(child)} onClick={() => show(child)} />
             ))}
           </RowList>
-        </Section>
+        </TitledSection>
       )}
 
       {views.length > 0 && (
-        <Section>
-          <SectionTitle>Views · {views.length}</SectionTitle>
+        <TitledSection divided title="Views" count={views.length}>
           <RowList>
             {views.map(v => (
               <RowLink
@@ -174,9 +167,98 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
               </RowLink>
             ))}
           </RowList>
-        </Section>
+        </TitledSection>
       )}
     </DockBody>
+  )
+}
+
+/**
+ * A section of the element inspector: its title, with the count on the right.
+ * The sections about the element's place in the model (relationships, nested, views) have a line above.
+ */
+function TitledSection(
+  { title, count, divided = false, children }: {
+    title: string
+    count: number
+    divided?: boolean
+    children: ReactNode
+  },
+) {
+  return (
+    <styled.section
+      marginTop="5"
+      paddingTop={divided ? '4' : undefined}
+      borderTopWidth={divided ? 'default' : undefined}
+      borderTopStyle={divided ? 'solid' : undefined}
+      borderTopColor={divided ? 'border.subtle' : undefined}
+    >
+      <styled.h2
+        margin="0"
+        marginBottom="1.5"
+        display="flex"
+        alignItems="center"
+        justifyContent="space-between"
+        gap="2"
+        minHeight="[24px]"
+        textStyle="control"
+        fontWeight="medium"
+        color="text.heading"
+      >
+        {title}
+        <styled.span textStyle="count">{count}</styled.span>
+      </styled.h2>
+      {children}
+    </styled.section>
+  )
+}
+
+/** Values of a metadata entry: a list, or a text with a value per line (as the search splits them) */
+function metadataValues(value: string | ReadonlyArray<string>): string[] {
+  const list = typeof value === 'string' ? value.split('\n') : [...value]
+  return list.map(v => v.trim()).filter(Boolean)
+}
+
+const MetadataValue = styled('button', {
+  base: unstyledButton.raw({
+    display: 'inline',
+    textStyle: 'control',
+    textAlign: 'left',
+    overflowWrap: 'anywhere',
+    cursor: 'pointer',
+    borderRadius: 'xs',
+    marginInline: '-1',
+    paddingInline: '1',
+    _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
+    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
+  }),
+})
+
+/** Metadata of the element: each value opens the search, filtered by it */
+function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
+  const { openSearch } = useDockShellActions()
+  return (
+    <FactList>
+      {metadata.map(([key, value]) => (
+        <Fragment key={key}>
+          <styled.dt textStyle="caption" truncate title={key}>{key}</styled.dt>
+          <styled.dd display="flex" flexWrap="wrap" alignItems="baseline">
+            {metadataValues(value).map((v, i, all) => (
+              <Fragment key={v}>
+                <MetadataValue
+                  type="button"
+                  title={`Find everything with ${key} ${v}`}
+                  onClick={() => openSearch({ request: `${METADATA_SEARCH_PREFIX}${key}=${v}` })}
+                >
+                  {v}
+                </MetadataValue>
+                {i < all.length - 1 && <styled.span aria-hidden="true" marginInlineEnd="1.5">,</styled.span>}
+              </Fragment>
+            ))}
+          </styled.dd>
+        </Fragment>
+      ))}
+    </FactList>
   )
 }
 
@@ -221,31 +303,31 @@ const elementMarkIconClass = css({
 })
 
 /**
- * The identifier of the element as a path: each ancestor in it shows that ancestor in the inspector
+ * The identifier of the element as a path: each ancestor in it, underlined with dots, shows that ancestor in the inspector
  */
-function FqnPath({ element, onShow }: { element: LikeC4Model.Element; onShow: (e: LikeC4Model.Element) => void }) {
+function FqnPath(
+  { element, onShow, ...props }:
+    & { element: LikeC4Model.Element; onShow: (e: LikeC4Model.Element) => void }
+    & HTMLStyledProps<'div'>,
+) {
   const ancestors = [...element.ancestors()].reverse()
   return (
     <styled.div
       aria-label="Identifier"
-      // on the line of the back and close buttons, clear of them
-      marginTop="-1"
-      minHeight="[28px]"
       display="flex"
       alignItems="center"
       flexWrap="wrap"
-      paddingInlineEnd="16"
       textStyle="caption"
       fontFamily="mono"
-      color="text.dimmed"
       overflowWrap="anywhere"
+      {...props}
     >
       {ancestors.map(ancestor => (
         <Fragment key={ancestor.id}>
           <FqnSegment type="button" title={`Show ${ancestor.title}`} onClick={() => onShow(ancestor)}>
             {nameFromFqn(ancestor.id)}
           </FqnSegment>
-          <span aria-hidden="true">.</span>
+          <styled.span aria-hidden="true" paddingInline="[1px]">.</styled.span>
         </Fragment>
       ))}
       <styled.span color="text">{nameFromFqn(element.id)}</styled.span>
@@ -260,7 +342,12 @@ const FqnSegment = styled('button', {
     color: 'text.dimmed',
     cursor: 'pointer',
     borderRadius: 'xs',
-    _hover: { color: 'text', textDecoration: 'underline', textUnderlineOffset: '2px' },
+    // the ancestors are links, the element itself is not
+    textDecorationLine: 'underline',
+    textDecorationStyle: 'dotted',
+    textDecorationColor: 'text.subtle',
+    textUnderlineOffset: '[3px]',
+    _hover: { color: 'text', textDecorationStyle: 'solid', textDecorationColor: 'currentColor' },
     _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
   }),
 })
