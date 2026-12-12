@@ -78,14 +78,15 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
       <styled.header marginBottom="4">
         {/* where the element is, above what it is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} />
-        <styled.div display="flex" alignItems="flex-start" gap="3" marginTop="2.5">
+        {/* the mark on the line of the title, what it is under the title */}
+        <styled.div display="flex" alignItems="center" gap="3" marginTop="2">
           <ElementMark element={element} fill={fill(element)} />
-          <styled.div minWidth="0">
-            <styled.h1 textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">{element.title}</styled.h1>
-            <styled.div textStyle="caption" color="text.dimmed" marginTop="0.5">
-              {[element.kind, ...technologies].join(' · ')}
-            </styled.div>
-          </styled.div>
+          <styled.h1 minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
+            {element.title}
+          </styled.h1>
+        </styled.div>
+        <styled.div textStyle="caption" color="text.dimmed" marginTop="0.5" paddingInlineStart="[44px]">
+          {[element.kind, ...technologies].join(' · ')}
         </styled.div>
       </styled.header>
 
