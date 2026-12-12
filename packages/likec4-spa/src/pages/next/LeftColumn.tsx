@@ -1,7 +1,7 @@
 import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { Activity } from 'react'
-import { selectTabSnapshot, useTabActor, useTabSelector } from './shell.ctx'
+import { selectTabSnapshot, useTab, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
 import { selectIsWalkthrough, selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 import { SideDock } from './ui'
@@ -45,7 +45,7 @@ export function LeftColumn() {
  * During a walkthrough: switch between its steps and the views, the walkthrough goes on
  */
 function ModeTabs({ mode }: { mode: 'views' | 'outline' }) {
-  const tab = useTabActor()
+  const tab = useTab()
   return (
     <ModeTabList role="tablist" aria-label="Left dock">
       <ModeTab selected={mode === 'outline'} onClick={() => tab.send({ type: 'leftDock.showOutline' })}>

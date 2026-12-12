@@ -1,4 +1,4 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, ProjectId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
 import { assign, fromCallback, raise, setup } from 'xstate'
@@ -27,7 +27,7 @@ export interface TabInput {
   /**
    * The view the tab opens with
    */
-  readonly viewId: ViewId
+  readonly view: DiagramView
   /**
    * The diagram actor of the tab, created by the shell; the tab owns it from here on
    */
@@ -45,9 +45,10 @@ export interface TabContext {
    */
   readonly projectId: ProjectId
   /**
-   * The view shown in the tab (the URL shows the active tab's)
+   * The view shown in the tab, in its layout: the diagram shows this one, not the page's
+   * (the page follows the URL, which the tab of the shell follows a moment later)
    */
-  readonly viewId: ViewId
+  readonly view: DiagramView
   /**
    * The diagram actor: a root of its own system (it registers system-wide ids, `diagram`, `overlays`...,
    * so two of them cannot share one), hence not a child; the tab hears it through {@link diagramLink}
@@ -67,11 +68,11 @@ export type TabEvents =
   /**
    * The tab navigated to another view
    */
-  | { type: 'view.changed'; viewId: ViewId }
+  | { type: 'view.changed'; view: DiagramView }
   /**
    * The tab moved to another project: a new diagram, created by the shell, replaces the old one
    */
-  | { type: 'project.changed'; projectId: ProjectId; viewId: ViewId; diagram: DiagramActorRef }
+  | { type: 'project.changed'; projectId: ProjectId; view: DiagramView; diagram: DiagramActorRef }
   /**
    * From the diagram, through {@link diagramLink}
    */
@@ -115,14 +116,15 @@ export const tabMachine = machine.createMachine({
   context: ({ input }) => ({
     id: input.id,
     projectId: input.projectId,
-    viewId: input.viewId,
+    view: input.view,
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
   }),
   on: {
     'view.changed': {
-      guard: ({ context, event }) => context.viewId !== event.viewId,
-      actions: assign({ viewId: ({ event }) => event.viewId }),
+      // another view, or the same in another layout
+      guard: ({ context, event }) => context.view !== event.view,
+      actions: assign({ view: ({ event }) => event.view }),
     },
   },
   type: 'parallel',
@@ -142,7 +144,7 @@ export const tabMachine = machine.createMachine({
           actions: [
             assign(({ event }) => ({
               projectId: event.projectId,
-              viewId: event.viewId,
+              view: event.view,
               diagram: event.diagram,
             })),
             // the walkthrough of the old diagram is gone with it

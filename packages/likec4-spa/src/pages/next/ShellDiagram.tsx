@@ -8,58 +8,36 @@ import {
   useDiagram,
 } from '@likec4/diagram'
 import { type PropsWithChildren, useEffect } from 'react'
-import { useActiveTab, useNavigateToView } from './shell.context'
-import { selectTabSnapshot, TabActorContext, useTabSelector } from './shell.ctx'
+import { useNavigateToView } from './shell.context'
+import { selectTabSnapshot, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
 
 const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
   projectId: s.context.projectId,
+  view: s.context.view,
 }))
 
 /**
  * The diagram providers around the whole shell: the canvas fills the shell under the grid,
  * and the docks and the top bar (the children) read the diagram through its hooks.
- * The diagram actor is the active tab's; nothing renders until the first tab opens.
- * The children read the active tab from its context.
+ * Shows the tab of the shell: its diagram, its view, its project.
  */
 export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
-  const tab = useActiveTab()
-  if (!tab) {
-    return null
-  }
-  return (
-    <TabActorContext value={tab}>
-      <TabDiagram key={tab.id} viewctx={viewctx}>{children}</TabDiagram>
-    </TabActorContext>
-  )
-}
-
-function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
   const navigateToView = useNavigateToView()
-  const { projectId, setLayoutType, dynamicViewVariant } = viewctx
+  const { setLayoutType, dynamicViewVariant } = viewctx
   const { trigger, use } = useDockShellStore()
   const padding = use.fitPadding()
 
   const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
 
-  const tab = useTabSelector(selectTabDiagram)
-  // The tab of the URL shows the view of the URL; until the shell moves it to the project of the URL
-  // (a new diagram), its diagram is of another project: nothing to show yet
-  if (tab.projectId !== projectId) {
-    return null
-  }
-  const view = viewctx.view
-  if (!view) {
-    return <div>View not found</div>
-  }
+  const { diagram, projectId, view } = useTabSelector(selectTabDiagram)
 
   return (
     <LikeC4DiagramProvider
-      // a new diagram (the tab moved to another project) is a new provider: its actor must not change
-      // a new diagram (the tab moved to another project) is a new provider: its actor must not change
-      // key={tab.diagram.sessionId}
-      actorRef={tab.diagram}
+      // Another tab, or the tab in another project: another diagram, so another provider (its actor must not change)
+      key={diagram.sessionId}
+      actorRef={diagram}
       view={view}
       projectId={projectId}
       zoomable

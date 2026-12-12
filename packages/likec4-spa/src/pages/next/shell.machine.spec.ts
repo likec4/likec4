@@ -32,7 +32,7 @@ describe('shellMachine', () => {
     expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 't2'])
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 't2'])
     expect(activeTab()?.id).toBe('t2')
-    expect(activeTab()?.getSnapshot().context).toMatchObject({ projectId: 'a', viewId: 'other' })
+    expect(activeTab()?.getSnapshot().context).toMatchObject({ projectId: 'a', view: otherView })
   })
 
   it('shows a tab it has again, without creating it', () => {
@@ -55,7 +55,7 @@ describe('shellMachine', () => {
 
     url('main', otherView)
 
-    expect(tab('main').getSnapshot().context.viewId).toBe('other')
+    expect(tab('main').getSnapshot().context.view).toBe(otherView)
     expect(diagramOf('main')).toBe(diagram)
   })
 
@@ -84,7 +84,28 @@ describe('shellMachine', () => {
     expect(closed.getSnapshot().status).toBe('stopped')
     expect(diagram.getSnapshot().status).toBe('stopped')
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['main'])
-    // the URL moves on to another tab
+    expect(activeTab()?.id).toBe('main')
+    expect(shell.getSnapshot().value).toBe('active')
+  })
+
+  it('is idle with no tab, and shows the last of the others when the active tab closes', () => {
+    const { shell, activeTab, url } = createShell()
+    expect(shell.getSnapshot().value).toBe('idle')
+    expect(activeTab()).toBeNull()
+
+    url('main')
+    url('t2')
+    url('t3')
+    url('t2')
+    shell.send({ type: 'tab.close', tabId: 't2' })
+    expect(activeTab()?.id).toBe('t3')
+
+    // a background tab closes: the active one stays
+    shell.send({ type: 'tab.close', tabId: 'main' })
+    expect(activeTab()?.id).toBe('t3')
+
+    shell.send({ type: 'tab.close', tabId: 't3' })
+    expect(shell.getSnapshot().value).toBe('idle')
     expect(activeTab()).toBeNull()
   })
 

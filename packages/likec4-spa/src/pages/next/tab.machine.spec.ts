@@ -1,4 +1,4 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, ProjectId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
@@ -11,12 +11,13 @@ import {
   tabMachine,
 } from './tab.machine'
 
-const viewId = 'index' as ViewId
+const view = { id: 'index' } as DiagramView
+const otherView = { id: 'other' } as DiagramView
 
 function createTab(leftOpen: boolean) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
-    input: { id: 'tab-1', projectId: 'a' as ProjectId, viewId, diagram: diagramRef, leftOpen },
+    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen },
   }).start()
   const diagram = asFake(diagramRef)
   return {
@@ -41,8 +42,8 @@ describe('tabMachine', () => {
 
   it('moves to another view', () => {
     const { tab } = createTab(false)
-    tab.send({ type: 'view.changed', viewId: 'other' as ViewId })
-    expect(tab.getSnapshot().context.viewId).toBe('other')
+    tab.send({ type: 'view.changed', view: otherView })
+    expect(tab.getSnapshot().context.view).toBe(otherView)
   })
 
   it('moves to another project with a new diagram, the old one stopped and its walkthrough gone', () => {
@@ -50,9 +51,9 @@ describe('tabMachine', () => {
     startWalkthrough(diagram)
     const next = createFakeDiagram()
 
-    tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, viewId: 'other' as ViewId, diagram: next })
+    tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, view: otherView, diagram: next })
 
-    expect(tab.getSnapshot().context).toMatchObject({ projectId: 'b', viewId: 'other', diagram: next })
+    expect(tab.getSnapshot().context).toMatchObject({ projectId: 'b', view: otherView, diagram: next })
     expect(diagram.getSnapshot().status).toBe('stopped')
     expect(walkthrough()).toBe(false)
     // hears the new diagram

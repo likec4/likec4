@@ -1,26 +1,16 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
-import type { TabActorRef } from './tab.machine'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
-import { useShellSelector } from './shell.ctx'
-import { type ShellActorRef, type ShellInput, selectTab, shellMachine } from './shell.machine'
+import { type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
 
 /**
- * Id of the tab the URL shows
+ * Id of the tab the URL asks for. Only for the shell to follow the URL (see `DockShell`):
+ * the UI shows the tab of the shell (`useTab`)
  */
 export function useUrlTabId(): string {
   return useSearch({ from: '/project/$projectId/next/$viewId', select: s => s.tab })
-}
-
-/**
- * The tab the URL shows, `null` until the shell creates it.
- * Read from the URL, not from the shell: in the same render as the project and the view of the page.
- */
-export function useActiveTab(): TabActorRef | null {
-  const tabId = useUrlTabId()
-  return useShellSelector(selectTab(tabId), Object.is)
 }
 
 /**

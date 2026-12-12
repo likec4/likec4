@@ -10,8 +10,8 @@ import { createLink } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
-import { newTabId, useNavigateToTab, useUrlTabId } from './shell.context'
-import { useShellActor, useShellSelector, useTabActor } from './shell.ctx'
+import { newTabId, useNavigateToTab } from './shell.context'
+import { useShellActor, useShellSelector, useTab } from './shell.ctx'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 
@@ -63,16 +63,15 @@ function ViewTab(props: UnstyledButtonProps) {
  */
 function ViewTabs() {
   const shell = useShellActor()
-  const tabs = useShellSelector(s => s.context.tabs)
-  const activeTabId = useUrlTabId()
+  const { tabs, activeTabId } = useShellSelector(s => s.context)
   const { projectId, $likec4model } = useViewContext()
   const model = useStore($likec4model)
   const navigateToTab = useNavigateToTab()
   const indexView = model.findView('index')?.$view ?? null
 
   const goTo = (tab: TabActorRef) => {
-    const { id, projectId, viewId } = tab.getSnapshot().context
-    navigateToTab({ id, projectId, viewId })
+    const { id, projectId, view } = tab.getSnapshot().context
+    navigateToTab({ id, projectId, viewId: view.id })
   }
 
   const activate = (tab: TabActorRef) => {
@@ -125,12 +124,8 @@ function TabButton({ tab, selected, closable, onActivate, onClose }: {
   onActivate: (tab: TabActorRef) => void
   onClose: (tab: TabActorRef) => void
 }) {
-  const { viewId, projectId } = useSelector(tab, s => s.context)
-  const page = useViewContext()
-  const model = useStore(page.$likec4model)
-  // the model of the page is of its project: a tab of another project shows its ids
-  const view = projectId === page.projectId ? model.findView(viewId)?.$view : null
-  const title = view?.title ?? `${projectId} / ${viewId}`
+  const view = useSelector(tab, s => s.context.view)
+  const title = view.title ?? view.id
   return (
     <TabGroup>
       <ViewTab
@@ -138,7 +133,7 @@ function TabButton({ tab, selected, closable, onActivate, onClose }: {
         title={title}
         onClick={() => onActivate(tab)}
       >
-        {view && <ViewIcon view={view} size={15} />}
+        <ViewIcon view={view} size={15} />
         <span>{title}</span>
       </ViewTab>
       {closable && (
@@ -205,7 +200,7 @@ export function ShellHeader() {
     rightOpen: s.right.open,
   }))
   const trigger = useDockShellActions()
-  const tab = useTabActor()
+  const tab = useTab()
 
   return (
     <TopBar>

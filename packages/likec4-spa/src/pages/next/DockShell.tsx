@@ -3,13 +3,13 @@ import type { ViewContext } from '../../hooks'
 import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
-import { useEffect, useMemo } from 'react'
+import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef, useUrlTabId } from './shell.context'
-import { ShellActorContext } from './shell.ctx'
+import { ShellActorContext, TabActorContext, useShellSelector } from './shell.ctx'
 import { type ShellActorRef, selectActiveTab } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
@@ -60,9 +60,11 @@ export function DockShell() {
       <DockShellContext value={store}>
         <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
           <CompareModelProvider compareView={viewctx.compareView}>
-            <ShellDiagram viewctx={viewctx}>
-              <ShellLayout />
-            </ShellDiagram>
+            <ActiveTab>
+              <ShellDiagram viewctx={viewctx}>
+                <ShellLayout />
+              </ShellDiagram>
+            </ActiveTab>
           </CompareModelProvider>
         </styled.div>
       </DockShellContext>
@@ -87,6 +89,18 @@ function useShell({ view, viewId, projectId }: ViewContext, leftOpen: boolean): 
   }, [shell, tabId, projectId, viewId, view])
 
   return shell
+}
+
+/**
+ * Renders the children once the shell shows a tab (`active`), with that tab in `TabActorContext`.
+ * When the URL asks for another tab, the shown one stays until the shell switches.
+ */
+function ActiveTab({ children }: PropsWithChildren) {
+  const tab = useShellSelector(selectActiveTab, Object.is)
+  if (!tab) {
+    return null
+  }
+  return <TabActorContext value={tab}>{children}</TabActorContext>
 }
 
 function ShellLayout() {

@@ -16,11 +16,11 @@ export const {
 } = createSafeContextForActor<ShellActorRef>('ShellActor')
 
 /**
- * The active tab
+ * The tab shown, set by `ActiveTab` while the shell is `active`: always defined below it
  */
 export const {
   ContextProvider: TabActorContext,
-  useActorRef: useTabActor,
+  useActorRef: useTab,
   selectSnapshot: selectTabSnapshot,
   useActorSelector: useTabSelector,
 } = createSafeContextForActor<TabActorRef>('TabActor')
