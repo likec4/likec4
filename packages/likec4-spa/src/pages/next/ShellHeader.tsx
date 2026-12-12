@@ -3,19 +3,29 @@ import type { ComponentProps } from 'react'
 import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
 import { ViewIcon } from '@likec4/diagram'
+import { css } from '@likec4/styles/css'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
-import { useStore } from '@nanostores/react'
-import { IconLayoutSidebar, IconLayoutSidebarRight, IconPlus, IconSearch, IconX } from '@tabler/icons-react'
+import { Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
+import {
+  IconChevronDown,
+  IconLayoutSidebar,
+  IconLayoutSidebarRight,
+  IconPlus,
+  IconSearch,
+  IconX,
+} from '@tabler/icons-react'
 import { createLink } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
+import { useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
-import { newTabId, useNavigateToTab } from './shell.context'
+import { useNavigateToTab } from './shell.context'
 import { useShellActor, useShellSelector, useTab } from './shell.ctx'
 import { tabAfterClose } from './shell.machine'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
+import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
 
 const ProjectAnchor = styled('a', {
   base: {
@@ -60,16 +70,17 @@ function ViewTab(props: UnstyledButtonProps) {
 }
 
 /**
- * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant),
- * `+` goes to the index view of this project in a new tab.
+ * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant).
+ * A click on the active tab opens the views browser under the tab bar, to show another view in the tab;
+ * `+` opens it to show a view in a new tab.
  */
 function ViewTabs() {
   const shell = useShellActor()
   const { tabs, activeTabId } = useShellSelector(s => s.context)
-  const { projectId, $likec4model } = useViewContext()
-  const model = useStore($likec4model)
   const navigateToTab = useNavigateToTab()
-  const indexView = model.findView('index')?.$view ?? null
+  const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
+  const toggleBrowser = (mode: ViewsBrowserMode) => setBrowser(current => current === mode ? null : mode)
+  const closeBrowser = () => setBrowser(null)
 
   const goTo = (tab: ShellTab) => {
     if (tab.actor) {
@@ -83,7 +94,10 @@ function ViewTabs() {
 
   const activate = (tab: ShellTab) => {
     if (tab.id !== activeTabId) {
+      closeBrowser()
       goTo(tab)
+    } else {
+      toggleBrowser('tab')
     }
   }
 
@@ -96,41 +110,61 @@ function ViewTabs() {
     shell.send({ type: 'tab.close', tabId: tab.id })
   }
 
-  const openIndex = () => {
-    if (indexView) {
-      navigateToTab({ id: newTabId(), projectId, viewId: indexView.id })
-    }
-  }
-
   return (
-    <CenterPanel role="tablist" aria-label="Open views">
-      {tabs.map(tab => {
-        const props = {
-          selected: tab.id === activeTabId,
-          closable: tabs.length > 1,
-          onActivate: () => activate(tab),
-          onClose: () => close(tab),
-        }
-        return tab.actor
-          ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
-          : (
-            <TabButton
-              key={tab.id}
-              title={tab.dormant.title}
-              view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
-              {...props}
-            />
-          )
-      })}
-      <IconButton aria-label="Open the index view in a new tab" disabled={!indexView} onClick={openIndex}>
-        <IconPlus size={16} stroke={1.5} />
-      </IconButton>
-    </CenterPanel>
+    <Popover
+      opened={browser !== null}
+      onChange={opened => !opened && closeBrowser()}
+      position="bottom"
+      offset={8}
+      width="min(812px, calc(100vw - 32px))"
+      trapFocus
+      keepMounted={false}
+      transitionProps={{ duration: 0, exitDuration: 110 }}
+    >
+      <PopoverTarget>
+        <CenterPanel role="tablist" aria-label="Open views">
+          {tabs.map(tab => {
+            const props = {
+              selected: tab.id === activeTabId,
+              browserOpen: browser === 'tab',
+              closable: tabs.length > 1,
+              onActivate: () => activate(tab),
+              onClose: () => close(tab),
+            }
+            return tab.actor
+              ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
+              : (
+                <TabButton
+                  key={tab.id}
+                  title={tab.dormant.title}
+                  view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
+                  {...props}
+                />
+              )
+          })}
+          <IconButton
+            aria-label="Open a view in a new tab"
+            aria-haspopup="dialog"
+            {...browser === 'newTab' && { 'aria-expanded': 'true' }}
+            onClick={() => toggleBrowser('newTab')}
+          >
+            <IconPlus size={16} stroke={1.5} />
+          </IconButton>
+        </CenterPanel>
+      </PopoverTarget>
+      <PopoverDropdown aria-label="Views" className={browserDropdownClass}>
+        {browser && <ViewsBrowser key={browser} mode={browser} onPicked={closeBrowser} />}
+      </PopoverDropdown>
+    </Popover>
   )
 }
 
+const browserDropdownClass = css({ padding: '0', overflow: 'hidden' })
+
 type TabButtonProps = {
   selected: boolean
+  /** The views browser of the active tab is open */
+  browserOpen: boolean
   closable: boolean
   onActivate: () => void
   onClose: () => void
@@ -148,7 +182,7 @@ function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRe
  * A tab and its close button, titled with the view of the tab
  * (a dormant tab: the view as it was saved, it may be gone since)
  */
-function TabButton({ title, view, selected, closable, onActivate, onClose }: TabButtonProps & {
+function TabButton({ title, view, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
   title: string
   view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
 }) {
@@ -156,11 +190,13 @@ function TabButton({ title, view, selected, closable, onActivate, onClose }: Tab
     <TabGroup>
       <ViewTab
         aria-selected={selected}
-        title={title}
+        {...selected && { 'aria-haspopup': 'dialog', 'aria-expanded': browserOpen }}
+        title={selected ? `${title}: other views` : title}
         onClick={onActivate}
       >
-        <ViewIcon view={view} size={15} />
+        <ViewIcon view={view} size={15} className={noShrinkClass} />
         <span>{title}</span>
+        {selected && <IconChevronDown size={13} stroke={1.5} className={noShrinkClass} />}
       </ViewTab>
       {closable && (
         <IconButton aria-label={`Close ${title}`} onClick={onClose}>
@@ -170,6 +206,8 @@ function TabButton({ title, view, selected, closable, onActivate, onClose }: Tab
     </TabGroup>
   )
 }
+
+const noShrinkClass = css({ flex: 'none' })
 
 /** A tab and its close button */
 const TabGroup = styled('div', {
