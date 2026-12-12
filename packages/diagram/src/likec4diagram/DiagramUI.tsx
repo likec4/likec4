@@ -19,7 +19,7 @@ const selectChildren = selectDiagramSnapshot(s => ({
   ...(isDynamicView(s.context.view) ?
     {
       isSequenceView: s.context.dynamicViewVariant === 'sequence',
-      isActiveWalkthrough: s.context.dynamicViewVariant === 'sequence' && !!s.context.activeWalkthrough,
+      isActiveWalkthrough: !!s.context.activeWalkthrough,
     } :
     {
       isSequenceView: false,

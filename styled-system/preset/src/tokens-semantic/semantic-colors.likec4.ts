@@ -132,15 +132,6 @@ export const { likec4 } = defineSemanticTokens.colors({
       },
     },
 
-    // LikeC4 walkthrough colors
-    walkthrough: {
-      parallelFrame: value({
-        description: 'LikeC4 walkthrough parallel frame color',
-        value: orange[8],
-        dark: orange[6],
-      }),
-    },
-
     // LikeC4 compare colors
     compare: {
       manual: value({

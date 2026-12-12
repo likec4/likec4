@@ -19,9 +19,9 @@ import {
   assertEvent,
 } from 'xstate'
 import { calcEdgeBounds } from '../../utils/view-bounds'
-import { type Context, isActiveSequenceWalkthrough, machine } from './machine.setup'
+import { type Context, isActiveWalkthrough, machine } from './machine.setup'
 import {
-  activeSequenceBounds,
+  activeStepBounds,
   focusedBounds,
   getEdgeBounds,
   viewBounds,
@@ -29,7 +29,7 @@ import {
 
 const calcMaxZoom = (context: Context, transform: [number, number, number] = [0, 0, 1]) => {
   const [, , zoom] = transform
-  if (isActiveSequenceWalkthrough(context)) {
+  if (isActiveWalkthrough(context) && context.dynamicViewVariant === 'sequence') {
     return Math.max(zoom, 1.4)
   }
   return Math.max(zoom, 1)
@@ -122,7 +122,8 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   let { width, height, panZoom, transform } = nonNullable(context.xystore).getState()
   let left = undefined
 
-  if (isActiveSequenceWalkthrough(context)) {
+  // Keep the active step clear of the step outline
+  if (isActiveWalkthrough(context)) {
     left = context.activeWalkthrough.outlinePanelWidth
     width -= left
   }
@@ -171,7 +172,7 @@ export const fitFocusedBounds = (params?: { duration?: number }) =>
   machine.createAction(({ context }) => {
     const isActiveWalkthrough = !!context.activeWalkthrough
     let { bounds, duration = 450 } = isActiveWalkthrough
-      ? activeSequenceBounds({ context })
+      ? activeStepBounds({ context })
       : focusedBounds({ context })
 
     // Priority from params

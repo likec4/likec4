@@ -56,12 +56,14 @@ type SelectFlowResult = Extract<typeof selectFlow.Out, { activeStep: string }>
 const logic = createStoreLogic({
   context: ({ input }: { input: SelectFlowResult }) => ({
     ...input,
+    stepCount: input.flow.stepsCount,
     ancestors: flowAncestors(input.activeStep),
     outlineTree: buildTree(input.flow),
   }),
   on: {
     updateInput: (context, { input }: { input: SelectFlowResult }) => ({
       ...input,
+      stepCount: input.flow.stepsCount,
       ancestors: input.activeStep == context.activeStep ? context.ancestors : flowAncestors(input.activeStep),
       outlineTree: input.flow === context.flow ? context.outlineTree : buildTree(input.flow),
     }),
