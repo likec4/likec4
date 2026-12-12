@@ -1,12 +1,11 @@
-import type { OmittedHTMLProps } from '@likec4/styles/types'
-import type { ComponentProps } from 'react'
+import type { ViewId } from '@likec4/core/types'
 import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
 import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
-import { Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
+import { MenuItem, Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
 import {
   IconChevronDown,
   IconLayoutSidebar,
@@ -15,10 +14,13 @@ import {
   IconSearch,
   IconX,
 } from '@tabler/icons-react'
-import { createLink } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
+import { useLikeC4Projects } from 'likec4:projects'
 import { useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
+import { menuRowClass } from '../../components/view-page/menu-styles'
+import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToTab } from './shell.context'
 import { useShellActor, useShellSelector, useTab } from './shell.ctx'
@@ -27,24 +29,86 @@ import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
 
-const ProjectAnchor = styled('a', {
+/** Project title of the top bar: opens the projects menu */
+function ProjectButton(props: UnstyledButtonProps) {
+  return (
+    <UnstyledButton
+      type="button"
+      layerStyle="button.default"
+      textStyle="control"
+      fontWeight="medium"
+      display="inline-flex"
+      alignItems="center"
+      gap="1"
+      minWidth="0"
+      maxWidth="[240px]"
+      height="[28px]"
+      paddingInline="2"
+      borderRadius="sm"
+      css={{ '& > span': { truncate: true } }}
+      {...props}
+    />
+  )
+}
+
+/** Project title of the top bar when there is no other project to pick */
+const ProjectTitle = styled('span', {
   base: {
     textStyle: 'control',
     fontWeight: 'medium',
-    color: 'text',
     truncate: true,
-    textDecoration: 'none',
-    paddingInline: '1',
-    _hover: { color: 'text.bright' },
+    maxWidth: '[240px]',
+    paddingInline: '2',
   },
 })
 
-/** Plain `<a>` props for `createLink`: Panda style props make its type check take seconds (see `RowLink`) */
-function ProjectA(props: Omit<ComponentProps<'a'>, OmittedHTMLProps>) {
-  return <ProjectAnchor {...props} />
-}
+/**
+ * Title of the project of the active tab. With other projects it opens the projects menu:
+ * a project opens on its index view in the active tab.
+ */
+function ProjectPicker() {
+  const project = useCurrentProject()
+  const projects = useLikeC4Projects()
+  const { projectId, viewId } = useViewContext()
+  const tab = useTab()
+  const navigateToTab = useNavigateToTab()
+  const title = project.title ?? project.id
 
-const ProjectLink = createLink(ProjectA)
+  if (projects.length < 2) {
+    return <ProjectTitle>{title}</ProjectTitle>
+  }
+
+  return (
+    <ProjectsMenu
+      target={
+        <ProjectButton title={title}>
+          <span>{title}</span>
+          <IconChevronDown size={14} stroke={1.5} />
+        </ProjectButton>
+      }
+      projectRow={id => ({
+        onClick: () => {
+          navigateToTab({ id: tab.getSnapshot().context.id, projectId: id, viewId: 'index' as ViewId })
+        },
+      })}
+    >
+      <ProjectsOverviewItem />
+      <MenuItem
+        className={menuRowClass}
+        renderRoot={props => (
+          <Link
+            {...props}
+            to="/project/$projectId/view/$viewId/"
+            params={{ projectId, viewId }}
+            search
+          />
+        )}
+      >
+        Open this view in the classic page
+      </MenuItem>
+    </ProjectsMenu>
+  )
+}
 
 /** Tab of an open view */
 function ViewTab(props: UnstyledButtonProps) {
@@ -257,8 +321,6 @@ const CenterPanel = styled('div', {
  * Left: views toggle and project; middle: tabs of open views; right: tools and the inspector toggle.
  */
 export function ShellHeader() {
-  const project = useCurrentProject()
-  const { projectId, viewId } = useViewContext()
   const { leftOpen, rightOpen } = useDockShell(s => ({
     leftOpen: s.left.open,
     rightOpen: s.right.open,
@@ -276,14 +338,7 @@ export function ShellHeader() {
         >
           <IconLayoutSidebar size={16} stroke={1.5} />
         </IconButton>
-        <ProjectLink
-          to="/project/$projectId/view/$viewId/"
-          params={{ projectId, viewId }}
-          search
-          title="Open the classic view page"
-        >
-          {project.title ?? project.id}
-        </ProjectLink>
+        <ProjectPicker />
       </TopBarStack>
 
       <ViewTabs />
