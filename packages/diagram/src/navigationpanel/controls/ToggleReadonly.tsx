@@ -92,10 +92,6 @@ export function ToggleReadonly({ disabled, isReadOnly }: { disabled: boolean; is
       <AnimatePresence mode="popLayout" initial={false}>
         <m.div
           key={isReadOnly ? 'edit' : 'editing'}
-          className={css({
-            fontSize: 'xs',
-            lineHeight: 'xs',
-          })}
           initial={{ opacity: 0, y: isReadOnly ? -8 : 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: isReadOnly ? 8 : -8 }}

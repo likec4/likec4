@@ -37,15 +37,8 @@ export function SearchControl() {
       {...searchControlAnimation.current}
       className={cx(
         'group',
-        button({ size: 'sm' }),
+        button({ size: 'sm', variant: 'sunken' }),
         css({
-          gap: 'xxs',
-          paddingInline: 'sm',
-          // a filled gray button: the fill is already one step above hover, only the text reacts
-          backgroundColor: {
-            base: 'control',
-            _hover: 'control',
-          },
           display: {
             base: 'none',
             '@/md': 'flex',
@@ -55,13 +48,6 @@ export function SearchControl() {
       <IconSearch size={14} stroke={2.5} />
       <Box
         css={{
-          fontSize: 'xs',
-          lineHeight: 'xs',
-          // the label color of a control: `text.dimmed` drops below 4.5:1 on the gray fill
-          color: 'control.text',
-          _groupHover: {
-            color: 'inherit',
-          },
           whiteSpace: 'nowrap',
         }}>
         {isMac ? '⌘ + K' : 'Ctrl + K'}

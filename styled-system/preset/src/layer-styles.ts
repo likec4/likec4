@@ -140,6 +140,33 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         },
       },
     },
+    sunken: {
+      description: 'Sunken button: recessed into the panel like a field, for a trigger that opens a search ' +
+        'or a picker. Hover lightens the fill, the label goes bright',
+      value: {
+        color: {
+          base: 'control.text',
+          _notDisabled: {
+            _hover: 'control.text.hover',
+          },
+          _disabled: 'control.text.disabled',
+        },
+        backgroundColor: {
+          base: 'surface.sunken',
+          _notDisabled: {
+            _hover: 'surface.sunken.hover',
+          },
+          _disabled: 'surface.disabled',
+        },
+        // Light: the fill is a few percent off white, only the hairline shows the button.
+        // Dark: no visible border, but it stays transparent so forced-colors mode still draws an edge
+        border: '1px solid',
+        borderColor: {
+          base: 'surface.sunken.border',
+          _dark: 'transparent',
+        },
+      },
+    },
     light: {
       description: 'Light accent button: secondary emphasis, active filter or toggle',
       value: {

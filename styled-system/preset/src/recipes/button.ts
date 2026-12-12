@@ -7,11 +7,12 @@ import { buttonReset } from '../pattens/unstyledButton'
  * Resets the browser look first (the same reset as pattern `unstyledButton`).
  *
  * The "on" state (pressed toggle, current item) is set with `aria-pressed`, `aria-current`
- * or `data-activated`: it gets weight 500 and the active fill of the variant.
+ * or `data-activated`: it gets the active fill of the variant. Buttons are always weight 500
+ * (actions read above plain text and list rows), so the weight does not mark the state.
  */
 export const button = defineRecipe({
   className: 'likec4-button',
-  description: 'Button: default, accent (main action) and light variants',
+  description: 'Button: default, accent (main action), light and sunken variants',
   base: {
     ...buttonReset,
     display: 'inline-flex',
@@ -23,14 +24,12 @@ export const button = defineRecipe({
     whiteSpace: 'nowrap',
     userSelect: 'none',
     borderRadius: 'sm',
+    fontWeight: 'medium',
     // No `transition` here. The `transition` utility sets only duration and easing, so
     // `transition-property` stays `all` and the CSS transition also animates `transform`.
     // Buttons in the navigation panel are Motion elements with `layout="position"`:
     // a CSS transition on `transform` lags Motion's counter-scale, and they stretch
     // while the panel resizes between views.
-    _activated: {
-      fontWeight: 'medium',
-    },
     _disabled: {
       cursor: 'not-allowed',
     },
@@ -49,6 +48,9 @@ export const button = defineRecipe({
       },
       light: {
         layerStyle: 'button.light',
+      },
+      sunken: {
+        layerStyle: 'button.sunken',
       },
     },
     size: {

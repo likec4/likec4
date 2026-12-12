@@ -125,16 +125,17 @@ The font is IBM Plex Sans. Text styles are roles: pick the role, not a size. Eac
 so `textStyle: 'caption'` looks the same everywhere. Set `color` next to it only to deviate; it always wins,
 because text styles live in the lower `compositions` layer.
 
-| Text style     | Size / weight            | Color          | Where                                   |
-| -------------- | ------------------------ | -------------- | --------------------------------------- |
-| `pageTitle`    | 26px / 500               | `text.display` | page title                              |
-| `sectionTitle` | 18px / 500               | `text.heading` | page section, inspector and panel title |
-| `body`         | 14px / 400               | `text.default` | main text, descriptions, field values   |
-| `control`      | 13px / 400               | `text.default` | controls; used by the recipes below     |
-| `caption`      | 12px / 400               | `text.dimmed`  | captions, metadata, paths, field labels |
-| `count`        | 11px / 500, tabular nums | `text.dimmed`  | numbers in counters only                |
+| Text style     | Size / weight            | Color          | Where                                                   |
+| -------------- | ------------------------ | -------------- | ------------------------------------------------------- |
+| `pageTitle`    | 26px / 500               | `text.display` | page title                                              |
+| `sectionTitle` | 18px / 500               | `text.heading` | page section, inspector and panel title                 |
+| `body`         | 14px / 400               | `text.default` | main text, descriptions, field values                   |
+| `control`      | 13px / 400               | `text.default` | controls; used by the recipes below (`button` sets 500) |
+| `caption`      | 12px / 400               | `text.dimmed`  | captions, metadata, paths, field labels                 |
+| `count`        | 11px / 500, tabular nums | `text.dimmed`  | numbers in counters only                                |
 
-- Two weights: 400 by default, 500 for titles and the active item. No 600 in the shell.
+- Two weights: 400 by default; 500 for titles (a row's title over its caption included), buttons and the
+  active item. Single-line list rows stay 400. No 600 in the shell.
 - No uppercase. Hierarchy comes from color and size, not from capitals.
 - A field is `caption` for the label and `body` for the value.
 - `h1`–`h6` are for markdown. The size-based and uppercase styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`,
@@ -147,7 +148,8 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
 
 - **`button`** — every button in the shell: panel actions, toolbar buttons, tabs.
   Variants: `default` (no fill until hover), `accent` (the main action, at most one per screen),
-  `light` (secondary emphasis, an active filter). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
+  `light` (secondary emphasis, an active filter), `sunken` (a `surface.sunken` fill; a hairline in light only, for a
+  trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 
 A button that does not fit the recipe (a tab, a custom toggle) starts from the **`unstyledButton`** pattern
@@ -160,7 +162,8 @@ background hides the layer style's fills.
 
 The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
 `aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
-Recipes and layer styles react to it through the `_activated` condition: weight 500 and the variant's active fill.
+Recipes and layer styles react to it through the `_activated` condition: the variant's active fill, and weight 500 on list rows (buttons are
+always 500).
 A button that opens a menu is marked expanded (`aria-expanded`, which Mantine sets on its targets) while the
 menu is open, and keeps the gray `control` fill.
 
