@@ -1,6 +1,5 @@
 import type { ViewId } from '@likec4/core'
 import type { DiagramView } from '@likec4/core/types'
-import type { ViewContext } from '../../hooks'
 import {
   type EnabledFeatures,
   DefaultFeatures,
@@ -12,6 +11,7 @@ import {
   useDiagram,
 } from '@likec4/diagram'
 import { type PropsWithChildren, useEffect, useId } from 'react'
+import { useLoadedView } from '../../context/LoadedViewContext'
 import { useNavigateToView } from './shell.context'
 import { selectTabSnapshot, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
@@ -50,7 +50,8 @@ const isBigDiagram = (view: DiagramView) =>
  * and the docks and the top bar (the children) read the diagram through its hooks.
  * Shows the diagram of the tab, which the tab feeds: nothing here sends it anything.
  */
-export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
+export function ShellDiagram({ children }: PropsWithChildren) {
+  const { setLayoutType } = useLoadedView()
   const id = useId()
   const navigateToView = useNavigateToView()
   const { trigger } = useDockShellStore()
@@ -64,7 +65,7 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
       features={ShellFeatures}
       handlers={{
         onNavigateTo: useCallbackRef((target: string) => navigateToView(target as ViewId)),
-        onLayoutTypeChange: viewctx.setLayoutType,
+        onLayoutTypeChange: setLayoutType,
         onNodeClick: useCallbackRef((node) => trigger.select({ fqn: node.modelRef ?? null })),
         onCanvasClick: useCallbackRef(() => trigger.select({ fqn: null })),
       }}

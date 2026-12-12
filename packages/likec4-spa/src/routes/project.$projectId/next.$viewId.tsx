@@ -4,8 +4,10 @@ import z from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
 import { NotFound } from '../../components/NotFound'
 import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
+import { LoadedViewContext } from '../../context/LoadedViewContext'
 import { DockShell } from '../../pages/next/DockShell'
 import { DEFAULT_TAB_ID } from '../../pages/next/shell.machine'
+import { ViewNotFoundOrDiffPanel } from '../../pages/ViewReact'
 
 /**
  * Prototype of the docking shell (see the "LikeC4 shell prototype" artifact).
@@ -35,7 +37,9 @@ function NextViewPage() {
   const { viewId } = Route.useParams()
   return (
     <LikeC4ViewContext viewId={viewId}>
-      <DockShell />
+      <LoadedViewContext notLoaded={<ViewNotFoundOrDiffPanel viewId={viewId} />}>
+        <DockShell />
+      </LoadedViewContext>
     </LikeC4ViewContext>
   )
 }

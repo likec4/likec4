@@ -1,11 +1,11 @@
 import type { Subscription } from 'xstate'
-import type { ViewContext } from '../../hooks'
+import type { LoadedView } from '../../context/LoadedViewContext'
 import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
-import { useViewContext } from '../../hooks'
+import { useLoadedView } from '../../context/LoadedViewContext'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef, useUrlTabId } from './shell.context'
@@ -26,7 +26,7 @@ import { ShellGrid } from './ui'
 
 export function DockShell() {
   const store = useMemo(() => createDockStore(), [])
-  const viewctx = useViewContext()
+  const viewctx = useLoadedView()
 
   const shell = useShell(viewctx, store)
 
@@ -63,7 +63,7 @@ export function DockShell() {
         <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
           <CompareModelProvider compareView={viewctx.compareView}>
             <ActiveTab>
-              <ShellDiagram viewctx={viewctx}>
+              <ShellDiagram>
                 <ShellLayout />
               </ShellDiagram>
             </ActiveTab>
@@ -80,7 +80,7 @@ export function DockShell() {
  * is created if needed. The layout tells it where the diagrams fit.
  */
 function useShell(
-  { view, viewId, projectId, dynamicViewVariant }: ViewContext,
+  { view, projectId, dynamicViewVariant }: LoadedView,
   store: DockShellStore,
 ): ShellActorRef {
   const diagramLogic = useDiagramActorLogic()
@@ -125,11 +125,8 @@ function useShell(
   }, [shell, store])
 
   useEffect(() => {
-    // the view of the URL, once loaded
-    if (view?.id === viewId) {
-      shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
-    }
-  }, [shell, tabId, projectId, viewId, view, dynamicViewVariant])
+    shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
+  }, [shell, tabId, projectId, view, dynamicViewVariant])
 
   return shell
 }
