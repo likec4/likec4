@@ -1,17 +1,20 @@
-import type { DiagramView } from '@likec4/core/types'
+import type { DiagramView, ProjectId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { createActor } from 'xstate'
-import { fakeDiagrams, startWalkthrough } from './fakeDiagram'
-import { createShellLogic, selectActiveTab } from './shell.machine'
+import { asFake, fakeDiagramLogic, startWalkthrough } from './fakeDiagram'
+import { selectActiveTab, shellMachine } from './shell.machine'
 import { selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 
 const view = { id: 'index' } as DiagramView
 const otherView = { id: 'other' } as DiagramView
 
 function createShell(leftOpen = false) {
-  const { diagrams, createDiagram } = fakeDiagrams()
-  const shell = createActor(createShellLogic(createDiagram), { input: { leftOpen } }).start()
+  const shell = createActor(shellMachine, {
+    input: { diagramLogic: fakeDiagramLogic, projectId: 'test' as ProjectId, leftOpen },
+  }).start()
   const activeTab = () => selectActiveTab(shell.getSnapshot())
+  // the diagrams the shell created, in the order of the tabs (closed tabs left out)
+  const diagrams = () => shell.getSnapshot().context.tabs.map(t => asFake(t.getSnapshot().context.diagram))
   return { shell, diagrams, activeTab }
 }
 
@@ -22,11 +25,11 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.open', view })
     shell.send({ type: 'tab.open', view: otherView })
 
-    expect(diagrams).toHaveLength(2)
+    expect(new Set(diagrams()).size).toBe(2)
     expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['tab-1', 'tab-2'])
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['tab-1', 'tab-2'])
     expect(activeTab()?.id).toBe('tab-2')
-    expect(activeTab()?.getSnapshot().context.diagram).toBe(diagrams[1])
+    expect(activeTab()?.getSnapshot().context.diagram).toBe(diagrams()[1])
   })
 
   it('switches tabs', () => {
@@ -60,11 +63,12 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.open', view })
     shell.send({ type: 'tab.activate', tabId: 'tab-2' })
     const second = activeTab()!
+    const created = diagrams()
 
     shell.send({ type: 'tab.close', tabId: 'tab-2' })
 
     expect(second.getSnapshot().status).toBe('stopped')
-    expect(diagrams.map(d => d.getSnapshot().status)).toEqual(['active', 'stopped', 'active'])
+    expect(created.map(d => d.getSnapshot().status)).toEqual(['active', 'stopped', 'active'])
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['tab-1', 'tab-3'])
     expect(activeTab()?.id).toBe('tab-3')
 
@@ -79,7 +83,7 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.open', view: otherView })
     const [first, second] = shell.getSnapshot().context.tabs
 
-    startWalkthrough(diagrams[0]!)
+    startWalkthrough(diagrams()[0]!)
 
     expect(selectLeftDockMode(first!.getSnapshot())).toBe('outline')
     expect(selectLeftDockMode(second!.getSnapshot())).toBe('views')
@@ -92,7 +96,7 @@ describe('shellMachine', () => {
 
     activeTab()!.send({ type: 'leftDock.toggle' })
     // the walkthrough opens the dock, the user had it closed
-    startWalkthrough(diagrams[0]!)
+    startWalkthrough(diagrams()[0]!)
     shell.send({ type: 'tab.open', view: otherView })
 
     expect(selectLeftDockOpen(activeTab()!.getSnapshot())).toBe(false)
@@ -103,10 +107,11 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.open', view })
     shell.send({ type: 'tab.open', view })
     const tabs = shell.getSnapshot().context.tabs
+    const created = diagrams()
 
     shell.stop()
 
     expect(tabs.map(t => t.getSnapshot().status)).toEqual(['stopped', 'stopped'])
-    expect(diagrams.map(d => d.getSnapshot().status)).toEqual(['stopped', 'stopped'])
+    expect(created.map(d => d.getSnapshot().status)).toEqual(['stopped', 'stopped'])
   })
 })

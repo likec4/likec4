@@ -1,23 +1,27 @@
-import type { DiagramView, ViewId } from '@likec4/core/types'
+import type { DiagramView, ProjectId, ViewId } from '@likec4/core/types'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
+import { type useDiagramActorLogic, createDiagramActor } from '@likec4/diagram'
 import { enqueueActions, setup } from 'xstate'
-import {
-  type CreateDiagram,
-  type TabActorRef,
-  provideDiagram,
-  selectLeftDockPreferredOpen,
-  tabMachine,
-} from './tab.machine'
+import { type TabActorRef, selectLeftDockPreferredOpen, tabMachine } from './tab.machine'
+
+/**
+ * Logic of the diagram actors, with the editor of the page
+ */
+export type DiagramLogic = ReturnType<typeof useDiagramActorLogic>
 
 export interface ShellInput {
   /**
+   * The shell creates the diagram of each tab from this logic, in this project
+   */
+  readonly diagramLogic: DiagramLogic
+  readonly projectId: ProjectId
+  /**
    * Whether the left dock of the first tab starts open; later tabs take it from the active one
    */
-  leftOpen: boolean
+  readonly leftOpen: boolean
 }
 
-export interface ShellContext {
-  readonly leftOpen: boolean
+export interface ShellContext extends ShellInput {
   /**
    * The tab actors, children of the shell, in the order of the tab bar
    */
@@ -53,13 +57,12 @@ const findActiveTab = (context: ShellContext): TabActorRef | null =>
  * The docking shell: its tabs, and which one is shown.
  *
  * Each tab is an actor of its own ({@link tabMachine}), a child of the shell: its diagram and its left dock.
- * Stopping the shell stops the tabs, and the diagrams with them.
- * Create it with {@link createShellLogic}, which gives the tabs their diagrams.
+ * Opening a tab creates its diagram, and hands it to the tab; stopping the shell stops the tabs, and the diagrams with them.
  */
 export const shellMachine = machine.createMachine({
   id: 'shell',
   context: ({ input }) => ({
-    leftOpen: input.leftOpen,
+    ...input,
     tabs: [],
     activeTabId: null,
     lastTabNum: 0,
@@ -72,8 +75,14 @@ export const shellMachine = machine.createMachine({
         const active = findActiveTab(context)
         // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
         const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.leftOpen
+        // A root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
+        const diagram = createDiagramActor({
+          logic: context.diagramLogic,
+          projectId: context.projectId,
+          view: event.view,
+        })
         enqueue.assign(({ spawn }) => ({
-          tabs: [...context.tabs, spawn('tab', { id, input: { id, view: event.view, leftOpen } })],
+          tabs: [...context.tabs, spawn('tab', { id, input: { id, viewId: event.view.id, diagram, leftOpen } })],
           activeTabId: id,
           lastTabNum: num,
         }))
@@ -113,13 +122,6 @@ export const shellMachine = machine.createMachine({
 
 export type ShellActorRef = ActorRefFrom<typeof shellMachine>
 export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
-
-/**
- * The shell, its tabs creating their diagrams with `createDiagram`
- */
-export function createShellLogic(createDiagram: CreateDiagram): typeof shellMachine {
-  return shellMachine.provide({ actors: { tab: provideDiagram(createDiagram) } })
-}
 
 /**
  * The tab shown in the shell, if any

@@ -1,11 +1,11 @@
 import type { ViewId } from '@likec4/core/types'
-import type { CreateDiagram, TabActorRef } from './tab.machine'
+import type { TabActorRef } from './tab.machine'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { useShellSelector } from './shell.ctx'
-import { type ShellActorRef, type ShellInput, createShellLogic, selectActiveTab } from './shell.machine'
+import { type ShellActorRef, type ShellInput, selectActiveTab, shellMachine } from './shell.machine'
 
 /**
  * The active tab actor, `null` with no tab
@@ -40,13 +40,11 @@ export function useNavigateToView(): (viewId: ViewId) => void {
  * Here the actor is created once, started on mount, and destroyed (diagrams stopped) only
  * if the component does not mount again right away.
  *
- * @param input read once, when the actor is created (`createDiagram` too: keep it stable, it may call the latest closure)
+ * @param input read once, when the actor is created
  */
-export function useShellActorRef(
-  { createDiagram, ...input }: ShellInput & { createDiagram: CreateDiagram },
-): ShellActorRef {
+export function useShellActorRef(input: ShellInput): ShellActorRef {
   // Created on every first render (twice in StrictMode), started only once: creating does nothing
-  const [actor] = useState(() => createActor(createShellLogic(createDiagram), { input }))
+  const [actor] = useState(() => createActor(shellMachine, { input }))
   const started = useRef(false)
   const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
 

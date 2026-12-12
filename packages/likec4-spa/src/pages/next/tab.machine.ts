@@ -1,22 +1,13 @@
-import type { DiagramView, ViewId } from '@likec4/core/types'
+import type { ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
 import { assign, fromCallback, setup } from 'xstate'
 
 /**
- * Creates and starts a diagram actor for a view
+ * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
  */
-export type CreateDiagram = (view: DiagramView) => DiagramActorRef
-
-/**
- * The diagram of a tab. A diagram actor is a root of its own system: it registers system-wide ids
- * (`diagram`, `overlays`...), two of them cannot share a system, so it cannot be a child.
- * This child stands for it: creates it, tells the tab what it emits, and stops it when the tab stops.
- */
-export function diagramHost(createDiagram: CreateDiagram) {
-  return fromCallback<AnyEventObject, { view: DiagramView }>(({ input, sendBack }) => {
-    const diagram = createDiagram(input.view)
-    sendBack({ type: 'diagram.created', diagram })
+export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorRef }>(
+  ({ input: { diagram }, sendBack }) => {
     const subscriptions = [
       diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
       diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
@@ -27,15 +18,19 @@ export function diagramHost(createDiagram: CreateDiagram) {
       }
       diagram.stop()
     }
-  })
-}
+  },
+)
 
 export interface TabInput {
   readonly id: string
   /**
    * The view the tab opens with
    */
-  readonly view: DiagramView
+  readonly viewId: ViewId
+  /**
+   * The diagram actor of the tab, created by the shell; the tab owns it from here on
+   */
+  readonly diagram: DiagramActorRef
   /**
    * Whether the left dock starts open
    */
@@ -45,17 +40,14 @@ export interface TabInput {
 export interface TabContext {
   readonly id: string
   /**
-   * The view the tab opened with: the diagram is created with it
-   */
-  readonly initialView: DiagramView
-  /**
    * The view shown in the tab (the URL shows the active tab's)
    */
   readonly viewId: ViewId
   /**
-   * The diagram actor; `null` only while the tab starts, before its host creates it
+   * The diagram actor: a root of its own system (it registers system-wide ids, `diagram`, `overlays`...,
+   * so two of them cannot share one), hence not a child; the tab hears it through {@link diagramLink}
    */
-  readonly diagram: DiagramActorRef | null
+  readonly diagram: DiagramActorRef
   /**
    * The left dock of the tab: whether it is open, and whether it was before a walkthrough opened it
    * (to put it back when the walkthrough ends). Its width is the same for all tabs, the layout's.
@@ -72,9 +64,8 @@ export type TabEvents =
    */
   | { type: 'view.changed'; viewId: ViewId }
   /**
-   * From the diagram host
+   * From the diagram, through {@link diagramLink}
    */
-  | { type: 'diagram.created'; diagram: DiagramActorRef }
   | { type: 'diagram.walkthroughStarted' }
   | { type: 'diagram.walkthroughStopped' }
   /**
@@ -93,21 +84,19 @@ const machine = setup({
     input: {} as TabInput,
     events: {} as TabEvents,
     children: {} as {
-      diagram: 'diagram'
+      diagramLink: 'diagramLink'
     },
   },
   actors: {
-    diagram: diagramHost(() => {
-      throw new Error('No diagram: create the shell with createShellLogic')
-    }),
+    diagramLink,
   },
 })
 
 /**
- * An open view, a child of the shell. Stopping it stops its diagram.
+ * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
  *
  * Two regions:
- * - `diagram`: invokes the {@link diagramHost}, which creates the diagram actor when the tab starts;
+ * - `diagram`: hears the diagram ({@link diagramLink});
  * - `leftDock`: whether the left dock is open and what it shows, the views or the steps of a walkthrough.
  *   A walkthrough opens the dock and shows its steps; the user may switch to the views and back while it runs.
  *   When it ends the dock shows the views and is put back as it was before.
@@ -116,9 +105,8 @@ export const tabMachine = machine.createMachine({
   id: 'tab',
   context: ({ input }) => ({
     id: input.id,
-    initialView: input.view,
-    viewId: input.view.id,
-    diagram: null,
+    viewId: input.viewId,
+    diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
   }),
   on: {
@@ -130,17 +118,11 @@ export const tabMachine = machine.createMachine({
   type: 'parallel',
   states: {
     diagram: {
-      // A parallel region is active as long as the tab: the host lives (and the diagram with it) until the tab stops
+      // A parallel region is active as long as the tab: the link lives (and the diagram with it) until the tab stops
       invoke: {
-        id: 'diagram',
-        src: 'diagram',
-        input: ({ context }) => ({ view: context.initialView }),
-      },
-      on: {
-        // Sent by the host as it starts, before anyone reads the tab
-        'diagram.created': {
-          actions: assign({ diagram: ({ event }) => event.diagram }),
-        },
+        id: 'diagramLink',
+        src: 'diagramLink',
+        input: ({ context }) => ({ diagram: context.diagram }),
       },
     },
     leftDock: {
@@ -191,16 +173,9 @@ export type TabActorRef = ActorRefFrom<typeof tabMachine>
 export type TabSnapshot = SnapshotFrom<typeof tabMachine>
 
 /**
- * The tab with the diagram host given
+ * The diagram of the tab
  */
-export function provideDiagram(createDiagram: CreateDiagram): typeof tabMachine {
-  return tabMachine.provide({ actors: { diagram: diagramHost(createDiagram) } })
-}
-
-/**
- * The diagram of the tab, `null` until created
- */
-export function selectTabDiagram(snapshot: TabSnapshot): DiagramActorRef | null {
+export function selectTabDiagram(snapshot: TabSnapshot): DiagramActorRef {
   return snapshot.context.diagram
 }
 

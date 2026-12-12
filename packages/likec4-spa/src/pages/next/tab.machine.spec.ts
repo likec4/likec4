@@ -1,22 +1,22 @@
-import type { DiagramView } from '@likec4/core/types'
+import type { ViewId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { createActor } from 'xstate'
-import { fakeDiagrams, startWalkthrough, stopWalkthrough } from './fakeDiagram'
+import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import {
-  provideDiagram,
   selectIsWalkthrough,
   selectLeftDockMode,
   selectLeftDockOpen,
   selectLeftDockPreferredOpen,
   selectTabDiagram,
+  tabMachine,
 } from './tab.machine'
 
-const view = { id: 'index' } as DiagramView
+const viewId = 'index' as ViewId
 
 function createTab(leftOpen: boolean) {
-  const { diagrams, createDiagram } = fakeDiagrams()
-  const tab = createActor(provideDiagram(createDiagram), { input: { id: 'tab-1', view, leftOpen } }).start()
-  const diagram = diagrams[0]!
+  const diagramRef = createFakeDiagram()
+  const tab = createActor(tabMachine, { input: { id: 'tab-1', viewId, diagram: diagramRef, leftOpen } }).start()
+  const diagram = asFake(diagramRef)
   return {
     tab,
     diagram,
@@ -27,10 +27,10 @@ function createTab(leftOpen: boolean) {
 }
 
 describe('tabMachine', () => {
-  it('creates its diagram when it starts, and stops it when stopped', () => {
+  it('holds the diagram it was given, and stops it when stopped', () => {
     const { tab, diagram } = createTab(false)
-    expect(selectTabDiagram(tab.getSnapshot())).toBe(diagram)
-    expect(tab.getSnapshot().children.diagram?.getSnapshot().status).toBe('active')
+    expect(asFake(selectTabDiagram(tab.getSnapshot()))).toBe(diagram)
+    expect(tab.getSnapshot().children.diagramLink?.getSnapshot().status).toBe('active')
 
     tab.stop()
 
@@ -39,7 +39,7 @@ describe('tabMachine', () => {
 
   it('moves to another view', () => {
     const { tab } = createTab(false)
-    tab.send({ type: 'view.changed', viewId: 'other' as DiagramView['id'] })
+    tab.send({ type: 'view.changed', viewId: 'other' as ViewId })
     expect(tab.getSnapshot().context.viewId).toBe('other')
   })
 

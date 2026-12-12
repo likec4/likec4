@@ -1,8 +1,7 @@
-import type { DiagramView } from '@likec4/core/types'
 import type { Subscription } from 'xstate'
 import type { ViewContext } from '../../hooks'
 import type { TabActorRef } from './tab.machine'
-import { createDiagramActor, useCallbackRef, useDiagramActorLogic } from '@likec4/diagram'
+import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useDidUpdate } from '@mantine/hooks'
 import { useEffect, useMemo } from 'react'
@@ -76,16 +75,12 @@ export function DockShell() {
 }
 
 /**
- * The shell actor, its diagrams created with the logic and project of this page.
+ * The shell actor, its diagrams created with the logic and project of this page (taken once, when it is created).
  * Opens the first tab once the view is known; the URL then drives the view of the active tab.
  */
 function useShell({ view, viewId, projectId }: ViewContext, leftOpen: boolean): ShellActorRef {
-  const logic = useDiagramActorLogic()
-  // Stable, calls the latest closure: diagrams get the logic and project of the moment they are created
-  const createDiagram = useCallbackRef((initialView: DiagramView) =>
-    createDiagramActor({ logic, projectId, view: initialView })
-  )
-  const shell = useShellActorRef({ createDiagram, leftOpen })
+  const diagramLogic = useDiagramActorLogic()
+  const shell = useShellActorRef({ diagramLogic, projectId, leftOpen })
 
   useEffect(() => {
     if (view && shell.getSnapshot().context.tabs.length === 0) {

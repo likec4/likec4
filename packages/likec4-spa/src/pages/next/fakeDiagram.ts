@@ -1,4 +1,5 @@
 import type { DiagramActorRef } from '@likec4/diagram'
+import type { DiagramLogic } from './shell.machine'
 import { type Actor, type AnyEventObject, createActor, emit, setup } from 'xstate'
 
 /**
@@ -19,15 +20,24 @@ export const fakeDiagramMachine = setup({
 
 export type FakeDiagram = Actor<typeof fakeDiagramMachine>
 
-export function fakeDiagrams() {
-  const diagrams: FakeDiagram[] = []
-  const createDiagram = () => {
-    const diagram = createActor(fakeDiagramMachine).start()
-    diagrams.push(diagram)
-    // A partial stand-in: the tab only listens to it and stops it
-    return diagram as unknown as DiagramActorRef
-  }
-  return { diagrams, createDiagram }
+/**
+ * Logic standing in for the diagram's, for the shell to create diagrams with
+ */
+// A partial stand-in: the tab only listens to the diagram and stops it
+export const fakeDiagramLogic = fakeDiagramMachine as unknown as DiagramLogic
+
+/**
+ * A fake diagram, as the shell or a test created it
+ */
+export function asFake(diagram: DiagramActorRef): FakeDiagram {
+  return diagram as unknown as FakeDiagram
+}
+
+/**
+ * A started fake diagram, as a diagram actor
+ */
+export function createFakeDiagram(): DiagramActorRef {
+  return createActor(fakeDiagramMachine).start() as unknown as DiagramActorRef
 }
 
 export const startWalkthrough = (diagram: FakeDiagram) =>

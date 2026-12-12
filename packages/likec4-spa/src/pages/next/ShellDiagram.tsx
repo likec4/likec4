@@ -74,10 +74,6 @@ function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewCont
   const { diagram, viewId } = useTabSelector(selectTabDiagram)
   const view = useTabView(viewctx, viewId)
 
-  // the tab creates its diagram when it starts
-  if (!diagram) {
-    return null
-  }
   if (!view) {
     return <div>View not found</div>
   }
