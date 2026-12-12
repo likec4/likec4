@@ -189,7 +189,7 @@ const Column = styled('div', {
   },
 })
 
-/** Item of a list: its row as in the navigation panel (8px × 10px padding, 8px between the icon and the text) */
+/** Item of a list: its row as in the navigation panel (8px × 10px padding, 8px between the icon and the text, medium titles) */
 function Item(props: HTMLStyledProps<'div'>) {
   return (
     <styled.div
@@ -202,6 +202,8 @@ function Item(props: HTMLStyledProps<'div'>) {
           gap: '2',
           paddingBlock: '2',
           paddingInline: '2.5',
+          // titles are medium in every row, as in the navigation panel: the current row stands out by its fill
+          fontWeight: 'medium',
         },
       }}
       {...props}
