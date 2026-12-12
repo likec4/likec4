@@ -6,6 +6,7 @@ import {
   mantineInput,
   mantineMenu,
   mantinePopover,
+  mantineSegmentedControl,
   mantineTable,
   mantineTitle,
   mantineTooltip,
@@ -156,6 +157,10 @@ const likec4Theme = createTheme({
       classNames: mantineTooltip(),
     }),
     SegmentedControl: SegmentedControl.extend({
+      classNames: (_theme, props) =>
+        mantineSegmentedControl({
+          size: props.size === 'xs' ? 'xs' : undefined,
+        }),
       vars: (theme, props) => ({
         root: {
           // @ts-expect-error
