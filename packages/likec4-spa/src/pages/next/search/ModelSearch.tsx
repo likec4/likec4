@@ -5,7 +5,7 @@ import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
-import { Combobox, ScrollArea, useCombobox } from '@mantine/core'
+import { Combobox, Kbd, ScrollArea, useCombobox } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
@@ -51,6 +51,12 @@ export function ModelSearch() {
     ],
   )
   return open ? <SearchDialog onClose={() => closeSearch()} /> : null
+}
+
+const KEY_SHORTCUTS: Record<Action['keys'], string> = {
+  '↵': 'Enter',
+  '⌘↵': 'Meta+Enter',
+  '⌥↵': 'Alt+Enter',
 }
 
 interface Action {
@@ -466,10 +472,12 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                   variant={i === 0 ? 'accent' : 'outline'}
                   size="md"
                   tabIndex={-1}
+                  // the keys are in the footer and in the tooltip
+                  title={`${action.label} (${action.keys})`}
+                  aria-keyshortcuts={KEY_SHORTCUTS[action.keys]}
                   onClick={() => action.run()}
                 >
                   {action.label}
-                  <Kbd data-on-accent={i === 0 || undefined}>{action.keys}</Kbd>
                 </ActionButton>
               ))}
             </ActionRow>
@@ -479,22 +487,27 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 
       <Footer>
         <span>
-          <Kbd>↑</Kbd> <Kbd>↓</Kbd> Move
+          <Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> Move
         </span>
         {actions[0] && (
           <span>
-            <Kbd>↵</Kbd> {actions[0].label}
+            <Kbd size="xs">↵</Kbd> {actions[0].label}
+          </span>
+        )}
+        {actions[1] && (
+          <span>
+            <Kbd size="xs">⌘↵</Kbd> {actions[1].label}
           </span>
         )}
         <span>
-          <Kbd>→</Kbd> Actions
+          <Kbd size="xs">→</Kbd> Actions
         </span>
         <span>
-          <Kbd>Tab</Kbd> Scope
+          <Kbd size="xs">Tab</Kbd> Scope
         </span>
         <styled.span flex="1" />
         <span>
-          <Kbd>Esc</Kbd> Close
+          <Kbd size="xs">Esc</Kbd> Close
         </span>
       </Footer>
     </Dialog>
@@ -708,7 +721,7 @@ function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
       <styled.span flex="1" minWidth="0" textStyle="control" color="text.dimmed" truncate>
         Show all {group.total} {SCOPE_LABELS[group.scope].toLowerCase()}
       </styled.span>
-      {selected && <Kbd>↵</Kbd>}
+      {selected && <Kbd size="xs">↵</Kbd>}
     </Row>
   )
 }
@@ -775,7 +788,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
         </styled.span>
         {caption && <styled.span textStyle="caption" color="text.dimmed" truncate>{caption}</styled.span>}
       </styled.span>
-      {selected && <Kbd>↵</Kbd>}
+      {selected && <Kbd size="xs">↵</Kbd>}
     </Row>
   )
 }
@@ -1127,19 +1140,6 @@ const ActionRow = styled('div', {
 
 /** The actions: the first is the accent one, the others are outlined */
 const ActionButton = styled('button', button)
-
-const Kbd = styled('kbd', {
-  base: {
-    fontFamily: 'mono',
-    fontSize: '[11px]',
-    lineHeight: '[16px]',
-    paddingInline: '1',
-    borderRadius: 'xs',
-    boxShadow: '[inset 0 0 0 1px {colors.border.default}]',
-    color: 'text.dimmed',
-    '&[data-on-accent]': { color: 'inherit', boxShadow: '[inset 0 0 0 1px currentColor]', opacity: '0.8' },
-  },
-})
 
 const Footer = styled('div', {
   base: {
