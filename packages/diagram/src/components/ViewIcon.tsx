@@ -1,6 +1,19 @@
 import { type ViewType, nonexhaustive } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
-import { type IconProps, IconDirectionSignFilled, IconStack2, IconStarFilled, IconZoomScan } from '@tabler/icons-react'
+import { type IconProps, createReactComponent, IconStack2, IconStarFilled, IconZoomScan } from '@tabler/icons-react'
+
+/**
+ * Icon of a dynamic view: the frame of the element view icon (zoom-scan),
+ * with a call and a response inside (the arrows of arrows-exchange)
+ */
+const IconDynamicView = createReactComponent('outline', 'likec4-dynamic-view', 'Likec4DynamicView', [
+  ['path', { d: 'M3 7v-2a2 2 0 0 1 2 -2h2', key: 'svg-0' }],
+  ['path', { d: 'M3 17v2a2 2 0 0 0 2 2h2', key: 'svg-1' }],
+  ['path', { d: 'M17 3h2a2 2 0 0 1 2 2v2', key: 'svg-2' }],
+  ['path', { d: 'M17 21h2a2 2 0 0 0 2 -2v-2', key: 'svg-3' }],
+  ['path', { d: 'M8 10h8l-2.5 -2.5', key: 'svg-4' }],
+  ['path', { d: 'M16 14h-8l2.5 2.5', key: 'svg-5' }],
+])
 
 const viewTypeIconCss = css({
   verticalAlign: 'middle',
@@ -49,7 +62,7 @@ export function ViewIcon(
     return <IconStack2 size={18} stroke={1.5} {...props} className={iconClass} />
   }
   if (viewType === 'dynamic') {
-    return <IconDirectionSignFilled size={18} {...props} className={iconClass} />
+    return <IconDynamicView size={18} stroke={2} {...props} className={iconClass} />
   }
   nonexhaustive(viewType)
 }
