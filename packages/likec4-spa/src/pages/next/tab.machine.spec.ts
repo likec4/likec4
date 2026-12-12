@@ -1,9 +1,10 @@
-import type { DiagramView, ProjectId, StepPath } from '@likec4/core/types'
+import type { DiagramView, Fqn, ProjectId, StepPath } from '@likec4/core/types'
 import type { DiagramTabState } from './tab.state'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import {
+  selectInspector,
   selectIsWalkthrough,
   selectLeftDockMode,
   selectLeftDockOpen,
@@ -128,6 +129,80 @@ describe('tabMachine', () => {
     it('is saved as it was given until the diagram is ready', () => {
       const { tab } = createTab(true, restore)
       expect(selectSavedTab(tab.getSnapshot())).toMatchObject({ id: 'tab-1', leftOpen: true, diagram: restore })
+    })
+  })
+
+  describe('inspector', () => {
+    const element = (fqn: string) => ({ type: 'element', fqn: fqn as Fqn }) as const
+    const nodeClick = (diagram: ReturnType<typeof createTab>['diagram'], fqn: string | null) =>
+      diagram.send({ type: 'emit', event: { type: 'nodeClick', node: fqn ? { modelRef: fqn } : {} } })
+    const paneClick = (diagram: ReturnType<typeof createTab>['diagram']) =>
+      diagram.send({ type: 'emit', event: { type: 'paneClick' } })
+    const inspector = (tab: ReturnType<typeof createTab>['tab']) => selectInspector(tab.getSnapshot())
+
+    it('shows the view, the element of a node clicked on the diagram, and the view again on a canvas click', () => {
+      const { tab, diagram } = createTab(false)
+      expect(inspector(tab)).toEqual({ subject: { type: 'view' }, canGoBack: false })
+
+      nodeClick(diagram, 'cloud.backend')
+      expect(inspector(tab)).toEqual({ subject: element('cloud.backend'), canGoBack: false })
+
+      // a node that stands for no element
+      nodeClick(diagram, null)
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+
+      nodeClick(diagram, 'cloud.backend')
+      paneClick(diagram)
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+    })
+
+    it('goes through its links and back', () => {
+      const { tab, diagram } = createTab(false)
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'inspector.show', subject: element('b') })
+      tab.send({ type: 'inspector.show', subject: element('c') })
+      expect(inspector(tab)).toEqual({ subject: element('c'), canGoBack: true })
+
+      tab.send({ type: 'inspector.back' })
+      expect(inspector(tab)).toEqual({ subject: element('b'), canGoBack: true })
+      tab.send({ type: 'inspector.back' })
+      expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
+      tab.send({ type: 'inspector.back' })
+      expect(inspector(tab).subject).toEqual(element('a'))
+
+      // the diagram starts over
+      tab.send({ type: 'inspector.show', subject: element('b') })
+      nodeClick(diagram, 'd')
+      expect(inspector(tab)).toEqual({ subject: element('d'), canGoBack: false })
+    })
+
+    it('shows the view of another view or project, but keeps the element when only the layout changes', () => {
+      const { tab, diagram } = createTab(false)
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'view.changed', view: { ...view } as DiagramView })
+      expect(inspector(tab).subject).toEqual(element('a'))
+
+      tab.send({ type: 'view.changed', view: otherView })
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, view, diagram: createFakeDiagram() })
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+    })
+
+    it('starts with the subject it was given, and is saved with it', () => {
+      const diagram = createFakeDiagram()
+      const tab = createActor(tabMachine, {
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram,
+          leftOpen: false,
+          inspector: element('x'),
+        },
+      }).start()
+      expect(selectSavedTab(tab.getSnapshot()).inspector).toEqual(element('x'))
     })
   })
 

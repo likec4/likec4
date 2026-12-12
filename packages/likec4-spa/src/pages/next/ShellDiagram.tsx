@@ -54,7 +54,6 @@ export function ShellDiagram({ children }: PropsWithChildren) {
   const { setLayoutType } = useViewContext()
   const id = useId()
   const navigateToView = useNavigateToView()
-  const { trigger } = useDockShellStore()
 
   const { diagram, view } = useTabSelector(selectTabDiagram)
 
@@ -66,8 +65,6 @@ export function ShellDiagram({ children }: PropsWithChildren) {
       handlers={{
         onNavigateTo: useCallbackRef((target: string) => navigateToView(target as ViewId)),
         onLayoutTypeChange: setLayoutType,
-        onNodeClick: useCallbackRef((node) => trigger.select({ fqn: node.modelRef ?? null })),
-        onCanvasClick: useCallbackRef(() => trigger.select({ fqn: null })),
       }}
     >
       {/* Another tab, or the tab in another project: another diagram on the same canvas */}

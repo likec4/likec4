@@ -1,9 +1,9 @@
-import type { DiagramView, ProjectId } from '@likec4/core/types'
+import type { DiagramView, Fqn, ProjectId } from '@likec4/core/types'
 import type { DiagramActorRef, ViewPaddings } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
-import type { DiagramTabState, SavedTab } from './tab.state'
+import type { DiagramTabState, InspectorSubject, SavedTab } from './tab.state'
 import { assign, enqueueActions, fromCallback, raise, setup } from 'xstate'
-import { captureDiagramState, replayDiagramState } from './tab.state'
+import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
 
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
@@ -14,6 +14,9 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
       diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
       diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
       diagram.on('initialized', () => sendBack({ type: 'diagram.initialized' })),
+      // a node of a deployment view may stand for no element: then the inspector shows the view
+      diagram.on('nodeClick', ({ node }) => sendBack({ type: 'diagram.nodeClick', fqn: node.modelRef ?? null })),
+      diagram.on('paneClick', () => sendBack({ type: 'diagram.paneClick' })),
     ]
     return () => {
       for (const subscription of subscriptions) {
@@ -43,6 +46,10 @@ export interface TabInput {
    * A saved state to put back on the diagram once it is ready (a tab woken from the saved ones)
    */
   readonly restore?: DiagramTabState | null | undefined
+  /**
+   * What the inspector starts with (the view, if not given)
+   */
+  readonly inspector?: InspectorSubject | undefined
 }
 
 export interface TabContext {
@@ -73,6 +80,14 @@ export interface TabContext {
    * The saved state still to put back, until the diagram is ready
    */
   readonly restore: DiagramTabState | null
+  /**
+   * The inspector of the tab: what it shows, and what it showed before, for its "back"
+   * (the subjects the user went through with the links of the inspector)
+   */
+  readonly inspector: {
+    readonly subject: InspectorSubject
+    readonly back: ReadonlyArray<InspectorSubject>
+  }
 }
 
 export type TabEvents =
@@ -94,6 +109,13 @@ export type TabEvents =
   | { type: 'diagram.walkthroughStarted' }
   | { type: 'diagram.walkthroughStopped' }
   | { type: 'diagram.initialized' }
+  | { type: 'diagram.nodeClick'; fqn: Fqn | null }
+  | { type: 'diagram.paneClick' }
+  /**
+   * A link in the inspector: shows another subject, the current one goes to the history
+   */
+  | { type: 'inspector.show'; subject: InspectorSubject }
+  | { type: 'inspector.back' }
   /**
    * The user opens or closes the left dock
    */
@@ -119,13 +141,20 @@ const machine = setup({
 })
 
 /**
+ * The inspector shows `subject`, with no history: what the diagram picked, or the view
+ */
+const inspect = (subject: InspectorSubject) => machine.assign({ inspector: { subject, back: [] } })
+
+/**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
  *
- * Two regions:
+ * Three regions:
  * - `diagram`: hears the diagram ({@link diagramLink});
  * - `leftDock`: whether the left dock is open and what it shows, the views or the steps of a walkthrough.
  *   A walkthrough opens the dock and shows its steps; the user may switch to the views and back while it runs.
  *   When it ends the dock shows the views and is put back as it was before.
+ * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
+ *   links in the inspector go further, with a way back. Another view, or another project, shows the view.
  */
 export const tabMachine = machine.createMachine({
   id: 'tab',
@@ -136,6 +165,7 @@ export const tabMachine = machine.createMachine({
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
     restore: input.restore ?? null,
+    inspector: { subject: input.inspector ?? InspectViewSubject, back: [] },
   }),
   on: {
     'view.changed': {
@@ -143,6 +173,10 @@ export const tabMachine = machine.createMachine({
       guard: ({ context, event }) => context.view !== event.view,
       actions: enqueueActions(({ context, event, enqueue }) => {
         enqueue.assign({ view: event.view })
+        // another view (not the same in another layout): what the inspector showed was of the old one
+        if (context.view.id !== event.view.id) {
+          enqueue(inspect(InspectViewSubject))
+        }
         // Nothing else feeds the diagram: the tab owns it
         context.diagram.send({
           type: 'update.view',
@@ -191,7 +225,37 @@ export const tabMachine = machine.createMachine({
             })),
             // the walkthrough of the old diagram is gone with it
             raise({ type: 'diagram.walkthroughStopped' }),
+            inspect(InspectViewSubject),
           ],
+        },
+      },
+    },
+    inspector: {
+      on: {
+        'diagram.nodeClick': {
+          actions: enqueueActions(({ event, enqueue }) => {
+            enqueue(inspect(event.fqn ? { type: 'element', fqn: event.fqn } : InspectViewSubject))
+          }),
+        },
+        'diagram.paneClick': {
+          actions: inspect(InspectViewSubject),
+        },
+        'inspector.show': {
+          actions: assign({
+            inspector: ({ context, event }) => ({
+              subject: event.subject,
+              back: [...context.inspector.back, context.inspector.subject],
+            }),
+          }),
+        },
+        'inspector.back': {
+          guard: ({ context }) => context.inspector.back.length > 0,
+          actions: assign({
+            inspector: ({ context }) => ({
+              subject: context.inspector.back.at(-1) ?? InspectViewSubject,
+              back: context.inspector.back.slice(0, -1),
+            }),
+          }),
         },
       },
     },
@@ -294,5 +358,14 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
     viewType: view._type,
     leftOpen: selectLeftDockPreferredOpen(snapshot),
     diagram: restore ?? captureDiagramState(diagram),
+    inspector: snapshot.context.inspector.subject,
   }
+}
+
+/**
+ * What the inspector shows, and whether it can go back
+ */
+export function selectInspector(snapshot: TabSnapshot): { subject: InspectorSubject; canGoBack: boolean } {
+  const { subject, back } = snapshot.context.inspector
+  return { subject, canGoBack: back.length > 0 }
 }

@@ -1,4 +1,3 @@
-import type { Fqn } from '@likec4/core/types'
 import type { ViewPaddings } from '@likec4/diagram'
 import {
   type StandardSchemaV1,
@@ -49,10 +48,6 @@ export interface DockShellState {
     readonly width: number
   }
   /**
-   * Element shown in the inspector; with none the inspector shows the current view
-   */
-  readonly selected: Fqn | null
-  /**
    * Where the free center is, measured after the docks settle
    */
   readonly center: Insets
@@ -61,7 +56,6 @@ export interface DockShellState {
 const initialState: DockShellState = {
   left: { open: false, width: LEFT_WIDTH.default },
   right: { open: true, width: RIGHT_WIDTH.default },
-  selected: null,
   center: {
     top: 60,
     right: RIGHT_WIDTH.default + DOCK_GAP,
@@ -130,9 +124,6 @@ export function createDockStore() {
         right: { ...context.right, width: clamp(width, RIGHT_WIDTH) },
       }),
 
-      select: (context, { fqn }: { fqn: Fqn | null }) =>
-        context.selected === fqn ? context : { ...context, selected: fqn },
-
       centerMeasured: (context, { insets }: { insets: Insets }, enq) => {
         if (shallowEqual(context.center, insets)) {
           return context
@@ -180,10 +171,7 @@ export function createDockStore() {
     ),
 
     left: store.select(c => c.left, shallowEqual),
-    right: store.select(c => ({
-      ...c.right,
-      selected: c.selected,
-    }), shallowEqual),
+    right: store.select(c => c.right, shallowEqual),
   }
 
   return Object.assign(store, {

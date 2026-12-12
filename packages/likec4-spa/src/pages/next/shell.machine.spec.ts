@@ -1,4 +1,4 @@
-import type { DiagramView, ProjectId } from '@likec4/core/types'
+import type { DiagramView, Fqn, ProjectId } from '@likec4/core/types'
 import type { SavedTab } from './tab.state'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
@@ -194,6 +194,7 @@ describe('shellMachine', () => {
       viewType: 'dynamic',
       leftOpen: true,
       diagram: savedState,
+      inspector: { type: 'element', fqn: 'cloud.backend' as Fqn },
     })
 
     it('starts with them dormant, and saves them as they were', () => {
@@ -215,6 +216,7 @@ describe('shellMachine', () => {
       expect(activeTab()?.getSnapshot().context).toMatchObject({
         restore: savedState,
         leftDock: { open: true },
+        inspector: { subject: { type: 'element', fqn: 'cloud.backend' } },
       })
       // the diagram is created with the variant it had
       expect(diagramOf('t2').getSnapshot().context.input).toMatchObject({ dynamicViewVariant: 'sequence' })
@@ -227,7 +229,11 @@ describe('shellMachine', () => {
 
       url('main', otherView)
 
-      expect(activeTab()?.getSnapshot().context).toMatchObject({ view: otherView, restore: null })
+      expect(activeTab()?.getSnapshot().context).toMatchObject({
+        view: otherView,
+        restore: null,
+        inspector: { subject: { type: 'view' } },
+      })
       expect(diagramOf('main').getSnapshot().context.input).not.toHaveProperty('dynamicViewVariant')
     })
 
@@ -258,6 +264,7 @@ describe('shellMachine', () => {
           focusedNode: null,
           collapsedFlows: ['step-01'],
         },
+        inspector: { type: 'view' },
       }])
     })
 

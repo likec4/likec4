@@ -138,7 +138,8 @@ const showUrlTab = () =>
     } else if (slot.dormant) {
       // Wakes up where it was saved, or where the URL moved it (then its saved diagram state does not apply)
       const saved = slot.dormant
-      const restore = saved.projectId === projectId && saved.viewId === view.id ? saved.diagram : null
+      const sameView = saved.projectId === projectId && saved.viewId === view.id
+      const restore = sameView ? saved.diagram : null
       const diagram = createDiagram(restore?.dynamicViewVariant)
       enqueue.assign(({ spawn }) => ({
         tabs: context.tabs.map(t =>
@@ -147,7 +148,15 @@ const showUrlTab = () =>
               id: tabId,
               actor: spawn('tab', {
                 id: tabId,
-                input: { id: tabId, projectId, view, diagram, leftOpen: saved.leftOpen, restore },
+                input: {
+                  id: tabId,
+                  projectId,
+                  view,
+                  diagram,
+                  leftOpen: saved.leftOpen,
+                  restore,
+                  ...sameView && { inspector: saved.inspector },
+                },
               }),
               dormant: null,
             }

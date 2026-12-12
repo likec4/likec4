@@ -1,4 +1,4 @@
-import type { NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -31,6 +31,21 @@ const DiagramTabStateSchema = z.object({
  */
 export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
 
+const InspectorSubjectSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('view') }),
+  z.object({ type: z.literal('element'), fqn: id<Fqn>() }),
+])
+
+/**
+ * What the inspector of a tab shows: the view of the tab, or an element
+ */
+export type InspectorSubject = z.infer<typeof InspectorSubjectSchema>
+
+/**
+ * The view of the tab, the inspector's subject while nothing else is picked
+ */
+export const InspectViewSubject: InspectorSubject = { type: 'view' }
+
 const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
@@ -45,6 +60,10 @@ const SavedTabSchema = z.object({
    */
   leftOpen: z.boolean(),
   diagram: DiagramTabStateSchema,
+  /**
+   * What the inspector shows (tabs saved before it had one show the view)
+   */
+  inspector: InspectorSubjectSchema.default(InspectViewSubject),
 })
 
 /**

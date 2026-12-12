@@ -1,6 +1,6 @@
 import type { Fqn, ViewId } from '@likec4/core/types'
 import { styled } from '@likec4/styles/jsx'
-import { useCurrentViewId, useProjectModel } from '../../hooks'
+import { useProjectModel } from '../../hooks'
 import { DockBody, RowLink, RowMeta, Section, SectionTitle } from './ui'
 
 const Stat = styled('div', {
@@ -86,13 +86,8 @@ const viewKinds = {
 } as const
 
 /**
- * Inspector of the current view: shown while no element is selected
+ * Inspector of a view: the tab's, while no element is picked
  */
-export function CurrentViewInspector() {
-  const viewId = useCurrentViewId()
-  return <ViewInspector viewId={viewId} />
-}
-
 export function ViewInspector({ viewId }: { viewId: ViewId }) {
   const view = useProjectModel().findView(viewId)
   if (!view) {
