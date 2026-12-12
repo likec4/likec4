@@ -155,9 +155,8 @@ function ViewTabs() {
     <Popover
       opened={browser !== null}
       onChange={opened => !opened && closeBrowser()}
-      position="bottom"
+      position="bottom-start"
       offset={8}
-      width="min(812px, calc(100vw - 32px))"
       trapFocus
       keepMounted={false}
       transitionProps={{ duration: 0, exitDuration: 110 }}
@@ -200,7 +199,15 @@ function ViewTabs() {
   )
 }
 
-const browserDropdownClass = css({ padding: '0', overflow: 'hidden' })
+/** As wide as the columns it shows, at least wide enough for the search */
+const browserDropdownClass = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '2.5',
+  padding: '2',
+  minWidth: '[320px]',
+  maxWidth: '[calc(100vw - 32px)]',
+})
 
 type TabButtonProps = {
   selected: boolean

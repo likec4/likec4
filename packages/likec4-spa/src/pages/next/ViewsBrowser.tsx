@@ -6,11 +6,11 @@ import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { useStore } from '@nanostores/react'
-import { IconChevronRight, IconFolder, IconSearch } from '@tabler/icons-react'
+import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useViewContext } from '../../hooks'
 import { newTabId, useNavigateToTab } from './shell.context'
-import { IconButton, RowButton, RowCaption, RowLink, RowText } from './ui'
+import { RowButton, RowCaption, RowLink, RowText } from './ui'
 
 /**
  * Where a picked view opens: in the active tab (⌘-click: a new tab), or always in a new tab (the `+` of the tab bar)
@@ -21,8 +21,8 @@ export type ViewsBrowserMode = 'tab' | 'newTab'
 const VISIBLE_COLUMNS = 3
 
 /**
- * The project's views, for the dropdown of the tab bar: the folders as columns (a folder that is a view itself opens
- * the view, its chevron opens the folder), or the views whose title, id or folder match the query.
+ * The project's views, for the dropdown of the tab bar: the folders as columns, or the views whose title,
+ * id or folder match the query. As wide and as tall as what it shows (one column for a project without folders).
  * Its own state, from the model only: the query and the open folder.
  */
 export function ViewsBrowser({ mode, onPicked }: { mode: ViewsBrowserMode; onPicked: () => void }) {
@@ -43,36 +43,33 @@ export function ViewsBrowser({ mode, onPicked }: { mode: ViewsBrowserMode; onPic
 
   return (
     <>
-      <styled.div padding="2.5" borderBottomWidth="default" borderBottomStyle="solid" borderColor="border.subtle">
-        <styled.label
-          display="flex"
-          alignItems="center"
-          gap="2"
-          height="[34px]"
-          paddingInline="2.5"
-          borderRadius="sm"
-          backgroundColor="surface.field"
-          color="text.dimmed"
-          _focusWithin={{
-            outlineWidth: 'strong',
-            outlineStyle: 'solid',
-            outlineColor: 'border.focus',
-            outlineOffset: '[-1px]',
-          }}
-        >
-          <IconSearch size={16} stroke={1.5} />
-          <SearchInput
-            type="search"
-            value={query}
-            onChange={e => setQuery(e.currentTarget.value)}
-            placeholder={mode === 'newTab'
-              ? 'Open a view in a new tab…'
-              : 'Search views by title or id · ⌘-click opens in a new tab'}
-            aria-label="Search views"
-            data-autofocus
-          />
-        </styled.label>
-      </styled.div>
+      <styled.label
+        display="flex"
+        alignItems="center"
+        gap="2"
+        height="[30px]"
+        paddingInline="2"
+        borderRadius="sm"
+        backgroundColor="surface.field"
+        color="text.dimmed"
+        _focusWithin={{
+          outlineWidth: 'strong',
+          outlineStyle: 'solid',
+          outlineColor: 'border.focus',
+          outlineOffset: '[-1px]',
+        }}
+      >
+        <IconSearch size={14} stroke={1.5} />
+        <SearchInput
+          type="search"
+          value={query}
+          onChange={e => setQuery(e.currentTarget.value)}
+          placeholder={mode === 'newTab' ? 'Open in a new tab: search by title or id' : 'Search by title or id'}
+          aria-label="Search views"
+          title="⌘-click a view to open it in a new tab"
+          data-autofocus
+        />
+      </styled.label>
       {q === ''
         ? (
           <FolderColumns
@@ -110,7 +107,7 @@ type RowsProps = {
 
 /**
  * The root and every folder down to the open one, a column each; the last three are shown,
- * the folders before them are in the path above
+ * the folders before them are in the path above (only then)
  */
 function FolderColumns({ model, viewId, folderPath, onOpenFolder, pick }: RowsProps & {
   model: LikeC4Model
@@ -123,27 +120,27 @@ function FolderColumns({ model, viewId, folderPath, onOpenFolder, pick }: RowsPr
 
   return (
     <>
-      <styled.nav
-        aria-label="Folder path"
-        display="flex"
-        alignItems="center"
-        gap="1"
-        minHeight="[24px]"
-        paddingInline="3"
-        paddingTop="2"
-        textStyle="caption"
-        color="text.dimmed"
-      >
-        {folders.slice(0, hidden + 1).map((folder, i) => (
-          <styled.span key={folder.path} display="contents">
-            {i > 0 && <span aria-hidden="true">/</span>}
-            <CrumbButton type="button" onClick={() => onOpenFolder(folder.isRoot ? '' : folder.path)}>
-              {folder.isRoot ? 'All views' : folder.title}
-            </CrumbButton>
-          </styled.span>
-        ))}
-      </styled.nav>
-      <styled.div display="flex" gap="1" height="[340px]" paddingInline="2" paddingTop="1.5" paddingBottom="2.5">
+      {hidden > 0 && (
+        <styled.nav
+          aria-label="Folder path"
+          display="flex"
+          alignItems="center"
+          gap="1"
+          marginBottom="-1"
+          textStyle="caption"
+          color="text.dimmed"
+        >
+          {folders.slice(0, hidden + 1).map((folder, i) => (
+            <styled.span key={folder.path} display="contents">
+              {i > 0 && <span aria-hidden="true">/</span>}
+              <CrumbButton type="button" onClick={() => onOpenFolder(folder.isRoot ? '' : folder.path)}>
+                {folder.isRoot ? 'All views' : folder.title}
+              </CrumbButton>
+            </styled.span>
+          ))}
+        </styled.nav>
+      )}
+      <styled.div display="flex" gap="2.5" minHeight="0">
         {folders.slice(hidden).map((folder, i) => (
           <Column key={folder.path} role="list" {...i > 0 && { 'data-divided': '' }}>
             <FolderItems
@@ -169,17 +166,22 @@ const CrumbButton = styled('button', {
   }),
 })
 
+/** A column: as wide as its rows, between 250px and 400px; scrolls when taller than the screen allows */
 const Column = styled('div', {
   base: {
     display: 'flex',
     flexDirection: 'column',
     gap: '0.5',
-    flex: '[0 1 260px]',
-    minWidth: '0',
-    paddingInline: '1',
+    // fills the panel when the search makes it wider than the columns
+    flex: '[1 1 auto]',
+    width: 'max-content',
+    minWidth: '[250px]',
+    maxWidth: '[400px]',
+    maxHeight: '[calc(100vh - 160px)]',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
     '&[data-divided]': {
+      paddingInlineStart: '2.5',
       borderInlineStartWidth: 'default',
       borderInlineStartStyle: 'solid',
       borderInlineStartColor: 'border.subtle',
@@ -187,14 +189,21 @@ const Column = styled('div', {
   },
 })
 
-/** Item of a list: its row (a link or a button) takes the width left by the buttons after it */
+/** Item of a list: its row as in the navigation panel (8px × 10px padding, 8px between the icon and the text) */
 function Item(props: HTMLStyledProps<'div'>) {
   return (
     <styled.div
       role="listitem"
       display="flex"
-      gap="0.5"
-      css={{ '& > :first-child': { flex: '1', minWidth: '0' } }}
+      css={{
+        '& > :first-child': {
+          flex: '1',
+          minWidth: '0',
+          gap: '2',
+          paddingBlock: '2',
+          paddingInline: '2.5',
+        },
+      }}
       {...props}
     />
   )
@@ -204,52 +213,45 @@ const isUnder = (path: string, folder: LikeC4ViewsFolder) =>
   path === folder.path || path.startsWith(folder.path + VIEW_FOLDERS_SEPARATOR)
 
 /**
- * A column: the subfolders, then the views (but the ones that are a subfolder's own view, shown on the subfolder)
+ * A column: the subfolders, then the views
  */
 function FolderItems({ folder, openPath, viewId, onOpenFolder, pick }: RowsProps & {
   folder: LikeC4ViewsFolder
   openPath: string
   onOpenFolder: (path: string) => void
 }) {
-  const shownOnFolders = new Set(folder.folders.flatMap(f => f.defaultView ? [f.defaultView.id] : []))
   return (
     <>
-      {folder.folders.map(sub => {
-        const view = sub.defaultView
-        const expanded = isUnder(openPath, sub)
-        return (
-          <Item key={sub.path}>
-            {view
-              ? <ViewRow view={view} label={sub.title} viewId={viewId} pick={pick} expanded={expanded} />
-              : (
-                <RowButton {...expanded && { 'aria-expanded': 'true' }} onClick={() => onOpenFolder(sub.path)}>
-                  <span>{sub.title}</span>
-                  <IconFolder size={16} stroke={1.5} className={rowIconClass} />
-                </RowButton>
-              )}
-            <IconButton
-              type="button"
-              aria-label={`Open folder ${sub.title}`}
-              onClick={() => onOpenFolder(sub.path)}
-              alignSelf="stretch"
-              height="auto"
-              color="text.dimmed"
-            >
-              <IconChevronRight size={14} stroke={1.5} />
-            </IconButton>
-          </Item>
-        )
-      })}
-      {folder.views.filter(v => !shownOnFolders.has(v.id)).map(view => (
+      {folder.folders.map(sub => (
+        <Item key={sub.path}>
+          <RowButton
+            className="group"
+            {...isUnder(openPath, sub) && { 'aria-expanded': 'true' }}
+            onClick={() => onOpenFolder(sub.path)}
+          >
+            <span>{sub.title}</span>
+            <IconFolderFilled size={16} className={folderIconClass} />
+            <IconChevronRight size={12} stroke={1.5} className={chevronClass} />
+          </RowButton>
+        </Item>
+      ))}
+      {folder.views.map(view => (
         <Item key={view.id}>
-          <ViewRow view={view} label={lastSegment(view)} viewId={viewId} pick={pick} />
+          <ViewRow view={view} viewId={viewId} pick={pick} />
         </Item>
       ))}
     </>
   )
 }
 
-const rowIconClass = css({ order: '-1', flex: 'none', color: 'text.dimmed' })
+const folderIconClass = css({
+  order: '-1',
+  flex: 'none',
+  opacity: '0.3',
+  _groupHover: { opacity: '0.5' },
+})
+
+const chevronClass = css({ flex: 'none' })
 
 /** Title of a view without its folders */
 const lastSegment = (view: LikeC4ViewModel) => viewTitle(view.titleOrId)
@@ -264,17 +266,15 @@ export function viewTitle(title: string): string {
 /**
  * A view in a column: its title over its description, marked when its layout drifted
  */
-function ViewRow({ view, label, ...props }: RowsProps & {
-  view: LikeC4ViewModel
-  label: string
-  expanded?: boolean
-}) {
+function ViewRow({ view, ...props }: RowsProps & { view: LikeC4ViewModel }) {
+  const label = lastSegment(view)
   const description = view.description.nonEmpty ? view.description.text : null
   return (
     <ViewLink view={view} {...props}>
       <RowText>
         <span title={label}>{label}</span>
-        {description && <RowCaption title={description}>{description}</RowCaption>}
+        {/* the description does not widen the column: the titles do */}
+        {description && <RowCaption title={description} contain="inline-size">{description}</RowCaption>}
       </RowText>
       {view.hasLayoutDrifts && <Drifted />}
     </ViewLink>
@@ -313,10 +313,10 @@ function SearchResults({ model, query, ...props }: RowsProps & { model: LikeC4Mo
       display="flex"
       flexDirection="column"
       gap="0.5"
-      height="[364px]"
-      paddingInline="2"
-      paddingTop="1.5"
-      paddingBottom="2.5"
+      width="max-content"
+      minWidth="full"
+      maxWidth="[min(640px, calc(100vw - 48px))]"
+      maxHeight="[calc(100vh - 160px)]"
       overflowY="auto"
       overscrollBehavior="contain"
     >
@@ -324,9 +324,11 @@ function SearchResults({ model, query, ...props }: RowsProps & { model: LikeC4Mo
         <Item key={view.id}>
           <ViewLink view={view} {...props}>
             <span>{lastSegment(view)}</span>
-            <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
-              {folderPath(view.folder)}
-            </styled.span>
+            {!view.folder.isRoot && (
+              <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
+                {folderPath(view.folder)}
+              </styled.span>
+            )}
           </ViewLink>
         </Item>
       ))}
@@ -339,15 +341,13 @@ function SearchResults({ model, query, ...props }: RowsProps & { model: LikeC4Mo
   )
 }
 
-const folderPath = (folder: LikeC4ViewsFolder) =>
-  folder.isRoot ? 'All views' : folder.breadcrumbs.map(b => b.title).join(' / ')
+const folderPath = (folder: LikeC4ViewsFolder) => folder.isRoot ? '' : folder.breadcrumbs.map(b => b.title).join(' / ')
 
 /**
- * A link to a view in the active tab: the view of the tab is current, the open folder's own view is expanded
+ * A link to a view in the active tab: the view of the tab is current
  */
-function ViewLink({ view, viewId, pick, expanded = false, children }: RowsProps & {
+function ViewLink({ view, viewId, pick, children }: RowsProps & {
   view: LikeC4ViewModel
-  expanded?: boolean | undefined
   children: ReactNode
 }) {
   return (
@@ -356,13 +356,13 @@ function ViewLink({ view, viewId, pick, expanded = false, children }: RowsProps 
       to="./next/$viewId/"
       params={{ viewId: view.id }}
       search
-      {...view.id === viewId
-        ? { 'aria-current': 'page' }
-        : expanded && { 'aria-expanded': 'true' }}
+      {...view.id === viewId && { 'aria-current': 'page' }}
       onClick={pick(view)}
     >
       {children}
-      <ViewIcon view={view} colored size={16} stroke={1.5} className={css({ order: '-1', flex: 'none' })} />
+      <ViewIcon view={view} colored size={16} stroke={1.5} className={viewIconClass} />
     </RowLink>
   )
 }
+
+const viewIconClass = css({ order: '-1', flex: 'none' })
