@@ -18,7 +18,7 @@ import { useDebouncedCallback, useTimeout } from '@mantine/hooks'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
 import { IS_SERVER } from '../base/const'
@@ -151,6 +151,12 @@ export function LikeC4DiagramXYFlow({
     ...safeReactFlowProps
   } = reactFlowProps
   const diagram = useDiagram()
+  // A canvas mounted again for a diagram that had one (a tab shown again) starts at the viewport the diagram kept,
+  // not at xyflow's default: else its first frame shows the diagram at (0, 0, zoom 1) before `canvas.attach` puts it back
+  const [defaultViewport] = useState(() => {
+    const { initialized, viewport } = diagram.getContext()
+    return initialized.xyflow ? { ...viewport } : undefined
+  })
   let {
     enableReadOnly,
     isGraphVariant,
@@ -251,6 +257,7 @@ export function LikeC4DiagramXYFlow({
       background={initialized ? background : 'transparent'}
       // Fitview is handled in onInit
       fitView={false}
+      {...defaultViewport && { defaultViewport }}
       onNodeClick={useCallbackRef((e, node) => {
         if (e.isPropagationStopped()) {
           return
