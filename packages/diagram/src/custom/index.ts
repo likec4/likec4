@@ -58,6 +58,8 @@ export type { OverlayProps } from '../overlays/overlay/Overlay'
 
 export { PortalToContainer } from '../components/PortalToContainer'
 
+export { createSafeContextForActor } from '../hooks/safeContext'
+
 export { FramerMotionConfig } from '../context/FramerMotionConfig'
 
 export { ErrorBoundary, ErrorFallback } from '../components/ErrorFallback'

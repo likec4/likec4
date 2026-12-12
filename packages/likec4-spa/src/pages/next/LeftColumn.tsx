@@ -1,9 +1,14 @@
 import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
-import { useSelector } from '@xstate/react'
 import { Activity } from 'react'
-import { type LeftColumnActorRef, selectIsWalkthrough, selectLeftColumnMode } from './leftColumn.machine'
-import { useShellSelector } from './shell.context'
+import { selectIsWalkthrough, selectLeftColumnMode } from './leftColumn.machine'
+import {
+  LeftColumnActorContext,
+  selectLeftColumnSnapshot,
+  useLeftColumnActor,
+  useLeftColumnSelector,
+  useShellSelector,
+} from './shell.ctx'
 import { selectLeftColumn } from './shell.machine'
 import { useDockShellStore } from './store'
 import { SideDock } from './ui'
@@ -16,13 +21,24 @@ import { ViewsNav } from './ViewsNav'
 export function LeftColumn() {
   const leftColumn = useShellSelector(selectLeftColumn)
   // the shell starts on mount, its children with it
-  return leftColumn ? <LeftDock leftColumn={leftColumn} /> : null
+  if (!leftColumn) {
+    return null
+  }
+  return (
+    <LeftColumnActorContext value={leftColumn}>
+      <LeftDock />
+    </LeftColumnActorContext>
+  )
 }
 
-function LeftDock({ leftColumn }: { leftColumn: LeftColumnActorRef }) {
+const selectDock = selectLeftColumnSnapshot(s => ({
+  mode: selectLeftColumnMode(s),
+  walkthrough: selectIsWalkthrough(s),
+}))
+
+function LeftDock() {
   const { open, width } = useDockShellStore().use.left()
-  const mode = useSelector(leftColumn, selectLeftColumnMode)
-  const walkthrough = useSelector(leftColumn, selectIsWalkthrough)
+  const { mode, walkthrough } = useLeftColumnSelector(selectDock)
 
   return (
     <SideDock
@@ -30,7 +46,7 @@ function LeftDock({ leftColumn }: { leftColumn: LeftColumnActorRef }) {
       aria-label={mode === 'outline' ? 'Walkthrough steps' : 'Views'}
       data-open={open}
       style={{ width }}>
-      {walkthrough && <ModeTabs leftColumn={leftColumn} mode={mode} />}
+      {walkthrough && <ModeTabs mode={mode} />}
       <Activity mode={open && mode === 'views' ? 'visible' : 'hidden'}>
         <ViewsNav />
       </Activity>
@@ -46,7 +62,8 @@ function LeftDock({ leftColumn }: { leftColumn: LeftColumnActorRef }) {
 /**
  * During a walkthrough: switch between its steps and the views, the walkthrough goes on
  */
-function ModeTabs({ leftColumn, mode }: { leftColumn: LeftColumnActorRef; mode: 'views' | 'outline' }) {
+function ModeTabs({ mode }: { mode: 'views' | 'outline' }) {
+  const leftColumn = useLeftColumnActor()
   return (
     <ModeTabList role="tablist" aria-label="Left dock">
       <ModeTab selected={mode === 'outline'} onClick={() => leftColumn.send({ type: 'show.outline' })}>

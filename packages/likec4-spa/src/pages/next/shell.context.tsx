@@ -1,30 +1,16 @@
 import type { ViewId } from '@likec4/core/types'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
-import { useSelector } from '@xstate/react'
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
-import { ShellActorContext } from './shell.ctx'
+import { useShellSelector } from './shell.ctx'
 import {
   type ShellActorRef,
   type ShellInput,
-  type ShellSnapshot,
   type ShellTab,
   selectActiveTab,
   shellMachine,
 } from './shell.machine'
-
-export function useShellActor(): ShellActorRef {
-  const actor = useContext(ShellActorContext)
-  if (!actor) {
-    throw new Error('useShellActor must be used inside ShellActorContext')
-  }
-  return actor
-}
-
-export function useShellSelector<T>(selector: (snapshot: ShellSnapshot) => T, compare?: (a: T, b: T) => boolean): T {
-  return useSelector(useShellActor(), selector, compare)
-}
 
 export function useActiveTab(): ShellTab | null {
   return useShellSelector(selectActiveTab)
