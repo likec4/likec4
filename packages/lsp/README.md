@@ -55,7 +55,7 @@ See [zed-likec4](https://github.com/Lenivvenil/zed-likec4).
 
 LikeC4 works with JetBrains IDEs (IntelliJ IDEA, WebStorm, PyCharm, etc.) through the standalone language server.
 
-IntelliJ IDEA 2024.2 and later include a built-in LSP client. On older versions, install the [LSP](https://plugins.jetbrains.com/plugin/14639-lsp) plugin. Then register the LikeC4 language server:
+In IntelliJ IDEA 2026.3 and later, the LSP Connection Manager plugin is bundled and enabled. Open Settings | Languages & Frameworks | Language Servers, then add the LikeC4 language server. On earlier versions, or in other JetBrains IDEs that do not bundle the plugin, install a generic LSP client plugin, such as [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Then register the LikeC4 language server in that plugin's settings:
 
 - Server command: `likec4-lsp --stdio`
 - Language ID: `likec4`
