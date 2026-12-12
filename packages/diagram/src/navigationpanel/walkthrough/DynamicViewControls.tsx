@@ -1,7 +1,7 @@
-import { css } from '@likec4/styles/css'
+import type { HTMLMotionProps } from 'motion/react'
+import { css, cx } from '@likec4/styles/css'
 import { type ButtonProps, Button } from '@mantine/core'
 import { IconPlayerPlayFilled } from '@tabler/icons-react'
-import { type HTMLMotionProps } from 'motion/react'
 import * as m from 'motion/react-m'
 import { forwardRef } from 'react'
 import { useIsComparingLayouts } from '../../context/ComparingLayoutsContext'
@@ -24,9 +24,12 @@ const MotionButton = forwardRef<HTMLButtonElement, ButtonProps & HTMLMotionProps
       scale: 0.95,
     }}
     layout="position"
-    className={css({
-      flexShrink: 0,
-    })}
+    className={cx(
+      props.className,
+      css({
+        flexShrink: 0,
+      }),
+    )}
   />
 ))
 

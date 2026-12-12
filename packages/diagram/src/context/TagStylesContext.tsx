@@ -15,16 +15,16 @@ export function generateColorVars(spec: TagSpecification, styles: LikeC4Styles =
   if (isTagColorSpecified(spec) && isValidColor(color)) {
     const text = getContrastedColorsAPCA(color).hiContrast
     return `
-  --colors-likec4-tag-bg: ${color};
-  --colors-likec4-tag-bg-hover: color-mix(in oklab, ${color}, var(--colors-likec4-mix-color) 20%);
+  --colors-likec4-tag: ${color};
+  --colors-likec4-tag-hover: color-mix(in oklab, ${color}, var(--colors-likec4-mix-color) 20%);
   --colors-likec4-tag-text: ${text};
     `
   }
   if (isDefaultTagColor(color)) {
     return `
   --colors-likec4-tag-border: var(--colors-likec4-tag-${color}-border);
-  --colors-likec4-tag-bg: var(--colors-likec4-tag-${color}-bg);
-  --colors-likec4-tag-bg-hover: var(--colors-likec4-tag-${color}-bg-hover);
+  --colors-likec4-tag: var(--colors-likec4-tag-${color});
+  --colors-likec4-tag-hover: var(--colors-likec4-tag-${color}-hover);
   --colors-likec4-tag-text: var(--colors-likec4-tag-${color}-text);
     `
   }
@@ -33,8 +33,8 @@ export function generateColorVars(spec: TagSpecification, styles: LikeC4Styles =
   if (styles.isThemeColor(color)) {
     const { fill, hiContrast } = styles.tagColor(color)
     return `
-  --colors-likec4-tag-bg: ${fill};
-  --colors-likec4-tag-bg-hover: color-mix(in oklab, ${fill}, var(--colors-likec4-mix-color) 20%);
+  --colors-likec4-tag: ${fill};
+  --colors-likec4-tag-hover: color-mix(in oklab, ${fill}, var(--colors-likec4-mix-color) 20%);
   --colors-likec4-tag-text: ${hiContrast};
     `
   }

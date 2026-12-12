@@ -118,7 +118,7 @@ export const PageTab = styled('button', {
     },
     '&[aria-selected="true"]': {
       color: 'text.bright',
-      borderBottomColor: 'primary.border',
+      borderBottomColor: 'accent.filled.border',
     },
   },
 })

@@ -85,7 +85,7 @@ export function BorderStyleOption({
   return (
     <SegmentedControl
       size="xs"
-      fz="xxs"
+      fz="xs"
       fullWidth
       withItemsBorders={false}
       value={value}

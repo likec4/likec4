@@ -40,6 +40,8 @@ export const sizes = defineTokens.sizes({
   full: { value: '100%' },
   // control heights (the only allowed set)
   control: {
+    xxs: { value: '24px', description: '24px — small buttons (recipe button, size sm)' },
+    xs: { value: '28px', description: '28px — shell buttons and compact list rows (recipes button, listItem)' },
     sm: { value: '30px' },
     md: { value: '36px' },
     lg: { value: '42px' },

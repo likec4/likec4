@@ -5,14 +5,8 @@ export const input = css({
   border: 'transparent',
   background: {
     base: 'transparent',
-    _focusWithin: {
-      base: `mantine.gray[4]/55 !important`,
-      _dark: `mantine.dark[5]/55 !important`,
-    },
-    _groupHover: {
-      base: 'mantine.gray[3]/35',
-      _dark: 'mantine.dark[5]/35',
-    },
+    _focusWithin: 'control !important',
+    _groupHover: 'control.hover',
   },
 })
 
@@ -46,16 +40,6 @@ export const pickviewGroup = css({
     marginTop: '[32px]',
   },
 })
-
-// globalStyle(`${whereDark} ${pickview} ${button}`, {
-//   borderColor: mantine.colors.dark[5],
-//   backgroundColor: mantine.colors.dark[6],
-// })
-// globalStyle(`${whereDark} ${pickview} ${button}:hover`, {
-//   ...buttonFocused,
-//   backgroundColor: `color-mix(in oklab, ${buttonFocused.backgroundColor}, transparent 40%)`,
-// })
-// globalStyle(`${whereDark} ${pickview} ${button}:focus`, buttonFocused)
 
 export const scrollArea = css({
   height: [

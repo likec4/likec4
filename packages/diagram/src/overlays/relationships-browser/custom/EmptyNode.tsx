@@ -1,6 +1,5 @@
 import type { RelationshipsBrowserTypes } from '../_types'
-import { Box } from '@likec4/styles/jsx'
-import { Txt } from '@likec4/styles/jsx'
+import { Box, Txt } from '@likec4/styles/jsx'
 
 export function EmptyNode({
   data: {
@@ -18,7 +17,9 @@ export function EmptyNode({
         justifyContent: 'center',
         alignItems: 'center',
       }}>
-      <Txt textStyle={'dimmed'} fontSize={'lg'} medium>No {column === 'incomers' ? 'incoming' : 'outgoing'}</Txt>
+      <Txt textStyle={'body'} color={'text.dimmed'} fontSize={'lg'} medium>
+        No {column === 'incomers' ? 'incoming' : 'outgoing'}
+      </Txt>
     </Box>
   )
 }

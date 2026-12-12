@@ -23,12 +23,9 @@ export const ActiveTrail = ({ ancestors, tree }: { ancestors: readonly string[];
         marginBottom: '1.5',
         paddingInline: '2.5',
         paddingBlock: '1.5',
-        bg: 'likec4.panel.bg',
-        borderBottom: 'panel',
-        textStyle: 'dimmed.xxs',
-        fontWeight: 'semibold',
-        letterSpacing: 'caps.sm',
-        textTransform: 'uppercase',
+        bg: 'surface.default',
+        borderBottom: 'subtle',
+        textStyle: 'caption',
         userSelect: 'none',
         '& svg': { flex: 'none', opacity: '[0.5]' },
       }}
@@ -62,11 +59,13 @@ export const ActiveTrail = ({ ancestors, tree }: { ancestors: readonly string[];
                 maxWidth: '[200px]',
                 truncate: true,
                 ...last
-                  ? { fontWeight: 'extrabold', color: 'colorPalette.text' }
+                  ? { fontWeight: 'medium', color: 'colorPalette.text' }
                   : { color: 'inherit', _hover: { color: 'text' } },
                 _disabled: { cursor: 'default' },
                 _focusVisible: {
-                  outline: '[2px solid {colors.primary.border}]',
+                  outlineWidth: 'strong',
+                  outlineStyle: 'solid',
+                  outlineColor: 'border.focus',
                   outlineOffset: '[2px]',
                 },
               }}>

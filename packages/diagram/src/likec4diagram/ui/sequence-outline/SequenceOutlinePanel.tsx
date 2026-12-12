@@ -36,11 +36,13 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
   return (
     <m.div
       layout="position"
+      // docked to the left edge: no panel shadow
+      data-docked
       className={vstack({
         position: 'absolute',
         top: '0',
         left: '0',
-        layerStyle: 'likec4.panel',
+        layerStyle: 'surface.panel',
         rounded: '0',
         gap: '0',
         padding: '0',

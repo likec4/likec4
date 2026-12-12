@@ -13,7 +13,6 @@ import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type ElementProps,
   type UnstyledButtonProps,
-  Badge,
   createScopedKeydownHandler,
   Highlight,
   UnstyledButton,
@@ -140,7 +139,7 @@ export function ViewButton(
           <Highlight component="div" highlight={search} className={btn.buttonTitle!} lineClamp={2} title={label}>
             {label}
           </Highlight>
-          {isCurrentView && <Badge size="xs" fz={9} radius={'sm'}>current</Badge>}
+          {isCurrentView && <span className={btn.currentMark!}>current</span>}
         </HStack>
         <Highlight
           highlight={view.description.nonEmpty ? search : ''}

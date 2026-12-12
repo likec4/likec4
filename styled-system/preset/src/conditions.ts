@@ -24,6 +24,14 @@ export const conditions = {
 
     notDisabled: '&:not(:is(:disabled, [disabled], [data-disabled]))',
 
+    // "On" state of a button or a list item: pressed toggle, selected row, current page / item
+    activated: [
+      '&:is(',
+      '[aria-pressed=true], [aria-selected=true], [aria-current]:not([aria-current=false]),',
+      '[data-selected], [data-current], [data-activated]',
+      ')',
+    ].join(''),
+
     // This is used to hide certain elements when the diagram is in reduced graphics mode (large)
     reduceGraphics: [
       `${root}:is([data-likec4-reduced-graphics])`,

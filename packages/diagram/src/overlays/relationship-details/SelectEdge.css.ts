@@ -17,6 +17,10 @@ export const edgeSource = css({
   gridColumn: 1,
 }, edgeEnpoint)
 
+export const arrowIcon = css({
+  color: 'text',
+})
+
 export const edgeArrow = css({
   gridColumn: 2,
 }, edgeEnpoint)
@@ -40,10 +44,8 @@ export const edgeLabel = cx(
     padding: '[0 4px 5px 4px]',
     width: '100%',
     '& .mantine-Text-root': {
-      fontSize: 'xxs',
-      fontWeight: 'normal',
+      textStyle: 'caption',
       lineHeight: 'xs',
-      color: 'text.dimmed',
     },
   }),
 )

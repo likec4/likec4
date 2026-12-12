@@ -204,11 +204,11 @@ function NodeDrifts(
       {...handlers}>
       <Txt
         truncate
+        textStyle="caption"
+        color="text"
         css={{
           flex: 'auto',
-        }}
-        fontSize={'xs'}
-        lineHeight={'sm'}>
+        }}>
         {title}
       </Txt>
 
@@ -238,11 +238,11 @@ function EdgeDrifts({ edge: { id, source, target, drifts }, ...handlers }: {
           justifyContent: 'stretch',
           flexWrap: 'nowrap',
         }}>
-        <Txt size="xs" lh="sm" truncate>
+        <Txt textStyle="caption" color="text" truncate>
           {source.title}
         </Txt>
         <IconChevronRight size={12} className={css({ color: 'text.dimmed' })} />
-        <Txt size="xs" lh="sm" truncate>
+        <Txt textStyle="caption" color="text" truncate>
           {target.title}
         </Txt>
       </HStack>
@@ -282,9 +282,7 @@ const DriftsGroup = styled('div', {
 const SectionHeader = styled('div', {
   base: {
     userSelect: 'none',
-    fontWeight: 'medium',
-    textStyle: 'fieldLabel',
-    color: 'text.dimmed',
+    textStyle: 'caption',
     backgroundColor: 'surface.sunken',
     pl: '3',
     py: '1',
@@ -315,7 +313,7 @@ const DriftKind = styled('div', {
     flexShrink: 0,
     flex: 'auto',
     display: 'block',
-    fontSize: '[8px]',
+    fontSize: 'tiny',
     fontFamily: 'mono',
     fontWeight: 'medium',
     px: '1',
@@ -333,7 +331,8 @@ const DriftKind = styled('div', {
         },
       },
       added: {
-        color: 'likec4.diff.added',
+        // the green fill is too dark for 11px text on the panel
+        color: 'status.success.light.text',
         backgroundColor: 'likec4.diff.added/5',
         borderColor: 'likec4.diff.added/40',
         _groupHover: {

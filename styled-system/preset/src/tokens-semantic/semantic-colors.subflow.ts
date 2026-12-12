@@ -1,9 +1,46 @@
+import type { ColorToken } from './value.ts'
 import { defineSemanticTokens } from '@pandacss/dev'
+import { mapValues } from 'remeda'
 import { defaultMantineColors as colors } from '../generated.ts'
 import { alpha } from '../helpers.ts'
 
+const fragmentNames: Record<string, string> = {
+  opt: 'optional (opt)',
+  loop: 'loop',
+  try: 'try',
+  break: 'break',
+  par: 'parallel (par)',
+  alt: 'alternatives (alt)',
+}
+
+const roleDescriptions: Record<string, (fragment: string) => string> = {
+  DEFAULT: f => `Background of the ${f} fragment in sequence and dynamic views`,
+  hovered: f => `Background of the ${f} fragment when hovered`,
+  text: f => `Text and icons of the ${f} fragment`,
+  border: f => `Frame of the ${f} fragment`,
+  header: f => `Header bar of the ${f} fragment`,
+  label: f => `Background of the ${f} fragment kind label (also in the walkthrough outline)`,
+}
+
+type FragmentTokens = Record<string, Record<string, ColorToken>>
+
+/**
+ * Fills in descriptions by role, so the color values below stay readable.
+ */
+function describe(fragments: FragmentTokens): FragmentTokens {
+  return mapValues(fragments, (roles, fragment) =>
+    mapValues(roles, (token, role): ColorToken => ({
+      description: roleDescriptions[role]?.(fragmentNames[fragment] ?? fragment) ?? `Subflow ${fragment} ${role}`,
+      ...token,
+    })))
+}
+
+/**
+ * Colors of sequence fragments (alt, loop, par, …), used through `colorPalette: 'subflow.<kind>'`.
+ * Each fragment has the same roles: DEFAULT (background), hovered, text, border, header, label.
+ */
 export const { subflow } = defineSemanticTokens.colors({
-  subflow: {
+  subflow: describe({
     /**
      * -----------------
      * OPT
@@ -205,5 +242,5 @@ export const { subflow } = defineSemanticTokens.colors({
         value: alpha(colors.violet[7], 30),
       },
     },
-  },
+  }),
 })

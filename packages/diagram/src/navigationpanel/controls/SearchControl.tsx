@@ -1,6 +1,6 @@
-import { cx } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
-import { hstack } from '@likec4/styles/patterns'
+import { button } from '@likec4/styles/recipes'
 import {
   UnstyledButton,
 } from '@mantine/core'
@@ -37,11 +37,8 @@ export function SearchControl() {
       {...searchControlAnimation.current}
       className={cx(
         'group',
-        hstack({
-          gap: 'xxs',
-          paddingInline: 'sm',
-          userSelect: 'none',
-          layerStyle: 'likec4.panel.action.filled',
+        button({ size: 'sm', variant: 'sunken' }),
+        css({
           display: {
             base: 'none',
             '@/md': 'flex',
@@ -51,10 +48,6 @@ export function SearchControl() {
       <IconSearch size={14} stroke={2.5} />
       <Box
         css={{
-          fontSize: 'xs',
-          fontWeight: 'bold',
-          lineHeight: '1',
-          opacity: '0.7',
           whiteSpace: 'nowrap',
         }}>
         {isMac ? '⌘ + K' : 'Ctrl + K'}
