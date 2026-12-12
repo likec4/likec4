@@ -5,6 +5,7 @@ import {
   PopoverTarget,
 } from '@mantine/core'
 import { useSelector } from '@xstate/react'
+import { LayoutGroup } from 'motion/react'
 import { memo, useEffect } from 'react'
 import { NavigationPanel as StyledNavigationPanel } from '../components/NavigationPanel'
 import { selectDiagramContext, useDiagramSelector } from '../hooks/useDiagram'
@@ -37,33 +38,35 @@ export const NavigationPanel = memo<{
   return (
     <StyledNavigationPanel.Root>
       <NavigationPanelActorContextProvider value={actorRef}>
-        <Popover
-          offset={{
-            mainAxis: 4,
-          }}
-          opened={opened}
-          position="bottom-start"
-          trapFocus={opened}
-          keepMounted={false}
-          {...portalProps}
-          transitionProps={{
-            exitDuration: 110,
-          }}
-          clickOutsideEvents={['pointerdown', 'mousedown', 'click']}
-          onDismiss={() => actorRef.send({ type: 'dropdown.dismiss' })}
-        >
-          <PopoverTarget>
-            <StyledNavigationPanel.Body
-              layout="size"
-              layoutDependency={viewId}
-              data-panel="navigation"
-              onMouseLeave={() => actorRef.send({ type: 'breadcrumbs.mouseLeave' })}
-            >
-              <NavigationPanelControls />
-            </StyledNavigationPanel.Body>
-          </PopoverTarget>
-          <NavigationPanelDropdown />
-        </Popover>
+        <LayoutGroup>
+          <Popover
+            offset={{
+              mainAxis: 4,
+            }}
+            opened={opened}
+            position="bottom-start"
+            trapFocus={opened}
+            keepMounted={false}
+            {...portalProps}
+            transitionProps={{
+              exitDuration: 110,
+            }}
+            clickOutsideEvents={['pointerdown', 'mousedown', 'click']}
+            onDismiss={() => actorRef.send({ type: 'dropdown.dismiss' })}
+          >
+            <PopoverTarget>
+              <StyledNavigationPanel.Body
+                layout="size"
+                layoutDependency={viewId}
+                data-panel="navigation"
+                onMouseLeave={() => actorRef.send({ type: 'breadcrumbs.mouseLeave' })}
+              >
+                <NavigationPanelControls />
+              </StyledNavigationPanel.Body>
+            </PopoverTarget>
+            <NavigationPanelDropdown />
+          </Popover>
+        </LayoutGroup>
         {isComparing && <ComparePanel />}
         <EditorPanel />
       </NavigationPanelActorContextProvider>
