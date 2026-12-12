@@ -183,11 +183,9 @@ export function DiagramActorSync({
  * The actor must not change between renders.
  */
 export function DiagramActorProvider({ actorRef: actor, children }: PropsWithChildren<{ actorRef: DiagramActorRef }>) {
-  const api = useMemo(() => DiagramApi.withActor(actor), [actor])
-
   return (
     <DiagramActorContextProvider value={actor}>
-      <DiagramApiContextProvider value={api}>
+      <DiagramApiContextProvider value={DiagramApi.withActor(actor)}>
         <CurrentViewModelProvider>
           <ToggledFeatures>
             {children}
