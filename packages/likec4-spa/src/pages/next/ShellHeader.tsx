@@ -285,7 +285,8 @@ const noShrinkClass = css({ flex: 'none' })
 /** The icon of an inactive tab is dimmed; hidden under the close button */
 const tabIconClass = css({
   flex: 'none',
-  opacity: '0.55',
+  // a lighter dim in light: at 0.55 the purple washes out to lavender on the light canvas
+  opacity: { base: '0.75', _dark: '0.55' },
   '[data-selected] &': { opacity: '1' },
   '[data-closable]:is(:hover, :has(:focus-visible)) &': { opacity: '0' },
 })

@@ -41,7 +41,8 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
     }),
     view: value({
       description: 'A view of the model in the UI: colored view icons (`ViewIcon colored`) and refs to it',
-      value: '#8250df',
+      // light: darker than the refs' #8250df, to keep about half the weight of the near-black text (7.2:1 on white)
+      value: '#6a37bf',
       dark: '#a371f7',
     }),
 
