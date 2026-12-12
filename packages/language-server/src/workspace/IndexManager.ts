@@ -69,9 +69,17 @@ export class IndexManager extends DefaultIndexManager {
         return true
       }
       // Any grammar-supported position and whitespace (including tabs and compact
-      // `specification { tag shared }`): no line-start anchor, `\s+` after `tag`.
+      // `specification { tag shared }`): no line-start anchor. Comments are hidden
+      // terminals in the grammar, so they may appear between `tag` and its name
+      // (e.g. `tag /* note */ shared`, `tag // note\nshared`, with no surrounding
+      // whitespace). Mirror those terminals here.
       // False positives (e.g. `where tag is ...`) only cause a harmless relink.
-      for (const match of changedText.matchAll(/\btag\s+([-\w]+)/g)) {
+      if (/\btag(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*)*\/\*(?![\s\S]*?\*\/)/.test(changedText)) {
+        // `tag` followed by an unterminated block comment: the scan cannot exclude
+        // a declaration, so invalidate conservatively.
+        return true
+      }
+      for (const match of changedText.matchAll(/\btag(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*)+([-\w]+)/g)) {
         const defined = match[1]
         if (defined && text.includes(`#${defined}`)) {
           return true

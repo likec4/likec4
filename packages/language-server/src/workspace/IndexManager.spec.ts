@@ -205,6 +205,32 @@ describe('IndexManager', () => {
       expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
     })
 
+    it('recognizes a declaration with a block comment between `tag` and its name', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* note */ shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { tag/*note*/shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a declaration with a line comment between `tag` and its name', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag // note\nshared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not treat a tag name inside a comment as a declaration', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* shared */ other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('invalidates conservatively when a block comment after `tag` is unterminated', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* shared')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
     it('does not invalidate when fresh text declares no matching tag', async ({ expect }) => {
       const { specTag, model, indexManager, setFreshText } = await setup()
       setFreshText('specification { tag other }')
