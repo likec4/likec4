@@ -1,4 +1,4 @@
-import { RelationshipsBrowser, useDiagram } from '@likec4/diagram'
+import { RelationshipsBrowser, selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
@@ -76,19 +76,29 @@ export function RelationshipsLayer() {
 const receding = 'blur(6px) saturate(0.3)'
 const inPlace = 'blur(0px) saturate(1)'
 
+const selectCanvasReady = selectDiagramContext(c => c.initialized.xyflow)
+
 function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
   const diagram = useDiagram()
+  // with the page the browser may come before the canvas
+  const canvasReady = useDiagramSelector(selectCanvasReady)
 
   useEffect(() => {
-    const renderer = diagram.getContext().xystore?.getState().domNode
-      ?.querySelector<HTMLElement>('.react-flow__renderer')
-    if (!renderer) {
+    // The pane, not the renderer around it: the diagram animates the renderer (behind its element details)
+    const pane = diagram.getContext().xystore?.getState().domNode
+      ?.querySelector<HTMLElement>('.react-flow__pane')
+    if (!pane) {
+      return
+    }
+    // already where it should be (another tab with its browser open too, or none)
+    const isReceded = pane.style.opacity !== '' && pane.style.opacity !== '1'
+    if (receded === isReceded) {
       return
     }
     const controls = reducedMotion
-      ? animate(renderer, { opacity: receded ? 0.14 : 1 }, { duration: 0.2, ease: 'easeOut' })
+      ? animate(pane, { opacity: receded ? 0.14 : 1 }, { duration: 0.2, ease: 'easeOut' })
       : animate(
-        renderer,
+        pane,
         receded
           ? {
             opacity: 0.14,
@@ -105,9 +115,9 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
     void controls.then(() => {
       if (!receded) {
         frame = requestAnimationFrame(() => {
-          renderer.style.removeProperty('transform')
-          renderer.style.removeProperty('filter')
-          renderer.style.removeProperty('opacity')
+          pane.style.removeProperty('transform')
+          pane.style.removeProperty('filter')
+          pane.style.removeProperty('opacity')
         })
       }
     })
@@ -117,5 +127,5 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
         cancelAnimationFrame(frame)
       }
     }
-  }, [diagram, receded, reducedMotion])
+  }, [diagram, canvasReady, receded, reducedMotion])
 }
