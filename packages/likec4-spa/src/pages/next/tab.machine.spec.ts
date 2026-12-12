@@ -30,6 +30,7 @@ describe('tabMachine', () => {
   it('creates its diagram when it starts, and stops it when stopped', () => {
     const { tab, diagram } = createTab(false)
     expect(selectTabDiagram(tab.getSnapshot())).toBe(diagram)
+    expect(tab.getSnapshot().children.diagram?.getSnapshot().status).toBe('active')
 
     tab.stop()
 

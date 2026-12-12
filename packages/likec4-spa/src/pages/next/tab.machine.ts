@@ -45,6 +45,10 @@ export interface TabInput {
 export interface TabContext {
   readonly id: string
   /**
+   * The view the tab opened with: the diagram is created with it
+   */
+  readonly initialView: DiagramView
+  /**
    * The view shown in the tab (the URL shows the active tab's)
    */
   readonly viewId: ViewId
@@ -88,6 +92,9 @@ const machine = setup({
     context: {} as TabContext,
     input: {} as TabInput,
     events: {} as TabEvents,
+    children: {} as {
+      diagram: 'diagram'
+    },
   },
   actors: {
     diagram: diagramHost(() => {
@@ -100,22 +107,20 @@ const machine = setup({
  * An open view, a child of the shell. Stopping it stops its diagram.
  *
  * Two regions:
- * - `diagram`: the diagram actor, created when the tab starts;
+ * - `diagram`: invokes the {@link diagramHost}, which creates the diagram actor when the tab starts;
  * - `leftDock`: whether the left dock is open and what it shows, the views or the steps of a walkthrough.
  *   A walkthrough opens the dock and shows its steps; the user may switch to the views and back while it runs.
  *   When it ends the dock shows the views and is put back as it was before.
  */
 export const tabMachine = machine.createMachine({
   id: 'tab',
-  context: ({ input, spawn }) => {
-    spawn('diagram', { id: 'diagram', input: { view: input.view } })
-    return {
-      id: input.id,
-      viewId: input.view.id,
-      diagram: null,
-      leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
-    }
-  },
+  context: ({ input }) => ({
+    id: input.id,
+    initialView: input.view,
+    viewId: input.view.id,
+    diagram: null,
+    leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
+  }),
   on: {
     'view.changed': {
       guard: ({ context, event }) => context.viewId !== event.viewId,
@@ -125,6 +130,12 @@ export const tabMachine = machine.createMachine({
   type: 'parallel',
   states: {
     diagram: {
+      // A parallel region is active as long as the tab: the host lives (and the diagram with it) until the tab stops
+      invoke: {
+        id: 'diagram',
+        src: 'diagram',
+        input: ({ context }) => ({ view: context.initialView }),
+      },
       initial: 'creating',
       states: {
         creating: {
