@@ -157,29 +157,33 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
       {children.length > 0 && (
         <Section>
           <SectionTitle>Nested elements · {children.length}</SectionTitle>
-          {children.map(child => (
-            <ElementRow key={child.id} element={child} fill={fill(child)} onClick={() => show(child)} />
-          ))}
+          <RowList>
+            {children.map(child => (
+              <ElementRow key={child.id} element={child} fill={fill(child)} onClick={() => show(child)} />
+            ))}
+          </RowList>
         </Section>
       )}
 
       {views.length > 0 && (
         <Section>
           <SectionTitle>Views · {views.length}</SectionTitle>
-          {views.map(v => (
-            <RowLink
-              key={v.id}
-              from="/project/$projectId"
-              to="./next/$viewId/"
-              params={{ viewId: v.id }}
-              search>
-              <ViewIcon view={v} colored size={15} />
-              <RowText flex="1">
-                <span>{viewTitle(v.titleOrId)}</span>
-              </RowText>
-              {isOwnView(v) && <RowMeta>of this element</RowMeta>}
-            </RowLink>
-          ))}
+          <RowList>
+            {views.map(v => (
+              <RowLink
+                key={v.id}
+                from="/project/$projectId"
+                to="./next/$viewId/"
+                params={{ viewId: v.id }}
+                search>
+                <ViewIcon view={v} colored size={15} />
+                <RowText flex="1">
+                  <span>{viewTitle(v.titleOrId)}</span>
+                </RowText>
+                {isOwnView(v) && <RowMeta>of this element</RowMeta>}
+              </RowLink>
+            ))}
+          </RowList>
         </Section>
       )}
     </DockBody>
@@ -296,6 +300,15 @@ const FactLink = styled('a', {
 const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
 const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
 
+/**
+ * Rows of a section: they stand out of it by their own padding, so their text is on the edge of the titles
+ */
+const RowList = styled('div', {
+  base: {
+    marginInline: '-2',
+  },
+})
+
 /** A square of an element's color */
 function Swatch({ fill }: { fill: string }) {
   return (
@@ -349,7 +362,7 @@ function Relationships({
   const hidden = relationships.length - shown.length
 
   return (
-    <styled.div marginTop="1.5" _first={{ marginTop: '0' }}>
+    <RowList marginTop="1.5" _first={{ marginTop: '0' }}>
       <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.subtle">{title}</styled.h3>
       {shown.map(relation => {
         const [other, own] = direction === 'incoming'
@@ -384,7 +397,7 @@ function Relationships({
           <span>Show {hidden} more</span>
         </RowButton>
       )}
-    </styled.div>
+    </RowList>
   )
 }
 
@@ -413,15 +426,17 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
   return (
     <Section>
       <SectionTitle>Links</SectionTitle>
-      {links.map((link, i) => (
-        <RowAnchor key={`${link.url}-${i}`} href={link.url} target="_blank" rel="noopener noreferrer">
-          <RowText>
-            <span>{link.title ?? link.url}</span>
-            {link.title && <RowCaption>{link.url}</RowCaption>}
-          </RowText>
-          <IconExternalLink size={14} stroke={1.5} />
-        </RowAnchor>
-      ))}
+      <RowList>
+        {links.map((link, i) => (
+          <RowAnchor key={`${link.url}-${i}`} href={link.url} target="_blank" rel="noopener noreferrer">
+            <RowText>
+              <span>{link.title ?? link.url}</span>
+              {link.title && <RowCaption>{link.url}</RowCaption>}
+            </RowText>
+            <IconExternalLink size={14} stroke={1.5} />
+          </RowAnchor>
+        ))}
+      </RowList>
     </Section>
   )
 }
