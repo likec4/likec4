@@ -1,5 +1,5 @@
 import { RelationshipsBrowser, selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
-import { ErrorBoundary } from '@likec4/diagram/custom'
+import { ErrorBoundary, isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
@@ -81,13 +81,43 @@ export function RelationshipsLayer() {
     layer.style.setProperty('--center-right', `${center.right}px`)
   }, [browser, center])
 
+  const isOpen = browser !== null
+  // Escape closes it. In the capture, as the overlays do: before the diagram's own Escape
+  useEffect(() => {
+    if (!isOpen) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      // the search opened over it, or its own dropdown, closes first
+      if (event.key !== 'Escape' || isEventFromSearch(event) || isEventFromDropdown(event)) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
+      tab.send({ type: 'relationships.close' })
+    }
+    document.body.addEventListener('keydown', onKeyDown, { capture: true })
+    return () => {
+      document.body.removeEventListener('keydown', onKeyDown, { capture: true })
+    }
+  }, [tab, isOpen])
+
   const motion = reducedMotion ? browserFade : browserMotion
   return (
     // Another tab is shown as it is, nothing animates: the presence starts over with it
     // (the browser of the tab before goes at once, the one of this tab is there already)
     <AnimatePresence key={tab.id} initial={false}>
       {browser && (
-        <Layer ref={layerRef} key={browser.sessionId} aria-label="Relationships">
+        <Layer
+          ref={layerRef}
+          key={browser.sessionId}
+          aria-label="Relationships"
+          // A double click on the empty canvas closes it (on an element or a bar it does not)
+          onDoubleClick={e => {
+            if (e.target instanceof Element && e.target.classList.contains('react-flow__pane')) {
+              tab.send({ type: 'relationships.close' })
+            }
+          }}>
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
             {/* A browser that fails (a subject not in the model...) is closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationships.close' })}>
@@ -114,6 +144,15 @@ const inPlaceTransform = 'translateY(0px) scale(1)'
 const inPlace = 'blur(0px) saturate(1)'
 
 const selectCanvasReady = selectDiagramContext(c => c.initialized.xyflow)
+
+/**
+ * From inside an open Mantine dropdown (the subject's tree): it closes on Escape itself
+ */
+function isEventFromDropdown(event: Event) {
+  return event.composedPath().some(target =>
+    target instanceof HTMLElement && target.hasAttribute('data-mantine-escape-popover')
+  )
+}
 
 function useRecedingDiagram(tab: TabActorRef, receded: boolean, reducedMotion: boolean) {
   const diagram = useDiagram()
