@@ -7,6 +7,7 @@ import { IconLayoutSidebar, IconLayoutSidebarRight, IconSearch } from '@tabler/i
 import { createLink } from '@tanstack/react-router'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
+import { useCanvasToggle } from './ShellDiagram'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 
@@ -97,6 +98,7 @@ export function ShellHeader() {
     rightOpen: s.right.open,
   }))
   const trigger = useDockShellActions()
+  const canvasToggle = useCanvasToggle()
 
   return (
     <TopBar>
@@ -120,7 +122,11 @@ export function ShellHeader() {
 
       {view && (
         <CenterPanel role="tablist" aria-label="Open views">
-          <ViewTab aria-selected title={view.title ?? view.id}>
+          <ViewTab
+            aria-selected={!canvasToggle?.hidden}
+            title={canvasToggle?.hidden ? 'Show the canvas (debug)' : 'Hide the canvas (debug)'}
+            onClick={canvasToggle?.toggle}
+          >
             <ViewIcon view={view} size={15} />
             <span>{view.title ?? view.id}</span>
           </ViewTab>
