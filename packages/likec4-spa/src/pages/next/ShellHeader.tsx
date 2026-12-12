@@ -30,6 +30,7 @@ import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToTab } from './shell.context'
 import { useShellActor, useShellSelector, useTab } from './shell.ctx'
 import { tabAfterClose } from './shell.machine'
+import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
@@ -475,6 +476,7 @@ export function ShellHeader() {
       <ViewTabs />
 
       <TopBarStack>
+        <StartWalkthrough placement="toolbar" />
         <IconButton aria-label="Search" disabled>
           <IconSearch size={16} stroke={1.5} />
         </IconButton>

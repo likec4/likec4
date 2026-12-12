@@ -8,6 +8,7 @@ import { entries, partition } from 'remeda'
 import { useProjectModel } from '../../hooks'
 import { useNavigateToView } from './shell.context'
 import { useTab } from './shell.ctx'
+import { StartWalkthrough } from './StartWalkthrough'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 
 const Stat = styled('div', {
@@ -334,6 +335,12 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
         <Section>
           <SectionTitle>Description</SectionTitle>
           <MarkdownWithRefs value={description} refActions={refActions} />
+        </Section>
+      )}
+
+      {view._type === 'dynamic' && (
+        <Section>
+          <StartWalkthrough placement="inspector" />
         </Section>
       )}
 
