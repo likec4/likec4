@@ -1,5 +1,6 @@
 import type { OmittedHTMLProps } from '@likec4/styles/types'
 import type { ComponentProps } from 'react'
+import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
 import { ViewIcon } from '@likec4/diagram'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
@@ -12,6 +13,7 @@ import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { newTabId, useNavigateToTab } from './shell.context'
 import { useShellActor, useShellSelector, useTab } from './shell.ctx'
+import { tabAfterClose } from './shell.machine'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 
@@ -58,7 +60,7 @@ function ViewTab(props: UnstyledButtonProps) {
 }
 
 /**
- * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL),
+ * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant),
  * `+` goes to the index view of this project in a new tab.
  */
 function ViewTabs() {
@@ -69,19 +71,24 @@ function ViewTabs() {
   const navigateToTab = useNavigateToTab()
   const indexView = model.findView('index')?.$view ?? null
 
-  const goTo = (tab: TabActorRef) => {
-    const { id, projectId, view } = tab.getSnapshot().context
-    navigateToTab({ id, projectId, viewId: view.id })
+  const goTo = (tab: ShellTab) => {
+    if (tab.actor) {
+      const { id, projectId, view } = tab.actor.getSnapshot().context
+      navigateToTab({ id, projectId, viewId: view.id })
+    } else {
+      const { id, projectId, viewId } = tab.dormant
+      navigateToTab({ id, projectId, viewId })
+    }
   }
 
-  const activate = (tab: TabActorRef) => {
+  const activate = (tab: ShellTab) => {
     if (tab.id !== activeTabId) {
       goTo(tab)
     }
   }
 
-  const close = (tab: TabActorRef) => {
-    const next = tabs.filter(t => t !== tab).at(-1)
+  const close = (tab: ShellTab) => {
+    const next = tabAfterClose(tabs, tab.id)
     // leave the tab first: the URL would bring it back
     if (tab.id === activeTabId && next) {
       goTo(next)
@@ -97,16 +104,24 @@ function ViewTabs() {
 
   return (
     <CenterPanel role="tablist" aria-label="Open views">
-      {tabs.map(tab => (
-        <TabButton
-          key={tab.id}
-          tab={tab}
-          selected={tab.id === activeTabId}
-          closable={tabs.length > 1}
-          onActivate={activate}
-          onClose={close}
-        />
-      ))}
+      {tabs.map(tab => {
+        const props = {
+          selected: tab.id === activeTabId,
+          closable: tabs.length > 1,
+          onActivate: () => activate(tab),
+          onClose: () => close(tab),
+        }
+        return tab.actor
+          ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
+          : (
+            <TabButton
+              key={tab.id}
+              title={tab.dormant.title}
+              view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
+              {...props}
+            />
+          )
+      })}
       <IconButton aria-label="Open the index view in a new tab" disabled={!indexView} onClick={openIndex}>
         <IconPlus size={16} stroke={1.5} />
       </IconButton>
@@ -114,30 +129,41 @@ function ViewTabs() {
   )
 }
 
-/**
- * A tab and its close button, titled with the view of the tab
- */
-function TabButton({ tab, selected, closable, onActivate, onClose }: {
-  tab: TabActorRef
+type TabButtonProps = {
   selected: boolean
   closable: boolean
-  onActivate: (tab: TabActorRef) => void
-  onClose: (tab: TabActorRef) => void
+  onActivate: () => void
+  onClose: () => void
+}
+
+/**
+ * A live tab, titled with the view it shows now
+ */
+function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRef }) {
+  const view = useSelector(actor, s => s.context.view)
+  return <TabButton title={view.title ?? view.id} view={view} {...props} />
+}
+
+/**
+ * A tab and its close button, titled with the view of the tab
+ * (a dormant tab: the view as it was saved, it may be gone since)
+ */
+function TabButton({ title, view, selected, closable, onActivate, onClose }: TabButtonProps & {
+  title: string
+  view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
 }) {
-  const view = useSelector(tab, s => s.context.view)
-  const title = view.title ?? view.id
   return (
     <TabGroup>
       <ViewTab
         aria-selected={selected}
         title={title}
-        onClick={() => onActivate(tab)}
+        onClick={onActivate}
       >
         <ViewIcon view={view} size={15} />
         <span>{title}</span>
       </ViewTab>
       {closable && (
-        <IconButton aria-label={`Close ${title}`} onClick={() => onClose(tab)}>
+        <IconButton aria-label={`Close ${title}`} onClick={onClose}>
           <IconX size={14} stroke={1.5} />
         </IconButton>
       )}

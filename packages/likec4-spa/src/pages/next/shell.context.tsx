@@ -29,7 +29,8 @@ export function useNavigateToTab(): (tab: { id: string; projectId: ProjectId; vi
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
-      search: prev => ({ ...prev, tab: id }),
+      // `dynamic` set up the diagram of the tab left: not for this one
+      search: prev => ({ ...prev, tab: id, dynamic: undefined }),
       viewTransition: false,
       resetScroll: false,
     })

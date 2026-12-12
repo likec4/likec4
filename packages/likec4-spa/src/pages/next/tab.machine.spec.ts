@@ -1,4 +1,5 @@
-import type { DiagramView, ProjectId } from '@likec4/core/types'
+import type { DiagramView, ProjectId, StepPath } from '@likec4/core/types'
+import type { DiagramTabState } from './tab.state'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
@@ -7,6 +8,7 @@ import {
   selectLeftDockMode,
   selectLeftDockOpen,
   selectLeftDockPreferredOpen,
+  selectSavedTab,
   selectTabDiagram,
   tabMachine,
 } from './tab.machine'
@@ -14,10 +16,10 @@ import {
 const view = { id: 'index' } as DiagramView
 const otherView = { id: 'other' } as DiagramView
 
-function createTab(leftOpen: boolean) {
+function createTab(leftOpen: boolean, restore: DiagramTabState | null = null) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
-    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen },
+    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, restore },
   }).start()
   const diagram = asFake(diagramRef)
   return {
@@ -81,6 +83,52 @@ describe('tabMachine', () => {
     // hears the new diagram
     startWalkthrough(asFake(next))
     expect(walkthrough()).toBe(true)
+  })
+
+  describe('saved state', () => {
+    const restore = {
+      viewport: { x: 10, y: 20, zoom: 0.5 },
+      viewportChangedManually: true,
+      dynamicViewVariant: 'sequence',
+      walkthroughStepId: 'step-02' as StepPath,
+      focusedNode: null,
+      collapsedFlows: ['step-01' as StepPath],
+    } satisfies DiagramTabState
+    const initialized = (diagram: ReturnType<typeof createTab>['diagram']) =>
+      diagram.send({ type: 'emit', event: { type: 'initialized' } })
+
+    it('puts it back on the diagram once it is ready, once', () => {
+      const { tab, diagram } = createTab(false, restore)
+      const send = vi.spyOn(diagram, 'send')
+
+      initialized(diagram)
+      const replayed = send.mock.calls.map(([event]) => event).filter(e => e.type !== 'emit')
+      expect(replayed).toEqual([
+        { type: 'sequence.flow.collapse', flowId: 'step-01' },
+        { type: 'xyflow.setViewport', viewport: restore.viewport, duration: 0 },
+        { type: 'xyflow.viewportMoved', viewport: restore.viewport, manually: true },
+        { type: 'walkthrough.start', stepId: 'step-02' },
+      ])
+      expect(tab.getSnapshot().context.restore).toBeNull()
+
+      send.mockClear()
+      initialized(diagram)
+      expect(send.mock.calls.filter(([e]) => e.type !== 'emit')).toEqual([])
+    })
+
+    it('keeps the fit of a viewport the user did not move', () => {
+      const { diagram } = createTab(false, { ...restore, viewportChangedManually: false, walkthroughStepId: null })
+      const send = vi.spyOn(diagram, 'send')
+
+      initialized(diagram)
+
+      expect(send.mock.calls.map(([e]) => e.type).filter(t => t !== 'emit')).toEqual(['sequence.flow.collapse'])
+    })
+
+    it('is saved as it was given until the diagram is ready', () => {
+      const { tab } = createTab(true, restore)
+      expect(selectSavedTab(tab.getSnapshot())).toMatchObject({ id: 'tab-1', leftOpen: true, diagram: restore })
+    })
   })
 
   describe('left dock', () => {

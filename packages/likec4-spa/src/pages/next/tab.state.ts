@@ -1,0 +1,127 @@
+import type { NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DiagramActorRef } from '@likec4/diagram'
+import { entries } from 'remeda'
+import { z } from 'zod'
+
+/**
+ * A non-empty string, typed as the id it stands for
+ */
+const id = <T extends string>() => z.custom<T>(v => typeof v === 'string' && v.length > 0)
+
+const DiagramTabStateSchema = z.object({
+  /**
+   * The viewport the user left the diagram at, before a walkthrough or a focus moved it
+   */
+  viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }),
+  /**
+   * Whether the user moved it: if not, the diagram fits the view anyway
+   */
+  viewportChangedManually: z.boolean(),
+  dynamicViewVariant: z.enum(['diagram', 'sequence']),
+  walkthroughStepId: id<StepPath>().nullable(),
+  focusedNode: id<NodeId>().nullable(),
+  /**
+   * Collapsed flows of a sequence
+   */
+  collapsedFlows: z.array(id<StepPath>()),
+})
+
+/**
+ * What the diagram of a tab shows besides its view, kept for when the tab is shown again
+ */
+export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
+
+const SavedTabSchema = z.object({
+  id: z.string().min(1),
+  projectId: id<ProjectId>(),
+  viewId: id<ViewId>(),
+  /**
+   * Title and type of the view, as they were: the tab shows them while it sleeps
+   */
+  title: z.string(),
+  viewType: z.enum(['element', 'deployment', 'dynamic']),
+  /**
+   * Whether the left dock is open, as the user keeps it (not as a walkthrough opened it)
+   */
+  leftOpen: z.boolean(),
+  diagram: DiagramTabStateSchema,
+})
+
+/**
+ * A tab as it is saved, and as the shell keeps it until it is shown again
+ */
+export type SavedTab = z.infer<typeof SavedTabSchema>
+
+const SavedTabsSchema = z.object({
+  version: z.literal(1),
+  tabs: z.array(SavedTabSchema),
+})
+
+/**
+ * What the diagram shows now, to save it
+ */
+export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
+  const context = diagram.getSnapshot().context
+  // During a walkthrough or a focus, the viewport the user had before it
+  const before = context.viewportBefore
+  return {
+    viewport: { ...(before?.value ?? context.viewport) },
+    viewportChangedManually: before?.wasChangedManually ?? context.viewportChangedManually,
+    dynamicViewVariant: context.dynamicViewVariant,
+    walkthroughStepId: context.activeWalkthrough?.stepId ?? null,
+    focusedNode: context.focusedNode,
+    collapsedFlows: entries(context.collapsedSequenceFlows)
+      .filter(([, collapsed]) => collapsed)
+      .map(([flowId]) => flowId),
+  }
+}
+
+/**
+ * Puts a saved state back on a diagram that just got ready on its view.
+ * The variant is not here: the diagram is created with it.
+ * The viewport goes first, so that a walkthrough or a focus started after it returns to it.
+ */
+export function replayDiagramState(diagram: DiagramActorRef, state: DiagramTabState): void {
+  for (const flowId of state.collapsedFlows) {
+    diagram.send({ type: 'sequence.flow.collapse', flowId })
+  }
+  if (state.viewportChangedManually) {
+    diagram.send({ type: 'xyflow.setViewport', viewport: state.viewport, duration: 0 })
+    // the user's viewport: the diagram keeps it at once (a walkthrough returns to it), and no fit moves it away
+    diagram.send({ type: 'xyflow.viewportMoved', viewport: state.viewport, manually: true })
+  }
+  // `switch (true)` does not narrow these
+  if (state.walkthroughStepId) {
+    diagram.send({ type: 'walkthrough.start', stepId: state.walkthroughStepId })
+  } else if (state.focusedNode) {
+    diagram.send({ type: 'focus.node', nodeId: state.focusedNode })
+  }
+}
+
+const STORAGE_KEY = 'likec4:next:tabs'
+
+/**
+ * The tabs of the shell in the session storage: they live as long as the browser tab, survive a reload,
+ * and go with the browser tab when it is duplicated, like the `tab` search parameter
+ */
+export const SavedTabsStorage = {
+  read(): ReadonlyArray<SavedTab> {
+    try {
+      const raw = sessionStorage.getItem(STORAGE_KEY)
+      if (!raw) {
+        return []
+      }
+      const parsed = SavedTabsSchema.safeParse(JSON.parse(raw))
+      return parsed.success ? parsed.data.tabs : []
+    } catch {
+      return []
+    }
+  },
+  write(tabs: ReadonlyArray<SavedTab>): void {
+    try {
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, tabs }))
+    } catch {
+      // storage is full or not available: the tabs are not kept
+    }
+  },
+}

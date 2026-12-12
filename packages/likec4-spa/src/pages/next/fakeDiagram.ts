@@ -1,23 +1,48 @@
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { DiagramLogic } from './shell.machine'
-import { type Actor, type AnyEventObject, createActor, emit, setup } from 'xstate'
+import { type Actor, type AnyEventObject, assign, createActor, emit, setup } from 'xstate'
 
 /**
- * Stands in for a diagram actor: emits whatever it is told to, as a diagram emits its events
+ * What the shell saves of a diagram, as a fresh one has it
+ */
+const diagramState = {
+  viewport: { x: 0, y: 0, zoom: 1 },
+  viewportChangedManually: false,
+  viewportBefore: null as null | { wasChangedManually: boolean; value: { x: number; y: number; zoom: number } },
+  dynamicViewVariant: 'diagram' as 'diagram' | 'sequence',
+  activeWalkthrough: null as null | { stepId: string },
+  focusedNode: null as string | null,
+  collapsedSequenceFlows: {} as Record<string, boolean>,
+}
+
+type FakeDiagramContext = typeof diagramState & {
+  /**
+   * What it was created with, for the tests to check
+   */
+  input: Record<string, unknown>
+}
+
+/**
+ * Stands in for a diagram actor: emits whatever it is told to, as a diagram emits its events,
+ * and has what it is told to (`set`) in its context
  */
 export const fakeDiagramMachine = setup({
   types: {
     input: {} as Record<string, unknown>,
-    context: {} as { input: Record<string, unknown> },
-    events: {} as { type: 'emit'; event: AnyEventObject },
+    context: {} as FakeDiagramContext,
+    events: {} as
+      | { type: 'emit'; event: AnyEventObject }
+      | { type: 'set'; context: Partial<typeof diagramState> },
     emitted: {} as AnyEventObject,
   },
 }).createMachine({
-  // what it was created with, for the tests to check
-  context: ({ input }) => ({ input }),
+  context: ({ input }) => ({ ...diagramState, input }),
   on: {
     emit: {
       actions: emit(({ event }) => event.event),
+    },
+    set: {
+      actions: assign(({ event }) => event.context),
     },
   },
 })

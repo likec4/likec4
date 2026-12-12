@@ -1,7 +1,9 @@
 import type { DiagramView, ProjectId } from '@likec4/core/types'
 import type { DiagramActorRef, ViewPaddings } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
+import type { DiagramTabState, SavedTab } from './tab.state'
 import { assign, enqueueActions, fromCallback, raise, setup } from 'xstate'
+import { captureDiagramState, replayDiagramState } from './tab.state'
 
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
@@ -11,6 +13,7 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
     const subscriptions = [
       diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
       diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
+      diagram.on('initialized', () => sendBack({ type: 'diagram.initialized' })),
     ]
     return () => {
       for (const subscription of subscriptions) {
@@ -36,6 +39,10 @@ export interface TabInput {
    * Whether the left dock starts open
    */
   readonly leftOpen: boolean
+  /**
+   * A saved state to put back on the diagram once it is ready (a tab woken from the saved ones)
+   */
+  readonly restore?: DiagramTabState | null | undefined
 }
 
 export interface TabContext {
@@ -62,6 +69,10 @@ export interface TabContext {
     readonly open: boolean
     readonly restoreOpen: boolean
   }
+  /**
+   * The saved state still to put back, until the diagram is ready
+   */
+  readonly restore: DiagramTabState | null
 }
 
 export type TabEvents =
@@ -82,6 +93,7 @@ export type TabEvents =
    */
   | { type: 'diagram.walkthroughStarted' }
   | { type: 'diagram.walkthroughStopped' }
+  | { type: 'diagram.initialized' }
   /**
    * The user opens or closes the left dock
    */
@@ -123,6 +135,7 @@ export const tabMachine = machine.createMachine({
     view: input.view,
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
+    restore: input.restore ?? null,
   }),
   on: {
     'view.changed': {
@@ -154,6 +167,16 @@ export const tabMachine = machine.createMachine({
         input: ({ context }) => ({ diagram: context.diagram }),
       },
       on: {
+        // The diagram is ready on its view: put the saved state back, once
+        'diagram.initialized': {
+          guard: ({ context }) => context.restore !== null,
+          actions: enqueueActions(({ context, enqueue }) => {
+            if (context.restore) {
+              replayDiagramState(context.diagram, context.restore)
+            }
+            enqueue.assign({ restore: null })
+          }),
+        },
         // Re-entering the region restarts the link: the old diagram is stopped, the new one heard
         'project.changed': {
           target: 'diagram',
@@ -163,6 +186,8 @@ export const tabMachine = machine.createMachine({
               projectId: event.projectId,
               view: event.view,
               diagram: event.diagram,
+              // saved for the old diagram
+              restore: null,
             })),
             // the walkthrough of the old diagram is gone with it
             raise({ type: 'diagram.walkthroughStopped' }),
@@ -253,4 +278,21 @@ export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' {
  */
 export function selectIsWalkthrough(snapshot: TabSnapshot): boolean {
   return snapshot.matches({ leftDock: 'walkthrough' })
+}
+
+/**
+ * The tab as it is saved: its view, its left dock, and what its diagram shows
+ * (the saved state itself while it is not put back yet)
+ */
+export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
+  const { id, projectId, view, diagram, restore } = snapshot.context
+  return {
+    id,
+    projectId,
+    viewId: view.id,
+    title: view.title ?? view.id,
+    viewType: view._type,
+    leftOpen: selectLeftDockPreferredOpen(snapshot),
+    diagram: restore ?? captureDiagramState(diagram),
+  }
 }

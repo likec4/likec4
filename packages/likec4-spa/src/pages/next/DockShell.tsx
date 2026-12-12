@@ -10,7 +10,7 @@ import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef, useUrlTabId } from './shell.context'
 import { ShellActorContext, TabActorContext, useShellSelector } from './shell.ctx'
-import { type ShellActorRef, selectActiveTab } from './shell.machine'
+import { type ShellActorRef, selectActiveTab, selectSavedTabs } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram, ShellFeatures } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
@@ -21,6 +21,7 @@ import {
   useDockShellStore,
 } from './store'
 import { selectLeftDockOpen } from './tab.machine'
+import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
 export function DockShell() {
@@ -86,6 +87,7 @@ function useShell(
   const shell = useShellActorRef(() => ({
     diagramLogic,
     leftOpen: store.getSnapshot().context.left.open,
+    saved: SavedTabsStorage.read(),
     diagramInput: {
       features: ShellFeatures,
       zoomable: true,
@@ -97,6 +99,23 @@ function useShell(
     },
   }))
   const tabId = useUrlTabId()
+
+  // Saves the tabs when the page goes away (a reload, the browser tab closed or hidden) or the shell does
+  useEffect(() => {
+    const save = () => SavedTabsStorage.write(selectSavedTabs(shell.getSnapshot()))
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        save()
+      }
+    }
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      save()
+    }
+  }, [shell])
 
   useEffect(() => {
     const subscription = store.selectors.fitPadding.subscribe(padding => {
