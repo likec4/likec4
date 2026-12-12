@@ -21,27 +21,6 @@ import { invariant, nonexhaustive, nonNullable } from '@likec4/core/utils'
 import { type Viewport, getEdgePosition, getNodesBounds, getViewportForBounds } from '@xyflow/system'
 import { pickViewBounds } from '../../utils/view-bounds'
 
-export function getXYStore({ xystore }: Pick<Context, 'xystore'>): XYStoreApi {
-  invariant(xystore, 'XYStore context must not be null')
-  return xystore
-}
-
-export function getXYStoreState({ xystore }: Pick<Context, 'xystore'>): XYStoreState {
-  invariant(xystore, 'XYStore context must not be null')
-  return xystore.getState()
-}
-export function getXYFlow({ xyflow }: Pick<Context, 'xyflow'>): XYFlowInstance {
-  invariant(xyflow, 'XYFlow context must not be null')
-  return xyflow
-}
-
-export function guardXYContext(context: Pick<Context, 'xyflow' | 'xystore'>) {
-  return {
-    xyflow: getXYFlow(context),
-    xystore: getXYStore(context),
-  }
-}
-
 export const findNodeByModelFqn = <T extends NodeWithData>(
   xynodes: T[],
   elementFqn: Fqn,
@@ -163,7 +142,7 @@ export function activeStepBounds(params: { context: Context }): { bounds: BBox; 
   invariant(isDynamicView(view))
 
   const stepEdge = nonNullable(params.context.xyedges.find(e => e.data.id === activeWalkthrough.stepId))
-  const xystate = guardXYContext(params.context).xystore.getState()
+  const xystate = params.context.xystore.getState()
 
   const edgeBounds = getEdgeBounds(stepEdge, xystate)
 
@@ -273,7 +252,7 @@ export function calcViewportForBounds(
     width,
     height,
     transform,
-  } = getXYStoreState(context)
+  } = context.xystore.getState()
   const maxZoom = Math.max(transform[2], 1)
   return getViewportForBounds(
     bounds,

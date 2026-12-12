@@ -14,6 +14,7 @@ import type {
 import type { PartialDeep } from 'type-fest'
 import type { TogglableFeature } from '../../context/DiagramFeatures'
 import type { EditorActorRef } from '../../editor/actor/machine'
+import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
 import type { OpenSourceParams, RelationshipBrowserScope } from '../../LikeC4Diagram.props'
 import type { OverlaysActorRef } from '../../overlays/overlaysActor'
 import type { SearchActorRef } from '../../search/searchActor'
@@ -29,6 +30,18 @@ import type {
 } from './types'
 import { invariant, nonNullable } from '@likec4/core/utils'
 import { findDiagramEdge, findDiagramNode, findNodeByModelFqn, typedSystem } from './utils'
+
+/**
+ * Diagram context as seen from outside the machine.
+ * `xyflow` and `xystore` are null until the diagram is initialized (inside the machine they are typed non-null,
+ * because it reads them only in `ready`).
+ */
+export type DiagramApiContext =
+  & Omit<DiagramContext, 'xyflow' | 'xystore'>
+  & {
+    xyflow: XYFlowInstance | null
+    xystore: XYStoreApi | null
+  }
 
 type Any = t.aux.AnyLayouted
 type Unknown = t.aux.UnknownLayouted
@@ -299,7 +312,7 @@ export class DiagramApi<A extends Any = Unknown> {
   /**
    * @warning Do not use in render phase
    */
-  getContext(): DiagramContext {
+  getContext(): DiagramApiContext {
     return this.actor.getSnapshot().context
   }
 

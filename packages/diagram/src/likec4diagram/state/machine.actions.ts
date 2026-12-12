@@ -55,7 +55,6 @@ import { type Context, type Events, type ResizeMode, machine } from './machine.s
 import {
   findDiagramEdge,
   findDiagramNode,
-  getXYStore,
   typedSystem,
   viewBounds,
 } from './utils'
@@ -126,7 +125,7 @@ export const onEdgeDoubleClick = () =>
     if (!event.edge.data.controlPoints) {
       return {}
     }
-    const { nodeLookup } = getXYStore(context).getState()
+    const { nodeLookup } = context.xystore.getState()
     return {
       xyedges: context.xyedges.map((e) => {
         if (e.id !== event.edge.id) {
@@ -535,7 +534,7 @@ export const layoutResize = (params?: { mode: ResizeMode }) =>
       assertEvent(event, 'layout.resize')
       mode = event.mode
     }
-    const xystore = getXYStore(context)
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToResize = sortBySelectionOrder(selectedNodesWithoutDescendants(xystore), context.nodeSelectionOrder)
 
@@ -561,7 +560,7 @@ export const layoutAlign = (params?: { mode: AlignmentMode }) =>
       assertEvent(event, 'layout.align')
       mode = event.mode
     }
-    const xystore = getXYStore(context)
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToAlign = selectedNodesWithoutDescendants(xystore)
 
@@ -596,7 +595,7 @@ export const layoutDistribute = (params?: { mode: DistributionMode }) =>
       assertEvent(event, 'layout.distribute')
       mode = event.mode
     }
-    const xystore = getXYStore(context)
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToDistribute = selectedNodesWithoutDescendants(xystore)
 
@@ -624,7 +623,7 @@ export const layoutDistribute = (params?: { mode: DistributionMode }) =>
 
 export const resetEdgesControlPoints = () =>
   machine.assign(({ context }) => {
-    const { nodeLookup } = getXYStore(context).getState()
+    const { nodeLookup } = context.xystore.getState()
     return {
       xyedges: context.xyedges.map(edge => {
         if (!edge.data.controlPoints) {
@@ -884,7 +883,7 @@ export const openNodeDetails = () =>
       }
     }
 
-    const internalNode = fromNodeId ? getXYStore(context).getState().nodeLookup.get(fromNodeId) : null
+    const internalNode = fromNodeId ? context.xystore.getState().nodeLookup.get(fromNodeId) : null
     if (fromNodeId && internalNode) {
       const nodeRect = nodeToRect(internalNode)
       const zoom = context.xyflow!.getZoom()

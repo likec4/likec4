@@ -29,6 +29,7 @@ import {
 import {
   Context as DiagramContext,
   machine,
+  notInitialized,
 } from './machine.setup'
 import { initializing, isReady } from './machine.state.initializing'
 import { navigating } from './machine.state.navigating'
@@ -125,8 +126,8 @@ const _diagramMachine = machine.createMachine({
         stopChild('search'),
         stopChild('mediaPrint'),
         assign({
-          xyflow: null,
-          xystore: null as any,
+          xyflow: notInitialized,
+          xystore: notInitialized,
           xyedges: [],
           xynodes: [],
           initialized: {

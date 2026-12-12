@@ -43,7 +43,7 @@ const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'active
   if (activeWalkthrough) {
     return activeWalkthrough.outlinePanelWidth
   }
-  const width = xystore?.getState().width ?? 0
+  const { width } = xystore.getState()
   return clamp(roundDpr(width * 0.3), {
     min: 240,
     max: 500,

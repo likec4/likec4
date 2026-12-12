@@ -57,7 +57,7 @@ export const isReady = machine.createStateConfig({
           currentIndex: 0,
           history: [{
             viewId: context.view.id,
-            viewport: { ...context.xyflow!.getViewport() },
+            viewport: { ...context.xyflow.getViewport() },
             viewportChangedManually: false,
           }],
         },

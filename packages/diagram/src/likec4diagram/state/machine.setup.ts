@@ -168,8 +168,12 @@ export interface Context extends Input {
     nodeRectScreen?: Rect | null
   }
 
-  xystore: XYStoreApi | null
-  xyflow: XYFlowInstance | null
+  /**
+   * Set by `xyflow.init`. The machine enters `ready` only after it (checked on entry),
+   * so inside `ready` and its children both are always set. Before that they hold `notInitialized`.
+   */
+  xystore: XYStoreApi
+  xyflow: XYFlowInstance
 
   // If Dynamic View
   dynamicViewVariant: DynamicViewDisplayVariant
@@ -187,6 +191,12 @@ export interface Context extends Input {
   minZoom: number
   maxZoom: number
 }
+
+/**
+ * Placeholder for `xyflow` and `xystore` before `xyflow.init` and after `destroy`.
+ * Typed as never, so the context stays non-null for the code inside `ready`.
+ */
+export const notInitialized: never = null as never
 
 export function Context({ input }: { input: Input }): Context {
   return {
@@ -222,8 +232,8 @@ export function Context({ input }: { input: Input }): Context {
       history: [],
     },
     viewport: { x: 0, y: 0, zoom: 1 },
-    xyflow: null,
-    xystore: null,
+    xyflow: notInitialized,
+    xystore: notInitialized,
     dynamicViewVariant: input.dynamicViewVariant ?? (
       input.view._type === 'dynamic' ? input.view.variant : 'diagram'
     ) ?? 'diagram',

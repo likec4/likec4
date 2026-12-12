@@ -1,3 +1,4 @@
+import { invariant } from '@likec4/core/utils'
 import { assign, sendTo, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
@@ -51,12 +52,15 @@ import { focused } from './machine.state.ready.focused'
 import { idle } from './machine.state.ready.idle'
 import { printing } from './machine.state.ready.printing'
 import { walkthrough } from './machine.state.ready.walkthrough'
-import { getXYStore, typedSystem } from './utils'
+import { typedSystem } from './utils'
 
 // Main ready state with all its substates and transitions
 export const ready = machine.createStateConfig({
   initial: 'idle',
   entry: [
+    ({ context }) => {
+      invariant(context.xyflow && context.xystore, 'Diagram entered ready before xyflow.init')
+    },
     spawnChild('mediaPrint', { id: 'mediaPrint' }),
     ensureAllActors(),
   ],
@@ -84,7 +88,7 @@ export const ready = machine.createStateConfig({
     'layout.align': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 2,
+        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 2,
       ]),
       actions: [
         startEditing('node'),
@@ -95,7 +99,7 @@ export const ready = machine.createStateConfig({
     'layout.distribute': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 3,
+        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 3,
       ]),
       actions: [
         startEditing('node'),
@@ -106,7 +110,7 @@ export const ready = machine.createStateConfig({
     'layout.resize': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 2,
+        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 2,
       ]),
       actions: [
         startEditing('node'),
@@ -265,7 +269,7 @@ export const ready = machine.createStateConfig({
     },
     'xyflow.resetSelection': {
       actions: ({ context }) => {
-        context.xystore?.getState().resetSelectedElements()
+        context.xystore.getState().resetSelectedElements()
       },
     },
     'xyflow.select': {
