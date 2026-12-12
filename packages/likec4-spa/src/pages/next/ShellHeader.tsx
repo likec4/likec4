@@ -17,7 +17,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { useLikeC4Projects } from 'likec4:projects'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
@@ -120,7 +120,16 @@ function ViewTabs() {
   const { tabs, activeTabId } = useShellSelector(s => s.context)
   const navigateToTab = useNavigateToTab()
   const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
-  const toggleBrowser = (mode: ViewsBrowserMode) => setBrowser(current => current === mode ? null : mode)
+  const tabBarRef = useRef<HTMLDivElement>(null)
+  // the browser opens in the middle of the window, under the tab bar (which is not centered)
+  const [centerShift, setCenterShift] = useState(0)
+  const toggleBrowser = (mode: ViewsBrowserMode) => {
+    const tabBar = tabBarRef.current?.getBoundingClientRect()
+    if (tabBar) {
+      setCenterShift(Math.round(window.innerWidth / 2 - (tabBar.left + tabBar.width / 2)))
+    }
+    setBrowser(current => current === mode ? null : mode)
+  }
   const closeBrowser = () => setBrowser(null)
 
   const goTo = (tab: ShellTab) => {
@@ -155,14 +164,14 @@ function ViewTabs() {
     <Popover
       opened={browser !== null}
       onChange={opened => !opened && closeBrowser()}
-      position="bottom-start"
-      offset={8}
+      position="bottom"
+      offset={{ mainAxis: 8, crossAxis: centerShift }}
       trapFocus
       keepMounted={false}
       transitionProps={{ duration: 0, exitDuration: 110 }}
     >
       <PopoverTarget>
-        <CenterPanel role="tablist" aria-label="Open views">
+        <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
           {tabs.map(tab => {
             const props = {
               selected: tab.id === activeTabId,
