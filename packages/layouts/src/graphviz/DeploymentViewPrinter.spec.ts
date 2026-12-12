@@ -88,9 +88,10 @@ describe('DeploymentViewPrinter', () => {
     it('takes ranked instances out of the automatic alignment', ({ expect }) => {
       const dot = print([{ type: 'min', nodes: ['z1.s1.api'] as NodeId[] }])
       expect(dot).toContain('likec4_rankBlocks = 1')
+      // The min block goes into the cluster of z1.s1, so it is printed before the root-level block
       expect(rankBlocks(dot)).toEqual([
-        { rank: 'same', nodes: ['z1.s1.ui', 'z1.s2.ui'] },
         { rank: 'min', nodes: ['z1.s1.api'] },
+        { rank: 'same', nodes: ['z1.s1.ui', 'z1.s2.ui'] },
       ])
     })
 
