@@ -326,11 +326,12 @@ export const searchOverlay = defineSlotRecipe({
       padding: '[1px 5px]',
       borderRadius: 'sm',
       backgroundColor: 'control',
+      // on the hovered row the gray fill lightens the accent: the lightest accent keeps 4.5:1
       color: {
         base: 'control.text',
-        _groupHover: 'likec4.accent.1',
-        _groupFocus: 'likec4.accent.1',
-        [treeNodeFocus]: 'likec4.accent.1',
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+        [treeNodeFocus]: 'likec4.accent.0',
       },
     },
     // "you are here" mark of the current item: the quiet light accent at rest,
