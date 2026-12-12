@@ -9,7 +9,8 @@ import { Combobox, Kbd, ScrollArea, useCombobox } from '@mantine/core'
 import { useHotkeys } from '@mantine/hooks'
 import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, m } from 'motion/react'
+import { type ComponentProps, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectModel, useViewContext } from '../../../hooks'
 import { newTabId, useNavigateToTab, useNavigateToView } from '../shell.context'
 import { useTab } from '../shell.ctx'
@@ -51,7 +52,12 @@ export function ModelSearch() {
       ['/', () => openSearch(), { preventDefault: true }],
     ],
   )
-  return open ? <SearchDialog onClose={() => closeSearch()} /> : null
+  // it stays while it plays its exit
+  return (
+    <AnimatePresence>
+      {open && <SearchDialog key="search" onClose={() => closeSearch()} />}
+    </AnimatePresence>
+  )
 }
 
 const KEY_SHORTCUTS: Record<Action['keys'], string> = {
@@ -361,161 +367,163 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         }
       }}
     >
-      <Header>
-        <styled.span display="inline-flex" color="text.dimmed">
-          <IconSearch size={18} stroke={1.5} aria-hidden="true" />
-        </styled.span>
-        <Field>
-          <Combobox
-            store={combobox}
-            withinPortal={false}
-            position="bottom-start"
-            offset={10}
-            width={300}
-            onOptionSubmit={addFilter}
-          >
-            {/* the combobox has the keys and the aria of its options only while they are open */}
-            <Combobox.Target withKeyboardNavigation={suggesting} withAriaAttributes={suggesting}>
-              <SearchInput
-                ref={inputRef}
-                autoFocus
-                role="combobox"
-                aria-label="Search elements, views and relationships"
-                aria-expanded="true"
-                aria-controls="likec4-search-results"
-                aria-autocomplete="list"
-                {...item && { 'aria-activedescendant': hitDomId(activeIndex) }}
-                placeholder={filters.length > 0 ? 'Search' : 'Search, or type #tag, kind:name, meta:key=value'}
-                value={query}
-                spellCheck={false}
-                onChange={e => changeQuery(e.target.value)}
-                onKeyDown={onInputKeyDown}
-              />
-            </Combobox.Target>
-            <Combobox.Dropdown>
-              <Combobox.Options aria-label="Filters">
-                <ScrollArea.Autosize mah={280} type="hover" overscrollBehavior="contain">
-                  {suggestions.map(facet => (
-                    <Combobox.Option key={filterToken(facet.filter)} value={filterToken(facet.filter)}>
-                      <styled.span display="flex" alignItems="center" gap="2">
-                        <styled.span flex="1" minWidth="0" truncate>
-                          <FilterLabel filter={facet.filter} />
-                        </styled.span>
-                        <styled.span textStyle="caption" color="text.dimmed" fontVariantNumeric="tabular-nums">
-                          {facet.count}
-                        </styled.span>
-                      </styled.span>
-                    </Combobox.Option>
-                  ))}
-                </ScrollArea.Autosize>
-              </Combobox.Options>
-            </Combobox.Dropdown>
-          </Combobox>
-        </Field>
-        <Scopes role="tablist" aria-label="Search in">
-          {SEARCH_SCOPES.map(s => (
-            <ScopeButton
-              key={s}
-              type="button"
-              role="tab"
-              tabIndex={-1}
-              aria-selected={s === scope}
-              onMouseDown={e => e.preventDefault()}
-              onClick={() => changeScope(s)}
+      <Surface {...surfaceMotion}>
+        <Header>
+          <styled.span display="inline-flex" color="text.dimmed">
+            <IconSearch size={18} stroke={1.5} aria-hidden="true" />
+          </styled.span>
+          <Field>
+            <Combobox
+              store={combobox}
+              withinPortal={false}
+              position="bottom-start"
+              offset={10}
+              width={300}
+              onOptionSubmit={addFilter}
             >
-              {SCOPE_LABELS[s]}
-              <styled.span color="text.dimmed" fontVariantNumeric="tabular-nums">{counts[s]}</styled.span>
-            </ScopeButton>
-          ))}
-        </Scopes>
-      </Header>
+              {/* the combobox has the keys and the aria of its options only while they are open */}
+              <Combobox.Target withKeyboardNavigation={suggesting} withAriaAttributes={suggesting}>
+                <SearchInput
+                  ref={inputRef}
+                  autoFocus
+                  role="combobox"
+                  aria-label="Search elements, views and relationships"
+                  aria-expanded="true"
+                  aria-controls="likec4-search-results"
+                  aria-autocomplete="list"
+                  {...item && { 'aria-activedescendant': hitDomId(activeIndex) }}
+                  placeholder={filters.length > 0 ? 'Search' : 'Search, or type #tag, kind:name, meta:key=value'}
+                  value={query}
+                  spellCheck={false}
+                  onChange={e => changeQuery(e.target.value)}
+                  onKeyDown={onInputKeyDown}
+                />
+              </Combobox.Target>
+              <Combobox.Dropdown>
+                <Combobox.Options aria-label="Filters">
+                  <ScrollArea.Autosize mah={280} type="hover" overscrollBehavior="contain">
+                    {suggestions.map(facet => (
+                      <Combobox.Option key={filterToken(facet.filter)} value={filterToken(facet.filter)}>
+                        <styled.span display="flex" alignItems="center" gap="2">
+                          <styled.span flex="1" minWidth="0" truncate>
+                            <FilterLabel filter={facet.filter} />
+                          </styled.span>
+                          <styled.span textStyle="caption" color="text.dimmed" fontVariantNumeric="tabular-nums">
+                            {facet.count}
+                          </styled.span>
+                        </styled.span>
+                      </Combobox.Option>
+                    ))}
+                  </ScrollArea.Autosize>
+                </Combobox.Options>
+              </Combobox.Dropdown>
+            </Combobox>
+          </Field>
+          <Scopes role="tablist" aria-label="Search in">
+            {SEARCH_SCOPES.map(s => (
+              <ScopeButton
+                key={s}
+                type="button"
+                role="tab"
+                tabIndex={-1}
+                aria-selected={s === scope}
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => changeScope(s)}
+              >
+                {SCOPE_LABELS[s]}
+                <styled.span color="text.dimmed" fontVariantNumeric="tabular-nums">{counts[s]}</styled.span>
+              </ScopeButton>
+            ))}
+          </Scopes>
+        </Header>
 
-      {filters.length > 0 && (
-        <FilterRow role="group" aria-label="Filters">
-          {filters.map(filter => (
-            <FilterChip
-              key={filterToken(filter)}
+        {filters.length > 0 && (
+          <FilterRow role="group" aria-label="Filters">
+            {filters.map(filter => (
+              <FilterChip
+                key={filterToken(filter)}
+                type="button"
+                tabIndex={-1}
+                aria-label={`Remove ${filterToken(filter)}`}
+                title="Remove"
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => removeFilter(filter)}
+              >
+                <span>
+                  <FilterLabel filter={filter} />
+                </span>
+                <IconX size={12} stroke={2} aria-hidden="true" />
+              </FilterChip>
+            ))}
+            <ClearFilters
               type="button"
               tabIndex={-1}
-              aria-label={`Remove ${filterToken(filter)}`}
-              title="Remove"
               onMouseDown={e => e.preventDefault()}
-              onClick={() => removeFilter(filter)}
+              onClick={clearFilters}
             >
-              <span>
-                <FilterLabel filter={filter} />
-              </span>
-              <IconX size={12} stroke={2} aria-hidden="true" />
-            </FilterChip>
-          ))}
-          <ClearFilters
-            type="button"
-            tabIndex={-1}
-            onMouseDown={e => e.preventDefault()}
-            onClick={clearFilters}
-          >
-            Clear
-          </ClearFilters>
-        </FilterRow>
-      )}
+              Clear
+            </ClearFilters>
+          </FilterRow>
+        )}
 
-      <Body>
-        <ResultList
-          rows={rows}
-          total={items.length}
-          active={activeIndex}
-          query={deferredQuery}
-          onHover={setActive}
-          // the pointer made it the active one already: its first action
-          onPick={i => i === activeIndex ? run(0) : setActive(i)}
-          empty={query.trim() === '' && filters.length === 0
-            ? 'Nothing to show here.'
-            : query.trim() === ''
-            ? 'Nothing has all these filters. Remove one with Backspace.'
-            : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
-        />
+        <Body>
+          <ResultList
+            rows={rows}
+            total={items.length}
+            active={activeIndex}
+            query={deferredQuery}
+            onHover={setActive}
+            // the pointer made it the active one already: its first action
+            onPick={i => i === activeIndex ? run(0) : setActive(i)}
+            empty={query.trim() === '' && filters.length === 0
+              ? 'Nothing to show here.'
+              : query.trim() === ''
+              ? 'Nothing has all these filters. Remove one with Backspace.'
+              : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
+          />
 
-        {/* the active option is announced already: the preview is not a live region */}
-        <Preview>
-          {current && <HitPreview hit={current} actions={actionRow} onClose={onClose} />}
-          {item?.type === 'more' && (
-            <>
-              <styled.p margin="0" textStyle="control" color="text.dimmed">
-                {`${item.group.hits.length} of ${item.group.total} ${
-                  SCOPE_LABELS[item.group.scope].toLowerCase()
-                } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
-              </styled.p>
-              {actionRow}
-            </>
+          {/* the active option is announced already: the preview is not a live region */}
+          <Preview>
+            {current && <HitPreview hit={current} actions={actionRow} onClose={onClose} />}
+            {item?.type === 'more' && (
+              <>
+                <styled.p margin="0" textStyle="control" color="text.dimmed">
+                  {`${item.group.hits.length} of ${item.group.total} ${
+                    SCOPE_LABELS[item.group.scope].toLowerCase()
+                  } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
+                </styled.p>
+                {actionRow}
+              </>
+            )}
+          </Preview>
+        </Body>
+
+        <Footer>
+          <span>
+            <Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> Move
+          </span>
+          {actions[0] && (
+            <span>
+              <Kbd size="xs">↵</Kbd> {actions[0].label}
+            </span>
           )}
-        </Preview>
-      </Body>
-
-      <Footer>
-        <span>
-          <Kbd size="xs">↑</Kbd> <Kbd size="xs">↓</Kbd> Move
-        </span>
-        {actions[0] && (
+          {actions[1] && (
+            <span>
+              <Kbd size="xs">⌘↵</Kbd> {actions[1].label}
+            </span>
+          )}
           <span>
-            <Kbd size="xs">↵</Kbd> {actions[0].label}
+            <Kbd size="xs">→</Kbd> Actions
           </span>
-        )}
-        {actions[1] && (
           <span>
-            <Kbd size="xs">⌘↵</Kbd> {actions[1].label}
+            <Kbd size="xs">Tab</Kbd> Scope
           </span>
-        )}
-        <span>
-          <Kbd size="xs">→</Kbd> Actions
-        </span>
-        <span>
-          <Kbd size="xs">Tab</Kbd> Scope
-        </span>
-        <styled.span flex="1" />
-        <span>
-          <Kbd size="xs">Esc</Kbd> Close
-        </span>
-      </Footer>
+          <styled.span flex="1" />
+          <span>
+            <Kbd size="xs">Esc</Kbd> Close
+          </span>
+        </Footer>
+      </Surface>
     </Dialog>
   )
 }
@@ -799,9 +807,19 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   )
 }
 
+/**
+ * Opens from the top a step smaller and fades in; closes quicker, fading out (the diagram comes back behind).
+ * Under reduced motion the root `MotionConfig` keeps only the fades.
+ */
+const surfaceMotion = {
+  initial: { opacity: 0, scale: 0.98 },
+  animate: { opacity: 1, scale: 1, transition: { duration: 0.2, ease: [0.2, 0, 0, 1] } },
+  exit: { opacity: 0, scale: 0.99, transition: { duration: 0.15, ease: 'easeOut' } },
+} satisfies Pick<ComponentProps<typeof m.div>, 'initial' | 'animate' | 'exit'>
+
+/** The modal box: in the top layer, the surface inside it animates */
 const Dialog = styled('dialog', {
   base: {
-    layerStyle: 'surface.popover',
     position: 'fixed',
     insetBlockStart: '[84px]',
     marginInline: 'auto',
@@ -811,14 +829,26 @@ const Dialog = styled('dialog', {
     maxWidth: 'none',
     height: '[min(600px, calc(100dvh - 120px))]',
     maxHeight: 'none',
-    display: 'flex',
-    flexDirection: 'column',
-    overflow: 'hidden',
+    border: 'none',
+    background: 'transparent',
+    overflow: 'visible',
     color: 'text',
     // in the top layer, but inside the shell grid, which lets the pointer through to the diagram
     pointerEvents: 'auto',
     // the diagram recedes behind it instead
     '&::backdrop': { backgroundColor: 'transparent' },
+  },
+})
+
+const Surface = styled(m.div, {
+  base: {
+    layerStyle: 'surface.popover',
+    width: 'full',
+    height: 'full',
+    display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
+    transformOrigin: 'top',
   },
 })
 
