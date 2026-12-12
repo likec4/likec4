@@ -372,6 +372,11 @@ export type EmittedEvents =
    * (see {@link OverridableGuards})
    */
   | { type: 'openRelationshipsBrowser'; fqn: Fqn; scope: RelationshipBrowserScope; viewId: ViewId }
+  /**
+   * The details of an element (or a deployment node) are asked for. They open in the overlay as well,
+   * unless the host shows them (see {@link OverridableGuards})
+   */
+  | { type: 'openElementDetails'; subject: DetailsSubject; viewId: ViewId }
 
 /**
  * Guards a host may override with `provide`, on the logic it creates its diagram actors with
@@ -381,7 +386,17 @@ export type OverridableGuards =
    * Whether the relationships browser opens in the overlay of the diagram (the default).
    * The diagram emits `openRelationshipsBrowser` either way: returning `false`, the host shows it.
    */
-  { type: 'relationshipsBrowser: in overlay'; params: unknown }
+  | { type: 'relationshipsBrowser: in overlay'; params: unknown }
+  /**
+   * Whether the details of `subject` open in the overlay of the diagram (the default).
+   * The diagram emits `openElementDetails` either way: returning `false`, the host shows them.
+   */
+  | { type: 'elementDetails: in overlay'; params: ElementDetailsGuardParams }
+
+/**
+ * Params of the guard `elementDetails: in overlay`: what the details are of
+ */
+export type ElementDetailsGuardParams = { subject: DetailsSubject }
 
 export type ActionArg = { context: Context; event: Events }
 
@@ -545,6 +560,7 @@ export const machine = setup({
       return event.autoUnfocus === true
     },
     'relationshipsBrowser: in overlay': () => true,
+    'elementDetails: in overlay': () => true,
     'enabled: Overlays': ({ context }) =>
       context.features.enableElementDetails ||
       context.features.enableRelationshipBrowser ||

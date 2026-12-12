@@ -3,7 +3,7 @@ import type { OverlayActorEvent } from '../../overlays/overlaysActor'
 import type { CreateDiagramOptions } from './__tests__/fixtures'
 import { GroupElementKind, nonNullable, scalar } from '@likec4/core'
 import { describe, expect, vi } from 'vitest'
-import { deploymentNode, deploymentView, it as baseIt, stubActor } from './__tests__/fixtures'
+import { deploymentNode, deploymentView, elementView, it as baseIt, stubActor, viewNode } from './__tests__/fixtures'
 
 const prod = deploymentNode('prod', { title: 'Production', width: 300, height: 200 })
 const view = deploymentView({ id: scalar.ViewId('production'), nodes: [prod] })
@@ -152,5 +152,78 @@ describe('node details API', () => {
     api.openNodeDetails({ type: 'element', element: scalar.Fqn('service') })
     api.openNodeDetails({ type: 'deployment', deployment: scalar.DeploymentFqn('prod') })
     expect(events).not.toContainEqual(expect.objectContaining({ type: 'open.elementDetails' }))
+  })
+})
+
+describe('node details shown by the host', () => {
+  const service = viewNode('service')
+  const elements = elementView({ nodes: [service] })
+  const emittedOf = (diagram: { actor: { on: (type: 'openElementDetails', fn: (e: unknown) => void) => unknown } }) => {
+    const emitted: unknown[] = []
+    diagram.actor.on('openElementDetails', e => emitted.push(e))
+    return emitted
+  }
+
+  it('opens in the overlay by default, and emits as well', ({ openDiagram, expect }) => {
+    const { diagram, api, events } = openDiagram(elements)
+    const emitted = emittedOf(diagram)
+
+    api.openNodeDetails(service.id)
+
+    expect(events).toContainEqual(opened({ type: 'element', element: 'service' }, elements))
+    expect(emitted).toEqual([
+      { type: 'openElementDetails', subject: { type: 'element', element: 'service' }, viewId: elements.id },
+    ])
+  })
+
+  it('opens no overlay when the host overrides the guard, whatever asks for the details', ({ openDiagram, expect }) => {
+    const { diagram, api, events, node } = openDiagram(elements, {
+      guards: { 'elementDetails: in overlay': () => false },
+    })
+    const emitted = emittedOf(diagram)
+
+    // the details button of a node
+    api.openNodeDetails(service.id)
+    // a reference in Markdown, or a node of another overlay
+    api.openNodeDetails({ type: 'element', element: scalar.Fqn('other') })
+    // the deprecated API
+    api.openElementDetails(scalar.Fqn('service'))
+    // a click on the selected node
+    diagram.send({ type: 'xyflow.nodeClick', node })
+    diagram.send({ type: 'xyflow.nodeClick', node })
+
+    const subject = (element: string) => ({
+      type: 'openElementDetails',
+      subject: { type: 'element', element },
+      viewId: elements.id,
+    })
+    expect(emitted).toEqual([subject('service'), subject('other'), subject('service'), subject('service')])
+    expect(events).not.toContainEqual(expect.objectContaining({ type: 'open.elementDetails' }))
+  })
+
+  it('gives the guard the subject, so the host may keep some details in the overlay', ({ openDiagram, expect }) => {
+    const { diagram, api, events } = openDiagram(view, {
+      guards: { 'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element' },
+    })
+    const emitted = emittedOf(diagram)
+
+    api.openNodeDetails({ type: 'element', element: scalar.Fqn('service') })
+    api.openNodeDetails(prod.id)
+
+    expect(emitted).toHaveLength(2)
+    expect(events).not.toContainEqual(opened({ type: 'element', element: 'service' }))
+    expect(events).toContainEqual(opened({ type: 'deployment', deployment: 'prod' }))
+  })
+
+  it('emits nothing while the feature is off', ({ openDiagram, expect }) => {
+    const { diagram, api } = openDiagram(elements, {
+      features: { enableElementDetails: false },
+      guards: { 'elementDetails: in overlay': () => false },
+    })
+    const emitted = emittedOf(diagram)
+
+    api.openNodeDetails(service.id)
+
+    expect(emitted).toEqual([])
   })
 })

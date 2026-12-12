@@ -831,7 +831,7 @@ export const cancelEditing = () =>
   )
 
 export const openNodeDetails = () =>
-  machine.enqueueActions(({ context, event, enqueue }) => {
+  machine.enqueueActions(({ context, event, enqueue, check }) => {
     let initiatedFrom = null as null | {
       node: NodeId
       clientRect: Rect
@@ -881,6 +881,16 @@ export const openNodeDetails = () =>
         subject = clickedSubject
         break
       }
+    }
+
+    enqueue.emit({
+      type: 'openElementDetails',
+      subject,
+      viewId: context.view.id,
+    })
+    // a host that shows the details itself overrides the guard
+    if (!check({ type: 'elementDetails: in overlay', params: { subject } })) {
+      return
     }
 
     const internalNode = fromNodeId ? context.xystore.getState().nodeLookup.get(fromNodeId) : null
