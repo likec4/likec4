@@ -1,5 +1,5 @@
 import { defineSemanticTokens } from '@pandacss/dev'
-import { gray, value } from './value.ts'
+import { value } from './value.ts'
 
 /**
  * Neutral colors of controls: anything you click or select — buttons, tabs, toggles, icon buttons, list rows.
