@@ -24,6 +24,7 @@ import { useTab } from './shell.ctx'
 import { StartWalkthrough } from './StartWalkthrough'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 import { viewTitle } from './ViewsBrowser'
+import { ViewVariantSwitch } from './ViewVariantMenu'
 
 const Stat = styled('div', {
   base: {
@@ -550,8 +551,9 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
       </styled.header>
 
       {view._type === 'dynamic' && (
-        <Section>
+        <Section display="flex" flexWrap="wrap" alignItems="center" gap="3">
           <StartWalkthrough placement="inspector" />
+          <ViewVariantSwitch />
         </Section>
       )}
 

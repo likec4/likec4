@@ -33,7 +33,7 @@ import { selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelec
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
-import { selectIsWalkthrough } from './tab.machine'
+import { selectInspector, selectIsWalkthrough } from './tab.machine'
 import { IconButton, Separator, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
 import { ViewVariantMenu } from './ViewVariantMenu'
@@ -458,6 +458,7 @@ const CenterPanel = styled('div', {
 })
 
 const selectWalkthroughRunning = selectTabSnapshot(selectIsWalkthrough)
+const selectInspectingView = selectTabSnapshot(s => selectInspector(s).subject.type === 'view')
 
 /**
  * Top bar: one row over the whole width, laid out on its own (not by the dock columns).
@@ -472,6 +473,8 @@ export function ShellHeader() {
   const tab = useTab()
   // a walkthrough turns the tab bar into its controls
   const walkthrough = useTabSelector(selectWalkthroughRunning)
+  // the inspector of the view has the tools of the view: the top bar leaves them out meanwhile
+  const inspectingView = useTabSelector(selectInspectingView) && rightOpen
 
   return (
     <TopBar>
@@ -489,8 +492,12 @@ export function ShellHeader() {
       {walkthrough ? <WalkthroughBar /> : <ViewTabs />}
 
       <TopBarStack>
-        <StartWalkthrough placement="toolbar" />
-        <ViewVariantMenu />
+        {!inspectingView && (
+          <>
+            <StartWalkthrough placement="toolbar" />
+            <ViewVariantMenu />
+          </>
+        )}
         <IconButton
           aria-label="Search"
           aria-keyshortcuts="Meta+K"
