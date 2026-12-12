@@ -5,6 +5,7 @@ import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
+import { ScrollAreaAutosize } from '@mantine/core'
 import { useStore } from '@nanostores/react'
 import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
@@ -142,7 +143,7 @@ function FolderColumns({ model, viewId, folderPath, onOpenFolder, pick }: RowsPr
       )}
       <styled.div display="flex" gap="2.5" minHeight="0">
         {folders.slice(hidden).map((folder, i) => (
-          <Column key={folder.path} role="list" {...i > 0 && { 'data-divided': '' }}>
+          <Column key={folder.path} divided={i > 0}>
             <FolderItems
               folder={folder}
               openPath={folderPath}
@@ -166,26 +167,43 @@ const CrumbButton = styled('button', {
   }),
 })
 
-/** A column: as wide as its rows, between 250px and 400px; scrolls when taller than the screen allows */
-const Column = styled('div', {
+/**
+ * A column: as wide as its rows, between 250px and 400px, fills the panel when the search makes it wider;
+ * scrolls (Mantine scroll area, as in the navigation panel) when taller than the screen allows
+ */
+function Column({ divided, children }: { divided: boolean; children: ReactNode }) {
+  return (
+    <ScrollAreaAutosize
+      scrollbars="y"
+      mah="calc(100vh - 160px)"
+      overscrollBehavior="contain"
+      offsetScrollbars="present"
+      className={columnClass}
+      {...divided && { 'data-divided': '' }}
+    >
+      <ColumnList role="list">{children}</ColumnList>
+    </ScrollAreaAutosize>
+  )
+}
+
+const columnClass = css({
+  flex: '[1 1 auto]',
+  minWidth: '[250px]',
+  '&[data-divided]': {
+    paddingInlineStart: '2.5',
+    borderInlineStartWidth: 'default',
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: 'border.subtle',
+  },
+})
+
+const ColumnList = styled('div', {
   base: {
     display: 'flex',
     flexDirection: 'column',
     gap: '0.5',
-    // fills the panel when the search makes it wider than the columns
-    flex: '[1 1 auto]',
-    width: 'max-content',
     minWidth: '[250px]',
     maxWidth: '[400px]',
-    maxHeight: '[calc(100vh - 160px)]',
-    overflowY: 'auto',
-    overscrollBehavior: 'contain',
-    '&[data-divided]': {
-      paddingInlineStart: '2.5',
-      borderInlineStartWidth: 'default',
-      borderInlineStartStyle: 'solid',
-      borderInlineStartColor: 'border.subtle',
-    },
   },
 })
 
@@ -310,36 +328,37 @@ function SearchResults({ model, query, ...props }: RowsProps & { model: LikeC4Mo
     || `${folderPath(v.folder)} / ${lastSegment(v)}`.toLowerCase().includes(query)
   )
   return (
-    <styled.div
-      role="list"
-      display="flex"
-      flexDirection="column"
-      gap="0.5"
-      width="max-content"
-      minWidth="full"
-      maxWidth="[min(640px, calc(100vw - 48px))]"
-      maxHeight="[calc(100vh - 160px)]"
-      overflowY="auto"
+    <ScrollAreaAutosize
+      scrollbars="y"
+      mah="calc(100vh - 160px)"
       overscrollBehavior="contain"
-    >
-      {found.map(view => (
-        <Item key={view.id}>
-          <ViewLink view={view} {...props}>
-            <span>{lastSegment(view)}</span>
-            {!view.folder.isRoot && (
-              <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
-                {folderPath(view.folder)}
-              </styled.span>
-            )}
-          </ViewLink>
-        </Item>
-      ))}
-      {found.length === 0 && (
-        <styled.p textStyle="body" color="text.dimmed" padding="2">
-          No views match “{query}”.
-        </styled.p>
-      )}
-    </styled.div>
+      offsetScrollbars="present">
+      <styled.div
+        role="list"
+        display="flex"
+        flexDirection="column"
+        gap="0.5"
+        maxWidth="[min(640px, calc(100vw - 48px))]"
+      >
+        {found.map(view => (
+          <Item key={view.id}>
+            <ViewLink view={view} {...props}>
+              <span>{lastSegment(view)}</span>
+              {!view.folder.isRoot && (
+                <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
+                  {folderPath(view.folder)}
+                </styled.span>
+              )}
+            </ViewLink>
+          </Item>
+        ))}
+        {found.length === 0 && (
+          <styled.p textStyle="body" color="text.dimmed" padding="2">
+            No views match “{query}”.
+          </styled.p>
+        )}
+      </styled.div>
+    </ScrollAreaAutosize>
   )
 }
 
@@ -362,7 +381,7 @@ function ViewLink({ view, viewId, pick, children }: RowsProps & {
       onClick={pick(view)}
     >
       {children}
-      <ViewIcon view={view} colored size={16} stroke={1.5} className={viewIconClass} />
+      <ViewIcon view={view} colored size={16} className={viewIconClass} />
     </RowLink>
   )
 }
