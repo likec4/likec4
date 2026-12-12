@@ -1,5 +1,21 @@
 # @likec4/style-preset
 
+## 1.61.2
+
+### Patch Changes
+
+- [`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91) Thanks [@davydkov](https://github.com/davydkov)! - A long relationship technology no longer makes the edge label very wide. It is shown on one line, cut with an ellipsis at the label's maximum width, and the full text appears on hover. In the relationship details popover, a long title or technology wraps instead of overflowing.
+
+- [#3644](https://github.com/likec4/likec4/pull/3644) [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce) Thanks [@davydkov](https://github.com/davydkov)! - LikeC4 styles now use Panda CSS 2. If you run Panda yourself with `@likec4/style-preset`, upgrade to Panda 2 and add `@pandacss/preset-base` to `presets` — v2 no longer injects it for you.
+
+- [`c05f75f`](https://github.com/likec4/likec4/commit/c05f75f3c9063793a8f593eee23d1e7641305699) Thanks [@davydkov](https://github.com/davydkov)! - Search and navigation panel polish:
+  
+  - Search results get a clearer look: a light highlight on hover and an accent on the focused result. Workspace search uses the same style.
+  - Search keeps its state when you navigate between views. It is reset when you switch to another project. An error in search no longer breaks the whole diagram.
+  - In the navigation panel, clicking a folder in the breadcrumbs toggles the views list, and search also matches the folder path of a view.
+
+- [#3695](https://github.com/likec4/likec4/pull/3695) [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a) Thanks [@davydkov](https://github.com/davydkov)! - The dynamic view walkthrough now always uses the step outline, in both the Diagram and the Sequence variant. The outline shows the steps, the notes of the current step and the nested flows. The old walkthrough controls in the top bar (Stop, Previous, step counter, Next), the separate notes panel and the orange frame for parallel steps are gone. The `likec4.walkthrough.parallelFrame` color token is removed.
+
 ## 1.61.1
 
 ### Patch Changes

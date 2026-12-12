@@ -1,5 +1,76 @@
 # @likec4/diagram
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3637](https://github.com/likec4/likec4/pull/3637) [`479a957`](https://github.com/likec4/likec4/commit/479a957e54f4fbd7cda1b60f5dfd5cfd8610475b) Thanks [@davydkov](https://github.com/davydkov)! - UI customization (experimental) has a new API: the customization file default-exports `createCustomization({ components })`, and the overrides are defined with `customizeComponents`, which takes the same object or the `wrap` function as before. In your own React app, render the provider returned by `createCustomization` above the diagrams.
+  
+  `defineCustomComponents` and `CustomizationProvider` are removed. The logo slots are renamed: `LogoSvg` to `Logo`, and `LogoIconSvg` to `LogoIcon`.
+  
+  Migration of a customization file:
+  
+  ```tsx
+  // before
+  export default defineCustomComponents(({ wrap }) => ({ ... }))
+  // after
+  export default createCustomization({
+    components: customizeComponents(({ wrap }) => ({ ... })),
+  })
+  ```
+  
+  The edge primitives (`EdgeContainer`, `EdgePath`, `EdgeLabel`, `EdgeLabelContainer`, `EdgeMarkers`, `EdgeActionButton`) are exported from `@likec4/diagram/custom` and `likec4/react`.
+
+- [#3674](https://github.com/likec4/likec4/pull/3674) [`7768601`](https://github.com/likec4/likec4/commit/776860107347b42153538d5b30c687647bc3fbb8) Thanks [@amandomv](https://github.com/amandomv)! - The relationship popover in deployment views shows the full target of a relationship to an element inside an instance, such as `Two1.init_parameters.init_counter1`, and lists it under "Resolved from nested". The "browse relationships" button is hidden when the edge has no model relationships to browse.
+
+- [`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91) Thanks [@davydkov](https://github.com/davydkov)! - A long relationship technology no longer makes the edge label very wide. It is shown on one line, cut with an ellipsis at the label's maximum width, and the full text appears on hover. In the relationship details popover, a long title or technology wraps instead of overflowing.
+
+- [#3696](https://github.com/likec4/likec4/pull/3696) [`6853c03`](https://github.com/likec4/likec4/commit/6853c038b2dc5a8b6311e469ee51f91c72723a32) Thanks [@davydkov](https://github.com/davydkov)! - Fix the editor lock state and the "Apply semantic layout" busy indicator showing a stale value after the editor starts or restarts
+
+- [#3652](https://github.com/likec4/likec4/pull/3652) [`9c5d75f`](https://github.com/likec4/likec4/commit/9c5d75f87bec9df87dd0ebb6001c3e8caae9c5a4) Thanks [@amandomv](https://github.com/amandomv)! - Long relationship metadata wraps inside its tooltip, instead of running past its edge. Long keys wrap too, so their values keep room.
+
+- [#3636](https://github.com/likec4/likec4/pull/3636) [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0) Thanks [@alexhelkar](https://github.com/alexhelkar)! - In views with `routing ortho`, a corner next to the one you drag, on the same straight stretch, now moves with it, so the stretch stays straight. Hold Alt (Option on macOS) to move one corner alone.
+
+- [#3636](https://github.com/likec4/likec4/pull/3636) [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0) Thanks [@alexhelkar](https://github.com/alexhelkar)! - In views with `routing ortho`, dragging the corner next to an element now moves the point where an edited relationship leaves or enters that element: the end slides along the side while the corner stays beside it. Layouts saved earlier keep their drawing.
+
+- [#3636](https://github.com/likec4/likec4/pull/3636) [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0) Thanks [@alexhelkar](https://github.com/alexhelkar)! - In views with `routing ortho`, edited relationships that leave an element side by side are now ordered by where they turn: the one that turns up or left runs above or left of the one that turns down or right, so they no longer cross each other next to the element.
+
+- [#3644](https://github.com/likec4/likec4/pull/3644) [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce) Thanks [@davydkov](https://github.com/davydkov)! - LikeC4 styles now use Panda CSS 2. If you run Panda yourself with `@likec4/style-preset`, upgrade to Panda 2 and add `@pandacss/preset-base` to `presets` — v2 no longer injects it for you.
+
+- [`c05f75f`](https://github.com/likec4/likec4/commit/c05f75f3c9063793a8f593eee23d1e7641305699) Thanks [@davydkov](https://github.com/davydkov)! - Search and navigation panel polish:
+  
+  - Search results get a clearer look: a light highlight on hover and an accent on the focused result. Workspace search uses the same style.
+  - Search keeps its state when you navigate between views. It is reset when you switch to another project. An error in search no longer breaks the whole diagram.
+  - In the navigation panel, clicking a folder in the breadcrumbs toggles the views list, and search also matches the folder path of a view.
+
+- [#3625](https://github.com/likec4/likec4/pull/3625) [`4c72bd9`](https://github.com/likec4/likec4/commit/4c72bd940eefdb36a0a68c5e4778fc68505047ae) Thanks [@amandomv](https://github.com/amandomv)! - Search lists relationships next to elements and views. They match by title, technology, kind, description or either endpoint, and `#tag`, `kind:` and `meta:` filter them too. Picking one opens the view that shows it, or lets you choose when there are several. Tags in the relationship popover now open search, like element tags do.
+
+- [#3692](https://github.com/likec4/likec4/pull/3692) [`8ec6a6c`](https://github.com/likec4/likec4/commit/8ec6a6cf6cbb1bf1445c34f13e829c46d5f71830) Thanks [@davydkov](https://github.com/davydkov)! - Sequence outline animates more smoothly while you walk through a dynamic view: the active step card, step numbers and sub-flow frames move without stretching or jumping
+
+- [#3648](https://github.com/likec4/likec4/pull/3648) [`cd373e9`](https://github.com/likec4/likec4/commit/cd373e9132b186cca52e4345d84139d9b09a20f8) Thanks [@davydkov](https://github.com/davydkov)! - Faster and more predictable app navigation:
+  
+  - Switching between projects now fits the diagram of the new project, instead of keeping the zoom and position of the previous one when both views have the same id (for example `index`)
+  - The app re-renders less: pages subscribe only to the data they show
+  - The sidebar with the diagrams tree is removed; use search (`Ctrl+K` / `/`) or the project overview to open views
+  - An unknown project in the URL shows "not found" instead of silently opening the first project
+  - Browser tab title shows the view and the project
+  - `LikeC4Diagram` and `StaticLikeC4Diagram` accept a `projectId` prop, and the `navigateTo` event includes the project id
+  - `IconRendererProvider` can be nested: the inner renderer is used first, and falls back to the outer one
+  - Fixed types of `likec4:*` virtual modules (`likec4/vite-plugin/modules`), where `LikeC4Model` resolved to `any`
+
+- [#3671](https://github.com/likec4/likec4/pull/3671) [`8da6c54`](https://github.com/likec4/likec4/commit/8da6c5496407a605f803ec7863a52dbfbf31d9ac) Thanks [@amandomv](https://github.com/amandomv)! - The Structure tab in element details shows the element in context: its ancestors, its siblings and its nested elements, each with its shape, kind, technology and number of nested elements. Clicking a row opens that element in the same card, so you can walk up and down the hierarchy. When the parent has more than six children, the siblings are replaced by a row that opens the parent.
+
+- [#3650](https://github.com/likec4/likec4/pull/3650) [`c0a2caf`](https://github.com/likec4/likec4/commit/c0a2cafd333b1c50bd7c82e7c7c186c0332a6b28) Thanks [@amandomv](https://github.com/amandomv)! - Search renders only the results in view, so it stays fast on models with thousands of elements and relationships. The relationships column now lists every match instead of the first 100, and arrow keys, Home and End reach results that are scrolled out of view.
+
+- [#3694](https://github.com/likec4/likec4/pull/3694) [`e65ce76`](https://github.com/likec4/likec4/commit/e65ce76338a01077b24b855978bd6bc697a1efcf) Thanks [@davydkov](https://github.com/davydkov)! - Dynamic view with a manual layout saved before v1.59 shows a clear error, asking to reset the manual layout or sync it with the latest, instead of crashing later in the walkthrough.
+  
+  `flow` of a layouted dynamic view is now required, and `isDynamicViewWithFlow` is removed: use `isDynamicView`. Removed the deprecated sequence parallel areas: `parallelAreas` in the sequence layout, the `seq-parallel` node and the `seqParallel` custom node renderer.
+
+- [#3695](https://github.com/likec4/likec4/pull/3695) [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a) Thanks [@davydkov](https://github.com/davydkov)! - The dynamic view walkthrough now always uses the step outline, in both the Diagram and the Sequence variant. The outline shows the steps, the notes of the current step and the nested flows. The old walkthrough controls in the top bar (Stop, Previous, step counter, Next), the separate notes panel and the orange frame for parallel steps are gone. The `likec4.walkthrough.parallelFrame` color token is removed.
+- Updated dependencies [[`8e14d01`](https://github.com/likec4/likec4/commit/8e14d01f06d4323b5a0339d4223a77981c3df41c), [`cfe136a`](https://github.com/likec4/likec4/commit/cfe136a86079bd89fec98a832d87f46e00097f43), [`0ae42a3`](https://github.com/likec4/likec4/commit/0ae42a39f3734a4ad575a8547d4d7ce52a4b865d), [`3e9c2fc`](https://github.com/likec4/likec4/commit/3e9c2fc4b8ba0795b526576dc38e586336d1ba86), [`5a71bd3`](https://github.com/likec4/likec4/commit/5a71bd3d1480804e8390dfbba0867167d29ae7a2), [`f7228e8`](https://github.com/likec4/likec4/commit/f7228e8f5114e2f995c4349bc5e38677042fb10a), [`35b0036`](https://github.com/likec4/likec4/commit/35b00369b19907a6851d311dc6a4ddf27232e026), [`7945a71`](https://github.com/likec4/likec4/commit/7945a713a5e7ee0c2bada3852b07c3f4ca21a9d5), [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0), [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce), [`e65ce76`](https://github.com/likec4/likec4/commit/e65ce76338a01077b24b855978bd6bc697a1efcf), [`b71e4fe`](https://github.com/likec4/likec4/commit/b71e4fed18f00e672cb85b5ec495ce7d99e59662)]:
+  - @likec4/core@1.61.2
+  - @likec4/styles@1.61.2
+
 ## 1.61.1
 
 ### Patch Changes
