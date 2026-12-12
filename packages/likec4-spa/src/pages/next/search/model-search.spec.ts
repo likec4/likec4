@@ -145,6 +145,11 @@ describe('suggestions', () => {
     expect(typedFilterToken('kind:')).toBe('kind:')
     expect(typedFilterToken('orders ')).toBeNull()
     expect(typedFilterToken('orders')).toBeNull()
+    // the start of a prefix, from the second letter, until a letter does not fit
+    expect(typedFilterToken('orders ki')).toBe('ki')
+    expect(typedFilterToken('Me')).toBe('Me')
+    expect(typedFilterToken('k')).toBeNull()
+    expect(typedFilterToken('kid')).toBeNull()
   })
 
   it('suggest the tags, kinds and metadata of the model that contain it, the most used first', () => {
@@ -154,6 +159,9 @@ describe('suggestions', () => {
     expect(tokens('#')).toEqual([[{ type: 'tag', tag: 'legacy' }, 2], [{ type: 'tag', tag: 'api' }, 1]])
     expect(tokens('#ap')).toEqual([[{ type: 'tag', tag: 'api' }, 1]])
     expect(tokens('kind:ac')).toEqual([[{ type: 'kind', kind: 'actor' }, 1]])
+    // the start of the prefix suggests all of its type
+    expect(tokens('ki')).toEqual(tokens('kind:'))
+    expect(tokens('me')).toEqual(tokens('meta:'))
     expect(tokens('meta:own')).toEqual([[{ type: 'metadata', key: 'owner', value: 'checkout' }, 1]])
     // not the applied ones
     expect(tokens('#', [{ type: 'tag', tag: 'legacy' }])).toEqual([[{ type: 'tag', tag: 'api' }, 1]])

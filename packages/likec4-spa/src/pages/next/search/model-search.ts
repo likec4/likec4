@@ -347,13 +347,29 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
 /** How many suggestions the field shows at most */
 export const SUGGESTIONS_LIMIT = 30
 
+const FILTER_PREFIXES = ['kind:', METADATA_SEARCH_PREFIX]
+
 /**
- * The filter being typed at the end of the text, if any: `#ap`, `kind:`, `meta:owner=`
+ * The prefix a word is the start of, from its second letter: `ki` is `kind:`, `met` is `meta:`.
+ * The next letter that does not fit (`kid`) makes it a word again.
+ */
+function startOfPrefix(token: string): string | null {
+  const lower = token.toLowerCase()
+  return lower.length >= 2 && !lower.includes(':')
+    ? FILTER_PREFIXES.find(prefix => prefix.startsWith(lower)) ?? null
+    : null
+}
+
+/**
+ * The filter being typed at the end of the text, if any: `#ap`, `kind:`, `meta:owner=`,
+ * or the start of its prefix (`ki`, `me`)
  */
 export function typedFilterToken(text: string): string | null {
   const last = /(\S+)$/.exec(text)?.[1] ?? ''
   const token = last.toLowerCase()
-  const isFilter = token.startsWith('#') || token.startsWith('kind:') || token.startsWith(METADATA_SEARCH_PREFIX)
+  const isFilter = token.startsWith('#')
+    || FILTER_PREFIXES.some(prefix => token.startsWith(prefix))
+    || startOfPrefix(token) !== null
   return isFilter ? last : null
 }
 
@@ -365,7 +381,7 @@ export function suggestFilters(
   token: string,
   applied: ReadonlyArray<SearchFilter>,
 ): Facet[] {
-  const lower = token.toLowerCase()
+  const lower = startOfPrefix(token) ?? token.toLowerCase()
   const appliedTokens = new Set(applied.map(filterToken))
   const [type, typed] = lower.startsWith('#')
     ? ['tag', lower.slice(1)] as const
