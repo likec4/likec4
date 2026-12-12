@@ -18,7 +18,9 @@ function absoluteUrl(url: string): string {
 export function LinkButton({ link }: { link: Link }) {
   const url = absoluteUrl(link.url)
   const isGithub = url.startsWith(GITHUB_PREFIX)
-  const label = link.title ?? (isGithub ? url.slice(GITHUB_PREFIX.length) : link.url)
+  // without a title, the address without what every address starts with
+  const label = link.title ??
+    (isGithub ? url.slice(GITHUB_PREFIX.length) : link.url.replace(/^https?:\/\/(www\.)?/, ''))
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
@@ -42,7 +44,10 @@ export function LinkButton({ link }: { link: Link }) {
     <Chip>
       <ChipAnchor href={link.url} target="_blank" rel="noopener noreferrer" title={url}>
         <Icon size={14} stroke={1.5} aria-hidden="true" />
-        <styled.span truncate>{label}</styled.span>
+        {/* a title wraps to two lines, an address stays on one: broken, it reads as two */}
+        {link.title
+          ? <styled.span lineClamp={2} overflowWrap="anywhere">{label}</styled.span>
+          : <styled.span truncate>{label}</styled.span>}
       </ChipAnchor>
       <ChipCopy
         type="button"
@@ -63,7 +68,7 @@ const Chip = styled('span', {
     display: 'inline-flex',
     alignItems: 'stretch',
     maxWidth: '100%',
-    height: '[28px]',
+    minHeight: '[28px]',
     border: '[1px solid {colors.border.default}]',
     borderRadius: 'sm',
     backgroundColor: 'surface.sunken',
@@ -79,6 +84,7 @@ const ChipAnchor = styled('a', {
     gap: '1.5',
     minWidth: '0',
     paddingInline: '2',
+    paddingBlock: '1',
     color: 'control.text',
     textDecoration: 'none',
     _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
