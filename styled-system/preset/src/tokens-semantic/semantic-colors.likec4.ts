@@ -35,12 +35,14 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
     // Model objects in the UI (icons, refs), one color per kind: not the shapes on the diagram
     element: value({
       description: 'An element of the model in the UI: its icon and refs to it. ' +
-        'Not the element shapes on the diagram, they take their own colors',
+        'Not the element shapes on the diagram, they take their own colors. ' +
+        'Inside an activated `listItem` it is the color of the row',
       value: '#0969da',
       dark: '#58a6ff',
     }),
     view: value({
-      description: 'A view of the model in the UI: colored view icons (`ViewIcon colored`) and refs to it',
+      description: 'A view of the model in the UI: colored view icons (`ViewIcon colored`) and refs to it. ' +
+        'Inside an activated `listItem` it is the color of the row',
       // light: darker than the refs' #8250df, to keep about half the weight of the near-black text (7.2:1 on white)
       value: '#6a37bf',
       dark: '#a371f7',

@@ -230,10 +230,18 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
   listItem: {
     description: 'List row: hover tint; expanded row (open folder, part of the path) in gray `control`; ' +
       'selected / current row in light accent. Only one row per list should be activated. ' +
-      'Inside an activated row `text.dimmed` (and `caption`) becomes `accent.light.text.dimmed`',
+      'Inside an activated row `text.dimmed` (and `caption`) becomes `accent.light.text.dimmed`, ' +
+      'and icons of model objects (`likec4.view`, `likec4.element`) take the color of the row',
     value: {
       '--colors-text-dimmed': {
         _activated: '{colors.accent.light.text.dimmed}',
+      },
+      // a violet view icon or a blue element icon fights the accent fill: in the current row they follow its text
+      '--colors-likec4-view': {
+        _activated: 'currentColor',
+      },
+      '--colors-likec4-element': {
+        _activated: 'currentColor',
       },
       color: {
         base: 'text.default',

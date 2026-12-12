@@ -78,6 +78,8 @@ When you add or change a color, measure it on the surfaces it actually sits on.
 - Selection (`accent.light`) is a visible step above hover, and is also marked by weight 500.
 - Secondary text on `accent.light` uses `accent.light.text.dimmed`: `text.dimmed` is below 4.5:1 there.
   An activated `listItem` maps `text.dimmed` to it, so a `caption` inside the current row needs no override.
+- Icons of model objects (`likec4.view`, `likec4.element`) take the color of an activated `listItem`:
+  a violet or blue icon on the accent fill reads as two competing colors. Other rows keep the icon color.
 - Filled states go darker on hover and press (`accent.filled` → `.hover` → `.active`), so white text keeps its contrast.
 - Warning is amber, danger is a darker red than the red and tomato tags.
 - Tag text colors are not yet tuned for contrast (known gap).
