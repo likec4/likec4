@@ -57,7 +57,8 @@ function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewCont
   return (
     <LikeC4DiagramProvider
       // a new diagram (the tab moved to another project) is a new provider: its actor must not change
-      key={tab.diagram.sessionId}
+      // a new diagram (the tab moved to another project) is a new provider: its actor must not change
+      // key={tab.diagram.sessionId}
       actorRef={tab.diagram}
       view={view}
       projectId={projectId}

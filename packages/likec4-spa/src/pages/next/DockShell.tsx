@@ -3,7 +3,6 @@ import type { ViewContext } from '../../hooks'
 import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
-import { useDidUpdate } from '@mantine/hooks'
 import { useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { useViewContext } from '../../hooks'
@@ -26,9 +25,6 @@ import { ShellGrid } from './ui'
 export function DockShell() {
   const store = useMemo(() => createDockStore(), [])
   const viewctx = useViewContext()
-  useDidUpdate(() => {
-    store.trigger.viewChanged()
-  }, [store, viewctx.viewId])
 
   const shell = useShell(viewctx, store.getSnapshot().context.left.open)
 

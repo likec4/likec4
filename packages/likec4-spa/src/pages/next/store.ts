@@ -141,8 +141,6 @@ export function createDockStore() {
         return { ...context, center: insets }
       },
 
-      viewChanged: (context) => ({ ...context, selected: null }),
-
       /**
        * The left dock of the active tab opened or closed, or another tab became active
        */
