@@ -23,6 +23,7 @@ const fakeDiagramMachine = setup({
 type FakeDiagram = Actor<typeof fakeDiagramMachine>
 
 const view = { id: 'index' } as DiagramView
+const otherView = { id: 'other' } as DiagramView
 
 function createShell() {
   const diagrams: FakeDiagram[] = []
@@ -116,6 +117,34 @@ describe('shellMachine', () => {
     first!.send({ type: 'emit', event: { type: 'walkthroughStarted' } })
     expect(relay).not.toHaveBeenCalled()
     expect(emitted).toEqual([])
+  })
+
+  it('switches tabs and tells when the walkthrough of the active tab differs', () => {
+    const { shell, diagrams, emitted } = createShell()
+    shell.send({ type: 'tab.open', view })
+    shell.send({ type: 'tab.open', view: otherView })
+    startWalkthrough(diagrams[1]!)
+    expect(emitted).toEqual([{ type: 'activeWalkthroughChanged', active: true }])
+
+    shell.send({ type: 'tab.activate', tabId: 'tab-1' })
+    expect(selectActiveTab(shell.getSnapshot())?.viewId).toBe('index')
+    expect(emitted.at(-1)).toEqual({ type: 'activeWalkthroughChanged', active: false })
+
+    shell.send({ type: 'tab.activate', tabId: 'tab-2' })
+    expect(selectActiveTab(shell.getSnapshot())?.viewId).toBe('other')
+    expect(emitted.at(-1)).toEqual({ type: 'activeWalkthroughChanged', active: true })
+    // the diagrams live on, only the shown tab changes
+    expect(diagrams.map(d => d.getSnapshot().status)).toEqual(['active', 'active'])
+  })
+
+  it('moves the active tab to the view it navigated to', () => {
+    const { shell } = createShell()
+    shell.send({ type: 'tab.open', view })
+    shell.send({ type: 'tab.open', view })
+
+    shell.send({ type: 'tab.viewChanged', viewId: otherView.id })
+
+    expect(shell.getSnapshot().context.tabs.map(t => t.viewId)).toEqual(['index', 'other'])
   })
 
   it('stops every diagram when destroyed', () => {

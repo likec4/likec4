@@ -1,4 +1,4 @@
-import type { DiagramView } from '@likec4/core/types'
+import type { DiagramView, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
 import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
@@ -8,6 +8,10 @@ import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
  */
 export interface ShellTab {
   readonly id: string
+  /**
+   * The view shown in the tab (the URL shows the active tab's)
+   */
+  readonly viewId: ViewId
   /**
    * A root actor with its own system, created by {@link ShellInput.createDiagram}:
    * the diagram registers system-wide ids (`diagram`, `overlays`...), two of them cannot share a system
@@ -36,6 +40,11 @@ export interface ShellContext extends ShellInput {
 export type ShellEvents =
   | { type: 'tab.open'; view: DiagramView }
   | { type: 'tab.close'; tabId: string }
+  | { type: 'tab.activate'; tabId: string }
+  /**
+   * The active tab navigated to another view
+   */
+  | { type: 'tab.viewChanged'; viewId: ViewId }
   /**
    * Relayed from a diagram by its bridge
    */
@@ -123,6 +132,7 @@ export const shellMachine = machine.createMachine({
             const num = context.lastTabNum + 1
             const tab: ShellTab = {
               id: `tab-${num}`,
+              viewId: event.view.id,
               diagram: context.createDiagram(event.view),
               walkthrough: false,
             }
@@ -159,6 +169,29 @@ export const shellMachine = machine.createMachine({
             if (tab.walkthrough !== (next?.walkthrough ?? false)) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: next?.walkthrough ?? false })
             }
+          }),
+        },
+        'tab.activate': {
+          guard: ({ context, event }) =>
+            event.tabId !== context.activeTabId && context.tabs.some(t => t.id === event.tabId),
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const wasWalkthrough = context.tabs.find(t => t.id === context.activeTabId)?.walkthrough ?? false
+            const next = context.tabs.find(t => t.id === event.tabId)
+            enqueue.assign({ activeTabId: event.tabId })
+            if (next && next.walkthrough !== wasWalkthrough) {
+              enqueue.emit({ type: 'activeWalkthroughChanged', active: next.walkthrough })
+            }
+          }),
+        },
+        'tab.viewChanged': {
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const active = context.tabs.find(t => t.id === context.activeTabId)
+            if (!active || active.viewId === event.viewId) {
+              return
+            }
+            enqueue.assign({
+              tabs: context.tabs.map(t => t === active ? { ...t, viewId: event.viewId } : t),
+            })
           }),
         },
         'diagram.walkthroughStarted': {

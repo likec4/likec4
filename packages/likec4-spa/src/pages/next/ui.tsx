@@ -20,6 +20,9 @@ export const ShellGrid = styled('div', {
     rowGap: '2',
     padding: '2',
     pointerEvents: 'none',
+    // A closed dock slides out past the edge: clip it here, without a scroll container
+    // (with 'hidden' focus or scrollIntoView could scroll the whole shell sideways)
+    overflow: 'clip',
     transitionProperty: 'grid-template-columns',
     transitionDuration: '[300ms]',
     transitionTimingFunction: '[cubic-bezier(0.2, 0, 0, 1)]',

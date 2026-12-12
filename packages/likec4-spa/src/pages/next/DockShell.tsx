@@ -54,9 +54,9 @@ export function DockShell() {
 
 /**
  * The shell actor, its diagrams created with the logic and project of this page.
- * Opens the first tab once the view is known (the URL then drives the view of that tab).
+ * Opens the first tab once the view is known; the URL then drives the view of the active tab.
  */
-function useShell({ view, projectId }: ViewContext): ShellActorRef {
+function useShell({ view, viewId, projectId }: ViewContext): ShellActorRef {
   const logic = useDiagramActorLogic()
   // Stable, calls the latest closure: diagrams get the logic and project of the moment they are created
   const createDiagram = useCallbackRef((initialView: DiagramView) =>
@@ -69,6 +69,11 @@ function useShell({ view, projectId }: ViewContext): ShellActorRef {
       shell.send({ type: 'tab.open', view })
     }
   }, [shell, view])
+
+  // The URL shows the active tab: a navigation in the page moves that tab to the new view
+  useEffect(() => {
+    shell.send({ type: 'tab.viewChanged', viewId })
+  }, [shell, viewId])
 
   return shell
 }

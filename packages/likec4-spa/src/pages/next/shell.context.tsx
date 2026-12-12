@@ -1,3 +1,6 @@
+import type { ViewId } from '@likec4/core/types'
+import { useCallbackRef } from '@likec4/diagram'
+import { useNavigate } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
@@ -26,6 +29,24 @@ export function useShellSelector<T>(selector: (snapshot: ShellSnapshot) => T, co
 
 export function useActiveTab(): ShellTab | null {
   return useShellSelector(selectActiveTab)
+}
+
+/**
+ * Moves the URL to a view of the shell (the active tab follows it, see `DockShell`)
+ */
+export function useNavigateToView(): (viewId: ViewId) => void {
+  const navigate = useNavigate()
+  return useCallbackRef((viewId: ViewId) => {
+    void navigate({
+      from: '/project/$projectId',
+      to: './next/$viewId/',
+      params: { viewId },
+      search: true,
+      viewTransition: false,
+      // The shell is no scrolling page: nothing to reset
+      resetScroll: false,
+    })
+  })
 }
 
 /**

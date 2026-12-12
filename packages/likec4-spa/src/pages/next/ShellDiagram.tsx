@@ -1,5 +1,6 @@
 import type { ViewId } from '@likec4/core'
 import type { ViewContext } from '../../hooks'
+import type { ShellTab } from './shell.machine'
 import {
   LikeC4DiagramCanvas,
   LikeC4DiagramProvider,
@@ -7,10 +8,25 @@ import {
   useCallbackRef,
   useDiagram,
 } from '@likec4/diagram'
-import { useNavigate } from '@tanstack/react-router'
+import { useStore } from '@nanostores/react'
 import { type PropsWithChildren, Activity, createContext, useContext, useEffect, useMemo, useState } from 'react'
-import { useActiveTab } from './shell.context'
+import { useActiveTab, useNavigateToView } from './shell.context'
 import { useDockShellStore } from './store'
+
+/**
+ * The view of the tab: the one of the URL once it shows this tab (manual layout, comparing...),
+ * the model's meanwhile (a tab was just switched, the URL follows a moment later)
+ */
+function useTabView({ view, $likec4model }: ViewContext, tab: ShellTab | null) {
+  const model = useStore($likec4model)
+  if (!tab) {
+    return null
+  }
+  if (view?.id === tab.viewId) {
+    return view
+  }
+  return model.findView(tab.viewId)?.$view ?? null
+}
 
 /**
  * TEMP (debug): hides the canvas as a background tab would (`Activity` hidden),
@@ -28,8 +44,8 @@ export function useCanvasToggle() {
  * The diagram actor is the active tab's, owned by the shell actor; nothing renders until the first tab opens.
  */
 export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
-  const navigate = useNavigate()
-  const { projectId, setLayoutType, view, dynamicViewVariant } = viewctx
+  const navigateToView = useNavigateToView()
+  const { projectId, setLayoutType, dynamicViewVariant } = viewctx
   const { trigger, use } = useDockShellStore()
   const padding = use.fitPadding()
   const [canvasHidden, setCanvasHidden] = useState(false)
@@ -38,23 +54,16 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
     toggle: () => setCanvasHidden(h => !h),
   }), [canvasHidden])
 
-  const onNavigateTo = useCallbackRef((target: string) => {
-    void navigate({
-      from: '/project/$projectId',
-      to: './next/$viewId/',
-      params: { viewId: target as ViewId },
-      search: true,
-      viewTransition: false,
-    })
-  })
+  const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
 
   const tab = useActiveTab()
+  const view = useTabView(viewctx, tab)
 
-  if (!view) {
-    return <div>View not found</div>
-  }
   if (!tab) {
     return null
+  }
+  if (!view) {
+    return <div>View not found</div>
   }
 
   return (
