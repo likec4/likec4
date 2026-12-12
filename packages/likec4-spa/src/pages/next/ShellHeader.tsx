@@ -33,7 +33,7 @@ import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
 import { selectIsWalkthrough } from './tab.machine'
-import { IconButton, TextButton } from './ui'
+import { IconButton, Separator, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
 import { ViewVariantMenu } from './ViewVariantMenu'
 import { WalkthroughBar } from './WalkthroughBar'
@@ -169,15 +169,6 @@ function HistoryButtons() {
 }
 
 /** Vertical separator between groups of the top bar */
-const Separator = styled('span', {
-  base: {
-    flex: 'none',
-    width: '[1px]',
-    height: '[16px]',
-    marginInline: '1',
-    backgroundColor: 'border.subtle',
-  },
-})
 
 /**
  * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant).
@@ -439,6 +430,7 @@ const TopBar = styled('div', {
 const TopBarStack = styled('div', {
   base: hstack.raw({
     flex: 'none',
+    gap: '1',
     pointerEvents: 'auto',
   }),
 })
@@ -478,7 +470,7 @@ export function ShellHeader() {
 
   return (
     <TopBar>
-      <TopBarStack>
+      <TopBarStack gap="1.5">
         <IconButton
           aria-label={leftOpen ? 'Hide views' : 'Show views'}
           {...leftOpen && { 'aria-pressed': 'true' }}

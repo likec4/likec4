@@ -5,7 +5,7 @@ import { Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
 import { type Icon, createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
 import { shallowEqual } from 'fast-equals'
 import { menuRowClass } from '../../components/view-page/menu-styles'
-import { TextButton } from './ui'
+import { Separator, TextButton } from './ui'
 
 /** A sequence diagram: two lifelines, a call and its response */
 const IconSequence = createReactComponent('outline', 'likec4-sequence', 'Likec4Sequence', [
@@ -45,40 +45,44 @@ export function ViewVariantMenu() {
   const active = variants.find(v => v.value === current) ?? variants[0]!
 
   return (
-    <Menu position="bottom-end" width={240}>
-      <MenuTarget>
-        <TextButton title="Show the view as a diagram or a sequence">
-          <active.icon size={16} stroke={1.5} />
-          {active.label}
-          <styled.span display="inline-flex" color="text.dimmed">
-            <IconChevronDown size={13} stroke={1.5} />
-          </styled.span>
-        </TextButton>
-      </MenuTarget>
-      <MenuDropdown aria-label="Show the view as">
-        {variants.map(v => {
-          const checked = v.value === current
-          return (
-            <MenuItem
-              key={v.value}
-              role="menuitemradio"
-              aria-checked={checked}
-              className={menuRowClass}
-              leftSection={
-                <styled.span display="inline-flex" width="[14px]" color="text.link">
-                  {checked && <IconCheck size={14} stroke={2} />}
+    <>
+      <Menu position="bottom-end" width={240}>
+        <MenuTarget>
+          <TextButton title="Show the view as a diagram or a sequence">
+            <active.icon size={16} stroke={1.5} />
+            {active.label}
+            <styled.span display="inline-flex" color="text.dimmed">
+              <IconChevronDown size={13} stroke={1.5} />
+            </styled.span>
+          </TextButton>
+        </MenuTarget>
+        <MenuDropdown aria-label="Show the view as">
+          {variants.map(v => {
+            const checked = v.value === current
+            return (
+              <MenuItem
+                key={v.value}
+                role="menuitemradio"
+                aria-checked={checked}
+                className={menuRowClass}
+                leftSection={
+                  <styled.span display="inline-flex" width="[14px]" color="text.link">
+                    {checked && <IconCheck size={14} stroke={2} />}
+                  </styled.span>
+                }
+                onClick={() => diagram.switchDynamicViewVariant(v.value)}
+              >
+                <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
+                  <styled.span fontWeight="medium">{v.label}</styled.span>
+                  <styled.span textStyle="caption" color="text.dimmed">{v.hint}</styled.span>
                 </styled.span>
-              }
-              onClick={() => diagram.switchDynamicViewVariant(v.value)}
-            >
-              <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
-                <styled.span fontWeight="medium">{v.label}</styled.span>
-                <styled.span textStyle="caption" color="text.dimmed">{v.hint}</styled.span>
-              </styled.span>
-            </MenuItem>
-          )
-        })}
-      </MenuDropdown>
-    </Menu>
+              </MenuItem>
+            )
+          })}
+        </MenuDropdown>
+      </Menu>
+      {/* the tools of the view apart from those of the app */}
+      <Separator aria-hidden />
+    </>
   )
 }

@@ -247,3 +247,14 @@ export const RowMeta = styled('span', {
     flex: 'none',
   },
 })
+
+/** A thin vertical line between groups of controls in a bar */
+export const Separator = styled('span', {
+  base: {
+    flex: 'none',
+    width: '[1px]',
+    height: '[16px]',
+    marginInline: '1',
+    backgroundColor: 'border.subtle',
+  },
+})
