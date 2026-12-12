@@ -253,6 +253,11 @@ type SetCenterFn = (x: number, y: number, options?: unknown) => Promise<boolean>
 type FitViewFn = (options?: unknown) => Promise<boolean>
 
 /**
+ * Called when a programmatic move ends, like `onMoveEnd` of xyflow with a `null` event
+ */
+export type MockCanvasMoveEndListener = (viewport: Viewport) => void
+
+/**
  * The canvas as the machine sees it: the xyflow instance and store.
  *
  * Both are partial stubs, they implement only what the machine calls.
@@ -276,7 +281,15 @@ export interface MockCanvas<N extends Node = Types.AnyNode, E extends Edge = Typ
   setCenter: Mock<SetCenterFn>
   fitView: Mock<FitViewFn>
   /**
-   * Moves the viewport as the user does (pan or zoom), the spies record nothing.
+   * Called as xyflow calls `onMoveEnd` after a programmatic move (the spies above):
+   * only when the viewport changed, right away without `duration`, after `duration` ms (timers) with it.
+   * {@link TestDiagram.attachCanvas} sets it to send `xyflow.viewportMoved` with `manually: false`,
+   * {@link TestDiagram.detachCanvas} clears it.
+   */
+  onMoveEnd: MockCanvasMoveEndListener | null
+  /**
+   * Moves the viewport as the user does (pan or zoom), the spies record nothing
+   * and {@link MockCanvas.onMoveEnd} is not called.
    * To tell the machine, use {@link TestDiagram.moveViewport} instead.
    */
   moveByUser(viewport: Viewport): void
@@ -299,19 +312,35 @@ export function mockCanvas<N extends Node = Types.AnyNode, E extends Edge = Type
   const height = options.height ?? defaultBounds.height
   let viewport: Viewport = options.viewport ?? { x: 0, y: 0, zoom: 1 }
   let nodeLookup = new Map<string, unknown>()
+  let onMoveEnd: MockCanvasMoveEndListener | null = null
 
-  const moveTo = (next: Viewport) => {
+  // Same as xyflow: `onMoveEnd` only when the viewport changed, at the end of the animation
+  const moveTo = (next: Viewport, options?: unknown) => {
+    const changed = next.x !== viewport.x || next.y !== viewport.y || next.zoom !== viewport.zoom
     viewport = { ...next }
+    const listener = onMoveEnd
+    if (changed && listener) {
+      const moved = { ...viewport }
+      const duration = animationDuration(options)
+      if (duration > 0) {
+        setTimeout(() => listener(moved), duration)
+      } else {
+        listener(moved)
+      }
+    }
     return Promise.resolve(true)
   }
-  const setViewport = vi.fn<SetViewportFn>((next: Viewport, _options?: unknown) => moveTo(next))
-  const instanceSetViewport = vi.fn<SetViewportFn>((next: Viewport, _options?: unknown) => moveTo(next))
-  const setCenter = vi.fn<SetCenterFn>((x: number, y: number, _options?: unknown) =>
-    moveTo({
-      x: width / 2 - x * viewport.zoom,
-      y: height / 2 - y * viewport.zoom,
-      zoom: viewport.zoom,
-    })
+  const setViewport = vi.fn<SetViewportFn>((next: Viewport, options?: unknown) => moveTo(next, options))
+  const instanceSetViewport = vi.fn<SetViewportFn>((next: Viewport, options?: unknown) => moveTo(next, options))
+  const setCenter = vi.fn<SetCenterFn>((x: number, y: number, options?: unknown) =>
+    moveTo(
+      {
+        x: width / 2 - x * viewport.zoom,
+        y: height / 2 - y * viewport.zoom,
+        zoom: viewport.zoom,
+      },
+      options,
+    )
   )
   const fitView = vi.fn<FitViewFn>((_options?: unknown) => Promise.resolve(true))
 
@@ -373,11 +402,24 @@ export function mockCanvas<N extends Node = Types.AnyNode, E extends Edge = Type
     instanceSetViewport,
     setCenter,
     fitView,
+    get onMoveEnd() {
+      return onMoveEnd
+    },
+    set onMoveEnd(listener) {
+      onMoveEnd = listener
+    },
     moveByUser: next => {
       viewport = { ...next }
     },
     setNodes,
   }
+}
+
+function animationDuration(options: unknown): number {
+  if (typeof options === 'object' && options !== null && 'duration' in options) {
+    return typeof options.duration === 'number' ? options.duration : 0
+  }
+  return 0
 }
 
 // ---------------------------------------------------------------------------
@@ -486,11 +528,14 @@ export interface TestDiagram {
   send: Actor<DiagramMachineLogic>['send']
   /**
    * Sends `canvas.attach`, as the canvas does when it mounts.
+   * From then on, programmatic moves of the canvas send `xyflow.viewportMoved` with `manually: false`
+   * (see {@link MockCanvas.onMoveEnd}), until it is detached or another canvas is attached.
    * @returns the attached canvas (a new one, with the nodes of the current view, unless given)
    */
   attachCanvas(canvas?: MockCanvas | MockCanvasOptions): MockCanvas
   /**
-   * Sends `canvas.detach`, as the canvas does when it unmounts
+   * Sends `canvas.detach`, as the canvas does when it unmounts.
+   * The canvas stops reporting its moves.
    */
   detachCanvas(): void
   /**
@@ -557,11 +602,22 @@ export function createTestDiagram(options: CreateDiagramOptions = {}): TestDiagr
     },
     send: event => actor.send(event),
     attachCanvas: (next = {}) => {
+      if (canvas) {
+        canvas.onMoveEnd = null
+      }
       canvas = isMockCanvas(next) ? next : mockCanvas({ nodes: actor.getSnapshot().context.view.nodes, ...next })
+      canvas.onMoveEnd = viewport => {
+        if (actor.getSnapshot().status === 'active') {
+          actor.send({ type: 'xyflow.viewportMoved', manually: false, viewport })
+        }
+      }
       actor.send({ type: 'canvas.attach', instance: canvas.instance, xystore: canvas.xystore })
       return canvas
     },
     detachCanvas: () => {
+      if (canvas) {
+        canvas.onMoveEnd = null
+      }
       actor.send({ type: 'canvas.detach' })
     },
     updateView: next => {
