@@ -7,6 +7,7 @@ import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
+import { ModelSearch } from './search/ModelSearch'
 import { useShellActorRef, useUrlTabId } from './shell.context'
 import { ShellActorContext, TabActorContext, useShellSelector } from './shell.ctx'
 import { type ShellActorRef, selectActiveTab, selectSavedTabs } from './shell.machine'
@@ -177,6 +178,7 @@ function ShellLayout() {
       <LeftColumn />
       <ShellCenter />
       <RightColumn />
+      <ModelSearch />
     </ShellGrid>
   )
 }

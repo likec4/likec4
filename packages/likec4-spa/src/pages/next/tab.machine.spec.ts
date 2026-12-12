@@ -323,6 +323,41 @@ describe('tabMachine', () => {
       expect(inspector(tab).subject).toEqual({ type: 'view' })
     })
 
+    it('reveals an element of the search: focused on the view shown, in the inspector, which is asked for', () => {
+      const diagramRef = createFakeDiagram()
+      const shown = { id: 'index', nodes: [{ id: 'n1', modelRef: 'a' }] } as unknown as DiagramView
+      const tab = createActor(tabMachine, {
+        input: { id: 'tab-1', projectId: 'a' as ProjectId, view: shown, diagram: diagramRef, leftOpen: false },
+      }).start()
+      const send = vi.spyOn(asFake(diagramRef), 'send')
+      const requested = vi.fn<() => void>()
+      tab.on('inspector.requested', requested)
+
+      tab.send({ type: 'element.reveal', fqn: 'a' as Fqn, viewId: 'index' as ViewId })
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'focus.node', nodeId: 'n1', autoUnfocus: true })
+      expect(inspector(tab).subject).toEqual(element('a'))
+      expect(requested).toHaveBeenCalledOnce()
+    })
+
+    it('reveals an element on another view: the diagram goes there, the inspector shows it once it is shown', () => {
+      const { tab, diagram } = createTab(false)
+      const send = vi.spyOn(diagram, 'send')
+      const target = { id: 'other', nodes: [{ id: 'n2', modelRef: 'b' }] } as unknown as DiagramView
+
+      tab.send({ type: 'element.reveal', fqn: 'b' as Fqn, viewId: 'other' as ViewId })
+      expect(send).toHaveBeenCalledWith({ type: 'navigate.to', viewId: 'other', focusOnElement: 'b' })
+      // until the view is shown, the inspector shows what it showed
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+
+      tab.send({ type: 'view.changed', view: target })
+      expect(inspector(tab).subject).toEqual(element('b'))
+
+      // once only: the next view shows the view
+      tab.send({ type: 'view.changed', view: view })
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+    })
+
     it('starts with the subject it was given, and is saved with it', () => {
       const diagram = createFakeDiagram()
       const tab = createActor(tabMachine, {

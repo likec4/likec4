@@ -66,7 +66,9 @@ export function RelationshipsLayer() {
   const tab = useTab()
   const browser = useTabSelector(selectRelationshipsBrowser, Object.is)
   const reducedMotion = useReducedMotion() ?? false
-  useRecedingDiagram(tab, browser !== null, reducedMotion)
+  // the search recedes it too
+  const searching = useDockShell(s => s.search)
+  useRecedingDiagram(tab, browser !== null || searching, reducedMotion)
 
   const layerRef = useRef<HTMLElement>(null)
   const center = useDockShell(s => s.center)

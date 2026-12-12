@@ -58,6 +58,10 @@ export interface DockShellState {
    * A walkthrough runs in the active tab: the left dock is wider meanwhile (not kept between visits)
    */
   readonly walkthrough: boolean
+  /**
+   * The search is open over the shell (not kept between visits)
+   */
+  readonly search: boolean
 }
 
 const initialState: DockShellState = {
@@ -70,6 +74,7 @@ const initialState: DockShellState = {
     left: DOCK_GAP,
   },
   walkthrough: false,
+  search: false,
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -165,6 +170,9 @@ export function createDockStore() {
        */
       setWalkthrough: (context, { walkthrough }: { walkthrough: boolean }) =>
         walkthrough === context.walkthrough ? context : { ...context, walkthrough },
+
+      openSearch: context => context.search ? context : { ...context, search: true },
+      closeSearch: context => context.search ? { ...context, search: false } : context,
 
       /**
        * The left dock of the active tab opened or closed, or another tab became active

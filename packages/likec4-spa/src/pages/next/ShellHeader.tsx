@@ -490,7 +490,12 @@ export function ShellHeader() {
       <TopBarStack>
         <StartWalkthrough placement="toolbar" />
         <ViewVariantMenu />
-        <IconButton aria-label="Search" disabled>
+        <IconButton
+          aria-label="Search"
+          aria-keyshortcuts="Meta+K"
+          title="Search (⌘K)"
+          onClick={() => trigger.openSearch()}
+        >
           <IconSearch size={16} stroke={1.5} />
         </IconButton>
         <ColorSchemeToggle />

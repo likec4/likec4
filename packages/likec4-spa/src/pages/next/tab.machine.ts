@@ -1,4 +1,4 @@
-import type { DiagramView, Fqn, ProjectId } from '@likec4/core/types'
+import type { DiagramView, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
   RelationshipsBrowserActorRef,
@@ -113,6 +113,10 @@ export interface TabContext {
    * The relationships browser the tab opens (or opened): what it shows from then on is in the browser actor
    */
   readonly relationships: RelationshipsBrowserState | null
+  /**
+   * The element to show in the inspector once the view the tab goes to is shown (see `element.reveal`)
+   */
+  readonly reveal: Fqn | null
 }
 
 export type TabEvents =
@@ -158,6 +162,11 @@ export type TabEvents =
    */
   | { type: 'inspector.show'; subject: InspectorSubject }
   | { type: 'inspector.back' }
+  /**
+   * The search shows an element on a view: the tab goes to the view (if it is another one),
+   * focuses the element there and shows it in the inspector
+   */
+  | { type: 'element.reveal'; fqn: Fqn; viewId: ViewId }
   /**
    * The user opens or closes the left dock
    */
@@ -221,16 +230,20 @@ export const tabMachine = machine.createMachine({
     restore: input.restore ?? null,
     inspector: { subject: input.inspector ?? InspectViewSubject, back: [] },
     relationships: input.relationships ?? null,
+    reveal: null,
   }),
   on: {
     'view.changed': {
       // another view, or the same in another layout
       guard: ({ context, event }) => context.view !== event.view,
       actions: enqueueActions(({ context, event, enqueue }) => {
-        enqueue.assign({ view: event.view })
-        // another view (not the same in another layout): what the inspector showed was of the old one
+        enqueue.assign({ view: event.view, reveal: null })
+        // another view (not the same in another layout): what the inspector showed was of the old one,
+        // unless the tab came here to show an element of it
         if (context.view.id !== event.view.id) {
-          enqueue(inspect(InspectViewSubject))
+          const reveal = context.reveal
+          const revealed = reveal !== null && event.view.nodes.some(n => n.modelRef === reveal)
+          enqueue(inspect(revealed ? { type: 'element', fqn: reveal } : InspectViewSubject))
           enqueue.raise({ type: 'relationships.close' })
         }
         // Nothing else feeds the diagram: the tab owns it
@@ -240,6 +253,22 @@ export const tabMachine = machine.createMachine({
           projectId: context.projectId,
           source: 'external',
         })
+      }),
+    },
+    'element.reveal': {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        if (context.view.id === event.viewId) {
+          const node = context.view.nodes.find(n => n.modelRef === event.fqn)
+          if (node) {
+            context.diagram.send({ type: 'focus.node', nodeId: node.id as NodeId, autoUnfocus: true })
+          }
+          enqueue(inspect({ type: 'element', fqn: event.fqn }))
+        } else {
+          // the diagram goes there (and focuses the element), the URL follows, then the tab (`view.changed`)
+          enqueue.assign({ reveal: event.fqn })
+          context.diagram.send({ type: 'navigate.to', viewId: event.viewId, focusOnElement: event.fqn })
+        }
+        enqueue.emit({ type: 'inspector.requested' })
       }),
     },
     'fitPadding.changed': {
