@@ -28,8 +28,9 @@ export function DockShell() {
     <DockShellContext value={store}>
       <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
         <CompareModelProvider compareView={viewctx.compareView}>
-          <ShellDiagram viewctx={viewctx} />
-          <ShellLayout />
+          <ShellDiagram viewctx={viewctx}>
+            <ShellLayout />
+          </ShellDiagram>
         </CompareModelProvider>
       </styled.div>
     </DockShellContext>

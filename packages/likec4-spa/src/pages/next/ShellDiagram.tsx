@@ -1,15 +1,22 @@
 import type { LayoutedDynamicView, LayoutedView, ViewId } from '@likec4/core'
-import { LikeC4Diagram, useCallbackRef, useDiagram } from '@likec4/diagram'
+import {
+  LikeC4DiagramCanvas,
+  LikeC4DiagramProvider,
+  useCallbackRef,
+  useDiagram,
+  useOnDiagramEvent,
+} from '@likec4/diagram'
 import { useRafCallback } from '@react-hookz/web'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { type PropsWithChildren, useEffect } from 'react'
 import { type ViewContext, useViewContext } from '../../hooks'
-import { useDockShellStore } from './store'
+import { useDockShellActions, useDockShellStore } from './store'
 
 /**
- * The diagram under the shell grid, fitted into the free center
+ * The diagram providers around the whole shell: the canvas fills the shell under the grid,
+ * and the docks and the top bar (the children) read the diagram through its hooks.
  */
-export function ShellDiagram({ viewctx }: { viewctx: ViewContext }) {
+export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
   const navigate = useNavigate()
   const { projectId, setLayoutType, view, dynamicViewVariant } = viewctx
   const { trigger, use } = useDockShellStore()
@@ -30,7 +37,7 @@ export function ShellDiagram({ viewctx }: { viewctx: ViewContext }) {
   }
 
   return (
-    <LikeC4Diagram
+    <LikeC4DiagramProvider
       view={view}
       projectId={projectId}
       zoomable
@@ -42,6 +49,7 @@ export function ShellDiagram({ viewctx }: { viewctx: ViewContext }) {
       enableFocusMode
       enableElementDetails={false}
       enableDynamicViewWalkthrough
+      enableWalkthroughOutline={false}
       enableRelationshipDetails
       enableRelationshipBrowser
       enableElementTags
@@ -53,9 +61,23 @@ export function ShellDiagram({ viewctx }: { viewctx: ViewContext }) {
       onNodeClick={(node) => trigger.select({ fqn: node.modelRef ?? null })}
       onCanvasClick={() => trigger.select({ fqn: null })}
     >
-      <Sync />
-    </LikeC4Diagram>
+      <LikeC4DiagramCanvas>
+        <Sync />
+      </LikeC4DiagramCanvas>
+      <WalkthroughSync />
+      {children}
+    </LikeC4DiagramProvider>
   )
+}
+
+/**
+ * Tells the shell when a walkthrough starts and stops, so the left dock shows its outline
+ */
+function WalkthroughSync() {
+  const trigger = useDockShellActions()
+  useOnDiagramEvent('walkthroughStarted', () => trigger.walkthroughChanged({ active: true }))
+  useOnDiagramEvent('walkthroughStopped', () => trigger.walkthroughChanged({ active: false }))
+  return null
 }
 
 function Sync() {

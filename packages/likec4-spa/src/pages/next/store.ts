@@ -49,6 +49,13 @@ export interface DockShellState {
    * Where the free center is, measured after the docks settle
    */
   readonly center: Insets
+  /**
+   * Set while a dynamic view walkthrough runs: the left dock shows its outline.
+   * Remembers whether the dock was open before, to restore it when the walkthrough ends.
+   */
+  readonly walkthrough: {
+    readonly leftWasOpen: boolean
+  } | null
 }
 
 const initialState: DockShellState = {
@@ -61,6 +68,7 @@ const initialState: DockShellState = {
     bottom: DOCK_GAP,
     left: DOCK_GAP,
   },
+  walkthrough: null,
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -146,6 +154,25 @@ export function createDockStore() {
       },
 
       viewChanged: (context) => ({ ...context, selected: null }),
+
+      /**
+       * The walkthrough opens the left dock for its outline, and puts the dock back when it ends
+       */
+      walkthroughChanged: (context, { active }: { active: boolean }, enq) => {
+        if (active === !!context.walkthrough) {
+          return context
+        }
+        // starting: open the dock; ending: back to how it was
+        const open = context.walkthrough ? context.walkthrough.leftWasOpen : true
+        if (open !== context.left.open) {
+          enq.emit.panelChanged({ panel: 'left', state: open ? 'open' : 'closed' })
+        }
+        return {
+          ...context,
+          left: { ...context.left, open },
+          walkthrough: active ? { leftWasOpen: context.left.open } : null,
+        }
+      },
     },
   }).with(persist({
     name: 'likec4.next.dock-shell',
@@ -171,7 +198,10 @@ export function createDockStore() {
       shallowEqual,
     ),
 
-    left: store.select(c => c.left, shallowEqual),
+    left: store.select(c => ({
+      ...c.left,
+      walkthrough: !!c.walkthrough,
+    }), shallowEqual),
     right: store.select(c => ({
       ...c.right,
       selected: c.selected,
