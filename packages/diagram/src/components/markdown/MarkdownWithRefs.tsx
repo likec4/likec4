@@ -22,7 +22,7 @@ import { IconRenderer } from '../../context/IconRenderer'
 import { useOptionalLikeC4Model } from '../../context/LikeC4ModelContext'
 import { useRootContainerRef } from '../../context/RootContainerContext'
 import { useCallbackRef } from '../../hooks'
-import { useDiagramMarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
+import { type MarkdownRefActions, useDiagramMarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
 import { ViewIcon } from '../ViewIcon'
 import {
   type MarkdownRefResolver,
@@ -50,7 +50,20 @@ const refsStyles = css({
   },
 })
 
-export const MarkdownWithRefs = memo<Omit<MarkdownProps, 'value'> & { value: RichTextOrEmpty }>((props) => {
+type MarkdownWithRefsProps = Omit<MarkdownProps, 'value'> & {
+  value: RichTextOrEmpty
+  /**
+   * What links to elements and views do, instead of the diagram's (element details, navigation);
+   * a `null` action renders its refs as plain text. Keep the object stable (memoized).
+   */
+  refActions?: MarkdownRefActions | undefined
+}
+
+/**
+ * Markdown with links to elements and views (`[[fqn]]`, `[[view:id]]`), resolved against the model:
+ * a ref is shown with the icon of what it links to, and opens it on a click
+ */
+export const MarkdownWithRefs = memo<MarkdownWithRefsProps>((props) => {
   const value = props.value
   if (value.isEmpty || !value.isMarkdown) {
     return <Markdown {...props} />
@@ -61,12 +74,13 @@ export const MarkdownWithRefs = memo<Omit<MarkdownProps, 'value'> & { value: Ric
 })
 MarkdownWithRefs.displayName = 'MarkdownWithRefs'
 
-function GuardedMarkdown({ value, ...props }: Omit<MarkdownProps, 'value'> & { value: RichTextNonEmpty }) {
+function GuardedMarkdown(
+  { value, refActions, ...props }: Omit<MarkdownWithRefsProps, 'value'> & { value: RichTextNonEmpty },
+) {
   const model = useOptionalLikeC4Model()
-  const {
-    enableElementDetails: canOpenElement,
-    enableNavigateTo: canOpenView,
-  } = useEnabledFeatures()
+  const features = useEnabledFeatures()
+  const canOpenElement = refActions ? refActions.openElement !== null : features.enableElementDetails
+  const canOpenView = refActions ? refActions.openView !== null : features.enableNavigateTo
 
   const resolver = useMemo(
     () => createMarkdownRefResolver(model, { elements: canOpenElement, views: canOpenView }),
@@ -84,18 +98,20 @@ function GuardedMarkdown({ value, ...props }: Omit<MarkdownProps, 'value'> & { v
   if (!hasRefs) {
     return <Markdown {...props} value={resolvedValue} />
   }
-  return <MarkdownWithExistingRefs {...props} value={resolvedValue} resolver={resolver} />
+  return <MarkdownWithExistingRefs {...props} value={resolvedValue} resolver={resolver} refActions={refActions} />
 }
 
 function MarkdownWithExistingRefs(
-  { className, resolver, onClick, onKeyDown, onMouseOver, onMouseOut, onFocus, onBlur, ...props }:
+  { className, resolver, refActions, onClick, onKeyDown, onMouseOver, onMouseOut, onFocus, onBlur, ...props }:
     & Omit<MarkdownProps, 'value'>
     & {
       value: { html: string }
       resolver: MarkdownRefResolver
+      refActions: MarkdownRefActions | undefined
     },
 ) {
-  const actions = useDiagramMarkdownRefActions()
+  const diagramActions = useDiagramMarkdownRefActions()
+  const actions = refActions ?? diagramActions
 
   // Element refs are links when element details are enabled, view refs when navigation is enabled
   const interactivity = useMarkdownRefsInteractivity(actions, resolver)

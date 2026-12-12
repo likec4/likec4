@@ -1,11 +1,12 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
-import { Markdown } from '@likec4/diagram/custom'
+import { type MarkdownRefActions, MarkdownWithRefs } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { IconExternalLink } from '@tabler/icons-react'
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { entries, partition } from 'remeda'
 import { useProjectModel } from '../../hooks'
+import { useNavigateToView } from './shell.context'
 import { useTab } from './shell.ctx'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 
@@ -21,11 +22,24 @@ const Stat = styled('div', {
 const RELATIONSHIPS_LIMIT = 8
 
 /**
+ * Links in the Markdown of the inspector: an element shows in the inspector (with a way back), a view in the tab
+ */
+function useInspectorRefActions(): MarkdownRefActions {
+  const tab = useTab()
+  const navigateToView = useNavigateToView()
+  return useMemo(() => ({
+    openElement: (fqn: Fqn) => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn } }),
+    openView: navigateToView,
+  }), [tab, navigateToView])
+}
+
+/**
  * Inspector of the selected element: what the details of the element on the diagram show, in the dock.
  * Links to other elements go through the tab (its inspector history), links to views through the URL.
  */
 export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const tab = useTab()
+  const refActions = useInspectorRefActions()
   const element = useProjectModel().findElement(fqn)
   if (!element) {
     return null
@@ -71,14 +85,14 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
       {element.hasSummary && (
         <Section>
           <SectionTitle>Summary</SectionTitle>
-          <Markdown value={element.summary} />
+          <MarkdownWithRefs value={element.summary} refActions={refActions} />
         </Section>
       )}
 
       {element.description.nonEmpty && (
         <Section>
           <SectionTitle>Description</SectionTitle>
-          <Markdown value={element.description} />
+          <MarkdownWithRefs value={element.description} refActions={refActions} />
         </Section>
       )}
 
@@ -294,6 +308,7 @@ const viewKinds = {
  * Inspector of a view: the tab's, while no element is picked
  */
 export function ViewInspector({ viewId }: { viewId: ViewId }) {
+  const refActions = useInspectorRefActions()
   const view = useProjectModel().findView(viewId)
   if (!view) {
     return null
@@ -318,7 +333,7 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
       {description.nonEmpty && (
         <Section>
           <SectionTitle>Description</SectionTitle>
-          <styled.p textStyle="body" color="text" whiteSpace="pre-line">{description.text}</styled.p>
+          <MarkdownWithRefs value={description} refActions={refActions} />
         </Section>
       )}
 

@@ -171,4 +171,6 @@ export {
 
 export { defineLikeC4Webcomponent } from './webcomponent/defineWebcomponent'
 
+export { MarkdownWithRefs } from './components/markdown'
 export { ViewIcon } from './components/ViewIcon'
+export type { MarkdownRefActions } from './hooks/useDiagramMarkdownRefActions'
