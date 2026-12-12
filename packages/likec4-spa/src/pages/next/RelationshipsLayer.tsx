@@ -3,9 +3,9 @@ import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { useTabSelector } from './shell.ctx'
+import { useTab, useTabSelector } from './shell.ctx'
 import { useDockShell } from './store'
-import { selectRelationshipsBrowser } from './tab.machine'
+import { type TabActorRef, selectRelationshipsBrowser } from './tab.machine'
 
 const ease = [0.2, 0, 0, 1] as const
 
@@ -62,9 +62,10 @@ const Layer = styled('section', {
  * what it asks of the diagram go to the tab.
  */
 export function RelationshipsLayer() {
+  const tab = useTab()
   const browser = useTabSelector(selectRelationshipsBrowser, Object.is)
   const reducedMotion = useReducedMotion() ?? false
-  useRecedingDiagram(browser !== null, reducedMotion)
+  useRecedingDiagram(tab, browser !== null, reducedMotion)
 
   const layerRef = useRef<HTMLElement>(null)
   const center = useDockShell(s => s.center)
@@ -81,7 +82,9 @@ export function RelationshipsLayer() {
 
   const motion = reducedMotion ? browserFade : browserMotion
   return (
-    <AnimatePresence>
+    // Another tab is shown as it is, nothing animates: the presence starts over with it
+    // (the browser of the tab before goes at once, the one of this tab is there already)
+    <AnimatePresence key={tab.id} initial={false}>
       {browser && (
         <Layer ref={layerRef} key={browser.sessionId} aria-label="Relationships">
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
@@ -108,8 +111,10 @@ const inPlace = 'blur(0px) saturate(1)'
 
 const selectCanvasReady = selectDiagramContext(c => c.initialized.xyflow)
 
-function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
+function useRecedingDiagram(tab: TabActorRef, receded: boolean, reducedMotion: boolean) {
   const diagram = useDiagram()
+  // the tab the pane shows; none until the canvas is there (then it shows its state at once, as after a reload)
+  const shownTab = useRef<TabActorRef | null>(null)
   // with the page the browser may come before the canvas
   const canvasReady = useDiagramSelector(selectCanvasReady)
 
@@ -120,9 +125,27 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
     if (!pane) {
       return
     }
+    // Another tab, or the first time: its diagram is shown as it is, at once
+    const isTabSwitch = shownTab.current !== tab
+    shownTab.current = tab
     // already where it should be (another tab with its browser open too, or none)
     const isReceded = pane.style.opacity !== '' && pane.style.opacity !== '1'
     if (receded === isReceded) {
+      return
+    }
+    if (isTabSwitch) {
+      for (const animation of pane.getAnimations()) {
+        animation.cancel()
+      }
+      if (receded) {
+        pane.style.opacity = '0.14'
+        pane.style.filter = receding
+        pane.style.transform = recededTransform
+      } else {
+        pane.style.removeProperty('opacity')
+        pane.style.removeProperty('filter')
+        pane.style.removeProperty('transform')
+      }
       return
     }
     // From where it is: in place, or midway when it reverses
@@ -161,5 +184,5 @@ function useRecedingDiagram(receded: boolean, reducedMotion: boolean) {
         cancelAnimationFrame(frame)
       }
     }
-  }, [diagram, canvasReady, receded, reducedMotion])
+  }, [tab, diagram, canvasReady, receded, reducedMotion])
 }
