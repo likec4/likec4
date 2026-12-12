@@ -130,10 +130,8 @@ export interface LayoutedDynamicView<A extends AnyAux = AnyAux> extends BaseLayo
   /**
    * Represents the complete flow structure for dynamic views, as a sequence of steps.
    * Can include nested flows, branches, loops, and conditional statements.
-   *
-   * (this can be undefined if read from manual snapshot)
    */
-  readonly flow?: DynamicViewFlowSteps
+  readonly flow: DynamicViewFlowSteps
 
   /**
    * Sequence layout of this dynamic view

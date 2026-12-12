@@ -1,7 +1,6 @@
 import type { LayoutedView, ViewId } from '@likec4/core/types'
 import type { DiagramContext } from './state/types'
 import type { Types } from './types'
-import { dynamicViewFlow, isDynamicViewWithFlow } from '@likec4/core/types'
 import { diagramToXY } from './xyflow-diagram/diagram-view'
 import { graphViewToXY } from './xyflow-graph/graph-view-to-xy'
 import { sequenceLayoutToXY } from './xyflow-sequence/sequence-view-to-xy'
@@ -25,7 +24,7 @@ export function convertToXYFlow({ dynamicViewVariant, elementViewVariant, ...par
   const isElement = view._type === 'element'
 
   // Dynamic views have a flow since v1.59, only manual layouts saved before may miss it
-  if (isDynamic && !isDynamicViewWithFlow(view)) {
+  if (isDynamic && !view.flow) {
     throw new Error(
       `Manual layout of dynamic view "${view.id}" was saved by an older version of LikeC4. ` +
         `Reset the manual layout, or sync it with the latest.`,
@@ -46,10 +45,9 @@ export function convertToXYFlow({ dynamicViewVariant, elementViewVariant, ...par
     }
   }
 
-  if (isDynamicViewWithFlow(view) && dynamicViewVariant === 'sequence') {
+  if (isDynamic && dynamicViewVariant === 'sequence') {
     const { xynodes, xyedges, layout } = sequenceLayoutToXY({
       view,
-      flow: dynamicViewFlow(view),
       collapsedFlows: params.collapsedSequenceFlows,
     })
     // If layout changed from predefined, return new view with updated variant and layout

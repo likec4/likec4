@@ -10,6 +10,7 @@ import {
   type ViewId,
   type XYPoint,
   DynamicViewFlow,
+  dynamicViewFlow,
   NodeId,
 } from '@likec4/core/types'
 import {
@@ -44,13 +45,11 @@ const calcCollapsedFlows = piped(
 /**
  * Converts a sequence layout to XY flow nodes and edges.
  * @param view The next dynamic view which contains the sequence layout.
- * @param flow The flow of the view
  * @param collapsedFlows Collapsed subflows
  */
 export function sequenceLayoutToXY(
-  { view, flow, collapsedFlows }: {
+  { view, collapsedFlows }: {
     view: LayoutedDynamicView
-    flow: DynamicViewFlow
     collapsedFlows: DiagramContext['collapsedSequenceFlows']
   },
 ): {
@@ -58,6 +57,8 @@ export function sequenceLayoutToXY(
   xyedges: Array<Types.SequenceStepEdge>
   layout: LayoutedDynamicView.Sequence.Layout
 } {
+  const flow = dynamicViewFlow(view)
+
   // We recalculate layout here if any flow is collapsed or layout is manual
   const layout = !isEmptyish(collapsedFlows) || view._layout === 'manual'
     ? calcSequenceLayout(view, flow, calcCollapsedFlows(collapsedFlows))

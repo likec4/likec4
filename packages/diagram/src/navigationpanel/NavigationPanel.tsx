@@ -1,6 +1,6 @@
 import type { NavigationPanelActorRef, NavigationPanelActorSnapshot } from './actor'
 import { getViewFolderPath } from '@likec4/core/model'
-import { hasProp, isDynamicView } from '@likec4/core/types'
+import { isDynamicView } from '@likec4/core/types'
 import { VStack } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import {
@@ -30,7 +30,7 @@ const select = selectDiagramContext(s => {
     return {
       viewId: s.view.id,
       viewFolder,
-      mode: (isSequenceView && hasProp(s.view, 'flow')
+      mode: (isSequenceView
         ? 'walkthrough-flow'
         : 'walkthrough') as NavigationPanelMode,
     }

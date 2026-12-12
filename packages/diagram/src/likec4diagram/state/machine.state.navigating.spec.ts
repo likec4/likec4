@@ -37,6 +37,7 @@ const mockDiagramDynamicView = {
   edges: [],
   bounds: { x: 0, y: 0, width: 800, height: 600 },
   variant: 'diagram' as const,
+  flow: [],
   sequenceLayout: {
     actors: [],
     compounds: [],
@@ -60,6 +61,7 @@ const mockSequenceDynamicView = {
   edges: [],
   bounds: { x: 0, y: 0, width: 800, height: 600 },
   variant: 'sequence' as const,
+  flow: [],
   sequenceLayout: {
     actors: [],
     compounds: [],

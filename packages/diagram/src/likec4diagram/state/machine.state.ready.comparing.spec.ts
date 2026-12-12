@@ -41,6 +41,7 @@ const mockDynamicView = {
   ...mockView(),
   _type: 'dynamic',
   variant: 'diagram',
+  flow: [],
   sequenceLayout: {
     actors: [],
     compounds: [],
