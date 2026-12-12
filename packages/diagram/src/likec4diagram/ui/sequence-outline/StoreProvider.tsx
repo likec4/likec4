@@ -1,4 +1,5 @@
 import type { DynamicViewFlow, scalar } from '@likec4/core/types'
+import type { DiagramActorSnapshot } from '../../state/types'
 import type { CollapsedFlows, OutlineTreeNodes } from './types'
 import {
   type StepPath,
@@ -6,6 +7,7 @@ import {
   flowAncestors,
   invariant,
   isDynamicView,
+  nonNullable,
 } from '@likec4/core'
 import { extractViewTitleFromPath } from '@likec4/core/model'
 import {
@@ -15,8 +17,8 @@ import {
   useStore,
 } from '@xstate/store-react'
 import { shallowEqual } from 'fast-equals'
-import { type PropsWithChildren, createContext, use, useEffect } from 'react'
-import { selectDiagramContext, useDiagramSelector } from '../../../hooks/safeContext'
+import { type PropsWithChildren, createContext, use, useEffect, useState } from 'react'
+import { selectDiagramContext, useDiagramActorRef, useDiagramSelector } from '../../../hooks/safeContext'
 import { roundDpr } from '../../../utils'
 import { buildTree } from './tree'
 
@@ -50,39 +52,36 @@ export interface SequenceOutlineContext extends SequenceOutlineInput {
   readonly outlineTree: OutlineTreeNodes
 }
 
-/** No walkthrough is running: the outline renders nothing. */
-interface NoActiveWalkthrough {
-  readonly flow: null
-  readonly activeStep: null
-}
-
-const selectFlow = selectDiagramContext((s): SequenceOutlineInput | NoActiveWalkthrough => {
-  const activeStep = s.activeWalkthrough?.stepId ?? null
-  if (activeStep) {
-    invariant(isDynamicView(s.view), 'View is not a dynamic view')
-    const flow = dynamicViewFlow(s.view)
-    const { prev, next } = flow.prevAndNext(
-      activeStep,
-      ({ id }) => s.collapsedSequenceFlows[id] ?? false,
-    )
-    const stepNum = s.xyedges.find((e) => e.data.id === activeStep)?.data.stepnum ?? 1
-    return {
-      flow,
-      activeStep,
-      stepNum,
-      title: extractViewTitleFromPath(s.view.title ?? 'Untitled'),
-      description: s.view.description,
-      outlinePanelWidth: s.activeWalkthrough?.outlinePanelWidth ?? 0,
-      collapsed: s.collapsedSequenceFlows,
-      prev,
-      next,
-    }
+/**
+ * Reads the outline input from the diagram context, or null when no walkthrough is running.
+ * A `[selector, compare]` pair, like every {@link selectDiagramContext}.
+ */
+const selectInput = selectDiagramContext((s): SequenceOutlineInput | null => {
+  const activeWalkthrough = s.activeWalkthrough
+  if (!activeWalkthrough) {
+    return null
   }
+  const activeStep = activeWalkthrough.stepId
+  invariant(isDynamicView(s.view), 'View is not a dynamic view')
+  const flow = dynamicViewFlow(s.view)
+  const { prev, next } = flow.prevAndNext(
+    activeStep,
+    ({ id }) => s.collapsedSequenceFlows[id] ?? false,
+  )
   return {
-    flow: null,
-    activeStep: null,
+    flow,
+    activeStep,
+    stepNum: s.xyedges.find((e) => e.data.id === activeStep)?.data.stepnum ?? 1,
+    title: extractViewTitleFromPath(s.view.title ?? 'Untitled'),
+    description: s.view.description,
+    outlinePanelWidth: activeWalkthrough.outlinePanelWidth,
+    collapsed: s.collapsedSequenceFlows,
+    prev,
+    next,
   }
 })
+
+const selectIsActiveWalkthrough = selectDiagramContext(s => !!s.activeWalkthrough)
 
 const logic = createStoreLogic({
   context: ({ input }: { input: SequenceOutlineInput }): SequenceOutlineContext => ({
@@ -108,14 +107,17 @@ const logic = createStoreLogic({
 })
 type SequenceOutlineStore = StoreFromStoreLogicCreator<typeof logic>
 
+/**
+ * Provides the outline store while a walkthrough is running, and renders nothing otherwise.
+ */
 export function StoreProvider({ children }: PropsWithChildren<{}>) {
-  const input = useDiagramSelector(selectFlow)
-  if (!input.flow) {
+  const isActive = useDiagramSelector(selectIsActiveWalkthrough)
+  if (!isActive) {
     return null
   }
 
   return (
-    <StoreGuard input={input}>
+    <StoreGuard>
       {children}
     </StoreGuard>
   )
@@ -123,11 +125,33 @@ export function StoreProvider({ children }: PropsWithChildren<{}>) {
 
 const Context = createContext<SequenceOutlineStore>({} as any)
 
-function StoreGuard({ children, input }: PropsWithChildren<{ input: SequenceOutlineInput }>) {
-  const store = useStore(logic, { input })
+function StoreGuard({ children }: PropsWithChildren<{}>) {
+  const actorRef = useDiagramActorRef()
+  const [initial] = useState(() => {
+    const [select] = selectInput
+    return {
+      input: nonNullable(select(actorRef.getSnapshot()), 'No active walkthrough'),
+    }
+  })
+  const store = useStore(logic, initial)
+
+  // Feed the store from the diagram actor directly, without a render in between
   useEffect(() => {
-    store.trigger.updateInput({ input })
-  }, [input])
+    const [select, compare] = selectInput
+    let last = initial.input
+    const update = (snapshot: DiagramActorSnapshot) => {
+      const input = select(snapshot)
+      if (!input || compare(last, input)) {
+        return
+      }
+      last = input
+      store.trigger.updateInput({ input })
+    }
+    // Catch up on changes between the render and the subscription
+    update(actorRef.getSnapshot())
+    const subscription = actorRef.subscribe(update)
+    return () => subscription.unsubscribe()
+  }, [actorRef, store])
 
   return (
     <Context value={store}>
