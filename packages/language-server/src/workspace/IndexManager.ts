@@ -1,7 +1,14 @@
 import type { ProjectId } from '@likec4/core'
 import type { CancellationToken } from 'vscode-languageserver'
 import type { LikeC4SharedServices } from '../module'
-import { type AstNodeDescription, type LangiumDocument, type Stream, DefaultIndexManager, stream } from 'langium'
+import {
+  type AstNodeDescription,
+  type LangiumDocument,
+  type Stream,
+  DefaultIndexManager,
+  stream,
+  URI,
+} from 'langium'
 
 export class IndexManager extends DefaultIndexManager {
   constructor(protected services: LikeC4SharedServices) {
@@ -20,20 +27,50 @@ export class IndexManager extends DefaultIndexManager {
    * in Markdown (`[[cloud.api]]`, `[[view:index]]`) and any changed document is in the same project.
    * Such refs are not Langium references, so without this their warnings would go stale
    * when the referenced element or view is added, renamed or removed in another document.
-   * Kept cheap: a substring check on the text, no parsing.
+   * A document is likewise affected when a changed document of the same project declares
+   * in specification a tag that this document uses inline.
+   * Kept cheap: substring checks on the text, no parsing.
    */
   override isAffected(document: LangiumDocument, changedUris: Set<string>): boolean {
     if (super.isAffected(document, changedUris)) {
       return true
     }
-    if (changedUris.size === 0 || !document.textDocument.getText().includes('[[')) {
+    if (changedUris.size === 0) {
       return false
     }
     const projects = this.services.workspace.ProjectsManager
     const projectId = document.likec4ProjectId ?? projects.ownerProjectId(document)
+    const text = document.textDocument.getText()
+    if (text.includes('[[')) {
+      for (const uri of changedUris) {
+        if (projects.isIncluded(projectId, uri)) {
+          return true
+        }
+      }
+    }
+    // A tag used without a specification declaration resolves to its first inline use,
+    // which is a local reference, so the check above does not notice when a specification
+    // tag with the same name appears in another document of the project (the specification
+    // declaration must win). The changed documents are not re-indexed yet at this point,
+    // so look for `tag <name>` definitions in their (already updated) texts.
+    if (!text.includes('#')) {
+      return false
+    }
+    const { TextDocuments, LangiumDocuments } = this.services.workspace
     for (const uri of changedUris) {
-      if (projects.isIncluded(projectId, uri)) {
-        return true
+      if (!projects.isIncluded(projectId, uri)) {
+        continue
+      }
+      const changedText = TextDocuments?.get(uri)?.getText()
+        ?? LangiumDocuments.getDocument(URI.parse(uri))?.textDocument.getText()
+      if (!changedText?.includes('tag ')) {
+        continue
+      }
+      for (const match of changedText.matchAll(/^\s*tag\s+([-\w]+)/gm)) {
+        const defined = match[1]
+        if (defined && text.includes(`#${defined}`)) {
+          return true
+        }
       }
     }
     return false

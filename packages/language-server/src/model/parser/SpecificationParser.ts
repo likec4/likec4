@@ -1,8 +1,16 @@
 import * as c4 from '@likec4/core'
 import { exact } from '@likec4/core'
 import { nonNullable } from '@likec4/core/utils'
+import { AstUtils } from 'langium'
 import { filter, isTruthy, mapToObj, pipe } from 'remeda'
-import { type WithDescriptionFile, ast, parseMarkdownAsString, toColor, toRelationshipStyle } from '../../ast'
+import {
+  type WithDescriptionFile,
+  ast,
+  parseMarkdownAsString,
+  tagNameOfTagRef,
+  toColor,
+  toRelationshipStyle,
+} from '../../ast'
 import { type Base, removeIndent } from './Base'
 
 export function SpecificationParser<TBase extends Base>(B: TBase) {
@@ -98,6 +106,25 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           }
         } catch (e) {
           this.logError(e, tagSpec, 'specification')
+        }
+      }
+
+      // Tags used without a specification declaration are declared by their first use:
+      // register them in the specification, as if declared with `tag <name>` there.
+      for (const node of AstUtils.streamAllContents(this.doc.parseResult.value)) {
+        if (!ast.isTagRef(node)) {
+          continue
+        }
+        try {
+          const tag = tagNameOfTagRef(node)
+          if (!tag || tag in c4Specification.tags) {
+            continue
+          }
+          c4Specification.tags[tag] = {
+            astPath: this.getAstNodePath(node),
+          }
+        } catch (e) {
+          this.logError(e, node, 'specification')
         }
       }
 

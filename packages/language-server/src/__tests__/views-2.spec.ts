@@ -647,11 +647,12 @@ describe('views2', () => {
       `)
     })
 
-    it('element.tag', async ({ valid, invalid }) => {
+    it('element.tag', async ({ valid }) => {
       await valid(`
         include element.tag = #next
       `)
-      await invalid(`
+      // An undeclared tag is declared inline by this use
+      await valid(`
         include element.tag = #invalid
       `)
       await valid(`

@@ -140,7 +140,15 @@ export class MergedSpecification {
         }
       }
 
-      Object.assign(tags, spec.tags)
+      for (const [tag, tagSpec] of Object.entries(spec.tags)) {
+        const key = tag as c4.Tag
+        const existing = tags[key]
+        // An inline declaration in one document must not overwrite a specification
+        // declaration (with its color) from another document, and vice versa
+        if (!existing || tagSpec.color || !existing.color) {
+          tags[key] = tagSpec
+        }
+      }
       for (const [kind, elementSpec] of Object.entries(spec.elements)) {
         this.specs.elements[kind as c4.ElementKind] = this.withDescriptionFile(elementSpec)
       }

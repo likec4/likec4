@@ -956,6 +956,31 @@ describe('LikeC4CompletionProvider', () => {
     })
   })
 
+  it('should suggest tags declared inline', async ({ completion }) => {
+    const text = `
+      specification {
+        element component
+      }
+      model {
+        c1 = component {
+          #inline
+        }
+        c2 = component {
+          #<|>
+        }
+      }
+
+    `
+
+    await completion({
+      text,
+      index: 0,
+      expectedItems: [
+        '#inline',
+      ],
+    })
+  })
+
   it('should suggest deployments', async ({ expect, completion }) => {
     const text = `
       specification {

@@ -5,6 +5,7 @@ import {
   type AstNode,
   type AstNodeDescription,
   type LocalSymbols,
+  AstUtils,
   DefaultScopeComputation,
   MultiMap,
 } from 'langium'
@@ -52,6 +53,11 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
       // Process specification
       this.exportSpecification(specifications, docExports, document)
 
+      // Tags declared inline: the first use of each tag is exported, so other
+      // uses (in this and other documents of the project) can resolve to it.
+      // Specification tags are handed precedence in the scope provider.
+      this.exportInlineTags(document, docExports)
+
       // Process models and elements added by diffs
       this.exportModel([...models, ...diffs.flatMap(d => d.adds)], docExports, document)
 
@@ -66,6 +72,29 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
       logWarnError(e)
     }
     return docExports
+  }
+
+  private exportInlineTags(
+    document: LikeC4LangiumDocument,
+    docExports: AstNodeDescription[],
+  ) {
+    try {
+      const seen = new Set<string>()
+      for (const node of AstUtils.streamAllContents(document.parseResult.value)) {
+        if (!ast.isTagRef(node)) {
+          continue
+        }
+        const name = node.tag.$refText
+        // A bare `#` is a tag being typed, not a declaration
+        if (!name || name.length < 2 || seen.has(name)) {
+          continue
+        }
+        seen.add(name)
+        docExports.push(this.descriptions.createDescription(node, name, document))
+      }
+    } catch (e) {
+      logWarnError(e)
+    }
   }
 
   private exportViews(
