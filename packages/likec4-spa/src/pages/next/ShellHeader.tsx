@@ -182,6 +182,8 @@ function ViewTabs() {
   const { tabs, activeTabId } = useShellSelector(s => s.context)
   const navigateToTab = useNavigateToTab()
   const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
+  // a query is typed in the browser: Escape clears it, and does not close the browser
+  const [searching, setSearching] = useState(false)
   const tabBarRef = useRef<HTMLDivElement>(null)
   // the browser opens in the middle of the window, under the tab bar (which is not centered)
   const [centerShift, setCenterShift] = useState(0)
@@ -191,8 +193,12 @@ function ViewTabs() {
       setCenterShift(Math.round(window.innerWidth / 2 - (tabBar.left + tabBar.width / 2)))
     }
     setBrowser(current => current === mode ? null : mode)
+    setSearching(false)
   }
-  const closeBrowser = () => setBrowser(null)
+  const closeBrowser = () => {
+    setBrowser(null)
+    setSearching(false)
+  }
 
   const goTo = (tab: ShellTab) => {
     if (tab.actor) {
@@ -232,6 +238,7 @@ function ViewTabs() {
         position="bottom"
         offset={{ mainAxis: 8, crossAxis: centerShift }}
         trapFocus
+        closeOnEscape={!searching}
         keepMounted={false}
         transitionProps={{ duration: 0, exitDuration: 110 }}
       >
@@ -267,7 +274,9 @@ function ViewTabs() {
           </CenterPanel>
         </PopoverTarget>
         <PopoverDropdown aria-label="Views" className={browserDropdownClass}>
-          {browser && <ViewsBrowser key={browser} mode={browser} onPicked={closeBrowser} />}
+          {browser && (
+            <ViewsBrowser key={browser} mode={browser} onPicked={closeBrowser} onSearchingChange={setSearching} />
+          )}
         </PopoverDropdown>
       </Popover>
     </TabsRow>
