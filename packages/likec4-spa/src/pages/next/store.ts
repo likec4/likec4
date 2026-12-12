@@ -16,6 +16,8 @@ export const DOCK_GAP = 8
 const FIT_MARGIN = 16
 
 const LEFT_WIDTH = { min: 220, default: 300, max: 480 } as const
+/** The left dock is at least this wide while it shows the steps of a walkthrough (notes need the room) */
+const WALKTHROUGH_LEFT_WIDTH = 400
 const RIGHT_WIDTH = { min: 280, default: 340, max: 560 } as const
 
 /**
@@ -51,6 +53,10 @@ export interface DockShellState {
    * Where the free center is, measured after the docks settle
    */
   readonly center: Insets
+  /**
+   * A walkthrough runs in the active tab: the left dock is wider meanwhile (not kept between visits)
+   */
+  readonly walkthrough: boolean
 }
 
 const initialState: DockShellState = {
@@ -62,16 +68,24 @@ const initialState: DockShellState = {
     bottom: DOCK_GAP,
     left: DOCK_GAP,
   },
+  walkthrough: false,
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, Math.round(value)))
 
 /**
+ * Width of the left dock: its own, at least {@link WALKTHROUGH_LEFT_WIDTH} during a walkthrough
+ */
+function selectLeftWidth(state: DockShellState): number {
+  return state.walkthrough ? Math.max(state.left.width, WALKTHROUGH_LEFT_WIDTH) : state.left.width
+}
+
+/**
  * Grid columns: a closed dock is a zero-width column
  */
 function selectGridColumns(state: DockShellState): string {
-  const left = state.left.open ? state.left.width + DOCK_GAP : 0
+  const left = state.left.open ? selectLeftWidth(state) + DOCK_GAP : 0
   const right = state.right.open ? state.right.width + DOCK_GAP : 0
   return `${left}px minmax(0, 1fr) ${right}px`
 }
@@ -133,6 +147,12 @@ export function createDockStore() {
       },
 
       /**
+       * A walkthrough started or ended in the active tab, or another tab became active
+       */
+      setWalkthrough: (context, { walkthrough }: { walkthrough: boolean }) =>
+        walkthrough === context.walkthrough ? context : { ...context, walkthrough },
+
+      /**
        * The left dock of the active tab opened or closed, or another tab became active
        */
       setLeftOpen: (context, { open }: { open: boolean }, enq) => {
@@ -171,6 +191,7 @@ export function createDockStore() {
     ),
 
     left: store.select(c => c.left, shallowEqual),
+    leftWidth: store.select(selectLeftWidth),
     right: store.select(c => c.right, shallowEqual),
   }
 
@@ -193,6 +214,7 @@ export function useDockShellStore() {
       gridColumns: () => useSelector(store.selectors.gridColumns),
       fitPadding: () => useSelector(store.selectors.fitPadding),
       left: () => useSelector(store.selectors.left),
+      leftWidth: () => useSelector(store.selectors.leftWidth),
       right: () => useSelector(store.selectors.right),
     },
   })

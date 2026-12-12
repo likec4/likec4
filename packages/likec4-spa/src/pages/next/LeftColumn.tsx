@@ -19,7 +19,7 @@ const selectDock = selectTabSnapshot(s => ({
  * Its width is the same for all tabs (the layout's); the views filter too, it lives in this component.
  */
 export function LeftColumn() {
-  const { width } = useDockShellStore().use.left()
+  const width = useDockShellStore().use.leftWidth()
   const { open, mode, walkthrough } = useTabSelector(selectDock)
 
   return (
@@ -34,7 +34,7 @@ export function LeftColumn() {
       </Activity>
       {walkthrough && (
         <Activity mode={mode === 'outline' ? 'visible' : 'hidden'}>
-          <SequenceOutline />
+          <SequenceOutline controls={false} />
         </Activity>
       )}
     </SideDock>

@@ -28,12 +28,14 @@ import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToTab } from './shell.context'
-import { useShellActor, useShellSelector, useTab } from './shell.ctx'
+import { selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './shell.ctx'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
+import { selectIsWalkthrough } from './tab.machine'
 import { IconButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
+import { WalkthroughBar } from './WalkthroughBar'
 
 /** Project title of the top bar: opens the projects menu */
 function ProjectButton(props: UnstyledButtonProps) {
@@ -448,6 +450,8 @@ const CenterPanel = styled('div', {
   },
 })
 
+const selectWalkthroughRunning = selectTabSnapshot(selectIsWalkthrough)
+
 /**
  * Top bar: one row over the whole width, laid out on its own (not by the dock columns).
  * Left: views toggle and project; middle: tabs of open views; right: tools and the inspector toggle.
@@ -459,6 +463,8 @@ export function ShellHeader() {
   }))
   const trigger = useDockShellActions()
   const tab = useTab()
+  // a walkthrough turns the tab bar into its controls
+  const walkthrough = useTabSelector(selectWalkthroughRunning)
 
   return (
     <TopBar>
@@ -473,7 +479,7 @@ export function ShellHeader() {
         <ProjectPicker />
       </TopBarStack>
 
-      <ViewTabs />
+      {walkthrough ? <WalkthroughBar /> : <ViewTabs />}
 
       <TopBarStack>
         <StartWalkthrough placement="toolbar" />

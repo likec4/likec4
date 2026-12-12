@@ -19,7 +19,7 @@ import {
   DockShellContext,
   useDockShellStore,
 } from './store'
-import { selectLeftDockOpen } from './tab.machine'
+import { selectIsWalkthrough, selectLeftDockOpen } from './tab.machine'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
@@ -46,7 +46,11 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
       if (!tab) {
         return
       }
-      const update = () => store.trigger.setLeftOpen({ open: selectLeftDockOpen(tab.getSnapshot()) })
+      const update = () => {
+        const snapshot = tab.getSnapshot()
+        store.trigger.setWalkthrough({ walkthrough: selectIsWalkthrough(snapshot) })
+        store.trigger.setLeftOpen({ open: selectLeftDockOpen(snapshot) })
+      }
       update()
       subscription = tab.subscribe(update)
     }

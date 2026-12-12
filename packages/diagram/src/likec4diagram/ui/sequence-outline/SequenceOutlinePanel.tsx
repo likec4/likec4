@@ -36,8 +36,10 @@ SequenceOutlinePanel.displayName = 'SequenceOutlinePanel'
  * The walkthrough outline without a panel of its own, for a host that places it outside the canvas
  * (with `enableWalkthroughOutline` off). Fills its parent, renders nothing while no walkthrough runs.
  * Must be rendered inside the diagram providers.
+ *
+ * `controls: false` leaves out its own step buttons and close button, for a host that has its own.
  */
-export const SequenceOutline = memo(() => {
+export const SequenceOutline = memo(({ controls = true }: { controls?: boolean | undefined }) => {
   return (
     <StoreProvider>
       <MotionConfig transition={SEQ_TRANSITION}>
@@ -52,8 +54,8 @@ export const SequenceOutline = memo(() => {
               overflow: 'hidden',
             })}
           >
-            <OutlineHeader />
-            <OutlineBody />
+            <OutlineHeader closable={controls} />
+            <OutlineBody stepButtons={controls} />
           </div>
         </LayoutGroup>
       </MotionConfig>

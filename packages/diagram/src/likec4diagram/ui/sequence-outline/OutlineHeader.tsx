@@ -15,8 +15,8 @@ import { useSelectContext } from './StoreProvider'
 //   stepCount: number
 // }
 
-/** View title, walkthrough progress and the (optional) view description. */
-export const OutlineHeader = () => {
+/** View title, walkthrough progress and the (optional) view description; the close button stops the walkthrough */
+export const OutlineHeader = ({ closable = true }: { closable?: boolean }) => {
   const diagram = useDiagram()
   const { title, description, stepnum, stepCount } = useSelectContext(s => ({
     title: s.title,
@@ -100,15 +100,17 @@ export const OutlineHeader = () => {
             />
           </Box>
         </VStack>
-        <Box
-          css={{
-            flex: 'none',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <CloseButton size="sm" onClick={() => diagram.stopWalkthrough()} />
-        </Box>
+        {closable && (
+          <Box
+            css={{
+              flex: 'none',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <CloseButton size="sm" onClick={() => diagram.stopWalkthrough()} />
+          </Box>
+        )}
       </HStack>
       {description && (
         <Spoiler

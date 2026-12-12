@@ -9,8 +9,8 @@ import { recessionOf, shadedPanelBg } from './depth-of-field'
 import { OutlineNodes } from './OutlineNodes'
 import { useSelectContext } from './StoreProvider'
 
-/** Prev/next controls, the "you are here" trail, and the scrollable outline itself. */
-export const OutlineBody = () => {
+/** Prev/next controls (with `stepButtons`), the "you are here" trail, and the scrollable outline itself. */
+export const OutlineBody = ({ stepButtons = true }: { stepButtons?: boolean }) => {
   const { activeStep, next, prev, tree, ancestors } = useSelectContext(s => ({
     activeStep: s.activeStep,
     prev: s.prev,
@@ -42,27 +42,31 @@ export const OutlineBody = () => {
           }}>
           Outline
         </styled.div>
-        <Button
-          tabIndex={-1}
-          size="compact-xs"
-          variant="light"
-          className={css({ fontSize: 'xs' })}
-          leftSection={<IconPlayerSkipBackFilled size={10} />}
-          onClick={() => prev && diagram.walkthroughStep({ step: prev })}
-          disabled={!prev}>
-          Back
-        </Button>
-        <Button
-          tabIndex={-1}
-          size="compact-xs"
-          variant="light"
-          className={css({ fontSize: 'xs' })}
-          rightSection={<IconPlayerSkipForwardFilled size={10} />}
-          onClick={() => next && diagram.walkthroughStep({ step: next })}
-          disabled={!next}
-        >
-          Next
-        </Button>
+        {stepButtons && (
+          <>
+            <Button
+              tabIndex={-1}
+              size="compact-xs"
+              variant="light"
+              className={css({ fontSize: 'xs' })}
+              leftSection={<IconPlayerSkipBackFilled size={10} />}
+              onClick={() => prev && diagram.walkthroughStep({ step: prev })}
+              disabled={!prev}>
+              Back
+            </Button>
+            <Button
+              tabIndex={-1}
+              size="compact-xs"
+              variant="light"
+              className={css({ fontSize: 'xs' })}
+              rightSection={<IconPlayerSkipForwardFilled size={10} />}
+              onClick={() => next && diagram.walkthroughStep({ step: next })}
+              disabled={!next}
+            >
+              Next
+            </Button>
+          </>
+        )}
       </HStack>
       <ActiveTrail ancestors={ancestors} tree={tree} />
       <ScrollArea
