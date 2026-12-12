@@ -1,4 +1,5 @@
-import type { ViewId } from '@likec4/core/types'
+import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { ReactElement, ReactNode } from 'react'
 import { filterProjects, projectSearchHighlights } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
 import { button } from '@likec4/styles/recipes'
@@ -80,12 +81,38 @@ const highlightClass = css({
   },
 })
 
-export const SelectProject = memo(() => {
+/**
+ * What a project row does when picked: a link (the root of its `MenuItem`) or a click
+ */
+export type ProjectRowAction =
+  | {
+    /** Root of the row, as `MenuItem.renderRoot` takes it: a link that spreads the given props */
+    renderRoot: (props: object) => ReactElement
+  }
+  | {
+    onClick: () => void
+  }
+
+export type ProjectsMenuProps = {
+  /**
+   * The menu target: one element that takes a ref.
+   * Mantine marks it with `aria-expanded` while the menu is open.
+   */
+  target: ReactElement
+  /** What the row of a project does */
+  projectRow: (projectId: ProjectId) => ProjectRowAction
+  /** Items between the search and the list of projects */
+  children?: ReactNode
+}
+
+/**
+ * Searchable menu of the projects, the current one marked.
+ * With one project there is nothing to pick: callers show the title without a menu.
+ */
+export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps) {
   const projects = useLikeC4Projects()
   const currentProject = useCurrentProject()
   const [search, setSearch] = useState('')
-
-  if (projects.length < 2) return null
 
   const found = filterProjects(projects, search)
   const highlight = projectSearchHighlights(search)
@@ -95,12 +122,7 @@ export const SelectProject = memo(() => {
       width={'max-content'}
       trigger="click"
       position="bottom-start">
-      <MenuTarget>
-        <button type="button" className={targetClass}>
-          <span className={targetLabelClass}>{currentProject.title ?? currentProject.id}</span>
-          <IconChevronDown className={chevronClass} />
-        </button>
-      </MenuTarget>
+      <MenuTarget>{target}</MenuTarget>
 
       <MenuDropdown>
         <MenuSearch
@@ -110,17 +132,7 @@ export const SelectProject = memo(() => {
           value={search}
           onChange={e => setSearch(e.currentTarget.value)}
         />
-        <MenuItem
-          className={menuRowClass}
-          renderRoot={(props) => (
-            <Link
-              {...(props as {})}
-              to={'/projects/'}
-            />
-          )}
-        >
-          Overview
-        </MenuItem>
+        {children}
         <MenuDivider />
         <ScrollArea.Autosize mah={'min(65vh, 560px)'} type="auto">
           {found.length === 0 && <div className={emptyClass}>No matching project</div>}
@@ -129,16 +141,7 @@ export const SelectProject = memo(() => {
               key={id}
               className={menuRowClass}
               data-current={currentProject.id === id || undefined}
-              renderRoot={(props) => (
-                <Link
-                  {...(props as {})}
-                  to={'/project/$projectId/view/$viewId/'}
-                  params={{
-                    projectId: id,
-                    viewId: 'index' as ViewId,
-                  }}
-                />
-              )}
+              {...projectRow(id)}
               rightSection={!!path && (
                 <span className={rowPathClass}>
                   <Highlight component="span" highlight={highlight} inherit className={highlightClass}>
@@ -157,6 +160,58 @@ export const SelectProject = memo(() => {
         </ScrollArea.Autosize>
       </MenuDropdown>
     </Menu>
+  )
+}
+
+/**
+ * Link to the overview of all projects, a row of {@link ProjectsMenu}
+ */
+export function ProjectsOverviewItem() {
+  return (
+    <MenuItem
+      className={menuRowClass}
+      renderRoot={(props) => <Link {...props} to={'/projects/'} />}
+    >
+      Overview
+    </MenuItem>
+  )
+}
+
+const classicProjectRow = (projectId: ProjectId): ProjectRowAction => ({
+  renderRoot: (props) => (
+    <Link
+      {...props}
+      to={'/project/$projectId/view/$viewId/'}
+      params={{
+        projectId,
+        viewId: 'index' as ViewId,
+      }}
+    />
+  ),
+})
+
+/**
+ * Project picker of the view page header: a project opens on its index view.
+ * Hidden when there is only one project.
+ */
+export const SelectProject = memo(() => {
+  const projects = useLikeC4Projects()
+  const currentProject = useCurrentProject()
+
+  if (projects.length < 2) return null
+
+  return (
+    <ProjectsMenu
+      target={
+        <button type="button" className={targetClass}>
+          <span className={targetLabelClass}>{currentProject.title ?? currentProject.id}</span>
+          <IconChevronDown className={chevronClass} />
+        </button>
+      }
+      projectRow={classicProjectRow}
+    >
+      <ProjectsOverviewItem />
+    </ProjectsMenu>
   )
 })
 SelectProject.displayName = 'SelectProject'
