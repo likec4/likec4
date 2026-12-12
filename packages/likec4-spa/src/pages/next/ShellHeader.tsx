@@ -11,6 +11,7 @@ import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToView } from './shell.context'
 import { useShellActor, useShellSelector } from './shell.ctx'
+import { selectLeftColumn } from './shell.machine'
 import { useCanvasToggle } from './ShellDiagram'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
@@ -183,6 +184,7 @@ export function ShellHeader() {
     rightOpen: s.right.open,
   }))
   const trigger = useDockShellActions()
+  const leftColumn = useShellSelector(selectLeftColumn)
 
   return (
     <TopBar>
@@ -190,7 +192,7 @@ export function ShellHeader() {
         <IconButton
           aria-label={leftOpen ? 'Hide views' : 'Show views'}
           {...leftOpen && { 'aria-pressed': 'true' }}
-          onClick={() => trigger.toggleLeft()}
+          onClick={() => leftColumn?.send({ type: 'toggle' })}
         >
           <IconLayoutSidebar size={16} stroke={1.5} />
         </IconButton>

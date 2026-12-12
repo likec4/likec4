@@ -2,7 +2,7 @@ import type { DiagramView } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { type Actor, type AnyEventObject, createActor, emit, setup } from 'xstate'
-import { selectLeftColumnMode } from './leftColumn.machine'
+import { selectLeftColumnMode, selectLeftColumnOpen } from './leftColumn.machine'
 import { type ShellEmitted, selectActiveTab, selectLeftColumn, shellMachine } from './shell.machine'
 
 /**
@@ -26,7 +26,7 @@ type FakeDiagram = Actor<typeof fakeDiagramMachine>
 const view = { id: 'index' } as DiagramView
 const otherView = { id: 'other' } as DiagramView
 
-function createShell() {
+function createShell(leftOpen = false) {
   const diagrams: FakeDiagram[] = []
   const shell = createActor(shellMachine, {
     input: {
@@ -36,6 +36,7 @@ function createShell() {
         // A partial stand-in: the shell only subscribes to it and stops it
         return diagram as unknown as DiagramActorRef
       },
+      leftOpen,
     },
   }).start()
   const emitted: ShellEmitted[] = []
@@ -56,7 +57,12 @@ describe('shellMachine', () => {
     expect(diagrams).toHaveLength(2)
     expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['tab-1', 'tab-2'])
     expect(selectActiveTab(shell.getSnapshot())?.id).toBe('tab-2')
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['leftColumn', 'bridge-tab-1', 'bridge-tab-2'])
+    expect(Object.keys(shell.getSnapshot().children)).toEqual([
+      'leftColumn-tab-1',
+      'bridge-tab-1',
+      'leftColumn-tab-2',
+      'bridge-tab-2',
+    ])
   })
 
   it('relays the walkthrough of the active tab', () => {
@@ -148,25 +154,49 @@ describe('shellMachine', () => {
     expect(shell.getSnapshot().context.tabs.map(t => t.viewId)).toEqual(['index', 'other'])
   })
 
-  it('tells the left column about the walkthrough of the active tab', () => {
+  it('gives each tab a left dock of its own, that follows the walkthrough of its diagram', () => {
     const { shell, diagrams } = createShell()
     shell.send({ type: 'tab.open', view })
     shell.send({ type: 'tab.open', view: otherView })
-    const leftColumn = selectLeftColumn(shell.getSnapshot())
-    expect(leftColumn).not.toBeNull()
-    const mode = () => selectLeftColumnMode(leftColumn!.getSnapshot())
+    const [first, second] = shell.getSnapshot().context.tabs.map(t => t.leftColumn)
+    const mode = (tab: typeof first) => selectLeftColumnMode(tab!.getSnapshot())
 
     startWalkthrough(diagrams[1]!)
-    expect(mode()).toBe('outline')
+    expect(mode(second)).toBe('outline')
+    expect(mode(first)).toBe('views')
 
     shell.send({ type: 'tab.activate', tabId: 'tab-1' })
-    expect(mode()).toBe('views')
+    expect(selectLeftColumn(shell.getSnapshot())).toBe(first)
 
-    shell.send({ type: 'tab.activate', tabId: 'tab-2' })
-    expect(mode()).toBe('outline')
-
+    // a walkthrough ends in a tab in the background
     stopWalkthrough(diagrams[1]!)
-    expect(mode()).toBe('views')
+    expect(mode(second)).toBe('views')
+    expect(selectLeftColumnOpen(second!.getSnapshot())).toBe(false)
+  })
+
+  it('opens a new tab with the dock as the user keeps it in the active tab', () => {
+    const { shell, diagrams } = createShell(true)
+    shell.send({ type: 'tab.open', view })
+    expect(selectLeftColumnOpen(selectLeftColumn(shell.getSnapshot())!.getSnapshot())).toBe(true)
+
+    selectLeftColumn(shell.getSnapshot())!.send({ type: 'toggle' })
+    // the walkthrough opens the dock, the user had it closed
+    startWalkthrough(diagrams[0]!)
+    shell.send({ type: 'tab.open', view: otherView })
+
+    expect(selectLeftColumnOpen(selectLeftColumn(shell.getSnapshot())!.getSnapshot())).toBe(false)
+  })
+
+  it('stops the left dock with its tab', () => {
+    const { shell } = createShell()
+    shell.send({ type: 'tab.open', view })
+    shell.send({ type: 'tab.open', view })
+    const leftColumn = selectLeftColumn(shell.getSnapshot())!
+
+    shell.send({ type: 'tab.close', tabId: 'tab-2' })
+
+    expect(leftColumn.getSnapshot().status).toBe('stopped')
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['leftColumn-tab-1', 'bridge-tab-1'])
   })
 
   it('stops every diagram when destroyed', () => {

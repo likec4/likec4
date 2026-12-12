@@ -2,7 +2,7 @@ import type { DiagramView, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
 import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
-import { type LeftColumnActorRef, leftColumnMachine } from './leftColumn.machine'
+import { type LeftColumnActorRef, leftColumnMachine, selectLeftColumnPreferredOpen } from './leftColumn.machine'
 
 /**
  * An open view: a diagram actor of its own
@@ -22,6 +22,10 @@ export interface ShellTab {
    * A walkthrough runs in this tab
    */
   readonly walkthrough: boolean
+  /**
+   * The left dock of this tab (a child of the shell, stopped with the tab)
+   */
+  readonly leftColumn: LeftColumnActorRef
 }
 
 export interface ShellInput {
@@ -30,6 +34,10 @@ export interface ShellInput {
    * The shell owns it: stops it when the tab closes or the shell is destroyed.
    */
   createDiagram: (view: DiagramView) => DiagramActorRef
+  /**
+   * Whether the left dock of the first tab starts open; later tabs take it from the active one
+   */
+  leftOpen: boolean
 }
 
 export interface ShellContext extends ShellInput {
@@ -81,11 +89,7 @@ export const diagramBridge = fromCallback<AnyEventObject, { tabId: string; diagr
 )
 
 const bridgeId = (tabId: string) => `bridge-${tabId}`
-
-/**
- * Id of the left column child: what the left dock shows
- */
-export const LEFT_COLUMN = 'leftColumn'
+const leftColumnId = (tabId: string) => `leftColumn-${tabId}`
 
 const machine = setup({
   types: {
@@ -110,9 +114,10 @@ const setWalkthrough = (active: boolean) =>
     enqueue.assign({
       tabs: context.tabs.map(t => t === tab ? { ...t, walkthrough: active } : t),
     })
+    // Every tab's dock follows its own diagram, active or not
+    enqueue.sendTo(tab.leftColumn, { type: 'walkthrough.changed', active })
     if (tab.id === context.activeTabId) {
-      enqueue.emit({ type: 'activeWalkthroughChanged', active: active })
-      enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: active })
+      enqueue.emit({ type: 'activeWalkthroughChanged', active })
     }
   })
 
@@ -121,7 +126,7 @@ const setWalkthrough = (active: boolean) =>
  *
  * Each diagram actor is a root of its own system (see {@link ShellTab.diagram}): the shell keeps
  * a reference, stops it with its tab, and hears it through a {@link diagramBridge} child.
- * The left column ({@link leftColumnMachine}) is a child: the shell tells it about the walkthrough of the active tab.
+ * Each tab has its left dock too ({@link leftColumnMachine}), a child the shell tells about the walkthrough of that tab.
  */
 export const shellMachine = machine.createMachine({
   id: 'shell',
@@ -131,11 +136,6 @@ export const shellMachine = machine.createMachine({
     activeTabId: null,
     lastTabNum: 0,
   }),
-  // Hears the walkthrough of the active tab from the shell, not from the diagrams
-  invoke: {
-    id: LEFT_COLUMN,
-    src: 'leftColumn',
-  },
   initial: 'running',
   states: {
     running: {
@@ -144,25 +144,28 @@ export const shellMachine = machine.createMachine({
           // Creates the diagram actor: a side effect, run once when the event is processed
           actions: enqueueActions(({ context, event, enqueue }) => {
             const num = context.lastTabNum + 1
-            const tab: ShellTab = {
-              id: `tab-${num}`,
-              viewId: event.view.id,
-              diagram: context.createDiagram(event.view),
-              walkthrough: false,
-            }
-            const wasWalkthrough = context.tabs.find(t => t.id === context.activeTabId)?.walkthrough ?? false
-            enqueue.assign({
-              tabs: [...context.tabs, tab],
-              activeTabId: tab.id,
+            const id = `tab-${num}`
+            const diagram = context.createDiagram(event.view)
+            const active = context.tabs.find(t => t.id === context.activeTabId)
+            // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
+            const leftOpen = active ? selectLeftColumnPreferredOpen(active.leftColumn.getSnapshot()) : context.leftOpen
+            enqueue.assign(({ spawn }) => ({
+              tabs: [...context.tabs, {
+                id,
+                viewId: event.view.id,
+                diagram,
+                walkthrough: false,
+                leftColumn: spawn('leftColumn', { id: leftColumnId(id), input: { open: leftOpen } }),
+              }],
+              activeTabId: id,
               lastTabNum: num,
-            })
+            }))
             enqueue.spawnChild('diagramBridge', {
-              id: bridgeId(tab.id),
-              input: { tabId: tab.id, diagram: tab.diagram },
+              id: bridgeId(id),
+              input: { tabId: id, diagram },
             })
-            if (wasWalkthrough) {
+            if (active?.walkthrough) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: false })
-              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: false })
             }
           }),
         },
@@ -173,6 +176,7 @@ export const shellMachine = machine.createMachine({
               return
             }
             enqueue.stopChild(bridgeId(tab.id))
+            enqueue.stopChild(tab.leftColumn)
             enqueue(() => tab.diagram.stop())
             const tabs = context.tabs.filter(t => t !== tab)
             if (tab.id !== context.activeTabId) {
@@ -183,7 +187,6 @@ export const shellMachine = machine.createMachine({
             enqueue.assign({ tabs, activeTabId: next?.id ?? null })
             if (tab.walkthrough !== (next?.walkthrough ?? false)) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: next?.walkthrough ?? false })
-              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: next?.walkthrough ?? false })
             }
           }),
         },
@@ -196,7 +199,6 @@ export const shellMachine = machine.createMachine({
             enqueue.assign({ activeTabId: event.tabId })
             if (next && next.walkthrough !== wasWalkthrough) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: next.walkthrough })
-              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: next.walkthrough })
             }
           }),
         },
@@ -222,6 +224,7 @@ export const shellMachine = machine.createMachine({
           actions: enqueueActions(({ context, enqueue }) => {
             for (const tab of context.tabs) {
               enqueue.stopChild(bridgeId(tab.id))
+              enqueue.stopChild(tab.leftColumn)
               enqueue(() => tab.diagram.stop())
             }
             enqueue.assign({ tabs: [], activeTabId: null })
@@ -239,10 +242,10 @@ export type ShellActorRef = ActorRefFrom<typeof shellMachine>
 export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
 
 /**
- * The left column child of the shell, `null` until the shell starts
+ * The left dock of the active tab, `null` with no tab
  */
 export function selectLeftColumn(snapshot: ShellSnapshot): LeftColumnActorRef | null {
-  return snapshot.children[LEFT_COLUMN] ?? null
+  return selectActiveTab(snapshot)?.leftColumn ?? null
 }
 
 /**

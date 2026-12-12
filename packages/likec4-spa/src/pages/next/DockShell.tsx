@@ -1,5 +1,7 @@
 import type { DiagramView } from '@likec4/core/types'
+import type { Subscription } from 'xstate'
 import type { ViewContext } from '../../hooks'
+import type { LeftColumnActorRef } from './leftColumn.machine'
 import { createDiagramActor, useCallbackRef, useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useDidUpdate } from '@mantine/hooks'
@@ -7,6 +9,7 @@ import { useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
+import { selectLeftColumnOpen } from './leftColumn.machine'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef } from './shell.context'
 import { ShellActorContext } from './shell.ctx'
@@ -28,24 +31,32 @@ export function DockShell() {
     store.trigger.viewChanged()
   }, [store, viewctx.viewId])
 
-  const shell = useShell(viewctx)
+  const shell = useShell(viewctx, store.getSnapshot().context.left.open)
 
-  // The left column hears the dock state and asks the layout to open or close it (a walkthrough does)
+  // The layout shows the left dock of the active tab: follows it, and moves to another when the tab changes.
+  // Subscriptions, not an effect per tab: the layout changes with the tab, in the same render
   useEffect(() => {
-    const leftColumn = selectLeftColumn(shell.getSnapshot())
-    if (!leftColumn) {
-      return
-    }
-    const dockOpen = store.select(c => c.left.open)
-    leftColumn.send({ type: 'dock.changed', open: dockOpen.get() })
-    const subscriptions = [
-      dockOpen.subscribe(open => leftColumn.send({ type: 'dock.changed', open })),
-      leftColumn.on('dockRequested', ({ open }) => store.trigger.setLeftOpen({ open })),
-    ]
-    return () => {
-      for (const subscription of subscriptions) {
-        subscription.unsubscribe()
+    let current: LeftColumnActorRef | null = null
+    let subscription: Subscription | null = null
+    const follow = (leftColumn: LeftColumnActorRef | null) => {
+      if (leftColumn === current) {
+        return
       }
+      subscription?.unsubscribe()
+      subscription = null
+      current = leftColumn
+      if (!leftColumn) {
+        return
+      }
+      const update = () => store.trigger.setLeftOpen({ open: selectLeftColumnOpen(leftColumn.getSnapshot()) })
+      update()
+      subscription = leftColumn.subscribe(update)
+    }
+    follow(selectLeftColumn(shell.getSnapshot()))
+    const shellSubscription = shell.subscribe(snapshot => follow(selectLeftColumn(snapshot)))
+    return () => {
+      shellSubscription.unsubscribe()
+      subscription?.unsubscribe()
     }
   }, [shell, store])
 
@@ -68,13 +79,13 @@ export function DockShell() {
  * The shell actor, its diagrams created with the logic and project of this page.
  * Opens the first tab once the view is known; the URL then drives the view of the active tab.
  */
-function useShell({ view, viewId, projectId }: ViewContext): ShellActorRef {
+function useShell({ view, viewId, projectId }: ViewContext, leftOpen: boolean): ShellActorRef {
   const logic = useDiagramActorLogic()
   // Stable, calls the latest closure: diagrams get the logic and project of the moment they are created
   const createDiagram = useCallbackRef((initialView: DiagramView) =>
     createDiagramActor({ logic, projectId, view: initialView })
   )
-  const shell = useShellActorRef({ createDiagram })
+  const shell = useShellActorRef({ createDiagram, leftOpen })
 
   useEffect(() => {
     if (view && shell.getSnapshot().context.tabs.length === 0) {

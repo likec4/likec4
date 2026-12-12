@@ -1,11 +1,18 @@
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
-import { assign, enqueueActions, setup } from 'xstate'
+import { assign, setup } from 'xstate'
+
+export interface LeftColumnInput {
+  /**
+   * Whether the dock starts open (a new tab takes it from the tab it was opened from)
+   */
+  readonly open: boolean
+}
 
 export interface LeftColumnContext {
   /**
-   * Whether the left dock is open, as the layout reports it (the user may toggle it any time)
+   * Whether the left dock of this tab is open
    */
-  readonly dockOpen: boolean
+  readonly open: boolean
   /**
    * Whether the dock was open before a walkthrough opened it, to put it back when it ends
    */
@@ -14,30 +21,24 @@ export interface LeftColumnContext {
 
 export type LeftColumnEvents =
   /**
-   * The active tab started or stopped a walkthrough (relayed by the shell)
+   * The diagram of the tab started or stopped a walkthrough (relayed by the shell)
    */
   | { type: 'walkthrough.changed'; active: boolean }
   /**
-   * The layout opened or closed the dock
+   * The user opens or closes the dock
    */
-  | { type: 'dock.changed'; open: boolean }
+  | { type: 'toggle' }
   /**
    * During a walkthrough: show the views, or the steps again
    */
   | { type: 'show.views' }
   | { type: 'show.outline' }
 
-export type LeftColumnEmitted =
-  /**
-   * Asks the layout to open or close the dock
-   */
-  { type: 'dockRequested'; open: boolean }
-
 const machine = setup({
   types: {
     context: {} as LeftColumnContext,
+    input: {} as LeftColumnInput,
     events: {} as LeftColumnEvents,
-    emitted: {} as LeftColumnEmitted,
   },
   guards: {
     'walkthrough started': ({ event }) => event.type === 'walkthrough.changed' && event.active,
@@ -46,21 +47,22 @@ const machine = setup({
 })
 
 /**
- * What the left dock shows: the views of the project, or the outline of a walkthrough.
+ * The left dock of a tab: whether it is open, and what it shows (the views of the project, or the outline of a walkthrough).
+ * One per tab, a child of the shell: switching tabs switches the dock with it.
+ * Its width is not here, it is the same for all tabs (the layout's).
  *
  * A walkthrough opens the dock and shows its steps; the user may switch to the views and back
- * while it runs. When it ends the dock shows the views and goes back to how it was before.
- * The dock itself belongs to the layout: this actor asks with `dockRequested`, and hears with `dock.changed`.
+ * while it runs. When it ends the dock shows the views and is put back as it was before.
  */
 export const leftColumnMachine = machine.createMachine({
   id: 'leftColumn',
-  context: {
-    dockOpen: false,
-    restoreOpen: false,
-  },
+  context: ({ input }) => ({
+    open: input.open,
+    restoreOpen: input.open,
+  }),
   on: {
-    'dock.changed': {
-      actions: assign({ dockOpen: ({ event }) => event.open }),
+    toggle: {
+      actions: assign({ open: ({ context }) => !context.open }),
     },
   },
   initial: 'views',
@@ -74,18 +76,12 @@ export const leftColumnMachine = machine.createMachine({
       },
     },
     walkthrough: {
-      entry: [
-        assign({ restoreOpen: ({ context }) => context.dockOpen }),
-        enqueueActions(({ context, enqueue }) => {
-          if (!context.dockOpen) {
-            enqueue.emit({ type: 'dockRequested', open: true })
-          }
-        }),
-      ],
-      exit: enqueueActions(({ context, enqueue }) => {
-        if (context.dockOpen !== context.restoreOpen) {
-          enqueue.emit({ type: 'dockRequested', open: context.restoreOpen })
-        }
+      entry: assign({
+        restoreOpen: ({ context }) => context.open,
+        open: true,
+      }),
+      exit: assign({
+        open: ({ context }) => context.restoreOpen,
       }),
       on: {
         'walkthrough.changed': {
@@ -114,6 +110,21 @@ export type LeftColumnActorRef = ActorRefFrom<typeof leftColumnMachine>
 export type LeftColumnSnapshot = SnapshotFrom<typeof leftColumnMachine>
 
 /**
+ * Whether the dock is open
+ */
+export function selectLeftColumnOpen(snapshot: LeftColumnSnapshot): boolean {
+  return snapshot.context.open
+}
+
+/**
+ * Whether the user wants the dock open, leaving out what a running walkthrough did to it.
+ * A new tab starts with this.
+ */
+export function selectLeftColumnPreferredOpen(snapshot: LeftColumnSnapshot): boolean {
+  return snapshot.matches('walkthrough') ? snapshot.context.restoreOpen : snapshot.context.open
+}
+
+/**
  * What the dock shows
  */
 export function selectLeftColumnMode(snapshot: LeftColumnSnapshot): 'views' | 'outline' {
@@ -121,7 +132,7 @@ export function selectLeftColumnMode(snapshot: LeftColumnSnapshot): 'views' | 'o
 }
 
 /**
- * A walkthrough runs in the active tab
+ * A walkthrough runs in the tab
  */
 export function selectIsWalkthrough(snapshot: LeftColumnSnapshot): boolean {
   return snapshot.matches('walkthrough')

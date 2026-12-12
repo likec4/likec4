@@ -1,77 +1,89 @@
 import { describe, expect, it } from 'vitest'
 import { createActor } from 'xstate'
 import {
-  type LeftColumnEmitted,
   leftColumnMachine,
   selectIsWalkthrough,
   selectLeftColumnMode,
+  selectLeftColumnOpen,
+  selectLeftColumnPreferredOpen,
 } from './leftColumn.machine'
 
-function createLeftColumn(dockOpen: boolean) {
-  const actor = createActor(leftColumnMachine).start()
-  const requests: LeftColumnEmitted[] = []
-  actor.on('dockRequested', e => {
-    requests.push(e)
-    // the layout does what it is asked, and tells
-    actor.send({ type: 'dock.changed', open: e.open })
-  })
-  actor.send({ type: 'dock.changed', open: dockOpen })
-  return { actor, requests }
+function createLeftColumn(open: boolean) {
+  const actor = createActor(leftColumnMachine, { input: { open } }).start()
+  return {
+    actor,
+    open: () => selectLeftColumnOpen(actor.getSnapshot()),
+    mode: () => selectLeftColumnMode(actor.getSnapshot()),
+  }
 }
 
 describe('leftColumnMachine', () => {
-  it('shows the views', () => {
-    const { actor, requests } = createLeftColumn(true)
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('views')
+  it('shows the views, open as it was given', () => {
+    const { actor, open, mode } = createLeftColumn(true)
+    expect(mode()).toBe('views')
+    expect(open()).toBe(true)
     expect(selectIsWalkthrough(actor.getSnapshot())).toBe(false)
-    expect(requests).toEqual([])
+  })
+
+  it('opens and closes on toggle', () => {
+    const { actor, open } = createLeftColumn(false)
+    actor.send({ type: 'toggle' })
+    expect(open()).toBe(true)
+    actor.send({ type: 'toggle' })
+    expect(open()).toBe(false)
   })
 
   it('opens a closed dock for a walkthrough, and closes it again when the walkthrough ends', () => {
-    const { actor, requests } = createLeftColumn(false)
+    const { actor, open, mode } = createLeftColumn(false)
 
     actor.send({ type: 'walkthrough.changed', active: true })
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('outline')
-    expect(requests).toEqual([{ type: 'dockRequested', open: true }])
+    expect(mode()).toBe('outline')
+    expect(open()).toBe(true)
 
     actor.send({ type: 'walkthrough.changed', active: false })
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('views')
-    expect(requests).toEqual([
-      { type: 'dockRequested', open: true },
-      { type: 'dockRequested', open: false },
-    ])
+    expect(mode()).toBe('views')
+    expect(open()).toBe(false)
   })
 
-  it('leaves an open dock alone', () => {
-    const { actor, requests } = createLeftColumn(true)
+  it('leaves an open dock open', () => {
+    const { actor, open } = createLeftColumn(true)
 
     actor.send({ type: 'walkthrough.changed', active: true })
     actor.send({ type: 'walkthrough.changed', active: false })
 
-    expect(requests).toEqual([])
+    expect(open()).toBe(true)
   })
 
   it('puts the dock back as it was before the walkthrough, even if the user toggled it meanwhile', () => {
-    const { actor, requests } = createLeftColumn(true)
+    const { actor, open } = createLeftColumn(true)
     actor.send({ type: 'walkthrough.changed', active: true })
     // the user closes the dock during the walkthrough
-    actor.send({ type: 'dock.changed', open: false })
+    actor.send({ type: 'toggle' })
+    expect(open()).toBe(false)
 
     actor.send({ type: 'walkthrough.changed', active: false })
 
-    expect(requests).toEqual([{ type: 'dockRequested', open: true }])
+    expect(open()).toBe(true)
+  })
+
+  it('prefers the dock as the user keeps it, leaving out what a walkthrough did', () => {
+    const { actor } = createLeftColumn(false)
+    actor.send({ type: 'walkthrough.changed', active: true })
+
+    expect(selectLeftColumnOpen(actor.getSnapshot())).toBe(true)
+    expect(selectLeftColumnPreferredOpen(actor.getSnapshot())).toBe(false)
   })
 
   it('switches between the steps and the views while the walkthrough goes on', () => {
-    const { actor } = createLeftColumn(true)
+    const { actor, mode } = createLeftColumn(true)
     actor.send({ type: 'walkthrough.changed', active: true })
 
     actor.send({ type: 'show.views' })
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('views')
+    expect(mode()).toBe('views')
     expect(selectIsWalkthrough(actor.getSnapshot())).toBe(true)
 
     actor.send({ type: 'show.outline' })
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('outline')
+    expect(mode()).toBe('outline')
 
     actor.send({ type: 'show.views' })
     actor.send({ type: 'walkthrough.changed', active: false })
@@ -79,17 +91,17 @@ describe('leftColumnMachine', () => {
 
     // the next walkthrough starts with its steps again
     actor.send({ type: 'walkthrough.changed', active: true })
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('outline')
+    expect(mode()).toBe('outline')
   })
 
   it('ignores a repeated signal', () => {
-    const { actor, requests } = createLeftColumn(false)
+    const { actor, open, mode } = createLeftColumn(false)
     actor.send({ type: 'walkthrough.changed', active: true })
     actor.send({ type: 'show.views' })
 
     actor.send({ type: 'walkthrough.changed', active: true })
 
-    expect(selectLeftColumnMode(actor.getSnapshot())).toBe('views')
-    expect(requests).toHaveLength(1)
+    expect(mode()).toBe('views')
+    expect(open()).toBe(true)
   })
 })

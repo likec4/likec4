@@ -31,7 +31,14 @@ export interface Insets {
 
 export interface DockShellState {
   readonly left: {
+    /**
+     * The left dock of the active tab: each tab has its own (see `leftColumnMachine`),
+     * this mirrors the active one for the layout, and is kept for the first tab of the next visit
+     */
     readonly open: boolean
+    /**
+     * The same for all tabs
+     */
     readonly width: number
   }
   readonly right: {
@@ -103,17 +110,6 @@ export function createDockStore() {
     },
     context: initialState,
     on: {
-      toggleLeft: (context, _, enq) => {
-        const next = {
-          ...context.left,
-          open: !context.left.open,
-        }
-        enq.emit.panelChanged({ panel: 'left', state: next.open ? 'open' : 'closed' })
-        return ({
-          ...context,
-          left: next,
-        })
-      },
       toggleRight: (context, _, enq) => {
         const next = {
           ...context.right,
@@ -148,7 +144,7 @@ export function createDockStore() {
       viewChanged: (context) => ({ ...context, selected: null }),
 
       /**
-       * Opens or closes the left dock on request of the left column (a walkthrough opens it for its outline)
+       * The left dock of the active tab opened or closed, or another tab became active
        */
       setLeftOpen: (context, { open }: { open: boolean }, enq) => {
         if (open === context.left.open) {

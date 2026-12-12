@@ -1,7 +1,7 @@
 import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { Activity } from 'react'
-import { selectIsWalkthrough, selectLeftColumnMode } from './leftColumn.machine'
+import { selectIsWalkthrough, selectLeftColumnMode, selectLeftColumnOpen } from './leftColumn.machine'
 import {
   LeftColumnActorContext,
   selectLeftColumnSnapshot,
@@ -16,11 +16,12 @@ import { ViewsNav } from './ViewsNav'
 
 /**
  * Left dock: the project's views, or the walkthrough outline while a walkthrough runs.
- * What it shows is the left column actor's (a child of the shell); its size and whether it is open, the layout's.
+ * Shows the left column actor of the active tab: whether it is open and what it shows.
+ * Its width is the same for all tabs (the layout's); the views filter too, it lives in this component.
  */
 export function LeftColumn() {
   const leftColumn = useShellSelector(selectLeftColumn)
-  // the shell starts on mount, its children with it
+  // none until the first tab opens
   if (!leftColumn) {
     return null
   }
@@ -32,13 +33,14 @@ export function LeftColumn() {
 }
 
 const selectDock = selectLeftColumnSnapshot(s => ({
+  open: selectLeftColumnOpen(s),
   mode: selectLeftColumnMode(s),
   walkthrough: selectIsWalkthrough(s),
 }))
 
 function LeftDock() {
-  const { open, width } = useDockShellStore().use.left()
-  const { mode, walkthrough } = useLeftColumnSelector(selectDock)
+  const { width } = useDockShellStore().use.left()
+  const { open, mode, walkthrough } = useLeftColumnSelector(selectDock)
 
   return (
     <SideDock
