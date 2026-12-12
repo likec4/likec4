@@ -369,7 +369,8 @@ const TabGroup = styled('div', {
     display: 'flex',
     alignItems: 'center',
     flex: '[0 1 auto]',
-    minWidth: '[72px]',
+    // a crowded bar shrinks the inactive tabs down to their icon
+    minWidth: '[40px]',
     maxWidth: '[180px]',
     height: '[28px]',
     borderRadius: 'sm',
@@ -414,6 +415,7 @@ const TopBar = styled('div', {
 /** Panel of the top bar */
 const TopBarStack = styled('div', {
   base: hstack.raw({
+    flex: 'none',
     pointerEvents: 'auto',
   }),
 })
@@ -428,6 +430,10 @@ const CenterPanel = styled('div', {
     height: '[44px]',
     paddingInline: '1.5',
     pointerEvents: 'auto',
+    // when even icons do not fit, the tabs scroll (no scrollbar) rather than run under the tools
+    overflowX: 'auto',
+    scrollbarWidth: 'none',
+    '&::-webkit-scrollbar': { display: 'none' },
   },
 })
 
