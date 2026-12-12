@@ -14,8 +14,10 @@ export const mantineCombobox = defineSlotRecipe({
     },
     search: dropdownSearch,
     option: {
-      _hover: {
-        backgroundColor: 'control.hover',
+      '&:not([data-combobox-disabled])': {
+        _hover: {
+          backgroundColor: 'control.hover',
+        },
       },
       '&[data-combobox-selected]': {
         backgroundColor: 'control',

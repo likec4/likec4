@@ -123,7 +123,11 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         },
         backgroundColor: {
           base: 'accent.filled',
-          _activated: 'accent.filled.active',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'accent.filled.active',
+            _disabled: 'surface.disabled',
+          },
           _notDisabled: {
             _hover: 'accent.filled.hover',
             _active: 'accent.filled.active',
@@ -144,7 +148,11 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
         },
         backgroundColor: {
           base: 'accent.light',
-          _activated: 'accent.light.active',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'accent.light.active',
+            _disabled: 'surface.disabled',
+          },
           _notDisabled: {
             _hover: 'accent.light.hover',
             _active: 'accent.light.active',

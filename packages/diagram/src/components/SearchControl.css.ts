@@ -54,6 +54,10 @@ export const shortcut = css({
   borderRadius: 'sm',
   border: 'subtle',
   transition: 'fast',
+  // on the hovered control the dimmed count drops below 4.5:1
+  color: {
+    _groupHover: 'text',
+  },
   backgroundColor: {
     base: 'surface.sunken',
     _groupHover: 'control',

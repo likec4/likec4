@@ -203,11 +203,27 @@ const semantic = (variables: Record<string, string>) => ({
   light: variables,
 })
 
+// Primary color (likec4): Mantine derives these from the palette and primaryShade,
+// we point them to the accent tokens. `--mantine-primary-color-*` reference these.
+const accentVariables = {
+  '--mantine-color-likec4-filled': t('colors.accent.filled'),
+  '--mantine-color-likec4-filled-hover': t('colors.accent.filled.hover'),
+  '--mantine-color-likec4-light': t('colors.accent.light'),
+  '--mantine-color-likec4-light-hover': t('colors.accent.light.hover'),
+  '--mantine-color-likec4-light-color': t('colors.accent.light.text'),
+  '--mantine-color-likec4-text': t('colors.accent.light.text'),
+  '--mantine-color-likec4-outline': t('colors.accent.filled.border'),
+  '--mantine-color-likec4-outline-hover': t('colors.accent.light'),
+  '--mantine-primary-color-contrast': t('colors.accent.filled.text'),
+}
+
 /**
  * Maps Mantine CSS variables to the preset tokens, so Mantine components follow DESIGN.md.
  * Semantic tokens already switch between light and dark, so both schemes get the same values.
+ *
+ * When the caller brings its own `likec4` palette or `primaryShade`, the primary color is left to Mantine.
  */
-const resolver: CSSVariablesResolver = (_) => ({
+const createResolver = (withAccent: boolean): CSSVariablesResolver => () => ({
   variables: {
     '--mantine-radius-default': t('radii.sm'),
   },
@@ -231,19 +247,12 @@ const resolver: CSSVariablesResolver = (_) => ({
     '--mantine-color-default-border': t('colors.border.default'),
     '--mantine-color-default-hover': t('colors.control.hover'),
 
-    // Primary color (likec4): Mantine derives these from the palette and primaryShade,
-    // we point them to the accent tokens. `--mantine-primary-color-*` reference these.
-    '--mantine-color-likec4-filled': t('colors.accent.filled'),
-    '--mantine-color-likec4-filled-hover': t('colors.accent.filled.hover'),
-    '--mantine-color-likec4-light': t('colors.accent.light'),
-    '--mantine-color-likec4-light-hover': t('colors.accent.light.hover'),
-    '--mantine-color-likec4-light-color': t('colors.accent.light.text'),
-    '--mantine-color-likec4-text': t('colors.accent.light.text'),
-    '--mantine-color-likec4-outline': t('colors.accent.filled.border'),
-    '--mantine-color-likec4-outline-hover': t('colors.accent.light'),
-    '--mantine-primary-color-contrast': t('colors.accent.filled.text'),
+    ...(withAccent ? accentVariables : {}),
   }),
 })
+
+const resolver = createResolver(true)
+const resolverWithCustomPalette = createResolver(false)
 
 type LikeC4MantineProviderProps = MantineProviderProps
 
@@ -264,7 +273,9 @@ export function LikeC4MantineProvider({
     <MantineProvider
       defaultColorScheme={defaultColorScheme}
       theme={mergedTheme}
-      cssVariablesResolver={resolver}
+      cssVariablesResolver={theme?.colors?.['likec4'] || theme?.primaryShade !== undefined
+        ? resolverWithCustomPalette
+        : resolver}
       {...props}
     >
       {children}

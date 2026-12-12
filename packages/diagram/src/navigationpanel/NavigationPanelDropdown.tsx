@@ -305,8 +305,9 @@ function FoundedView(
       data-dimmed="true"
       className={cx(
         css({
+          // on the hovered row `text.dimmed` drops below 4.5:1
           _groupHover: {
-            color: 'text.dimmed',
+            color: 'text',
           },
           '& > mark': {
             backgroundColor: 'mark',

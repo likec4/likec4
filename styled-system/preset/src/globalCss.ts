@@ -73,6 +73,10 @@ export const globalCss = defineGlobalStyles({
   ':where([data-likec4-vignette]) .likec4-root .react-flow__background': {
     backgroundImage: '{gradients.canvas.vignette}',
   },
+  // solid canvas renders no background layer: the flow itself carries the vignette
+  ':where([data-likec4-vignette]) .likec4-root .react-flow:not(.bg-transparent):not(:has(.react-flow__background))': {
+    backgroundImage: '{gradients.canvas.vignette}',
+  },
 
   '.likec4-root': {
     overflow: 'hidden',

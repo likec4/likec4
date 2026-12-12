@@ -154,11 +154,20 @@ export function ViewButton(
 }
 
 // "you are here" mark: the quiet accent of the current item
+// on the hovered / focused row (a solid accent) it turns dark with light text, to stay readable
 const currentBadge = css({
   flexShrink: 0,
   textStyle: 'count',
-  color: 'accent.light.text',
-  backgroundColor: 'accent.light',
+  color: {
+    base: 'accent.light.text',
+    _groupHover: 'likec4.accent.0',
+    _groupFocus: 'likec4.accent.0',
+  },
+  backgroundColor: {
+    base: 'accent.light',
+    _groupHover: 'likec4.accent.9',
+    _groupFocus: 'likec4.accent.9',
+  },
   paddingInline: '1.5',
   borderRadius: 'sm',
 })

@@ -331,7 +331,8 @@ const DriftKind = styled('div', {
         },
       },
       added: {
-        color: 'likec4.diff.added',
+        // the green fill is too dark for 11px text on the panel
+        color: 'status.success.light.text',
         backgroundColor: 'likec4.diff.added/5',
         borderColor: 'likec4.diff.added/40',
         _groupHover: {

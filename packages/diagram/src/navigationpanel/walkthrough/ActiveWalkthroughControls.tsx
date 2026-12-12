@@ -118,7 +118,7 @@ export function ActiveWalkthroughControls() {
           alignItems: 'baseline',
           // parallel steps: the badge takes the color of the parallel frame
           '&:is([data-variant="outline"])': {
-            color: 'likec4.walkthrough.parallelFrame',
+            color: 'likec4.walkthrough.parallelText',
             borderColor: 'likec4.walkthrough.parallelFrame',
           },
         })}

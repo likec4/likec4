@@ -48,7 +48,9 @@ const searchIconClass = css({
   boxSize: 'icon.sm',
 })
 
+// block: Mantine wraps the label in a block, so an inline span would ignore maxWidth
 const rowTitleClass = css({
+  display: 'block',
   truncate: true,
   maxWidth: '[300px]',
 })

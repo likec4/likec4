@@ -129,9 +129,11 @@ export const empty = css({
   padding: '[4px 6px]',
 })
 
+// `text` on a gray fill: the dimmed count would drop below 4.5:1 there
 export const nestedCount = css({
   flexShrink: 0,
   textStyle: 'count',
+  color: 'text',
   paddingInline: '1.5',
   paddingBlock: '0.5',
   borderRadius: 'sm',

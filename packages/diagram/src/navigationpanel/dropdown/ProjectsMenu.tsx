@@ -93,7 +93,10 @@ function WithProjectsMenu({
               <MenuItem
                 key={id}
                 {...(projectId === id && { 'aria-current': 'true' })}
-                className={css({ _activated: { fontWeight: 'medium' } })}
+                // the current row takes the light accent: its caption follows, as in `listItem`
+                className={css({
+                  _activated: { fontWeight: 'medium', '--colors-text-dimmed': '{colors.accent.light.text.dimmed}' },
+                })}
                 rightSection={title && title !== id && (
                   <Highlight component="span" highlight={highlight} className={css({ textStyle: 'caption' })}>
                     {id}

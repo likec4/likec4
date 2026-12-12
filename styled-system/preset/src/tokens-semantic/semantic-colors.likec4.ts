@@ -1,7 +1,7 @@
 import { defineSemanticTokens } from '@pandacss/dev'
 import { alpha } from '../helpers.ts'
 import { tagColors } from './semantic-colors.tags.ts'
-import { black, green, orange, value, white, yellow } from './value.ts'
+import { black, orange, value, white, yellow } from './value.ts'
 
 /**
  * Domain colors: things that come from the model and live on the diagram
@@ -59,6 +59,12 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
         value: orange[8],
         dark: orange[6],
       }),
+      parallelText: value({
+        description: 'Text in the parallel-frame color (step count, "parallel" label): darker in light theme, ' +
+          'so it keeps 4.5:1 on the panel',
+        value: '#c2410c',
+        dark: orange[6],
+      }),
     },
 
     // Layout drift: saved (manual) snapshot vs latest auto layout
@@ -74,7 +80,7 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
       }),
       latest: value({
         description: 'Layout drift: marks of the latest auto layout',
-        value: green[6],
+        value: '{colors.status.success.filled}',
       }),
     },
 

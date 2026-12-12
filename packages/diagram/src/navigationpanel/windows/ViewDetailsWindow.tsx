@@ -147,7 +147,7 @@ export function ViewDetailsWindow() {
           mb={'xs'} />
       </VStack>
       {description.isEmpty && (
-        <Txt px="1" textStyle="caption" color={'text.subtle'}>
+        <Txt px="1" textStyle="caption">
           No description
         </Txt>
       )}

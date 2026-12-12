@@ -315,6 +315,18 @@ const ElementTitle = Highlight.withProps({
   highlight: [] as string[],
 })
 
+/**
+ * Meta text of a result row: `text.dimmed` at rest, the light accent on the hovered / focused row
+ * (as `buttonMeta`, whose resting `text.subtle` is too faint on a fill).
+ * Set here because `textStyle` and atomic colors win over the slot recipe.
+ */
+const metaColor = {
+  base: 'text.dimmed',
+  _groupHover: 'likec4.accent.1',
+  _groupFocus: 'likec4.accent.1',
+  '[role=treeitem]:focus > .mantine-Tree-label &': 'likec4.accent.1',
+} as const
+
 const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [string, ...string[]] }) => {
   return (
     <Tooltip label={elementId} withinPortal={false} disabled={!elementId.includes('.')}>
@@ -330,6 +342,7 @@ const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [st
             padding: '[1px 5px]',
             borderRadius: 'sm',
             background: 'control',
+            color: metaColor,
             [whenContainerIsNarrow]: {
               display: 'none',
             },
@@ -355,6 +368,7 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
         css({
           flex: 'none',
           textStyle: 'count',
+          color: metaColor,
           whiteSpace: 'nowrap',
           lineHeight: '[1.1]',
           [styles.whenContainerIsNarrow]: {

@@ -76,7 +76,7 @@ const Tooltip = MantineTooltip.withProps({
 })
 
 const diffStatusClass = {
-  added: 'green',
+  added: css({ backgroundColor: 'status.success.light', color: 'status.success.light.text' }),
   removed: css({ backgroundColor: 'status.danger.light', color: 'status.danger.light.text' }),
   modified: css({ backgroundColor: 'status.warning.light', color: 'status.warning.light.text' }),
   orphan: css({ backgroundColor: 'control', color: 'text.dimmed' }),
