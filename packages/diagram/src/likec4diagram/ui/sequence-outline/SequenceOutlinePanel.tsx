@@ -47,6 +47,7 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
         gap: '0',
         padding: '0',
         pointerEvents: 'all',
+        // Keep in sync with fitBoundsInViewport (machine.actions.layout.ts)
         maxWidth: '[85cqw]',
         height: '100cqh',
         maxHeight: '100cqh',

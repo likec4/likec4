@@ -590,8 +590,6 @@ export function defaultNodeRenderer<T extends Types.NodeType>(type: T): Types.No
       return BuiltinNodes.ViewGroupNode as Types.NodeRenderer<T>
     case 'seq-actor':
       return BuiltinNodes.SequenceActorNode as Types.NodeRenderer<T>
-    case 'seq-parallel':
-      return BuiltinNodes.SequenceParallelArea as Types.NodeRenderer<T>
     case 'seq-subflow':
       return BuiltinNodes.SequenceSubflowArea as Types.NodeRenderer<T>
     case 'graph-element':

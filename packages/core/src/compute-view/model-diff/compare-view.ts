@@ -434,7 +434,7 @@ export function filterCompareView<V extends ComputedView | LayoutedView>(view: V
   const filtered = filterItems(view.nodes, view.edges, mode)
   const nodeIds = new Set<string>(filtered.nodes.map(node => node.id))
   const edgeIds = new Set<string>(filtered.edges.map(edge => edge.id))
-  const flow = 'flow' in view && view.flow
+  const flow = 'flow' in view
     ? flowWithoutHiddenSteps(view.flow, edgeIds)
     : undefined
   const sequenceLayout = 'sequenceLayout' in view

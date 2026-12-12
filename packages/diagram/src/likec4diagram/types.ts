@@ -144,16 +144,6 @@ export namespace Types {
     }
   }
 
-  /**
-   * @deprecated Use {@link SequenceSubflowData} instead
-   */
-  export type SequenceParallelAreaData = Simplify<
-    & LeafNodeData
-    & {
-      parallelPrefix: string
-    }
-  >
-
   export type CompoundNodeData = Simplify<
     & BaseNodeData
     & NonOptional<
@@ -239,7 +229,6 @@ export namespace Types {
   export type GraphElementNode = BaseNode<GraphElementNodeData, 'graph-element'>
 
   export type SequenceActorNode = BaseNode<SequenceActorNodeData, 'seq-actor'>
-  export type SequenceParallelArea = BaseNode<SequenceParallelAreaData, 'seq-parallel'>
   export type SequenceSubflowArea = BaseNode<SequenceSubflowData, 'seq-subflow'>
 
   export type CompoundElementNode = BaseNode<CompoundElementNodeData, 'compound-element'>
@@ -253,7 +242,6 @@ export namespace Types {
     | CompoundDeploymentNode
     | ViewGroupNode
     | SequenceActorNode
-    | SequenceParallelArea
     | SequenceSubflowArea
     | GraphElementNode
 
@@ -266,7 +254,6 @@ export namespace Types {
     CompoundDeploymentNodeData: CompoundDeploymentNodeData
     ViewGroupNodeData: ViewGroupNodeData
     SequenceActorNodeData: SequenceActorNodeData
-    SequenceParallelAreaData: SequenceParallelAreaData
     SequenceSubflowAreaData: SequenceSubflowData
     GraphElementNodeData: GraphElementNodeData
   }>

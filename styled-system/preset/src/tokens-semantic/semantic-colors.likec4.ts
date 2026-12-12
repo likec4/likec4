@@ -5,7 +5,7 @@ import { black, orange, value, white, yellow } from './value.ts'
 
 /**
  * Domain colors: things that come from the model and live on the diagram
- * (canvas, tags, model diff, layout drift, walkthrough).
+ * (canvas, tags, model diff, layout drift).
  *
  * UI chrome never takes these: use `surface`, `text`, `border`, `accent`, `status`.
  */
@@ -51,20 +51,6 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
         value: `{colors.likec4.tag.tomato.text}`,
       }),
       ...tagColors,
-    },
-
-    walkthrough: {
-      parallelFrame: value({
-        description: 'Frame around parallel steps during a dynamic view walkthrough',
-        value: orange[8],
-        dark: orange[6],
-      }),
-      parallelText: value({
-        description: 'Text in the parallel-frame color (step count, "parallel" label): darker in light theme, ' +
-          'so it keeps 4.5:1 on the panel',
-        value: '#c2410c',
-        dark: orange[6],
-      }),
     },
 
     // Layout drift: saved (manual) snapshot vs latest auto layout

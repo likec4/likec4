@@ -53,7 +53,6 @@ const builtinNodes = {
   'compound-deployment': BuiltinNodes.CompoundDeploymentNode,
   'view-group': BuiltinNodes.ViewGroupNode,
   'seq-actor': BuiltinNodes.SequenceActorNode,
-  'seq-parallel': BuiltinNodes.SequenceParallelArea,
   'seq-subflow': BuiltinNodes.SequenceSubflowArea,
   'graph-element': BuiltinNodes.GraphElementNode,
 }
@@ -68,7 +67,6 @@ function prepareNodeTypes(nodeTypes?: NodeRenderers): Types.NodeRenderers {
     'compound-deployment': nodeTypes.compoundDeployment ?? builtinNodes['compound-deployment'],
     'view-group': nodeTypes.viewGroup ?? builtinNodes['view-group'],
     'seq-actor': nodeTypes.seqActor ?? builtinNodes['seq-actor'],
-    'seq-parallel': nodeTypes.seqParallel ?? builtinNodes['seq-parallel'],
     'seq-subflow': nodeTypes.seqSubflow ?? builtinNodes['seq-subflow'],
     'graph-element': nodeTypes.graphElement ?? builtinNodes['graph-element'],
   }

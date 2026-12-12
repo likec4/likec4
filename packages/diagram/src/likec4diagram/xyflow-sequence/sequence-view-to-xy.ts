@@ -1,4 +1,4 @@
-import type { SetNonNullable, Writable } from 'type-fest'
+import type { Writable } from 'type-fest'
 import type { DiagramContext } from '../state/types'
 import type { Types } from '../types'
 import {
@@ -11,7 +11,6 @@ import {
   type XYPoint,
   DynamicViewFlow,
   dynamicViewFlow,
-  hasProp,
   NodeId,
 } from '@likec4/core/types'
 import {
@@ -19,22 +18,18 @@ import {
   filter,
   first,
   identity,
-  isArray,
   isEmptyish,
   isTruthy,
   map,
   pipe,
   piped,
 } from 'remeda'
-import {
-  SeqParallelAreaColor,
-  SeqZIndex,
-} from './const'
+import { SeqZIndex } from './const'
 import { calcSequenceLayout } from './sequence-view'
 
 type Ctx = {
   view: Omit<LayoutedDynamicView, 'sequenceLayout' | 'flow'>
-  flow: DynamicViewFlow | undefined
+  flow: DynamicViewFlow
   layout: LayoutedDynamicView.Sequence.Layout
   collapsedFlows: DiagramContext['collapsedSequenceFlows']
   subflowArea: (id: StepPath) => LayoutedDynamicView.Sequence.SubflowArea | undefined
@@ -50,7 +45,7 @@ const calcCollapsedFlows = piped(
 /**
  * Converts a sequence layout to XY flow nodes and edges.
  * @param view The next dynamic view which contains the sequence layout.
- * @param currentViewId The ID of the current view (optional, used to exclude navigation to the current view)
+ * @param collapsedFlows Collapsed subflows
  */
 export function sequenceLayoutToXY(
   { view, collapsedFlows }: {
@@ -58,14 +53,14 @@ export function sequenceLayoutToXY(
     collapsedFlows: DiagramContext['collapsedSequenceFlows']
   },
 ): {
-  xynodes: Array<Types.SequenceActorNode | Types.SequenceParallelArea | Types.SequenceSubflowArea | Types.ViewGroupNode>
+  xynodes: Array<Types.SequenceActorNode | Types.SequenceSubflowArea | Types.ViewGroupNode>
   xyedges: Array<Types.SequenceStepEdge>
   layout: LayoutedDynamicView.Sequence.Layout
 } {
-  const flow = hasProp(view, 'flow') ? dynamicViewFlow(view) : undefined
+  const flow = dynamicViewFlow(view)
 
   // We recalculate layout here if any flow is collapsed or layout is manual
-  const layout = flow && (!isEmptyish(collapsedFlows) || view._layout === 'manual')
+  const layout = !isEmptyish(collapsedFlows) || view._layout === 'manual'
     ? calcSequenceLayout(view, flow, calcCollapsedFlows(collapsedFlows))
     : view.sequenceLayout
 
@@ -76,10 +71,10 @@ export function sequenceLayoutToXY(
     collapsedFlows,
     subflowArea: (id: StepPath) => layout.subflows.find((area) => area.id === id),
   }
-  const { actors, steps, compounds, parallelAreas, subflows, bounds } = ctx.layout
+  const { actors, steps, compounds, bounds } = ctx.layout
 
   const xynodes = [] as Array<
-    Types.SequenceActorNode | Types.SequenceParallelArea | Types.SequenceSubflowArea | Types.ViewGroupNode
+    Types.SequenceActorNode | Types.SequenceSubflowArea | Types.ViewGroupNode
   >
   const xyedges = [] as Array<Types.SequenceStepEdge>
 
@@ -93,16 +88,7 @@ export function sequenceLayoutToXY(
     xynodes.push(toCompoundArea(compound, node, view))
   }
 
-  // In manual snapshots, subflows are emtpy
-  if (isArray(subflows) && hasProp(ctx, 'flow')) {
-    xynodes.push(...createSubflowNodes(ctx))
-  } else {
-    for (const parallelArea of parallelAreas) {
-      xynodes.push(toSeqParallelArea(parallelArea, view))
-    }
-  }
-
-  //
+  xynodes.push(...createSubflowNodes(ctx))
 
   for (const actor of actors) {
     const node = findNode(actor.id)
@@ -176,54 +162,6 @@ function toCompoundArea(
   }
 }
 
-function toSeqParallelArea(
-  { parallelPrefix, x, y, width, height }: LayoutedDynamicView.Sequence.ParallelArea,
-  view: LayoutedDynamicView,
-): Types.SequenceParallelArea {
-  return {
-    id: `seq-parallel-${parallelPrefix}` as NodeId,
-    type: 'seq-parallel',
-    data: {
-      id: `seq-parallel-${parallelPrefix}` as NodeId,
-      title: 'PARALLEL',
-      technology: null,
-      color: SeqParallelAreaColor.default,
-      shape: 'rectangle',
-      style: {},
-      tags: [],
-      x,
-      y,
-      level: 0,
-      icon: null,
-      width,
-      height,
-      description: null,
-      viewId: view.id,
-      parallelPrefix,
-      drifts: null,
-      viewLayoutDir: 'LR',
-      // Ignore notes for Parallel Area nodes
-      notes: undefined,
-    },
-    zIndex: SeqZIndex.subflows,
-    position: {
-      x,
-      y,
-    },
-    draggable: false,
-    deletable: false,
-    selectable: false,
-    focusable: false,
-    style: {
-      pointerEvents: 'none',
-    },
-    width,
-    initialWidth: width,
-    height,
-    initialHeight: height,
-  }
-}
-
 function toSeqActorNode(
   { id, x, y, width, height, ports }: LayoutedDynamicView.Sequence.Actor,
   actor: DiagramNode,
@@ -275,7 +213,7 @@ function toSeqStepEdge(
   stepnum: number,
   { flow }: Ctx,
 ): Types.SequenceStepEdge {
-  let parent = flow?.parent(id)
+  let parent = flow.parent(id)
   return {
     id,
     type: 'seq-step',
@@ -322,10 +260,8 @@ function toSeqStepEdge(
   }
 }
 
-type CtxWithFlow = SetNonNullable<Ctx, 'flow'>
-
 function createSubflowNodes(
-  ctx: CtxWithFlow,
+  ctx: Ctx,
 ): Types.SequenceSubflowArea[] {
   const nodes = [] as Types.SequenceSubflowArea[]
 
@@ -366,7 +302,7 @@ function createSubflowNodes(
 function createSubflowNode(
   area: LayoutedDynamicView.Sequence.SubflowArea,
   subflow: DynamicViewFlow.SubFlow.Any,
-  ctx: CtxWithFlow,
+  ctx: Ctx,
 ): Types.SequenceSubflowArea {
   const { x, y, width, height } = area
   const id = NodeId(subflow.id)
@@ -386,7 +322,8 @@ function createSubflowNode(
       flowId: subflow.id,
       title: subflow.title ?? '',
       technology: null,
-      color: SeqParallelAreaColor.default,
+      // Not used: SequenceSubFlow picks the palette by flow type, but node data requires a color
+      color: 'gray',
       shape: 'rectangle',
       style: {},
       tags: [],
@@ -422,7 +359,7 @@ function createSubflowNode(
 function composeAltTryData(
   parent: XYPoint,
   subflow: DynamicViewFlow.SubFlow.Try | DynamicViewFlow.SubFlow.Alt,
-  { flow, subflowArea }: CtxWithFlow,
+  { flow, subflowArea }: Ctx,
 ): Types.SequenceSubflowData.AltOrTry {
   const firstBranch = pipe(
     flow.subflows(subflow),

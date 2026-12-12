@@ -51,7 +51,7 @@ belong in the preset, not in components.
 | `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                |
 | `mark`    | search match highlight: `mark` (background) and `mark.text`                                                                                                                      |
 | `diagram` | canvas background and pattern                                                                                                                                                    |
-| `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff, walkthrough                                           |
+| `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff                                                        |
 
 All groups follow the Mantine-like naming of `accent`: the token itself is the background, `text` is the color
 on it, states are suffixes (`hover`, `active`, `disabled`). There are no `fg` / `bg` names.

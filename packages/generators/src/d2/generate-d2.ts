@@ -14,9 +14,10 @@ const fqnName = (nodeId: string): string => nodeId.split('.').map(capitalizeFirs
 const d2key = (name: string): string => JSON.stringify(name)
 
 /**
- * A double-quoted D2 string. D2 substitutes `${...}` in double-quoted strings, so `$` before `{` is escaped.
+ * A double-quoted D2 string. D2 reads `$` in a double-quoted string as the start of a `${...}` substitution,
+ * and rejects one that is not followed by `{`, so every `$` is escaped.
  */
-const d2string = (value: string): string => JSON.stringify(value).replaceAll('${', '\\${')
+const d2string = (value: string): string => JSON.stringify(value).replaceAll('$', '\\$')
 
 const nodeName = (node: ComputedNode): string => {
   // The parent may be a group (`@gr1`), whose id is not a prefix of the node id

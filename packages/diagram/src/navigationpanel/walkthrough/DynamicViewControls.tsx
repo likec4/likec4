@@ -1,20 +1,15 @@
-import type { DynamicViewDisplayVariant } from '@likec4/core/types'
 import type { HTMLMotionProps } from 'motion/react'
 import { css, cx } from '@likec4/styles/css'
 import { type ButtonProps, Button } from '@mantine/core'
-import {
-  IconPlayerPlayFilled,
-} from '@tabler/icons-react'
+import { IconPlayerPlayFilled } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
 import { forwardRef } from 'react'
 import { useIsComparingLayouts } from '../../context/ComparingLayoutsContext'
-import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useDiagram } from '../../hooks/useDiagram'
 import { Tooltip } from '../_common'
 import { useNavigationActor } from '../hooks'
-import { DynamicViewModeSwitcher } from './DynamicViewModeSwitcher'
 
-export const TriggerWalkthroughButton = forwardRef<HTMLButtonElement, ButtonProps & HTMLMotionProps<'button'>>((
+const MotionButton = forwardRef<HTMLButtonElement, ButtonProps & HTMLMotionProps<'button'>>((
   props,
   ref,
 ) => (
@@ -29,7 +24,6 @@ export const TriggerWalkthroughButton = forwardRef<HTMLButtonElement, ButtonProp
       scale: 0.95,
     }}
     layout="position"
-    layoutId={'trigger-dynamic-walkthrough'}
     className={cx(
       props.className,
       css({
@@ -56,7 +50,7 @@ export function StartWalkthroughButton() {
 
   return (
     <Tooltip label={tooltipLabel}>
-      <TriggerWalkthroughButton
+      <MotionButton
         onClick={e => {
           e.stopPropagation()
           actor.closeDropdown()
@@ -85,16 +79,7 @@ export function StartWalkthroughButton() {
         rightSection={<IconPlayerPlayFilled size={10} />}
       >
         Start
-      </TriggerWalkthroughButton>
+      </MotionButton>
     </Tooltip>
-  )
-}
-
-export function DynamicViewControls() {
-  return (
-    <>
-      <DynamicViewModeSwitcher />
-      <StartWalkthroughButton />
-    </>
   )
 }

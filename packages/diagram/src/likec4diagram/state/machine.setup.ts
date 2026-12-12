@@ -32,7 +32,6 @@ import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
 import {
-  hasProp,
   isDynamicView,
   nonexhaustive,
 } from '@likec4/core'
@@ -395,15 +394,17 @@ export const canCompareLayouts = (context: Context): boolean =>
   && !!context.view.drifts
   && context.view.drifts.length > 0
 
-export function isActiveSequenceWalkthrough(
+/**
+ * Returns true if a dynamic view walkthrough is running (in any variant).
+ * The step outline then covers the left side of the canvas.
+ */
+export function isActiveWalkthrough(
   context: Context,
 ): context is Context & {
-  view: LayoutedDynamicView & { flow: NonNullable<LayoutedDynamicView['flow']> }
-  dynamicViewVariant: 'sequence'
+  view: LayoutedDynamicView
   activeWalkthrough: NonNullable<Context['activeWalkthrough']>
 } {
-  return isDynamicView(context.view) && context.dynamicViewVariant === 'sequence' && !!context.activeWalkthrough &&
-    hasProp(context.view, 'flow')
+  return isDynamicView(context.view) && !!context.activeWalkthrough
 }
 
 export const targetState = {

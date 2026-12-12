@@ -89,18 +89,9 @@ export interface SequenceCompound {
   depth: number
 }
 
-export interface SequenceParallelArea {
-  parallelPrefix: string
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
 export interface SequenceViewLayout {
   id: ViewId
   actors: Array<SequenceActor>
   compounds: Array<SequenceCompound>
-  parallelAreas: Array<SequenceParallelArea>
   bounds: BBox
 }

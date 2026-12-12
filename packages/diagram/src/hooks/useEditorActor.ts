@@ -1,7 +1,6 @@
 import type { EditorActorRef } from '../editor/actor/machine'
 import type { EditorActorStateTag } from '../editor/actor/types'
-import { useRafState } from '@react-hookz/web'
-import { useEffect } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 import { selectDiagramSnapshot, useDiagramSelector } from './useDiagram'
 
 const select = selectDiagramSnapshot(
@@ -13,83 +12,39 @@ export function useEditorActorRef(): EditorActorRef | null {
   return useDiagramSelector(select)
 }
 
-export function useEditorActorStateHasTag(tag: EditorActorStateTag) {
-  const editorActor = useEditorActorRef()
-  const [hasTag, setHasTag] = useRafState(() => editorActor?.getSnapshot().hasTag(tag) ?? false)
-  useEffect(() => {
-    if (!editorActor) {
-      return
-    }
-    const subscription = editorActor
-      .select(s => s.status === 'active' && s.hasTag(tag))
-      .subscribe(
-        hasTag => setHasTag(hasTag),
-        error => {
-          console.error('Error in editor actor tag subscription:', error)
-        },
-        () => {
-          setHasTag(false)
-        },
-      )
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [editorActor, tag])
-  return editorActor ? hasTag : false
-}
-
 /**
- * Check if the editor actor is in the 'busy' state
- * (i.e. syncing with the backend)
+ * Whether the editor actor is running and its current state has the given tag.
+ * Returns `false` while the editor actor is not spawned or after it stops.
+ *
+ * Reads the current snapshot on every render, so the value is correct on mount
+ * and right after the editor actor is (re)spawned, not only after its next transition.
  */
-export function useEditorIsBusy() {
+export function useEditorActorStateHasTag(tag: EditorActorStateTag): boolean {
   const editorActor = useEditorActorRef()
-  const [isBusy, setIsBusy] = useRafState(false)
-
-  useEffect(() => {
-    if (!editorActor) {
-      return
-    }
-
-    let timeout: number | null = null
-    let lastValue: boolean | null = null
-
-    const throttleUpdate = (next: boolean) => {
-      // First emit - set the initial value immediately, don't debounce
-      if (lastValue === null) {
-        setIsBusy(lastValue = next)
-        return
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!editorActor) {
+        return () => {}
       }
-      lastValue = next
-      timeout ??= window.setTimeout(() => {
-        timeout = null
-        setIsBusy(lastValue ?? false)
-      }, 250)
-    }
-
-    const clearBusyTimeout = () => {
-      if (timeout) {
-        clearTimeout(timeout)
-        timeout = null
+      // Notify on completion and errors too: the snapshot status changes, and getSnapshot returns false
+      const subscription = editorActor.subscribe({
+        next: onChange,
+        error: onChange,
+        complete: onChange,
+      })
+      return () => subscription.unsubscribe()
+    },
+    [editorActor],
+  )
+  const getSnapshot = useCallback(
+    (): boolean => {
+      if (!editorActor) {
+        return false
       }
-    }
-
-    const subscription = editorActor
-      .select(s => s.status === 'active' && s.hasTag('busy'))
-      .subscribe(
-        throttleUpdate,
-        error => {
-          console.error('Error in editor actor busy subscription:', error)
-        },
-        () => {
-          setIsBusy(false)
-          clearBusyTimeout()
-        },
-      )
-    return () => {
-      subscription.unsubscribe()
-      clearBusyTimeout()
-    }
-  }, [editorActor, setIsBusy])
-  return editorActor ? isBusy : false
+      const snapshot = editorActor.getSnapshot()
+      return snapshot.status === 'active' && snapshot.hasTag(tag)
+    },
+    [editorActor, tag],
+  )
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }
