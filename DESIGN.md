@@ -104,7 +104,7 @@ A component picks a surface level, not individual properties. Use the layer styl
 | Layer style       | What                                           | Border                      | Radius | Shadow                               |
 | ----------------- | ---------------------------------------------- | --------------------------- | ------ | ------------------------------------ |
 | `surface.canvas`  | diagram canvas, page background                | none                        | 0      | none                                 |
-| `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`         | 12px   | soft; none when marked `data-docked` |
+| `surface.panel`   | side panels, inspector, panels over the canvas | 1px `border.subtle`         | 9px    | soft; none when marked `data-docked` |
 | `surface.popover` | menus, view browser, link previews             | 1px `border.subtle`         | 10px   | one; dark: also a lighter fill       |
 | `surface.sunken`  | an inset inside a panel, darker than it        | `surface.sunken.border`     | —      | none                                 |
 | `surface.field`   | inputs and field-like boxes                    | form inputs: `border.field` | —      | none                                 |
