@@ -4,6 +4,7 @@ import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect } from 'react'
 import { useTabSelector } from './shell.ctx'
+import { useDockShell } from './store'
 import { selectRelationshipsBrowser } from './tab.machine'
 
 const ease = [0.2, 0, 0, 1] as const
@@ -42,6 +43,16 @@ const Layer = styled('section', {
     position: 'absolute',
     inset: '0',
     pointerEvents: 'auto',
+    // The canvas takes the whole diagram, its bars stay in the free center: not under the header or the docks
+    '& .react-flow__panel.top': {
+      top: '[var(--center-top)]',
+    },
+    '& .react-flow__panel.left': {
+      left: '[var(--center-left)]',
+    },
+    '& .react-flow__panel.right': {
+      right: '[var(--center-right)]',
+    },
   },
 })
 
@@ -55,11 +66,20 @@ export function RelationshipsLayer() {
   const reducedMotion = useReducedMotion() ?? false
   useRecedingDiagram(browser !== null, reducedMotion)
 
+  const center = useDockShell(s => s.center)
+
   const motion = reducedMotion ? browserFade : browserMotion
   return (
     <AnimatePresence>
       {browser && (
-        <Layer key={browser.sessionId} aria-label="Relationships">
+        <Layer
+          key={browser.sessionId}
+          aria-label="Relationships"
+          style={{
+            ['--center-top']: `${center.top}px`,
+            ['--center-left']: `${center.left}px`,
+            ['--center-right']: `${center.right}px`,
+          }}>
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
             <RelationshipsBrowser actorRef={browser} background="transparent" />
           </m.div>
