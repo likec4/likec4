@@ -224,6 +224,7 @@ export const navigating = machine.createStateConfig({
             to,
             target,
             keep: { nodes, edges },
+            closesInto: to !== 'canvas' && from === 'canvas' ? after?.id : undefined,
             setViewport: viewport => void xyflow.setViewport(viewport),
           })
           return true

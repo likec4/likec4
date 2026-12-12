@@ -40,11 +40,16 @@ export function diveTransition(params: {
     nodes: ReadonlySet<string>
     edges: ReadonlySet<string>
   }
+  /**
+   * The node of the element in the new view, when the old one closes into it: hidden while the old picture
+   * shrinks into its place, then it takes over
+   */
+  closesInto?: string | undefined
   /** Sets the viewport of the new view, frame by frame */
   setViewport: (viewport: Viewport) => void
   duration?: number
 }): void {
-  const { domNode, target, keep, setViewport, duration = 520 } = params
+  const { domNode, target, keep, closesInto, setViewport, duration = 520 } = params
   cancelRunning(domNode)
 
   const width = domNode.clientWidth
@@ -134,6 +139,10 @@ export function diveTransition(params: {
   const stop = () => {
     cancelAnimationFrame(frame)
     layer.remove()
+    const node = closing()
+    if (node) {
+      node.style.opacity = ''
+    }
     running.delete(domNode)
     domNode.removeEventListener('pointerdown', interrupt)
     domNode.removeEventListener('wheel', interrupt)
@@ -141,12 +150,22 @@ export function diveTransition(params: {
   // the user takes over: the new view where it is
   const interrupt = () => stop()
 
+  // Closing into a node, the old picture stays until it is nearly in its place, then the node takes over;
+  // otherwise it fades over the first part of the move
+  const [fadeFrom, fadeTo] = closesInto ? [0.5, 0.9] : [0.1, 0.65]
+  const closing = () =>
+    closesInto ? viewport.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(closesInto)}"]`) : null
+
   const tick = (now: number) => {
     const t = Math.min(1, (now - begin) / duration)
     const { s, x, y } = camera(easeInOut(t))
-    // the old picture: from where it was, by the camera, fading out over the first part of the move
+    // the old picture: from where it was, by the camera
     layer.style.transform = `translate(${x}px, ${y}px) scale(${s})`
-    layer.style.opacity = String(1 - smoothstep(0.1, 0.65, t))
+    layer.style.opacity = String(1 - smoothstep(fadeFrom, fadeTo, t))
+    const node = closing()
+    if (node) {
+      node.style.opacity = String(smoothstep(fadeFrom, fadeTo, t))
+    }
     // the new view: from the start, by the same camera
     setViewport({
       x: s * start.x + x,
