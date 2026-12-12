@@ -101,6 +101,29 @@ describe('detached state - canvas detach and attach', () => {
     expect(diagram.snapshot.matches({ ready: { walkthrough: 'active' } })).toBe(true)
   })
 
+  it('keeps the user viewport in focus mode across two trips and a resize', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ ...withDynamicView, features: { enableFitView: true, enableFocusMode: true } })
+    const [node] = diagram.context.view.nodes
+    diagram.send({ type: 'focus.node', nodeId: node!.id })
+    vi.runAllTimers()
+    diagram.moveViewport({ x: 30, y: 40, zoom: 0.5 })
+
+    // the restore on attach is a programmatic move, it must not count as a fit
+    diagram.detachCanvas()
+    diagram.attachCanvas()
+    vi.runAllTimers()
+    diagram.detachCanvas()
+    const canvas = diagram.attachCanvas()
+    // the canvas gets its size back
+    diagram.send({ type: 'xyflow.resized' })
+    vi.runAllTimers()
+
+    expect(diagram.snapshot.matches({ ready: { focused: 'active' } })).toBe(true)
+    expect(diagram.context.viewportChangedManually).toBe(true)
+    expect(diagram.context.viewport).toEqual({ x: 30, y: 40, zoom: 0.5 })
+    expect(canvas.viewport).toEqual({ x: 30, y: 40, zoom: 0.5 })
+  })
+
   it('takes model updates of the same view while detached', ({ createDiagram, expect }) => {
     const diagram = createDiagram(withDynamicView)
     const stopped = vi.fn<() => void>()
