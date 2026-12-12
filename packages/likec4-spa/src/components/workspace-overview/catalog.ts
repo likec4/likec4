@@ -1,5 +1,6 @@
 import type { LayoutedProjectsView } from '@likec4/core'
 import type { ProjectId } from '@likec4/core/types'
+import { filterProjects } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
 import { atom, batched, computed } from 'nanostores'
 
@@ -125,13 +126,14 @@ export function buildProjectsCatalog(
 }
 
 /**
- * Sorts projects for the cards and the table
+ * Filters (by id, title or path, `*` as wildcard) and sorts projects for the cards and the table
  */
 export function selectProjects(
   projects: ReadonlyArray<CatalogProject>,
   sort: CatalogSort,
+  query = '',
 ): CatalogProject[] {
-  return [...projects].sort((a, b) => {
+  return [...filterProjects(projects, query)].sort((a, b) => {
     switch (true) {
       case sort === 'elements':
         return (b.elements ?? 0) - (a.elements ?? 0) || a.title.localeCompare(b.title)
@@ -188,9 +190,10 @@ export function createWorkspaceCatalog(
   $totals.eq = shallowEqual
 
   const $sort = atom<CatalogSort>('name')
+  const $query = atom('')
   const $visible = computed(
-    [$catalog, $sort],
-    (catalog, sort) => selectProjects(catalog.projects, sort),
+    [$catalog, $sort, $query],
+    (catalog, sort, query) => selectProjects(catalog.projects, sort, query),
   )
   $visible.eq = shallowEqual
 
@@ -198,7 +201,9 @@ export function createWorkspaceCatalog(
     $catalog,
     $totals,
     $sort,
+    $query,
     $visible,
     setSort: (sort: CatalogSort) => $sort.set(sort),
+    setQuery: (query: string) => $query.set(query),
   }
 }

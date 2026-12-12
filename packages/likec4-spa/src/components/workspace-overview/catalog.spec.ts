@@ -64,6 +64,12 @@ describe('buildProjectsCatalog', () => {
     expect(selectProjects(catalog.projects, 'elements').map(p => p.id)).toEqual(['pay', 'shop', 'auth'])
     expect(selectProjects(catalog.projects, 'usedBy').map(p => p.id)).toEqual(['auth', 'pay', 'shop'])
   })
+
+  it('filters by id or title before sorting', () => {
+    expect(selectProjects(catalog.projects, 'name', 'o').map(p => p.id)).toEqual(['pay', 'shop'])
+    expect(selectProjects(catalog.projects, 'name', 'iden*').map(p => p.id)).toEqual(['auth'])
+    expect(selectProjects(catalog.projects, 'name', 'nothing')).toEqual([])
+  })
 })
 
 describe('projectInitials', () => {

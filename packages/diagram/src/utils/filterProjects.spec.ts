@@ -33,6 +33,10 @@ describe('filterProjects', () => {
     expect(ids('team.a')).toEqual([])
   })
 
+  it('accepts projects without a path', () => {
+    expect(filterProjects([{ id: 'shop', title: 'Storefront', path: null }], 'store')).toHaveLength(1)
+  })
+
   it('extracts highlights', () => {
     expect(projectSearchHighlights('Re-* pro')).toEqual(['re-', 'pro'])
   })
