@@ -44,7 +44,6 @@ const mockDynamicView = {
   sequenceLayout: {
     actors: [],
     compounds: [],
-    parallelAreas: [],
     subflows: [],
     steps: [],
     bounds: { x: 0, y: 0, width: 800, height: 600 },

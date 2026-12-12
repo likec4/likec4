@@ -175,17 +175,6 @@ export namespace LayoutedDynamicView {
     }
 
     /**
-     * @deprecated Use SubflowArea instead
-     */
-    export interface ParallelArea {
-      readonly parallelPrefix: string
-      readonly x: number
-      readonly y: number
-      readonly width: number
-      readonly height: number
-    }
-
-    /**
      * Represents an area around some flow control block
      * (the rest my be read from `view.flow`)
      */
@@ -215,10 +204,6 @@ export namespace LayoutedDynamicView {
        */
       readonly steps: ReadonlyArray<Step>
       readonly compounds: ReadonlyArray<Compound>
-      /**
-       * @deprecated Use subflows instead
-       */
-      readonly parallelAreas: ReadonlyArray<ParallelArea>
       readonly subflows: ReadonlyArray<SubflowArea>
       readonly bounds: BBox
     }
