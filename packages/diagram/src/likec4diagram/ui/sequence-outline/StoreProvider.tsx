@@ -1,3 +1,5 @@
+import type { DynamicViewFlow, scalar } from '@likec4/core/types'
+import type { CollapsedFlows, OutlineTreeNodes } from './types'
 import {
   type StepPath,
   dynamicViewFlow,
@@ -7,7 +9,6 @@ import {
 } from '@likec4/core'
 import { extractViewTitleFromPath } from '@likec4/core/model'
 import {
-  type SnapshotFromStore,
   type StoreFromStoreLogicCreator,
   createStoreLogic,
   useSelector as useXstateStoreSelector,
@@ -19,9 +20,43 @@ import { selectDiagramContext, useDiagramSelector } from '../../../hooks/safeCon
 import { roundDpr } from '../../../utils'
 import { buildTree } from './tree'
 
-const selectFlow = selectDiagramContext((s) => {
-  const title = extractViewTitleFromPath(s.view.title ?? 'Untitled')
-  const description = s.view.description
+/**
+ * What the outline reads from the diagram while a walkthrough is running.
+ */
+interface SequenceOutlineInput {
+  readonly flow: DynamicViewFlow
+  /** Step the walkthrough is on */
+  readonly activeStep: StepPath
+  /** Global number (1-based) of the active step */
+  readonly stepNum: number
+  readonly title: string
+  readonly description: scalar.MarkdownOrString | null
+  readonly outlinePanelWidth: number
+  readonly collapsed: CollapsedFlows
+  /** Previous step, skipping collapsed sub-flows */
+  readonly prev: StepPath | null
+  /** Next step, skipping collapsed sub-flows */
+  readonly next: StepPath | null
+}
+
+/**
+ * Context of the outline store: the input plus what is derived from it.
+ */
+export interface SequenceOutlineContext extends SequenceOutlineInput {
+  /** Number of steps in the flow, nested ones included */
+  readonly stepCount: number
+  /** Sub-flows the active step is nested inside, outermost first */
+  readonly ancestors: readonly StepPath[]
+  readonly outlineTree: OutlineTreeNodes
+}
+
+/** No walkthrough is running: the outline renders nothing. */
+interface NoActiveWalkthrough {
+  readonly flow: null
+  readonly activeStep: null
+}
+
+const selectFlow = selectDiagramContext((s): SequenceOutlineInput | NoActiveWalkthrough => {
   const activeStep = s.activeWalkthrough?.stepId ?? null
   if (activeStep) {
     invariant(isDynamicView(s.view), 'View is not a dynamic view')
@@ -35,8 +70,8 @@ const selectFlow = selectDiagramContext((s) => {
       flow,
       activeStep,
       stepNum,
-      title,
-      description,
+      title: extractViewTitleFromPath(s.view.title ?? 'Untitled'),
+      description: s.view.description,
       outlinePanelWidth: s.activeWalkthrough?.outlinePanelWidth ?? 0,
       collapsed: s.collapsedSequenceFlows,
       prev,
@@ -46,22 +81,18 @@ const selectFlow = selectDiagramContext((s) => {
   return {
     flow: null,
     activeStep: null,
-    title,
-    description,
   }
 })
 
-type SelectFlowResult = Extract<typeof selectFlow.Out, { activeStep: string }>
-
 const logic = createStoreLogic({
-  context: ({ input }: { input: SelectFlowResult }) => ({
+  context: ({ input }: { input: SequenceOutlineInput }): SequenceOutlineContext => ({
     ...input,
     stepCount: input.flow.stepsCount,
     ancestors: flowAncestors(input.activeStep),
     outlineTree: buildTree(input.flow),
   }),
   on: {
-    updateInput: (context, { input }: { input: SelectFlowResult }) => ({
+    updateInput: (context, { input }: { input: SequenceOutlineInput }): SequenceOutlineContext => ({
       ...input,
       stepCount: input.flow.stepsCount,
       ancestors: input.activeStep == context.activeStep ? context.ancestors : flowAncestors(input.activeStep),
@@ -76,7 +107,6 @@ const logic = createStoreLogic({
   },
 })
 type SequenceOutlineStore = StoreFromStoreLogicCreator<typeof logic>
-type SequenceOutlineStoreContext = SnapshotFromStore<SequenceOutlineStore>['context']
 
 export function StoreProvider({ children }: PropsWithChildren<{}>) {
   const input = useDiagramSelector(selectFlow)
@@ -93,7 +123,7 @@ export function StoreProvider({ children }: PropsWithChildren<{}>) {
 
 const Context = createContext<SequenceOutlineStore>({} as any)
 
-function StoreGuard({ children, input }: PropsWithChildren<{ input: SelectFlowResult }>) {
+function StoreGuard({ children, input }: PropsWithChildren<{ input: SequenceOutlineInput }>) {
   const store = useStore(logic, { input })
   useEffect(() => {
     store.trigger.updateInput({ input })
@@ -106,7 +136,7 @@ function StoreGuard({ children, input }: PropsWithChildren<{ input: SelectFlowRe
   )
 }
 
-export function useSelectContext<T>(selector: (context: SequenceOutlineStoreContext) => T): T {
+export function useSelectContext<T>(selector: (context: SequenceOutlineContext) => T): T {
   const store = use(Context)
   return useXstateStoreSelector(store, s => selector(s.context), shallowEqual)
 }
