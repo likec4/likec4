@@ -14,6 +14,7 @@ import { shallowEqual } from 'fast-equals'
 import { type PropsWithChildren, memo, useEffect } from 'react'
 import { MaxZoom, MinZoom } from '../../base/const'
 import { ComparingLayoutsProvider } from '../../context/ComparingLayoutsContext'
+import { CurrentViewModelProvider } from '../../context/CurrentViewModelProvider'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
 import { DiagramFeatures, useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useEditorActorLogic } from '../../editor/useEditorActorLogic'
@@ -41,8 +42,8 @@ export function DiagramActorProvider({
   pannable,
   fitView,
   initialZoom,
-  nodesDraggable,
-  nodesSelectable,
+  nodesDraggable = true,
+  nodesSelectable: _nodesSelectable,
   fitViewPadding,
   where = null,
   minZoom = MinZoom,
@@ -60,8 +61,8 @@ export function DiagramActorProvider({
   initialZoom?: number | undefined
   minZoom?: number | undefined
   maxZoom?: number | undefined
-  nodesDraggable: boolean
-  nodesSelectable: boolean
+  nodesDraggable?: boolean
+  nodesSelectable?: boolean
   fitViewPadding: ViewPaddings
   where?: WhereOperator | null
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
@@ -71,6 +72,8 @@ export function DiagramActorProvider({
 
   const editor = useEditorActorLogic()
   const features = useEnabledFeatures()
+
+  const nodesSelectable = _nodesSelectable ?? (features.enableEditor || features.enableFocusMode)
 
   const actor = useActorRef(
     diagramMachine.provide({
@@ -153,10 +156,12 @@ export function DiagramActorProvider({
   return (
     <DiagramActorContextProvider value={actor}>
       <DiagramApiContextProvider value={DiagramApi.withActor(actor)}>
-        <ToggledFeatures>
-          {children}
-        </ToggledFeatures>
-        <PropagateDiagramActorEvents />
+        <CurrentViewModelProvider>
+          <ToggledFeatures>
+            {children}
+          </ToggledFeatures>
+          <PropagateDiagramActorEvents />
+        </CurrentViewModelProvider>
       </DiagramApiContextProvider>
     </DiagramActorContextProvider>
   )

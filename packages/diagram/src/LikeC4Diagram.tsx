@@ -6,20 +6,8 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type * as t from '@likec4/core/types'
-import type {
-  LikeC4DiagramEventHandlers,
-  LikeC4DiagramProperties,
-  PaddingWithUnit,
-  ViewPadding,
-  ViewPaddings,
-} from './LikeC4Diagram.props'
-import type { Types } from './likec4diagram/types'
-import { useCustomCompareMemo } from '@react-hookz/web'
 import { type FitViewOptions, ReactFlowProvider as XYFlowProvider } from '@xyflow/react'
-import { deepEqual } from 'fast-equals'
-import { type PropsWithChildren, Profiler, useRef } from 'react'
-import { isEmptyish, isPlainObject, mapValues } from 'remeda'
-import { FitViewPaddings, MaxZoom, MinZoom } from './base'
+import { type PropsWithChildren, Profiler, useMemo } from 'react'
 import { RootContainer } from './components/RootContainer'
 import {
   DiagramEventHandlers,
@@ -28,23 +16,20 @@ import {
   FramerMotionConfig,
   IconRendererProvider,
 } from './context'
-import { CurrentViewModelProvider } from './context/CurrentViewModelProvider'
 import { TagStylesProvider } from './context/TagStylesContext'
 import { customizable } from './customization/customizable'
-import { useOptionalLikeC4Editor } from './editor'
-import { useId } from './hooks/useId'
-import { useOptionalLikeC4Model } from './hooks/useLikeC4Model'
+import {
+  type LikeC4DiagramProps,
+  type LikeC4DiagramPropsNormalized,
+  useNormalizedDiagramProps,
+} from './LikeC4Diagram.props'
 import { convertToXYFlow } from './likec4diagram/convert-to-xyflow'
 import { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
 import { LikeC4DiagramXYFlow } from './likec4diagram/DiagramXYFlow'
 import { DiagramActorProvider } from './likec4diagram/state/DiagramActorProvider'
 import { LikeC4Styles } from './LikeC4Styles'
-import { pickViewBounds } from './utils/view-bounds'
 
-export type LikeC4DiagramProps<A extends t.Any = t.Any> = PropsWithChildren<
-  & LikeC4DiagramProperties<A>
-  & LikeC4DiagramEventHandlers<A>
->
+export type { LikeC4DiagramProps } from './LikeC4Diagram.props'
 
 const noop = () => {}
 
@@ -54,98 +39,85 @@ const noop = () => {}
  *
  * Use {@link ReactLikeC4} or {@link LikeC4View} for ready-to-use component
  */
-export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.Any>(props: LikeC4DiagramProps<A>) => {
+export const LikeC4Diagram = customizable('LikeC4Diagram')(
+  <A extends t.Any = t.Any>({ children, ...props }: LikeC4DiagramProps<A>) => {
+    const normalized = useNormalizedDiagramProps(props)
+
+    return (
+      <Profiler id="LikeC4Diagram" onRender={noop}>
+        <LikeC4DiagramContainer props={normalized}>
+          <LikeC4DiagramXYFlowProvider props={normalized}>
+            <LikeC4DiagramActorProvider props={normalized}>
+              <LikeC4DiagramXYFlow
+                background={normalized.background}
+                reactFlowProps={normalized.reactFlowProps}
+                renderNodes={normalized.renderNodes}
+              >
+                {children}
+              </LikeC4DiagramXYFlow>
+              <LikeC4DiagramUI />
+            </LikeC4DiagramActorProvider>
+          </LikeC4DiagramXYFlowProvider>
+        </LikeC4DiagramContainer>
+      </Profiler>
+    )
+  },
+)
+type NormalizedProps = PropsWithChildren<{ props: LikeC4DiagramPropsNormalized }>
+export function LikeC4DiagramContainer({ props, children }: NormalizedProps) {
   let {
-    onCanvasClick,
-    onCanvasContextMenu,
-    onCanvasDblClick,
-    onEdgeClick,
-    onEdgeContextMenu,
-    onNavigateTo,
-    onNodeClick,
-    onNodeContextMenu,
-    onOpenSource,
-    onLogoClick,
-    onLayoutTypeChange,
-    onRelationshipBrowserScopeChange,
-    onInitialized,
-    view,
-    projectId,
+    id,
     className,
-    controls = true,
-    fitView = true,
-    initialZoom,
-    fitViewPadding: _fitViewPadding = controls ? FitViewPaddings.withControls : FitViewPaddings.default,
-    pannable = true,
-    zoomable = true,
-    background = 'dots',
-    enableElementTags = false,
-    enableFocusMode = false,
-    enableElementDetails = false,
-    enableRelationshipDetails = false,
-    enableRelationshipBrowser = false,
-    relationshipBrowserScope = 'view',
-    enableCompareWithLatest = !!onLayoutTypeChange,
-    nodesSelectable,
-    enableNotations = false,
-    showNavigationButtons = !!onNavigateTo,
-    enableDynamicViewWalkthrough = false,
+    renderIcon,
+    isReducedGraphicsMode,
+    features,
+    handlers,
+  } = props
+
+  return (
+    <DiagramFeatures features={features}>
+      <DiagramEventHandlers handlers={handlers}>
+        <EnsureMantine>
+          <FramerMotionConfig reducedMotion={isReducedGraphicsMode ? 'always' : undefined}>
+            <IconRendererProvider value={renderIcon}>
+              <LikeC4Styles rootSelector={`#${id}`} />
+              <TagStylesProvider rootSelector={`#${id}`}>
+                <RootContainer id={id} className={className} reduceGraphics={isReducedGraphicsMode}>
+                  {children}
+                </RootContainer>
+              </TagStylesProvider>
+            </IconRendererProvider>
+          </FramerMotionConfig>
+        </EnsureMantine>
+      </DiagramEventHandlers>
+    </DiagramFeatures>
+  )
+}
+
+export function LikeC4DiagramXYFlowProvider({ props, children }: NormalizedProps) {
+  let {
+    fitViewPadding,
+    view,
     dynamicViewVariant,
-    enableSearch = false,
-    enableNotes = true,
+    initialFitView,
+    initialZoom,
     initialWidth,
     initialHeight,
-    reduceGraphics = 'auto',
-    renderIcon,
+    bounds,
     where,
-    reactFlowProps,
-    renderNodes,
-    minZoom = MinZoom,
-    maxZoom = MaxZoom,
-    children,
+    minZoom,
+    maxZoom,
   } = props
-  const id = useId()
-  const initialRef = useRef<{
-    initialNodes: Types.Node[]
-    initialEdges: Types.Edge[]
-    initialWidth: number
-    initialHeight: number
-    initialFitViewOptions?: FitViewOptions
-    initialMinZoom: number
-    initialMaxZoom: number
-  }>(null)
-
-  // Enable compare with latest if there are manual layouts
-  const optionalLikeC4Model = useOptionalLikeC4Model()
-  enableCompareWithLatest = enableCompareWithLatest &&
-    !!onLayoutTypeChange &&
-    !!optionalLikeC4Model &&
-    !isEmptyish(optionalLikeC4Model.$data.manualLayouts)
-
-  projectId ??= optionalLikeC4Model?.projectId ?? 'default' as t.ProjectId
-
-  const hasLikeC4Model = !!optionalLikeC4Model
-  const editor = useOptionalLikeC4Editor()
-  const hasEditor = !!editor && hasLikeC4Model
-
-  const readonly = !hasEditor
-
-  nodesSelectable ??= hasEditor || enableFocusMode || !!onNavigateTo || !!onNodeClick
-
-  const bounds = pickViewBounds(view, dynamicViewVariant)
-  const fitViewPadding = useNormalizedViewPadding(_fitViewPadding)
-  const initialFitView = initialZoom === undefined && fitView
-
-  if (initialRef.current == null) {
+  const initials = useMemo(() => {
     const { xynodes, xyedges } = convertToXYFlow({
       view,
       dynamicViewVariant: dynamicViewVariant ?? (view._type === 'dynamic' ? view.variant : 'diagram'),
       elementViewVariant: 'diagram',
-      where: where ?? null,
+      where,
       currentViewId: view.id,
       collapsedSequenceFlows: {},
     })
-    initialRef.current = {
+    return ({
       initialNodes: xynodes,
       initialEdges: xyedges,
       initialWidth: initialWidth ?? bounds.width,
@@ -154,131 +126,55 @@ export const LikeC4Diagram = customizable('LikeC4Diagram')(<A extends t.Any = t.
         maxZoom,
         minZoom,
         padding: fitViewPadding,
-      },
+      } satisfies FitViewOptions,
       initialMaxZoom: initialZoom ?? maxZoom,
       initialMinZoom: initialZoom ?? minZoom,
-    }
-  }
-
-  const isReducedGraphicsMode = reduceGraphics === 'auto'
-    // If view has more then 4000 * 4000 pixels - assume it is a big diagram
-    // Enable reduced graphics mode if diagram is "big" and pannable, and has compounds
-    ? pannable && ((view.bounds.width * view.bounds.height) > 16_000_000) &&
-      view.nodes.some(n => n.children?.length > 0)
-    : reduceGraphics
+    })
+  }, [])
 
   return (
-    <Profiler id="LikeC4Diagram" onRender={noop}>
-      <EnsureMantine>
-        <FramerMotionConfig reducedMotion={isReducedGraphicsMode ? 'always' : undefined}>
-          <IconRendererProvider value={renderIcon ?? null}>
-            <DiagramFeatures
-              features={{
-                enableFitView: fitView,
-                enableEditor: hasEditor,
-                enableAISemanticLayout: hasEditor && !!editor.applySemanticLayout,
-                enableReadOnly: readonly,
-                enableFocusMode,
-                enableNavigateTo: !!onNavigateTo,
-                enableElementDetails: enableElementDetails && hasLikeC4Model,
-                enableRelationshipDetails: enableRelationshipDetails && hasLikeC4Model,
-                enableRelationshipBrowser: enableRelationshipBrowser && hasLikeC4Model,
-                enableSearch: enableSearch && hasLikeC4Model,
-                enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
-                enableDynamicViewWalkthrough: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
-                  hasLikeC4Model,
-                enableNotations,
-                enableVscode: !!onOpenSource,
-                enableControls: controls,
-                enableElementTags: enableElementTags && hasLikeC4Model,
-                enableCompareWithLatest: enableCompareWithLatest,
-                enableNotes,
-              }}
-            >
-              <DiagramEventHandlers
-                handlers={{
-                  onCanvasClick,
-                  onCanvasContextMenu,
-                  onCanvasDblClick,
-                  onEdgeClick,
-                  onEdgeContextMenu,
-                  onNavigateTo,
-                  onNodeClick,
-                  onNodeContextMenu,
-                  onOpenSource,
-                  onLogoClick,
-                  onInitialized,
-                  onLayoutTypeChange,
-                  onRelationshipBrowserScopeChange,
-                }}>
-                <LikeC4Styles rootSelector={`#${id}`} />
-                <TagStylesProvider rootSelector={`#${id}`}>
-                  <RootContainer id={id} className={className} reduceGraphics={isReducedGraphicsMode}>
-                    <XYFlowProvider
-                      fitView={initialFitView}
-                      {...initialRef.current}
-                    >
-                      <DiagramActorProvider
-                        id={id}
-                        view={view}
-                        projectId={projectId}
-                        zoomable={zoomable}
-                        pannable={pannable}
-                        fitView={fitView}
-                        initialZoom={initialZoom}
-                        fitViewPadding={fitViewPadding}
-                        nodesDraggable
-                        nodesSelectable={nodesSelectable}
-                        where={where ?? null}
-                        dynamicViewVariant={dynamicViewVariant}
-                        relationshipBrowserScope={relationshipBrowserScope}
-                      >
-                        <CurrentViewModelProvider>
-                          <LikeC4DiagramXYFlow
-                            background={background}
-                            reactFlowProps={reactFlowProps}
-                            renderNodes={renderNodes}
-                          >
-                            {children}
-                          </LikeC4DiagramXYFlow>
-                          <LikeC4DiagramUI />
-                        </CurrentViewModelProvider>
-                      </DiagramActorProvider>
-                    </XYFlowProvider>
-                  </RootContainer>
-                </TagStylesProvider>
-              </DiagramEventHandlers>
-            </DiagramFeatures>
-          </IconRendererProvider>
-        </FramerMotionConfig>
-      </EnsureMantine>
-    </Profiler>
+    <XYFlowProvider fitView={initialFitView} {...initials}>
+      {children}
+    </XYFlowProvider>
   )
-})
-
-const toLiteralPaddingWithUnit = (value: PaddingWithUnit): PaddingWithUnit & string => {
-  if (typeof value === 'number') {
-    return `${value}px`
-  }
-  return value
 }
 
-/**
- * Converts number values to px and keep referential integrity
- */
-function useNormalizedViewPadding(raw: ViewPadding): ViewPaddings {
-  return useCustomCompareMemo(
-    () => {
-      if (isPlainObject(raw)) {
-        return mapValues(raw, toLiteralPaddingWithUnit)
-      }
-      const v = toLiteralPaddingWithUnit(raw)
-      return {
-        x: v,
-        y: v,
-      }
-    },
-    [raw],
-    deepEqual,
+export function LikeC4DiagramActorProvider({ props, children }: NormalizedProps) {
+  let {
+    id,
+    view,
+    projectId,
+    zoomable,
+    pannable,
+    fitView,
+    initialZoom,
+    fitViewPadding,
+    nodesSelectable,
+    where,
+    dynamicViewVariant,
+    relationshipBrowserScope,
+    minZoom,
+    maxZoom,
+  } = props
+
+  return (
+    <DiagramActorProvider
+      id={id}
+      view={view}
+      projectId={projectId}
+      zoomable={zoomable}
+      pannable={pannable}
+      fitView={fitView}
+      initialZoom={initialZoom}
+      fitViewPadding={fitViewPadding}
+      nodesSelectable={nodesSelectable}
+      where={where}
+      dynamicViewVariant={dynamicViewVariant}
+      relationshipBrowserScope={relationshipBrowserScope}
+      minZoom={minZoom}
+      maxZoom={maxZoom}
+    >
+      {children}
+    </DiagramActorProvider>
   )
 }
