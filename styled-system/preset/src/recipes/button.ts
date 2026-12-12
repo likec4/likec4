@@ -23,7 +23,11 @@ export const button = defineRecipe({
     whiteSpace: 'nowrap',
     userSelect: 'none',
     borderRadius: 'sm',
-    transition: 'fast',
+    // No `transition` here. The `transition` utility sets only duration and easing, so
+    // `transition-property` stays `all` and the CSS transition also animates `transform`.
+    // Buttons in the navigation panel are Motion elements with `layout="position"`:
+    // a CSS transition on `transform` lags Motion's counter-scale, and they stretch
+    // while the panel resizes between views.
     _activated: {
       fontWeight: 'medium',
     },

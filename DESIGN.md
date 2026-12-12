@@ -179,6 +179,9 @@ Shared components live in `packages/diagram` and are exported, so the app and VS
 - Use the `durations` and `easings` tokens (and the `transition` utility) instead of raw timings.
 - List rows and menu items change hover and selection at once, without a transition: the pointer crosses
   many rows in a row, and fading fills make the list flicker.
+- Buttons (`button` recipe) change hover and press at once too. The `transition` utility sets only
+  duration and easing, so `transition-property` stays `all` and would also animate `transform`, which
+  Motion owns: panel buttons with `layout="position"` would stretch while the panel resizes.
 
 ## Adding to the preset
 
