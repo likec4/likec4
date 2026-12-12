@@ -7,111 +7,121 @@ import { selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 
 const view = { id: 'index' } as DiagramView
 const otherView = { id: 'other' } as DiagramView
+const projectA = 'a' as ProjectId
+const projectB = 'b' as ProjectId
 
 function createShell(leftOpen = false) {
   const shell = createActor(shellMachine, {
-    input: { diagramLogic: fakeDiagramLogic, projectId: 'test' as ProjectId, leftOpen },
+    input: { diagramLogic: fakeDiagramLogic, leftOpen },
   }).start()
   const activeTab = () => selectActiveTab(shell.getSnapshot())
-  // the diagrams the shell created, in the order of the tabs (closed tabs left out)
-  const diagrams = () => shell.getSnapshot().context.tabs.map(t => asFake(t.getSnapshot().context.diagram))
-  return { shell, diagrams, activeTab }
+  const tab = (id: string) => shell.getSnapshot().context.tabs.find(t => t.id === id)!
+  const diagramOf = (id: string) => asFake(tab(id).getSnapshot().context.diagram)
+  const url = (tabId: string, v = view, projectId = projectA) =>
+    shell.send({ type: 'url.changed', tabId, projectId, view: v })
+  return { shell, activeTab, tab, diagramOf, url }
 }
 
 describe('shellMachine', () => {
-  it('creates a tab actor per tab, each with its diagram; the new tab becomes active', () => {
-    const { shell, diagrams, activeTab } = createShell()
+  it('creates the tab of the URL, with its diagram, and shows it', () => {
+    const { shell, activeTab, url } = createShell()
 
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view: otherView })
+    url('main')
+    url('t2', otherView)
 
-    expect(new Set(diagrams()).size).toBe(2)
-    expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['tab-1', 'tab-2'])
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['tab-1', 'tab-2'])
-    expect(activeTab()?.id).toBe('tab-2')
-    expect(activeTab()?.getSnapshot().context.diagram).toBe(diagrams()[1])
+    expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 't2'])
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 't2'])
+    expect(activeTab()?.id).toBe('t2')
+    expect(activeTab()?.getSnapshot().context).toMatchObject({ projectId: 'a', viewId: 'other' })
   })
 
-  it('switches tabs', () => {
-    const { shell, activeTab } = createShell()
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view: otherView })
+  it('shows a tab it has again, without creating it', () => {
+    const { shell, activeTab, diagramOf, url } = createShell()
+    url('main')
+    const diagram = diagramOf('main')
+    url('t2')
 
-    shell.send({ type: 'tab.activate', tabId: 'tab-1' })
-    expect(activeTab()?.getSnapshot().context.viewId).toBe('index')
+    url('main')
 
-    // unknown or already active: nothing
-    shell.send({ type: 'tab.activate', tabId: 'tab-9' })
-    shell.send({ type: 'tab.activate', tabId: 'tab-1' })
-    expect(activeTab()?.id).toBe('tab-1')
+    expect(shell.getSnapshot().context.tabs).toHaveLength(2)
+    expect(activeTab()?.id).toBe('main')
+    expect(diagramOf('main')).toBe(diagram)
   })
 
-  it('moves the active tab to the view it navigated to', () => {
-    const { shell } = createShell()
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view })
+  it('moves the tab of the URL to its view', () => {
+    const { tab, diagramOf, url } = createShell()
+    url('main')
+    const diagram = diagramOf('main')
 
-    shell.send({ type: 'tab.viewChanged', viewId: otherView.id })
+    url('main', otherView)
 
-    expect(shell.getSnapshot().context.tabs.map(t => t.getSnapshot().context.viewId)).toEqual(['index', 'other'])
+    expect(tab('main').getSnapshot().context.viewId).toBe('other')
+    expect(diagramOf('main')).toBe(diagram)
   })
 
-  it('stops a tab and its diagram when the tab closes; the last tab becomes active', () => {
-    const { shell, diagrams, activeTab } = createShell()
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.activate', tabId: 'tab-2' })
-    const second = activeTab()!
-    const created = diagrams()
+  it('gives the tab a new diagram when the URL moves it to another project', () => {
+    const { tab, diagramOf, url } = createShell()
+    url('main')
+    const old = diagramOf('main')
 
-    shell.send({ type: 'tab.close', tabId: 'tab-2' })
+    url('main', view, projectB)
 
-    expect(second.getSnapshot().status).toBe('stopped')
-    expect(created.map(d => d.getSnapshot().status)).toEqual(['active', 'stopped', 'active'])
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['tab-1', 'tab-3'])
-    expect(activeTab()?.id).toBe('tab-3')
+    expect(tab('main').getSnapshot().context.projectId).toBe('b')
+    expect(diagramOf('main')).not.toBe(old)
+    expect(old.getSnapshot().status).toBe('stopped')
+    expect(diagramOf('main').getSnapshot().status).toBe('active')
+  })
 
-    // closing a background tab keeps the active one
-    shell.send({ type: 'tab.close', tabId: 'tab-1' })
-    expect(activeTab()?.id).toBe('tab-3')
+  it('stops a tab and its diagram when it closes', () => {
+    const { shell, activeTab, tab, diagramOf, url } = createShell()
+    url('main')
+    url('t2')
+    const closed = tab('t2')
+    const diagram = diagramOf('t2')
+
+    shell.send({ type: 'tab.close', tabId: 't2' })
+
+    expect(closed.getSnapshot().status).toBe('stopped')
+    expect(diagram.getSnapshot().status).toBe('stopped')
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main'])
+    // the URL moves on to another tab
+    expect(activeTab()).toBeNull()
   })
 
   it('keeps the left dock of each tab, following its own diagram, also in the background', () => {
-    const { shell, diagrams } = createShell()
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view: otherView })
-    const [first, second] = shell.getSnapshot().context.tabs
+    const { tab, diagramOf, url } = createShell()
+    url('main')
+    url('t2', otherView)
 
-    startWalkthrough(diagrams()[0]!)
+    startWalkthrough(diagramOf('main'))
 
-    expect(selectLeftDockMode(first!.getSnapshot())).toBe('outline')
-    expect(selectLeftDockMode(second!.getSnapshot())).toBe('views')
+    expect(selectLeftDockMode(tab('main').getSnapshot())).toBe('outline')
+    expect(selectLeftDockMode(tab('t2').getSnapshot())).toBe('views')
   })
 
-  it('opens the first tab with the dock as given, a new tab with the dock as the user keeps it in the active one', () => {
-    const { shell, diagrams, activeTab } = createShell(true)
-    shell.send({ type: 'tab.open', view })
-    expect(selectLeftDockOpen(activeTab()!.getSnapshot())).toBe(true)
+  it('opens the first tab with the dock as given, a new tab with the dock as the user keeps it in the one shown', () => {
+    const { tab, diagramOf, url } = createShell(true)
+    url('main')
+    expect(selectLeftDockOpen(tab('main').getSnapshot())).toBe(true)
 
-    activeTab()!.send({ type: 'leftDock.toggle' })
+    tab('main').send({ type: 'leftDock.toggle' })
     // the walkthrough opens the dock, the user had it closed
-    startWalkthrough(diagrams()[0]!)
-    shell.send({ type: 'tab.open', view: otherView })
+    startWalkthrough(diagramOf('main'))
+    url('t2', otherView)
 
-    expect(selectLeftDockOpen(activeTab()!.getSnapshot())).toBe(false)
+    expect(selectLeftDockOpen(tab('t2').getSnapshot())).toBe(false)
   })
 
   it('stops every tab and diagram when stopped', () => {
-    const { shell, diagrams } = createShell()
-    shell.send({ type: 'tab.open', view })
-    shell.send({ type: 'tab.open', view })
+    const { shell, diagramOf, url } = createShell()
+    url('main')
+    url('t2')
     const tabs = shell.getSnapshot().context.tabs
-    const created = diagrams()
+    const diagrams = [diagramOf('main'), diagramOf('t2')]
 
     shell.stop()
 
     expect(tabs.map(t => t.getSnapshot().status)).toEqual(['stopped', 'stopped'])
-    expect(created.map(d => d.getSnapshot().status)).toEqual(['stopped', 'stopped'])
+    expect(diagrams.map(d => d.getSnapshot().status)).toEqual(['stopped', 'stopped'])
   })
 })

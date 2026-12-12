@@ -1,21 +1,53 @@
-import type { ViewId } from '@likec4/core/types'
+import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { TabActorRef } from './tab.machine'
 import { useCallbackRef } from '@likec4/diagram'
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { useShellSelector } from './shell.ctx'
-import { type ShellActorRef, type ShellInput, selectActiveTab, shellMachine } from './shell.machine'
+import { type ShellActorRef, type ShellInput, selectTab, shellMachine } from './shell.machine'
 
 /**
- * The active tab actor, `null` with no tab
+ * Id of the tab the URL shows
  */
-export function useActiveTab(): TabActorRef | null {
-  return useShellSelector(selectActiveTab, Object.is)
+export function useUrlTabId(): string {
+  return useSearch({ from: '/project/$projectId/next/$viewId', select: s => s.tab })
 }
 
 /**
- * Moves the URL to a view of the shell (the active tab follows it, see `DockShell`)
+ * The tab the URL shows, `null` until the shell creates it.
+ * Read from the URL, not from the shell: in the same render as the project and the view of the page.
+ */
+export function useActiveTab(): TabActorRef | null {
+  const tabId = useUrlTabId()
+  return useShellSelector(selectTab(tabId), Object.is)
+}
+
+/**
+ * Id for a new tab
+ */
+export function newTabId(): string {
+  return Math.random().toString(36).slice(2, 8)
+}
+
+/**
+ * Moves the URL to a tab: the tab is shown, and created if there is none with this id
+ */
+export function useNavigateToTab(): (tab: { id: string; projectId: ProjectId; viewId: ViewId }) => void {
+  const navigate = useNavigate()
+  return useCallbackRef(({ id, projectId, viewId }) => {
+    void navigate({
+      to: '/project/$projectId/next/$viewId/',
+      params: { projectId, viewId },
+      search: prev => ({ ...prev, tab: id }),
+      viewTransition: false,
+      resetScroll: false,
+    })
+  })
+}
+
+/**
+ * Moves the URL to a view, in the same tab (the tab follows it, see `DockShell`)
  */
 export function useNavigateToView(): (viewId: ViewId) => void {
   const navigate = useNavigate()

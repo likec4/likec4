@@ -9,7 +9,7 @@ import { CompareModelProvider } from '../../components/model-diff/CompareModelPr
 import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
-import { useShellActorRef } from './shell.context'
+import { useShellActorRef, useUrlTabId } from './shell.context'
 import { ShellActorContext } from './shell.ctx'
 import { type ShellActorRef, selectActiveTab } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
@@ -75,23 +75,20 @@ export function DockShell() {
 }
 
 /**
- * The shell actor, its diagrams created with the logic and project of this page (taken once, when it is created).
- * Opens the first tab once the view is known; the URL then drives the view of the active tab.
+ * The shell actor, its diagrams created with the logic of this page (taken once, when it is created).
+ * The URL drives it: the tab it shows, in its project and view, is created if needed.
  */
 function useShell({ view, viewId, projectId }: ViewContext, leftOpen: boolean): ShellActorRef {
   const diagramLogic = useDiagramActorLogic()
-  const shell = useShellActorRef({ diagramLogic, projectId, leftOpen })
+  const shell = useShellActorRef({ diagramLogic, leftOpen })
+  const tabId = useUrlTabId()
 
   useEffect(() => {
-    if (view && shell.getSnapshot().context.tabs.length === 0) {
-      shell.send({ type: 'tab.open', view })
+    // the view of the URL, once loaded
+    if (view?.id === viewId) {
+      shell.send({ type: 'url.changed', tabId, projectId, view })
     }
-  }, [shell, view])
-
-  // The URL shows the active tab: a navigation in the page moves that tab to the new view
-  useEffect(() => {
-    shell.send({ type: 'tab.viewChanged', viewId })
-  }, [shell, viewId])
+  }, [shell, tabId, projectId, viewId, view])
 
   return shell
 }

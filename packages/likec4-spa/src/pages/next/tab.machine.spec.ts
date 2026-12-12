@@ -1,4 +1,4 @@
-import type { ViewId } from '@likec4/core/types'
+import type { ProjectId, ViewId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { createActor } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
@@ -15,7 +15,9 @@ const viewId = 'index' as ViewId
 
 function createTab(leftOpen: boolean) {
   const diagramRef = createFakeDiagram()
-  const tab = createActor(tabMachine, { input: { id: 'tab-1', viewId, diagram: diagramRef, leftOpen } }).start()
+  const tab = createActor(tabMachine, {
+    input: { id: 'tab-1', projectId: 'a' as ProjectId, viewId, diagram: diagramRef, leftOpen },
+  }).start()
   const diagram = asFake(diagramRef)
   return {
     tab,
@@ -41,6 +43,21 @@ describe('tabMachine', () => {
     const { tab } = createTab(false)
     tab.send({ type: 'view.changed', viewId: 'other' as ViewId })
     expect(tab.getSnapshot().context.viewId).toBe('other')
+  })
+
+  it('moves to another project with a new diagram, the old one stopped and its walkthrough gone', () => {
+    const { tab, diagram, walkthrough } = createTab(false)
+    startWalkthrough(diagram)
+    const next = createFakeDiagram()
+
+    tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, viewId: 'other' as ViewId, diagram: next })
+
+    expect(tab.getSnapshot().context).toMatchObject({ projectId: 'b', viewId: 'other', diagram: next })
+    expect(diagram.getSnapshot().status).toBe('stopped')
+    expect(walkthrough()).toBe(false)
+    // hears the new diagram
+    startWalkthrough(asFake(next))
+    expect(walkthrough()).toBe(true)
   })
 
   describe('left dock', () => {

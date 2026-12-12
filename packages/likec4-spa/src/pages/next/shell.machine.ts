@@ -1,4 +1,4 @@
-import type { DiagramView, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, ProjectId } from '@likec4/core/types'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import { type useDiagramActorLogic, createDiagramActor } from '@likec4/diagram'
 import { enqueueActions, setup } from 'xstate'
@@ -9,12 +9,16 @@ import { type TabActorRef, selectLeftDockPreferredOpen, tabMachine } from './tab
  */
 export type DiagramLogic = ReturnType<typeof useDiagramActorLogic>
 
+/**
+ * The tab of a URL with no `tab` search parameter
+ */
+export const DEFAULT_TAB_ID = 'main'
+
 export interface ShellInput {
   /**
-   * The shell creates the diagram of each tab from this logic, in this project
+   * The shell creates the diagram of each tab from this logic
    */
   readonly diagramLogic: DiagramLogic
-  readonly projectId: ProjectId
   /**
    * Whether the left dock of the first tab starts open; later tabs take it from the active one
    */
@@ -26,18 +30,19 @@ export interface ShellContext extends ShellInput {
    * The tab actors, children of the shell, in the order of the tab bar
    */
   readonly tabs: ReadonlyArray<TabActorRef>
+  /**
+   * The tab of the URL, as last heard
+   */
   readonly activeTabId: string | null
-  readonly lastTabNum: number
 }
 
 export type ShellEvents =
-  | { type: 'tab.open'; view: DiagramView }
-  | { type: 'tab.close'; tabId: string }
-  | { type: 'tab.activate'; tabId: string }
   /**
-   * The active tab navigated to another view
+   * The URL shows a tab: `tabId` (its `tab` search parameter), in this project, on this view.
+   * Creates the tab if there is none with this id.
    */
-  | { type: 'tab.viewChanged'; viewId: ViewId }
+  | { type: 'url.changed'; tabId: string; projectId: ProjectId; view: DiagramView }
+  | { type: 'tab.close'; tabId: string }
 
 const machine = setup({
   types: {
@@ -50,14 +55,15 @@ const machine = setup({
   },
 })
 
-const findActiveTab = (context: ShellContext): TabActorRef | null =>
-  context.tabs.find(t => t.id === context.activeTabId) ?? null
+const findTab = (context: ShellContext, tabId: string | null): TabActorRef | null =>
+  context.tabs.find(t => t.id === tabId) ?? null
 
 /**
- * The docking shell: its tabs, and which one is shown.
+ * The docking shell: the tabs, each an actor of its own ({@link tabMachine}) with its diagram and left dock.
  *
- * Each tab is an actor of its own ({@link tabMachine}), a child of the shell: its diagram and its left dock.
- * Opening a tab creates its diagram, and hands it to the tab; stopping the shell stops the tabs, and the diagrams with them.
+ * The URL tells which tab is shown, and where it is (project and view): the shell follows it with `url.changed`,
+ * creating the tab if needed, so the tabs come back from the URL. A tab moved to another project gets a new diagram.
+ * Stopping the shell stops the tabs, and the diagrams with them.
  */
 export const shellMachine = machine.createMachine({
   id: 'shell',
@@ -65,56 +71,46 @@ export const shellMachine = machine.createMachine({
     ...input,
     tabs: [],
     activeTabId: null,
-    lastTabNum: 0,
   }),
   on: {
-    'tab.open': {
+    'url.changed': {
       actions: enqueueActions(({ context, event, enqueue }) => {
-        const num = context.lastTabNum + 1
-        const id = `tab-${num}`
-        const active = findActiveTab(context)
-        // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
-        const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.leftOpen
-        // A root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
-        const diagram = createDiagramActor({
-          logic: context.diagramLogic,
-          projectId: context.projectId,
-          view: event.view,
-        })
-        enqueue.assign(({ spawn }) => ({
-          tabs: [...context.tabs, spawn('tab', { id, input: { id, viewId: event.view.id, diagram, leftOpen } })],
-          activeTabId: id,
-          lastTabNum: num,
-        }))
+        const { tabId, projectId, view } = event
+        const tab = findTab(context, tabId)
+        // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
+        const createDiagram = () => createDiagramActor({ logic: context.diagramLogic, projectId, view })
+        if (!tab) {
+          const active = findTab(context, context.activeTabId)
+          // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
+          const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.leftOpen
+          const diagram = createDiagram()
+          enqueue.assign(({ spawn }) => ({
+            tabs: [
+              ...context.tabs,
+              spawn('tab', { id: tabId, input: { id: tabId, projectId, viewId: view.id, diagram, leftOpen } }),
+            ],
+          }))
+        } else if (tab.getSnapshot().context.projectId !== projectId) {
+          enqueue.sendTo(tab, { type: 'project.changed', projectId, viewId: view.id, diagram: createDiagram() })
+        } else {
+          enqueue.sendTo(tab, { type: 'view.changed', viewId: view.id })
+        }
+        if (context.activeTabId !== tabId) {
+          enqueue.assign({ activeTabId: tabId })
+        }
       }),
     },
     'tab.close': {
       actions: enqueueActions(({ context, event, enqueue }) => {
-        const tab = context.tabs.find(t => t.id === event.tabId)
+        const tab = findTab(context, event.tabId)
         if (!tab) {
           return
         }
         enqueue.stopChild(tab)
-        const tabs = context.tabs.filter(t => t !== tab)
         enqueue.assign({
-          tabs,
-          activeTabId: tab.id === context.activeTabId ? (tabs.at(-1)?.id ?? null) : context.activeTabId,
+          tabs: context.tabs.filter(t => t !== tab),
+          activeTabId: context.activeTabId === tab.id ? null : context.activeTabId,
         })
-      }),
-    },
-    'tab.activate': {
-      guard: ({ context, event }) =>
-        event.tabId !== context.activeTabId && context.tabs.some(t => t.id === event.tabId),
-      actions: enqueueActions(({ event, enqueue }) => {
-        enqueue.assign({ activeTabId: event.tabId })
-      }),
-    },
-    'tab.viewChanged': {
-      actions: enqueueActions(({ context, event, enqueue }) => {
-        const active = findActiveTab(context)
-        if (active) {
-          enqueue.sendTo(active, { type: 'view.changed', viewId: event.viewId })
-        }
       }),
     },
   },
@@ -124,8 +120,15 @@ export type ShellActorRef = ActorRefFrom<typeof shellMachine>
 export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
 
 /**
- * The tab shown in the shell, if any
+ * The tab the URL last showed, if any
  */
 export function selectActiveTab(snapshot: ShellSnapshot): TabActorRef | null {
-  return findActiveTab(snapshot.context)
+  return findTab(snapshot.context, snapshot.context.activeTabId)
+}
+
+/**
+ * The tab with this id, if any
+ */
+export function selectTab(tabId: string) {
+  return (snapshot: ShellSnapshot): TabActorRef | null => findTab(snapshot.context, tabId)
 }

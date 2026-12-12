@@ -7,27 +7,14 @@ import {
   useCallbackRef,
   useDiagram,
 } from '@likec4/diagram'
-import { useStore } from '@nanostores/react'
 import { type PropsWithChildren, useEffect } from 'react'
 import { useActiveTab, useNavigateToView } from './shell.context'
 import { selectTabSnapshot, TabActorContext, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
 
-/**
- * The view of the tab: the one of the URL once it shows this tab (manual layout, comparing...),
- * the model's meanwhile (a tab was just switched, the URL follows a moment later)
- */
-function useTabView({ view, $likec4model }: ViewContext, viewId: ViewId) {
-  const model = useStore($likec4model)
-  if (view?.id === viewId) {
-    return view
-  }
-  return model.findView(viewId)?.$view ?? null
-}
-
 const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
-  viewId: s.context.viewId,
+  projectId: s.context.projectId,
 }))
 
 /**
@@ -56,16 +43,22 @@ function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewCont
 
   const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
 
-  const { diagram, viewId } = useTabSelector(selectTabDiagram)
-  const view = useTabView(viewctx, viewId)
-
+  const tab = useTabSelector(selectTabDiagram)
+  // The tab of the URL shows the view of the URL; until the shell moves it to the project of the URL
+  // (a new diagram), its diagram is of another project: nothing to show yet
+  if (tab.projectId !== projectId) {
+    return null
+  }
+  const view = viewctx.view
   if (!view) {
     return <div>View not found</div>
   }
 
   return (
     <LikeC4DiagramProvider
-      actorRef={diagram}
+      // a new diagram (the tab moved to another project) is a new provider: its actor must not change
+      key={tab.diagram.sessionId}
+      actorRef={tab.diagram}
       view={view}
       projectId={projectId}
       zoomable

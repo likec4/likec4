@@ -1,7 +1,7 @@
-import type { ViewId } from '@likec4/core/types'
+import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
-import { assign, fromCallback, setup } from 'xstate'
+import { assign, fromCallback, raise, setup } from 'xstate'
 
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
@@ -23,6 +23,7 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
 
 export interface TabInput {
   readonly id: string
+  readonly projectId: ProjectId
   /**
    * The view the tab opens with
    */
@@ -39,6 +40,10 @@ export interface TabInput {
 
 export interface TabContext {
   readonly id: string
+  /**
+   * The project of the tab: its diagram is of this project
+   */
+  readonly projectId: ProjectId
   /**
    * The view shown in the tab (the URL shows the active tab's)
    */
@@ -63,6 +68,10 @@ export type TabEvents =
    * The tab navigated to another view
    */
   | { type: 'view.changed'; viewId: ViewId }
+  /**
+   * The tab moved to another project: a new diagram, created by the shell, replaces the old one
+   */
+  | { type: 'project.changed'; projectId: ProjectId; viewId: ViewId; diagram: DiagramActorRef }
   /**
    * From the diagram, through {@link diagramLink}
    */
@@ -105,6 +114,7 @@ export const tabMachine = machine.createMachine({
   id: 'tab',
   context: ({ input }) => ({
     id: input.id,
+    projectId: input.projectId,
     viewId: input.viewId,
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
@@ -123,6 +133,22 @@ export const tabMachine = machine.createMachine({
         id: 'diagramLink',
         src: 'diagramLink',
         input: ({ context }) => ({ diagram: context.diagram }),
+      },
+      on: {
+        // Re-entering the region restarts the link: the old diagram is stopped, the new one heard
+        'project.changed': {
+          target: 'diagram',
+          reenter: true,
+          actions: [
+            assign(({ event }) => ({
+              projectId: event.projectId,
+              viewId: event.viewId,
+              diagram: event.diagram,
+            })),
+            // the walkthrough of the old diagram is gone with it
+            raise({ type: 'diagram.walkthroughStopped' }),
+          ],
+        },
       },
     },
     leftDock: {

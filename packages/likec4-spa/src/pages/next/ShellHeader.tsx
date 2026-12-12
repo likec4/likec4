@@ -10,7 +10,7 @@ import { createLink } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
-import { useNavigateToView } from './shell.context'
+import { newTabId, useNavigateToTab, useUrlTabId } from './shell.context'
 import { useShellActor, useShellSelector, useTabActor } from './shell.ctx'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
@@ -58,37 +58,42 @@ function ViewTab(props: UnstyledButtonProps) {
 }
 
 /**
- * Tabs of the shell: a click switches to a tab (the URL follows), `+` opens the index view in a new one.
+ * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL),
+ * `+` goes to the index view of this project in a new tab.
  */
 function ViewTabs() {
   const shell = useShellActor()
-  const { tabs, activeTabId } = useShellSelector(s => s.context)
-  const model = useStore(useViewContext().$likec4model)
-  const navigateToView = useNavigateToView()
+  const tabs = useShellSelector(s => s.context.tabs)
+  const activeTabId = useUrlTabId()
+  const { projectId, $likec4model } = useViewContext()
+  const model = useStore($likec4model)
+  const navigateToTab = useNavigateToTab()
   const indexView = model.findView('index')?.$view ?? null
 
+  const goTo = (tab: TabActorRef) => {
+    const { id, projectId, viewId } = tab.getSnapshot().context
+    navigateToTab({ id, projectId, viewId })
+  }
+
   const activate = (tab: TabActorRef) => {
-    if (tab.id === activeTabId) {
-      return
+    if (tab.id !== activeTabId) {
+      goTo(tab)
     }
-    shell.send({ type: 'tab.activate', tabId: tab.id })
-    navigateToView(tab.getSnapshot().context.viewId)
   }
 
   const close = (tab: TabActorRef) => {
     const next = tabs.filter(t => t !== tab).at(-1)
-    shell.send({ type: 'tab.close', tabId: tab.id })
+    // leave the tab first: the URL would bring it back
     if (tab.id === activeTabId && next) {
-      navigateToView(next.getSnapshot().context.viewId)
+      goTo(next)
     }
+    shell.send({ type: 'tab.close', tabId: tab.id })
   }
 
   const openIndex = () => {
-    if (!indexView) {
-      return
+    if (indexView) {
+      navigateToTab({ id: newTabId(), projectId, viewId: indexView.id })
     }
-    shell.send({ type: 'tab.open', view: indexView })
-    navigateToView(indexView.id)
   }
 
   return (
@@ -120,10 +125,12 @@ function TabButton({ tab, selected, closable, onActivate, onClose }: {
   onActivate: (tab: TabActorRef) => void
   onClose: (tab: TabActorRef) => void
 }) {
-  const viewId = useSelector(tab, s => s.context.viewId)
-  const model = useStore(useViewContext().$likec4model)
-  const view = model.findView(viewId)?.$view
-  const title = view?.title ?? viewId
+  const { viewId, projectId } = useSelector(tab, s => s.context)
+  const page = useViewContext()
+  const model = useStore(page.$likec4model)
+  // the model of the page is of its project: a tab of another project shows its ids
+  const view = projectId === page.projectId ? model.findView(viewId)?.$view : null
+  const title = view?.title ?? `${projectId} / ${viewId}`
   return (
     <TabGroup>
       <ViewTab
