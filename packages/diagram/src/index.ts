@@ -14,7 +14,11 @@ export {
   LikeC4DiagramCanvas,
   type LikeC4DiagramProps,
   LikeC4DiagramProvider,
+  type LikeC4DiagramProviderProps,
 } from './LikeC4Diagram'
+export { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
+export { createDiagramActor, useDiagramActorLogic } from './likec4diagram/state/DiagramActorProvider'
+export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'
 
 export type {

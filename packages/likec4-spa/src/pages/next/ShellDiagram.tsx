@@ -2,6 +2,7 @@ import type { LayoutedDynamicView, LayoutedView, ViewId } from '@likec4/core'
 import {
   LikeC4DiagramCanvas,
   LikeC4DiagramProvider,
+  LikeC4DiagramUI,
   useCallbackRef,
   useDiagram,
   useOnDiagramEvent,
@@ -64,6 +65,8 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
       <LikeC4DiagramCanvas>
         <Sync />
       </LikeC4DiagramCanvas>
+      {/* Only for the overlays (relationships), until the shell shows them itself */}
+      <LikeC4DiagramUI />
       <WalkthroughSync />
       {children}
     </LikeC4DiagramProvider>

@@ -11,33 +11,58 @@ import { RelationshipPopover } from './relationship-popover/RelationshipPopover'
 import { isComparingLayouts } from './state/machine.setup'
 import { FloatingSequenceActors, NotationPanel, SequenceOutlinePanel } from './ui'
 
+const selectSequence = selectDiagramSnapshot(s =>
+  isDynamicView(s.context.view)
+    ? {
+      isSequenceView: s.context.dynamicViewVariant === 'sequence',
+      isActiveWalkthrough: !!s.context.activeWalkthrough,
+    }
+    : {
+      isSequenceView: false,
+      isActiveWalkthrough: false,
+    }
+)
+
+/**
+ * What lives on the canvas itself, in its coordinates: the sticky sequence actors
+ * and the relationship popover on edge hover. Part of {@link LikeC4DiagramCanvas}.
+ */
+export const LikeC4DiagramCanvasLayer = memo(() => {
+  const {
+    enableRelationshipDetails,
+    enableReadOnly,
+  } = useEnabledFeatures()
+  const { isSequenceView, isActiveWalkthrough } = useDiagramSelector(selectSequence)
+  return (
+    <ErrorBoundary>
+      {isSequenceView && <FloatingSequenceActors isActiveWalkthrough={isActiveWalkthrough} />}
+      {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
+    </ErrorBoundary>
+  )
+})
+LikeC4DiagramCanvasLayer.displayName = 'LikeC4DiagramCanvasLayer'
+
 const selectChildren = selectDiagramSnapshot(s => ({
   overlays: s.children.overlays ?? null,
   search: s.children.search ?? null,
   navigation: s.children.navigationPanel ?? null,
   isComparing: isComparingLayouts(s),
-  ...(isDynamicView(s.context.view) ?
-    {
-      isSequenceView: s.context.dynamicViewVariant === 'sequence',
-      isActiveWalkthrough: !!s.context.activeWalkthrough,
-    } :
-    {
-      isSequenceView: false,
-      isActiveWalkthrough: false,
-    }),
+  isActiveWalkthrough: isDynamicView(s.context.view) && !!s.context.activeWalkthrough,
 }))
 
+/**
+ * The standard UI around the canvas: navigation panel, overlays, notations, search
+ * and the walkthrough outline. A host with its own UI (the docking shell) leaves it out.
+ */
 export const LikeC4DiagramUI = memo(() => {
   const {
     enableControls,
     enableNotations,
     enableSearch,
-    enableRelationshipDetails,
-    enableReadOnly,
     enableWalkthroughOutline,
   } = useEnabledFeatures()
   const rerender = useRerender()
-  const { isSequenceView, isActiveWalkthrough, isComparing, ...actors } = useDiagramSelector(selectChildren)
+  const { isActiveWalkthrough, isComparing, ...actors } = useDiagramSelector(selectChildren)
 
   const handleReset = useCallback(() => {
     if (import.meta.env.DEV) {
@@ -48,7 +73,6 @@ export const LikeC4DiagramUI = memo(() => {
 
   return (
     <ErrorBoundary onReset={handleReset}>
-      {isSequenceView && <FloatingSequenceActors isActiveWalkthrough={isActiveWalkthrough} />}
       {isActiveWalkthrough && enableWalkthroughOutline && <SequenceOutlinePanel />}
       {(
         enableControls &&
@@ -62,7 +86,6 @@ export const LikeC4DiagramUI = memo(() => {
           <Search searchActorRef={actors.search} />
         </ErrorBoundary>
       )}
-      {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
     </ErrorBoundary>
   )
 })
