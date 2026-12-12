@@ -800,9 +800,12 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
       onMouseMove={selected ? undefined : onHover}
       onClick={onPick}
     >
-      <styled.span display="inline-flex" flex="none" width="[16px]" justifyContent="center">{icon}</styled.span>
+      <styled.span data-row-icon display="inline-flex" flex="none" width="[16px]" justifyContent="center">
+        {icon}
+      </styled.span>
       <styled.span display="flex" flexDirection="column" minWidth="0" flex="1">
-        <styled.span textStyle="control" fontWeight="medium" color="text" truncate>
+        {/* the color of the row: the accent when selected */}
+        <styled.span textStyle="control" fontWeight="medium" color="inherit" truncate>
           <Highlighted text={title} query={query} />
         </styled.span>
         {caption && <styled.span textStyle="caption" color="text.dimmed" truncate>{caption}</styled.span>}
@@ -1020,7 +1023,18 @@ const Row = styled('div', {
     paddingBlock: '1',
     borderRadius: 'sm',
     cursor: 'pointer',
-    '&[data-selected]': { backgroundColor: 'surface.selected' },
+    color: 'text',
+    // the selected row speaks in the accent, as an activated `listItem`: its text, its captions (`text.dimmed`),
+    // and its icon, mixed into the accent so that the color of the view or element still shows (see `Square`)
+    '&[data-selected]': {
+      backgroundColor: 'surface.selected',
+      color: 'accent.light.text',
+      '--colors-text-dimmed': '{colors.accent.light.text.dimmed}',
+      '& [data-row-icon] > svg': {
+        // it keeps 35% of its own color
+        color: '[color-mix(in oklab, {colors.likec4.view} 35%, {colors.accent.light.text})]',
+      },
+    },
   },
 })
 
@@ -1039,6 +1053,19 @@ const Square = styled('span', {
     width: '[12px]',
     height: '[12px]',
     borderRadius: '[3px]',
+    // the color of the element comes inline: in the selected row the accent is laid over it
+    position: 'relative',
+    overflow: 'hidden',
+    '[data-selected] &': {
+      _after: {
+        content: '""',
+        position: 'absolute',
+        inset: '0',
+        backgroundColor: 'accent.light.text',
+        // the element keeps 35% of its own color, as the icon of a view
+        opacity: '0.65',
+      },
+    },
   },
 })
 
