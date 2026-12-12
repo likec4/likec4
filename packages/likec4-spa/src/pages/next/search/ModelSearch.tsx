@@ -197,9 +197,24 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     setFilters(current => current.filter(f => f !== filter))
     setActive(0)
   }
-  const hits = groups.flatMap(g => g.hits)
-  const current = hits[Math.min(active, hits.length - 1)] ?? null
-  const actions = useActions(current, onClose)
+  const rows = useMemo(() => listRows(groups), [groups])
+  // what ↑ ↓ go through: the hits, and the rows that show all of a group
+  const items = useMemo(() => rows.filter(r => r.type !== 'title'), [rows])
+  const activeIndex = Math.min(active, items.length - 1)
+  const item = items[activeIndex] ?? null
+  const current = item?.type === 'hit' ? item.hit : null
+  const hitActions = useActions(current, onClose)
+  const actions: Action[] = item?.type === 'more'
+    ? [{
+      label: `Show all ${item.group.total} ${SCOPE_LABELS[item.group.scope].toLowerCase()}`,
+      keys: '↵',
+      // as Tab to its scope, on the first of those that were not shown
+      run: () => {
+        setScope(item.group.scope)
+        setActive(item.group.hits.length)
+      },
+    }]
+    : hitActions
 
   // modal: the rest of the page is inert, focus stays in it, Escape cancels it
   useEffect(() => {
@@ -218,7 +233,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     setScope(next)
     setActive(0)
   }
-  const move = (delta: number) => setActive(a => Math.max(0, Math.min(hits.length - 1, a + delta)))
+  const move = (delta: number) => setActive(a => Math.max(0, Math.min(items.length - 1, a + delta)))
   const run = (n: number) => actions[n]?.run()
 
   const onInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -342,7 +357,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                 aria-expanded="true"
                 aria-controls="likec4-search-results"
                 aria-autocomplete="list"
-                {...current && { 'aria-activedescendant': hitDomId(Math.min(active, hits.length - 1)) }}
+                {...item && { 'aria-activedescendant': hitDomId(activeIndex) }}
                 placeholder={filters.length > 0 ? 'Search' : 'Search, or type #tag, kind:name, meta:key=value'}
                 value={query}
                 spellCheck={false}
@@ -419,12 +434,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 
       <Body>
         <ResultList
-          groups={groups}
-          active={Math.min(active, hits.length - 1)}
+          rows={rows}
+          total={items.length}
+          active={activeIndex}
           query={deferredQuery}
           onHover={setActive}
           // the pointer made it the active one already: its first action
-          onPick={i => i === Math.min(active, hits.length - 1) ? run(0) : setActive(i)}
+          onPick={i => i === activeIndex ? run(0) : setActive(i)}
           empty={query.trim() === '' && filters.length === 0
             ? 'Nothing to show here.'
             : query.trim() === ''
@@ -434,13 +450,21 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 
         <Preview aria-live="polite">
           {current && <HitPreview hit={current} />}
+          {item?.type === 'more' && (
+            <styled.p margin="0" textStyle="control" color="text.dimmed">
+              {`${item.group.hits.length} of ${item.group.total} ${
+                SCOPE_LABELS[item.group.scope].toLowerCase()
+              } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
+            </styled.p>
+          )}
           {actions.length > 0 && (
             <ActionRow ref={actionsRef} role="toolbar" aria-label="Actions" onKeyDown={onActionsKeyDown}>
               {actions.map((action, i) => (
                 <ActionButton
                   key={action.label}
                   type="button"
-                  variant={i === 0 ? 'accent' : 'light'}
+                  variant={i === 0 ? 'accent' : 'default'}
+                  boxShadow={i > 0 ? '[inset 0 0 0 1px {colors.border.default}]' : undefined}
                   size="md"
                   tabIndex={-1}
                   onClick={() => action.run()}
@@ -481,6 +505,24 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
 type ListRow =
   | { readonly type: 'title'; readonly group: SearchGroup }
   | { readonly type: 'hit'; readonly hit: SearchHit; readonly index: number }
+  /** At the end of a group that shows only some of its hits */
+  | { readonly type: 'more'; readonly group: SearchGroup; readonly index: number }
+
+/** The rows of the results: the title of each group, its hits, and a row to show all of it if cut */
+function listRows(groups: ReadonlyArray<SearchGroup>): ListRow[] {
+  const rows: ListRow[] = []
+  let index = 0
+  for (const group of groups) {
+    rows.push({ type: 'title', group })
+    for (const hit of group.hits) {
+      rows.push({ type: 'hit', hit, index: index++ })
+    }
+    if (group.hits.length < group.total) {
+      rows.push({ type: 'more', group, index: index++ })
+    }
+  }
+  return rows
+}
 
 const TITLE_HEIGHT = 30
 const HIT_HEIGHT = 44
@@ -489,9 +531,11 @@ const HIT_HEIGHT = 44
  * The results, with the titles of their groups, in a scroll area: only the rows in sight (and a few more)
  * are rendered. The focus stays in the search field, the active row is scrolled into sight.
  */
-function ResultList({ groups, active, query, onHover, onPick, empty }: {
-  groups: ReadonlyArray<SearchGroup>
-  /** Index of the active hit, -1 if none */
+function ResultList({ rows, total, active, query, onHover, onPick, empty }: {
+  rows: ReadonlyArray<ListRow>
+  /** How many rows ↑ ↓ go through */
+  total: number
+  /** Index of the active row, -1 if none */
   active: number
   query: string
   onHover: (index: number) => void
@@ -499,25 +543,22 @@ function ResultList({ groups, active, query, onHover, onPick, empty }: {
   empty: string
 }) {
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
-  const { rows, total } = useMemo(() => {
-    const rows: ListRow[] = []
-    let index = 0
-    for (const group of groups) {
-      rows.push({ type: 'title', group })
-      for (const hit of group.hits) {
-        rows.push({ type: 'hit', hit, index: index++ })
-      }
-    }
-    return { rows, total: index }
-  }, [groups])
-
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => viewport,
     estimateSize: i => rows[i]?.type === 'title' ? TITLE_HEIGHT : HIT_HEIGHT,
     getItemKey: i => {
       const row = rows[i]
-      return !row ? i : row.type === 'title' ? `title:${row.group.scope}` : `${row.hit.type}:${row.hit.id}`
+      switch (row?.type) {
+        case undefined:
+          return i
+        case 'title':
+          return `title:${row.group.scope}`
+        case 'more':
+          return `more:${row.group.scope}`
+        case 'hit':
+          return `${row.hit.type}:${row.hit.id}`
+      }
     },
     paddingStart: 6,
     paddingEnd: 12,
@@ -530,7 +571,7 @@ function ResultList({ groups, active, query, onHover, onPick, empty }: {
   }, [rows, virtualizer])
 
   // the active row stays in sight (the first one with the title of its group)
-  const activeRow = rows.findIndex(r => r.type === 'hit' && r.index === active)
+  const activeRow = rows.findIndex(r => r.type !== 'title' && r.index === active)
   useEffect(() => {
     if (activeRow === 1) {
       virtualizer.scrollToOffset(0)
@@ -576,6 +617,17 @@ function ResultList({ groups, active, query, onHover, onPick, empty }: {
                         : row.group.total}
                     </styled.span>
                   </GroupTitle>
+                )
+                : row.type === 'more'
+                ? (
+                  <MoreRow
+                    group={row.group}
+                    index={row.index}
+                    setSize={total}
+                    selected={row.index === active}
+                    onHover={() => onHover(row.index)}
+                    onPick={() => onPick(row.index)}
+                  />
                 )
                 : (
                   <HitRow
@@ -627,6 +679,38 @@ function Highlighted({ text, query }: { text: string; query: string }) {
       <Mark>{parts[1]}</Mark>
       {parts[2]}
     </>
+  )
+}
+
+/** The row at the end of a cut group: it switches to the scope of the group */
+function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
+  group: SearchGroup
+  index: number
+  setSize: number
+  selected: boolean
+  onHover: () => void
+  onPick: () => void
+}) {
+  return (
+    <Row
+      id={hitDomId(index)}
+      role="option"
+      aria-selected={selected}
+      aria-setsize={setSize}
+      aria-posinset={index + 1}
+      data-selected={selected || undefined}
+      onMouseDown={e => e.preventDefault()}
+      onMouseMove={selected ? undefined : onHover}
+      onClick={onPick}
+    >
+      <styled.span display="inline-flex" flex="none" width="[16px]" justifyContent="center" color="text.dimmed">
+        <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
+      </styled.span>
+      <styled.span flex="1" minWidth="0" textStyle="control" color="text.dimmed" truncate>
+        Show all {group.total} {SCOPE_LABELS[group.scope].toLowerCase()}
+      </styled.span>
+      {selected && <Kbd>↵</Kbd>}
+    </Row>
   )
 }
 
@@ -1042,6 +1126,7 @@ const ActionRow = styled('div', {
   },
 })
 
+/** The actions: the first is the accent one, the others are outlined */
 const ActionButton = styled('button', button)
 
 const Kbd = styled('kbd', {
