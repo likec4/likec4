@@ -7,9 +7,7 @@
 
 import type { DiagramView, DynamicViewDisplayVariant, ProjectId, WhereOperator } from '@likec4/core/types'
 import type { RelationshipBrowserScope, ViewPaddings } from '../../LikeC4Diagram.props'
-import type { Types } from '../types'
 import { useActorRef } from '@xstate/react'
-import { useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
 import { type PropsWithChildren, memo, useEffect } from 'react'
 import { MaxZoom, MinZoom } from '../../base/const'
@@ -68,7 +66,6 @@ export function DiagramActorProvider({
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   relationshipBrowserScope: RelationshipBrowserScope
 }>) {
-  const xystore = useStoreApi<Types.Node, Types.Edge>()
 
   const editor = useEditorActorLogic()
   const features = useEnabledFeatures()
@@ -86,7 +83,6 @@ export function DiagramActorProvider({
       systemId: 'diagram',
       // ...inspector,
       input: {
-        xystore,
         view,
         projectId,
         zoomable,

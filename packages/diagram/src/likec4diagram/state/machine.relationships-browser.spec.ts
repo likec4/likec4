@@ -93,7 +93,6 @@ function openRelationshipsBrowser(scope?: 'global' | 'view') {
     {
       input: {
         view: mockView,
-        xystore: mockXYStore as unknown as XYStoreApi,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -109,7 +108,11 @@ function openRelationshipsBrowser(scope?: 'global' | 'view') {
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow as unknown as XYFlowInstance })
+  actor.send({
+    type: 'xyflow.init',
+    instance: mockXYFlow as unknown as XYFlowInstance,
+    xystore: mockXYStore as unknown as XYStoreApi,
+  })
   actor.send({
     type: 'update.view',
     view: mockView,

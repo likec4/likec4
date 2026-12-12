@@ -115,7 +115,6 @@ function createTestActor(xyedges: Types.Edge[]) {
     {
       input: {
         view: mockDiagramDynamicView,
-        xystore: mockXYStore,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -127,7 +126,7 @@ function createTestActor(xyedges: Types.Edge[]) {
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow })
+  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore })
   actor.send({
     type: 'update.view',
     view: mockDiagramDynamicView,

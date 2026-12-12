@@ -5,6 +5,7 @@ import { getNodeDimensions } from '@xyflow/system'
 import { hasAtLeast, map } from 'remeda'
 import { calcViewBounds } from '../../utils/view-bounds'
 import { viewRouting } from '../../utils/view-routing'
+import { getXYStore } from './utils'
 
 function omitFields<T extends { drifts?: any; diffBefore?: any; diffStatus?: any }>({
   drifts: _drifts,
@@ -26,10 +27,9 @@ export function createViewChange(
       ...view
     },
     xynodes,
-    xystore,
   } = parentContext
 
-  const { nodeLookup, edgeLookup } = xystore.getState()
+  const { nodeLookup, edgeLookup } = getXYStore(parentContext).getState()
 
   const nodes = map(view.nodes, (node): DiagramNode => {
     const internal = nodeLookup.get(node.id)

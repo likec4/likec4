@@ -72,7 +72,6 @@ function createTestActor({ fitView, initialZoom }: { fitView: boolean; initialZo
       input: {
         view,
         projectId: 'default' as ProjectId,
-        xystore,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -86,7 +85,7 @@ function createTestActor({ fitView, initialZoom }: { fitView: boolean; initialZo
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: xyflow })
+  actor.send({ type: 'xyflow.init', instance: xyflow, xystore })
   actor.send({ type: 'update.view', view, source: 'external', xynodes: [], xyedges: [] })
   actor.send({ type: 'xyflow.viewportMoved', viewport: initialViewport!, manually: false })
 

@@ -108,7 +108,6 @@ function createTestActor(initialView: DiagramView) {
     {
       input: {
         view: initialView,
-        xystore: mockXYStore,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -128,7 +127,7 @@ function createTestActor(initialView: DiagramView) {
  * events required by the initializing state: xyflow.init and update.view.
  */
 function advanceToReady(actor: ReturnType<typeof createTestActor>, view: DiagramView) {
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow })
+  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore })
   actor.send({
     type: 'update.view',
     view,

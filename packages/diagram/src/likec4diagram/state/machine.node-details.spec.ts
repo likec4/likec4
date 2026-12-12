@@ -63,16 +63,6 @@ function createDiagram(enableElementDetails = true, currentView: DiagramView = v
     {
       input: {
         view: currentView,
-        xystore: {
-          getState: () => ({
-            width: 800,
-            height: 600,
-            transform: [0, 0, 1],
-            nodeLookup: new Map(),
-          }),
-          setState: () => {},
-          subscribe: () => () => {},
-        } as unknown as XYStoreApi,
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -86,6 +76,16 @@ function createDiagram(enableElementDetails = true, currentView: DiagramView = v
   actor.send({
     type: 'xyflow.init',
     instance: { getViewport: () => ({ x: 0, y: 0, zoom: 1 }) } as XYFlowInstance,
+    xystore: {
+      getState: () => ({
+        width: 800,
+        height: 600,
+        transform: [0, 0, 1],
+        nodeLookup: new Map(),
+      }),
+      setState: () => {},
+      subscribe: () => () => {},
+    } as unknown as XYStoreApi,
   })
   actor.send({ type: 'update.view', view: currentView, source: 'external', xynodes, xyedges })
 

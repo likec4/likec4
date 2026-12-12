@@ -18,6 +18,7 @@ import {
   calcViewportForBounds,
   findCorrespondingNode,
   findNodeByModelFqn,
+  getXYStore,
   nodeRef,
   typedSystem,
   viewBounds,
@@ -105,7 +106,6 @@ export const navigating = machine.createStateConfig({
         assertEvent(event, 'update.view')
         const {
           xyflow,
-          xystore,
           navigationHistory: {
             currentIndex,
             history,
@@ -236,7 +236,7 @@ export const navigating = machine.createStateConfig({
             y: toNode.data.y,
           })
 
-          xystore.getState().panBy({
+          getXYStore(context).getState().panBy({
             x: Math.round(fromPoint.x - toPoint.x),
             y: Math.round(fromPoint.y - toPoint.y),
           }).catch((err) => {
@@ -251,7 +251,7 @@ export const navigating = machine.createStateConfig({
           const zoom = calcZoomTowardsNextViewport(nextViewport)
 
           if (zoom !== nextViewport.zoom) {
-            const { width, height } = context.xystore.getState()
+            const { width, height } = getXYStore(context).getState()
             const nextCenter = BBox.center(nextBounds)
             const paddings = parsePaddings(context.fitViewPadding, width, height)
             // Center next bounds in the viewport

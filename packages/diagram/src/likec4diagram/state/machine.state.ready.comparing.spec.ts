@@ -114,7 +114,6 @@ function createTestActor(
       systemId: 'diagram',
       input: {
         view,
-        xystore: mockXYStore(selectedNodeIds, view),
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
@@ -130,7 +129,7 @@ function createTestActor(
     layoutTypeChanges.push(layoutType)
   })
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow })
+  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore(selectedNodeIds, view) })
   actor.send({ type: 'update.view', view, source: 'external', xynodes: [], xyedges: [] })
   // Editing is allowed, unless forced by the diagram state
   actor.send({ type: 'toggle.feature', feature: 'ReadOnly', forceValue: false })
