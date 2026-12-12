@@ -135,7 +135,7 @@ export function focusedBounds(params: { context: Context }): { bounds: BBox; dur
 }
 
 const MARGIN = 32
-export function activeSequenceBounds(params: { context: Context }): { bounds: BBox; duration: number } {
+export function activeStepBounds(params: { context: Context }): { bounds: BBox; duration: number } {
   const activeWalkthrough = nonNullable(params.context.activeWalkthrough)
   const view = params.context.view
   invariant(isDynamicView(view))
