@@ -10,8 +10,7 @@ import { IconLayoutSidebar, IconLayoutSidebarRight, IconPlus, IconSearch, IconX 
 import { createLink } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
-import { useLoadedView } from '../../context/LoadedViewContext'
-import { useCurrentProject } from '../../hooks'
+import { useCurrentProject, useViewContext } from '../../hooks'
 import { newTabId, useNavigateToTab } from './shell.context'
 import { useShellActor, useShellSelector, useTab } from './shell.ctx'
 import { tabAfterClose } from './shell.machine'
@@ -67,7 +66,7 @@ function ViewTab(props: UnstyledButtonProps) {
 function ViewTabs() {
   const shell = useShellActor()
   const { tabs, activeTabId } = useShellSelector(s => s.context)
-  const { projectId, $likec4model } = useLoadedView()
+  const { projectId, $likec4model } = useViewContext()
   const model = useStore($likec4model)
   const navigateToTab = useNavigateToTab()
   const indexView = model.findView('index')?.$view ?? null
@@ -221,7 +220,7 @@ const CenterPanel = styled('div', {
  */
 export function ShellHeader() {
   const project = useCurrentProject()
-  const { projectId, viewId } = useLoadedView()
+  const { projectId, viewId } = useViewContext()
   const { leftOpen, rightOpen } = useDockShell(s => ({
     leftOpen: s.left.open,
     rightOpen: s.right.open,

@@ -4,7 +4,7 @@ import z from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
 import { NotFound } from '../../components/NotFound'
 import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
-import { LoadedViewContext } from '../../context/LoadedViewContext'
+import { isLoadedViewContext, useViewContext } from '../../hooks'
 import { DockShell } from '../../pages/next/DockShell'
 import { DEFAULT_TAB_ID } from '../../pages/next/shell.machine'
 import { ViewNotFoundOrDiffPanel } from '../../pages/ViewReact'
@@ -37,9 +37,18 @@ function NextViewPage() {
   const { viewId } = Route.useParams()
   return (
     <LikeC4ViewContext viewId={viewId}>
-      <LoadedViewContext notLoaded={<ViewNotFoundOrDiffPanel viewId={viewId} />}>
-        <DockShell />
-      </LoadedViewContext>
+      <LoadedView />
     </LikeC4ViewContext>
   )
+}
+
+/**
+ * The shell, once the view of the URL is there
+ */
+function LoadedView() {
+  const viewctx = useViewContext()
+  if (!isLoadedViewContext(viewctx)) {
+    return <ViewNotFoundOrDiffPanel viewId={viewctx.viewId} />
+  }
+  return <DockShell viewctx={viewctx} />
 }

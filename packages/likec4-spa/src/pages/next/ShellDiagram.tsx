@@ -11,7 +11,7 @@ import {
   useDiagram,
 } from '@likec4/diagram'
 import { type PropsWithChildren, useEffect, useId } from 'react'
-import { useLoadedView } from '../../context/LoadedViewContext'
+import { useViewContext } from '../../hooks'
 import { useNavigateToView } from './shell.context'
 import { selectTabSnapshot, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
@@ -51,7 +51,7 @@ const isBigDiagram = (view: DiagramView) =>
  * Shows the diagram of the tab, which the tab feeds: nothing here sends it anything.
  */
 export function ShellDiagram({ children }: PropsWithChildren) {
-  const { setLayoutType } = useLoadedView()
+  const { setLayoutType } = useViewContext()
   const id = useId()
   const navigateToView = useNavigateToView()
   const { trigger } = useDockShellStore()

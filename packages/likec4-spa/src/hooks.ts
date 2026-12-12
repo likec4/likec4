@@ -1,6 +1,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
 import type { Project } from 'likec4:projects'
+import type { SetNonNullable, Simplify } from 'type-fest'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
 import { notFound, useSearch } from '@tanstack/react-router'
@@ -98,3 +99,12 @@ export function useViewContext() {
   } as const
 }
 export type ViewContext = ReturnType<typeof useViewContext>
+
+/**
+ * The view context with the view there (loaded, not only in a diff)
+ */
+export type LoadedViewContext = Simplify<SetNonNullable<ViewContext, 'view'>>
+
+export function isLoadedViewContext(viewctx: ViewContext): viewctx is LoadedViewContext {
+  return !!viewctx.view
+}

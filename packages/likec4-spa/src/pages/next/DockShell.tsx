@@ -1,11 +1,10 @@
 import type { Subscription } from 'xstate'
-import type { LoadedView } from '../../context/LoadedViewContext'
+import type { LoadedViewContext } from '../../hooks'
 import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
-import { useLoadedView } from '../../context/LoadedViewContext'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef, useUrlTabId } from './shell.context'
@@ -24,9 +23,11 @@ import { selectLeftDockOpen } from './tab.machine'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
-export function DockShell() {
+/**
+ * The docking shell on the view of the URL, loaded
+ */
+export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
   const store = useMemo(() => createDockStore(), [])
-  const viewctx = useLoadedView()
 
   const shell = useShell(viewctx, store)
 
@@ -80,7 +81,7 @@ export function DockShell() {
  * is created if needed. The layout tells it where the diagrams fit.
  */
 function useShell(
-  { view, projectId, dynamicViewVariant }: LoadedView,
+  { view, projectId, dynamicViewVariant }: LoadedViewContext,
   store: DockShellStore,
 ): ShellActorRef {
   const diagramLogic = useDiagramActorLogic()
