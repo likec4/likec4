@@ -15,7 +15,7 @@ import {
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
-import { type ScreenRect, diveTransition, prefersReducedMotion } from './navigation-dive'
+import { type RectOrCanvas, type ScreenRect, diveTransition, prefersReducedMotion } from './navigation-dive'
 import {
   calcViewportForBounds,
   findCorrespondingNode,
@@ -147,9 +147,11 @@ export const navigating = machine.createStateConfig({
         const currentViewport = xyflow.getViewport()
 
         /**
-         * Experiment: the transition through an element both views show. Into it when it opens
-         * (a leaf, or a compound still, in the new view a compound, or not there), out of it when it closes
-         * (a compound becomes a leaf: the old view shrinks into it). False when it does not apply.
+         * Experiment: the transition through an element both views show, by what becomes of it:
+         * - it opens (a leaf becomes a compound, or the new view lacks it): into it
+         * - it closes (a compound becomes a leaf): out of it, the old view shrinks into it
+         * - it stays what it was: it is the anchor, from its old place to its new one
+         * What is not the element, or in it, dims in the old picture. False when it does not apply.
          */
         const diveThrough = (ref: string | null | undefined, target: Viewport): boolean => {
           const domNode = context.xystore.getState().domNode
@@ -162,29 +164,66 @@ export const navigating = machine.createStateConfig({
             return false
           }
           const after = eventWithXYData.xynodes.find(n => nodeRef(n) === ref)
-          const closes = isCompound(before) && !!after && !isCompound(after)
-          let rect: ScreenRect
-          if (closes) {
-            rect = {
+          const { x, y, zoom } = currentViewport
+          const was: ScreenRect = {
+            x: internal.internals.positionAbsolute.x * zoom + x,
+            y: internal.internals.positionAbsolute.y * zoom + y,
+            width: (internal.measured.width ?? internal.width ?? 0) * zoom,
+            height: (internal.measured.height ?? internal.height ?? 0) * zoom,
+          }
+          const lands: ScreenRect | null = after
+            ? {
               x: after.data.x * target.zoom + target.x,
               y: after.data.y * target.zoom + target.y,
               width: (after.width ?? after.initialWidth ?? 0) * target.zoom,
               height: (after.height ?? after.initialHeight ?? 0) * target.zoom,
             }
-          } else {
-            const { x, y, zoom } = currentViewport
-            rect = {
-              x: internal.internals.positionAbsolute.x * zoom + x,
-              y: internal.internals.positionAbsolute.y * zoom + y,
-              width: (internal.measured.width ?? internal.width ?? 0) * zoom,
-              height: (internal.measured.height ?? internal.height ?? 0) * zoom,
+            : null
+
+          let from: RectOrCanvas
+          let to: RectOrCanvas
+          switch (true) {
+            // stays what it was: the anchor
+            case !!lands && isCompound(before) === isCompound(after!): {
+              from = was
+              to = lands!
+              break
+            }
+            // closes: out of it
+            case !!lands && isCompound(before): {
+              from = 'canvas'
+              to = lands!
+              break
+            }
+            // opens: into it
+            default: {
+              from = was
+              to = 'canvas'
             }
           }
+
+          // The element and what is in it, with the edges between them
+          const nodes = new Set<string>([before.id])
+          let grew = true
+          while (grew) {
+            grew = false
+            for (const n of context.xynodes) {
+              if (n.parentId && nodes.has(n.parentId) && !nodes.has(n.id)) {
+                nodes.add(n.id)
+                grew = true
+              }
+            }
+          }
+          const edges = new Set(
+            context.xyedges.filter(e => nodes.has(e.source) && nodes.has(e.target)).map(e => e.id),
+          )
+
           diveTransition({
             domNode,
-            direction: closes ? 'out' : 'in',
-            rect,
+            from,
+            to,
             target,
+            keep: { nodes, edges },
             setViewport: viewport => void xyflow.setViewport(viewport),
           })
           return true

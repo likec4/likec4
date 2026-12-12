@@ -10,61 +10,76 @@ export interface ScreenRect {
   height: number
 }
 
+/** The whole canvas, as one end of the move */
+export type RectOrCanvas = ScreenRect | 'canvas'
+
 /**
- * Experiment: the transition between two views as one move of a camera.
+ * Experiment: the transition between two views as one move of a camera, from one rectangle on the screen to
+ * another, through the element both views show:
  *
- * - `in`: into a node of the old view. The camera dives into the node until it fills the canvas, while the new view
- *   grows out of it.
- * - `out`: back out of a view into its node in the new one. The old picture shrinks into the node
- *   while the new view comes down from above.
+ * - into it: its node → the canvas (the element opens: the camera dives into it, the new view grows out of it)
+ * - out of it: the canvas → its node in the new view (the element closes: the old view shrinks into it)
+ * - along it: its node → its node in the new view (the element stays what it was: it is the anchor, the views
+ *   change around it)
  *
- * The old picture is a copy of the canvas taken before the swap (its DOM, in the same styles), faded out over the
- * new view. Both move by the same camera: a zoom around one fixed point, so the new view lands where it was
- * fitted (`target`).
+ * The old picture is a copy of the canvas taken before the swap (its DOM, in the same styles), over the new view:
+ * what is not the element (or in it) dims at once, the rest fades out on the way. Both pictures move by the same
+ * camera, so the new view lands where it was fitted (`target`).
  */
 export function diveTransition(params: {
   /** The canvas (`.react-flow`), the old view still drawn in it */
   domNode: HTMLElement
-  /** The node to dive into (`in`), or to shrink into (`out`) */
-  rect: ScreenRect
-  direction: 'in' | 'out'
+  /** Where the element is in the old picture */
+  from: RectOrCanvas
+  /** Where it is when the move ends */
+  to: RectOrCanvas
   /** Where the new view ends */
   target: Viewport
+  /** What of the old picture stays clear: the element, and what is in it */
+  keep: {
+    nodes: ReadonlySet<string>
+    edges: ReadonlySet<string>
+  }
   /** Sets the viewport of the new view, frame by frame */
   setViewport: (viewport: Viewport) => void
   duration?: number
 }): void {
-  const { domNode, rect, direction, target, setViewport, duration = 520 } = params
+  const { domNode, target, keep, setViewport, duration = 520 } = params
   cancelRunning(domNode)
 
   const width = domNode.clientWidth
   const height = domNode.clientHeight
+  const canvas: ScreenRect = { x: 0, y: 0, width, height }
+  const from = params.from === 'canvas' ? canvas : params.from
+  const to = params.to === 'canvas' ? canvas : params.to
   const viewport = domNode.querySelector<HTMLElement>('.react-flow__viewport')
-  if (!viewport || rect.width < 1 || rect.height < 1 || width < 1 || height < 1) {
+  if (!viewport || from.width < 1 || from.height < 1 || to.width < 1 || to.height < 1 || width < 1) {
     setViewport(target)
     return
   }
 
-  // The camera move: maps the node onto the canvas (in), or the canvas onto the node (out)
-  const k = direction === 'in'
-    ? Math.min(width / rect.width, height / rect.height)
-    : Math.min(rect.width / width, rect.height / height)
-  const from = direction === 'in' ? rect : { x: 0, y: 0, width, height }
-  const to = direction === 'in'
-    ? { x: (width - rect.width * k) / 2, y: (height - rect.height * k) / 2 }
-    : { x: rect.x + (rect.width - width * k) / 2, y: rect.y + (rect.height - height * k) / 2 }
-  // x' = k·x + t, the same for y
-  const tx = to.x - from.x * k
-  const ty = to.y - from.y * k
-  // Its fixed point: the camera zooms around it
-  const px = Math.abs(1 - k) > 1e-6 ? tx / (1 - k) : width / 2
-  const py = Math.abs(1 - k) > 1e-6 ? ty / (1 - k) : height / 2
+  // The move: `from` fitted into `to`, centred (x' = k·x + t)
+  const k = Math.min(to.width / from.width, to.height / from.height)
+  const tx = to.x + to.width / 2 - k * (from.x + from.width / 2)
+  const ty = to.y + to.height / 2 - k * (from.y + from.height / 2)
+  const panOnly = Math.abs(1 - k) < 1e-3
+  // A zoom around its fixed point, or a plain pan when the size does not change
+  const px = panOnly ? 0 : tx / (1 - k)
+  const py = panOnly ? 0 : ty / (1 - k)
+  const camera = (e: number): { s: number; x: number; y: number } => {
+    if (panOnly) {
+      return { s: 1, x: tx * e, y: ty * e }
+    }
+    const s = Math.pow(k, e)
+    return { s, x: px * (1 - s), y: py * (1 - s) }
+  }
 
-  // The new view starts where the move takes it from: the inverse of the move applied to the target
+  // The new view starts where the move takes it from: the inverse of the whole move applied to the target
+  const end = camera(1)
   const start: Viewport = {
-    x: (target.x - tx) / k,
-    y: (target.y - ty) / k,
-    zoom: target.zoom / k,
+    x: (target.x - end.x) / end.s,
+    y: (target.y - end.y) / end.s,
+    zoom: target.zoom / end.s,
   }
 
   // The old picture, over the new one
@@ -90,6 +105,28 @@ export function diveTransition(params: {
   layer.appendChild(copy)
   domNode.appendChild(layer)
 
+  // What is not the element dims at once
+  const dim = (el: Element) => {
+    if (el instanceof HTMLElement || el instanceof SVGElement) {
+      el.animate([{ opacity: 1 }, { opacity: DIMMED }], { duration: 120, easing: 'ease-out', fill: 'forwards' })
+    }
+  }
+  for (const el of copy.querySelectorAll<HTMLElement>('.react-flow__node')) {
+    if (!keep.nodes.has(el.dataset['id'] ?? '')) {
+      dim(el)
+    }
+  }
+  for (const el of copy.querySelectorAll('.react-flow__edge')) {
+    if (!keep.edges.has(el.getAttribute('data-id') ?? '')) {
+      dim(el)
+    }
+  }
+  for (const el of copy.querySelectorAll('.react-flow__edgelabel-renderer [data-edge-id]')) {
+    if (!keep.edges.has(el.getAttribute('data-edge-id') ?? '')) {
+      dim(el)
+    }
+  }
+
   setViewport(start)
 
   let frame = 0
@@ -106,15 +143,14 @@ export function diveTransition(params: {
 
   const tick = (now: number) => {
     const t = Math.min(1, (now - begin) / duration)
-    const e = easeInOut(t)
-    const s = Math.pow(k, e)
+    const { s, x, y } = camera(easeInOut(t))
     // the old picture: from where it was, by the camera, fading out over the first part of the move
-    layer.style.transform = `translate(${px * (1 - s)}px, ${py * (1 - s)}px) scale(${s})`
+    layer.style.transform = `translate(${x}px, ${y}px) scale(${s})`
     layer.style.opacity = String(1 - smoothstep(0.1, 0.65, t))
     // the new view: from the start, by the same camera
     setViewport({
-      x: px + s * (start.x - px),
-      y: py + s * (start.y - py),
+      x: s * start.x + x,
+      y: s * start.y + y,
       zoom: start.zoom * s,
     })
     if (t < 1) {
@@ -129,6 +165,9 @@ export function diveTransition(params: {
   domNode.addEventListener('pointerdown', interrupt, { once: true })
   domNode.addEventListener('wheel', interrupt, { once: true, passive: true })
 }
+
+/** How much of the old picture around the element stays, while the element is followed */
+const DIMMED = 0.3
 
 /**
  * Whether the user asked for less motion
