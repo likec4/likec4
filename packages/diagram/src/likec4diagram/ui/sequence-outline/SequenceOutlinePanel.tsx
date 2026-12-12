@@ -10,6 +10,7 @@ import { StoreProvider, useOutlinePanelWidth } from './StoreProvider'
 /**
  * Side panel shown while a dynamic view walkthrough is running: the view title and progress,
  * the trail of fragments the current step sits in, and the outline of every step.
+ * Docked to the left edge of the diagram.
  */
 export const SequenceOutlinePanel = memo(() => {
   return (
@@ -30,6 +31,36 @@ export const SequenceOutlinePanel = memo(() => {
   )
 })
 SequenceOutlinePanel.displayName = 'SequenceOutlinePanel'
+
+/**
+ * The walkthrough outline without a panel of its own, for a host that places it outside the canvas
+ * (with `enableWalkthroughOutline` off). Fills its parent, renders nothing while no walkthrough runs.
+ * Must be rendered inside the diagram providers.
+ */
+export const SequenceOutline = memo(() => {
+  return (
+    <StoreProvider>
+      <MotionConfig transition={SEQ_TRANSITION}>
+        <LayoutGroup>
+          <div
+            className={vstack({
+              gap: '0',
+              padding: '0',
+              width: '100%',
+              height: '100%',
+              minHeight: '0',
+              overflow: 'hidden',
+            })}
+          >
+            <OutlineHeader />
+            <OutlineBody />
+          </div>
+        </LayoutGroup>
+      </MotionConfig>
+    </StoreProvider>
+  )
+})
+SequenceOutline.displayName = 'SequenceOutline'
 
 const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) => {
   const outlinePanelWidth = useOutlinePanelWidth()

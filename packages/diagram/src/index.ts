@@ -11,8 +11,11 @@ export { MaxZoom, MinZoom } from './base/const'
 
 export {
   LikeC4Diagram,
+  LikeC4DiagramCanvas,
   type LikeC4DiagramProps,
+  LikeC4DiagramProvider,
 } from './LikeC4Diagram'
+export { SequenceOutline } from './likec4diagram/ui'
 
 export type {
   ElementIconRenderer,

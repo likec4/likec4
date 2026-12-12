@@ -22,6 +22,11 @@ const FeatureNames = [
   'NavigationButtons',
   'Notations',
   'DynamicViewWalkthrough',
+  /**
+   * Step outline docked inside the diagram while a walkthrough runs.
+   * Off when the host renders `SequenceOutline` itself.
+   */
+  'WalkthroughOutline',
   'FitView',
   'CompareWithLatest',
   'Notes',
@@ -52,6 +57,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableCompareWithLatest: false,
   enableControls: false,
   enableDynamicViewWalkthrough: false,
+  enableWalkthroughOutline: false,
   enableElementDetails: false,
   enableFocusMode: false,
   enableNavigateTo: false,

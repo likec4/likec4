@@ -263,6 +263,13 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
   enableDynamicViewWalkthrough?: boolean | undefined
 
   /**
+   * Show the step outline docked inside the diagram while a walkthrough runs.
+   * Turn it off to render `SequenceOutline` elsewhere, inside `LikeC4DiagramProvider`.
+   * @default true
+   */
+  enableWalkthroughOutline?: boolean | undefined
+
+  /**
    * Enable "Compare with auto layout" action when view was manually modified and out of sync with latest model
    * @default true if `onLayoutTypeChange` is set, false otherwise
    */
@@ -461,6 +468,7 @@ export function useNormalizedDiagramProps(
     enableNotations = false,
     showNavigationButtons = !!onNavigateTo,
     enableDynamicViewWalkthrough = false,
+    enableWalkthroughOutline = true,
     dynamicViewVariant,
     enableSearch = false,
     enableNotes = true,
@@ -536,6 +544,8 @@ export function useNormalizedDiagramProps(
       enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
       enableDynamicViewWalkthrough: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
         hasLikeC4Model,
+      enableWalkthroughOutline: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
+        hasLikeC4Model && enableWalkthroughOutline,
       enableNotations,
       enableVscode: !!onOpenSource,
       enableControls: controls,

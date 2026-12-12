@@ -34,6 +34,7 @@ export const LikeC4DiagramUI = memo(() => {
     enableSearch,
     enableRelationshipDetails,
     enableReadOnly,
+    enableWalkthroughOutline,
   } = useEnabledFeatures()
   const rerender = useRerender()
   const { isSequenceView, isActiveWalkthrough, isComparing, ...actors } = useDiagramSelector(selectChildren)
@@ -48,7 +49,7 @@ export const LikeC4DiagramUI = memo(() => {
   return (
     <ErrorBoundary onReset={handleReset}>
       {isSequenceView && <FloatingSequenceActors isActiveWalkthrough={isActiveWalkthrough} />}
-      {isActiveWalkthrough && <SequenceOutlinePanel />}
+      {isActiveWalkthrough && enableWalkthroughOutline && <SequenceOutlinePanel />}
       {(
         enableControls &&
         actors.navigation &&

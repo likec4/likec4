@@ -25,7 +25,7 @@ import {
 } from './LikeC4Diagram.props'
 import { convertToXYFlow } from './likec4diagram/convert-to-xyflow'
 import { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
-import { LikeC4DiagramXYFlow } from './likec4diagram/DiagramXYFlow'
+import { type LikeC4DiagramXYFlowProps, LikeC4DiagramXYFlow } from './likec4diagram/DiagramXYFlow'
 import { DiagramActorProvider } from './likec4diagram/state/DiagramActorProvider'
 import { LikeC4Styles } from './LikeC4Styles'
 
@@ -40,29 +40,59 @@ const noop = () => {}
  * Use {@link ReactLikeC4} or {@link LikeC4View} for ready-to-use component
  */
 export const LikeC4Diagram = customizable('LikeC4Diagram')(
-  <A extends t.Any = t.Any>({ children, ...props }: LikeC4DiagramProps<A>) => {
-    const normalized = useNormalizedDiagramProps(props)
-
+  <A extends t.Any = t.Any>({ children, background, reactFlowProps, renderNodes, ...props }: LikeC4DiagramProps<A>) => {
     return (
       <Profiler id="LikeC4Diagram" onRender={noop}>
-        <LikeC4DiagramContainer props={normalized}>
-          <LikeC4DiagramXYFlowProvider props={normalized}>
-            <LikeC4DiagramActorProvider props={normalized}>
-              <LikeC4DiagramXYFlow
-                background={normalized.background}
-                reactFlowProps={normalized.reactFlowProps}
-                renderNodes={normalized.renderNodes}
-              >
-                {children}
-              </LikeC4DiagramXYFlow>
-              <LikeC4DiagramUI />
-            </LikeC4DiagramActorProvider>
-          </LikeC4DiagramXYFlowProvider>
-        </LikeC4DiagramContainer>
+        <LikeC4DiagramProvider {...props}>
+          <LikeC4DiagramCanvas
+            background={background}
+            reactFlowProps={reactFlowProps}
+            renderNodes={renderNodes}
+          >
+            {children}
+          </LikeC4DiagramCanvas>
+        </LikeC4DiagramProvider>
       </Profiler>
     )
   },
 )
+
+/**
+ * The diagram's root container, xyflow store and diagram actor, without the canvas.
+ * Lets a host lay out its own UI around {@link LikeC4DiagramCanvas} and still use
+ * the diagram hooks (`useDiagram`, `useDiagramSelector`) anywhere inside.
+ *
+ * The root container fills its parent: everything inside shares the diagram styles and portals.
+ */
+export function LikeC4DiagramProvider<A extends t.Any = t.Any>(
+  { children, ...props }: Omit<LikeC4DiagramProps<A>, 'background' | 'reactFlowProps' | 'renderNodes'>,
+) {
+  const normalized = useNormalizedDiagramProps(props)
+  return (
+    <LikeC4DiagramContainer props={normalized}>
+      <LikeC4DiagramXYFlowProvider props={normalized}>
+        <LikeC4DiagramActorProvider props={normalized}>
+          {children}
+        </LikeC4DiagramActorProvider>
+      </LikeC4DiagramXYFlowProvider>
+    </LikeC4DiagramContainer>
+  )
+}
+
+/**
+ * The canvas and the UI over it (controls, overlays, search, walkthrough outline).
+ * Must be rendered inside {@link LikeC4DiagramProvider}, fills the root container.
+ */
+export function LikeC4DiagramCanvas({ children, ...props }: LikeC4DiagramXYFlowProps) {
+  return (
+    <>
+      <LikeC4DiagramXYFlow {...props}>
+        {children}
+      </LikeC4DiagramXYFlow>
+      <LikeC4DiagramUI />
+    </>
+  )
+}
 type NormalizedProps = PropsWithChildren<{ props: LikeC4DiagramPropsNormalized }>
 export function LikeC4DiagramContainer({ props, children }: NormalizedProps) {
   let {

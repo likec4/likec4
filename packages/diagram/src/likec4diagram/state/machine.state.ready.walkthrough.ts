@@ -39,9 +39,18 @@ import { type Context, machine, targetState, to } from './machine.setup'
 const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: { stepnum: number } } =>
   e.data.id === id && isNumber(e.data.stepnum)
 
-const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'activeWalkthrough' | 'xystore'>) => {
+/**
+ * Width the outline docked over the canvas takes, kept clear when fitting the active step.
+ * Zero when the host renders the outline outside the canvas.
+ */
+const outlinePanelWidth = (
+  { activeWalkthrough, xystore, features }: Pick<Context, 'activeWalkthrough' | 'xystore' | 'features'>,
+) => {
   if (activeWalkthrough) {
     return activeWalkthrough.outlinePanelWidth
+  }
+  if (!features.enableWalkthroughOutline) {
+    return 0
   }
   const { width } = xystore.getState()
   return clamp(roundDpr(width * 0.3), {
@@ -273,6 +282,17 @@ export const walkthrough = machine.createStateConfig({
     },
     'key.arrow.down': {
       actions: raise({ type: 'walkthrough.step', direction: 'next' }),
+    },
+    // Fitting during a walkthrough keeps the active step in view, not the whole diagram:
+    // the canvas resizes when the host opens a dock beside it
+    'xyflow.fitDiagram': {
+      guard: 'enabled: FitView',
+      actions: [
+        assign({
+          viewportChangedManually: false,
+        }),
+        fitFocusedBounds(),
+      ],
     },
     'sequence.flow.*': {
       actions: [
