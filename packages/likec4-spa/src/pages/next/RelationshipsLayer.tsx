@@ -2,7 +2,7 @@ import { RelationshipsBrowser, selectDiagramContext, useDiagram, useDiagramSelec
 import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { useTabSelector } from './shell.ctx'
 import { useDockShell } from './store'
 import { selectRelationshipsBrowser } from './tab.machine'
@@ -66,20 +66,24 @@ export function RelationshipsLayer() {
   const reducedMotion = useReducedMotion() ?? false
   useRecedingDiagram(browser !== null, reducedMotion)
 
+  const layerRef = useRef<HTMLElement>(null)
   const center = useDockShell(s => s.center)
+  // CSS variables for its bars (React's style has no type for them)
+  useLayoutEffect(() => {
+    const layer = layerRef.current
+    if (!layer) {
+      return
+    }
+    layer.style.setProperty('--center-top', `${center.top}px`)
+    layer.style.setProperty('--center-left', `${center.left}px`)
+    layer.style.setProperty('--center-right', `${center.right}px`)
+  }, [browser, center])
 
   const motion = reducedMotion ? browserFade : browserMotion
   return (
     <AnimatePresence>
       {browser && (
-        <Layer
-          key={browser.sessionId}
-          aria-label="Relationships"
-          style={{
-            ['--center-top']: `${center.top}px`,
-            ['--center-left']: `${center.left}px`,
-            ['--center-right']: `${center.right}px`,
-          }}>
+        <Layer ref={layerRef} key={browser.sessionId} aria-label="Relationships">
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
             <RelationshipsBrowser actorRef={browser} background="transparent" />
           </m.div>
