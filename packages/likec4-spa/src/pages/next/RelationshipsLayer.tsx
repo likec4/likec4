@@ -1,4 +1,5 @@
 import { RelationshipsBrowser, selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
+import { ErrorBoundary } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
@@ -59,7 +60,7 @@ const Layer = styled('section', {
 /**
  * The relationships browser of the tab, over the whole diagram and with no background of its own:
  * the diagram recedes behind it, the dots stay. The tab runs it; its close button and
- * what it asks of the diagram go to the tab.
+ * what it asks of the diagram go to the tab. If it fails, its error is shown, and the reset closes it.
  */
 export function RelationshipsLayer() {
   const tab = useTab()
@@ -88,7 +89,10 @@ export function RelationshipsLayer() {
       {browser && (
         <Layer ref={layerRef} key={browser.sessionId} aria-label="Relationships">
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
-            <RelationshipsBrowser actorRef={browser} background="transparent" />
+            {/* A browser that fails (a subject not in the model...) is closed on reset, not the page */}
+            <ErrorBoundary onReset={() => tab.send({ type: 'relationships.close' })}>
+              <RelationshipsBrowser actorRef={browser} background="transparent" />
+            </ErrorBoundary>
           </m.div>
         </Layer>
       )}
