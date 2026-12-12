@@ -166,6 +166,47 @@ function ListRowA(props: Omit<ComponentProps<'a'>, OmittedHTMLProps>) {
 
 export const RowLink = createLink(ListRowA)
 
+/**
+ * Row of a list that acts in place (another subject of the inspector): a button with the look of {@link RowLink}.
+ * The layer style goes to the pattern itself, so its fills are not hidden by the reset.
+ */
+export function RowButton(props: UnstyledButtonProps) {
+  return (
+    <UnstyledButton
+      type="button"
+      layerStyle="listItem"
+      textStyle="control"
+      display="flex"
+      alignItems="center"
+      gap="2"
+      width="full"
+      minHeight="[30px]"
+      paddingInline="2"
+      paddingBlock="1"
+      borderRadius="sm"
+      textAlign="left"
+      css={{ '& > span:first-child': { truncate: true, flex: '1' } }}
+      {...props}
+    />
+  )
+}
+
+/** Two lines of a row: its title over a caption */
+export const RowText = styled('span', {
+  base: {
+    display: 'flex',
+    flexDirection: 'column',
+    minWidth: '0',
+    '& > *': { truncate: true },
+  },
+})
+
+export const RowCaption = styled('span', {
+  base: {
+    textStyle: 'caption',
+  },
+})
+
 /** Secondary text on the right of a row */
 export const RowMeta = styled('span', {
   base: {

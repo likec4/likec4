@@ -1,7 +1,13 @@
+import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
+import { Markdown } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
+import { IconExternalLink } from '@tabler/icons-react'
+import { Fragment, useState } from 'react'
+import { entries, partition } from 'remeda'
 import { useProjectModel } from '../../hooks'
-import { DockBody, RowLink, RowMeta, Section, SectionTitle } from './ui'
+import { useTab } from './shell.ctx'
+import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 
 const Stat = styled('div', {
   base: {
@@ -11,35 +17,101 @@ const Stat = styled('div', {
   },
 })
 
+/** How many relationships a list shows before "show more" */
+const RELATIONSHIPS_LIMIT = 8
+
 /**
- * Inspector of the selected element
+ * Inspector of the selected element: what the details of the element on the diagram show, in the dock.
+ * Links to other elements go through the tab (its inspector history), links to views through the URL.
  */
 export function ElementInspector({ fqn }: { fqn: Fqn }) {
+  const tab = useTab()
   const element = useProjectModel().findElement(fqn)
   if (!element) {
     return null
   }
-  const incoming = [...element.incoming()].length
-  const outgoing = [...element.outgoing()].length
-  const views = [...element.views()]
-  const description = element.description
+  const show = (target: LikeC4Model.Element) => {
+    tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
+  }
+
+  const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
+  const parent = element.parent
+  const children = [...element.children()]
+  const incoming = [...element.incoming()]
+  const outgoing = [...element.outgoing()]
+  const [scopedViews, otherViews] = partition(
+    [...element.views()],
+    v => v._type === 'element' && v.viewOf?.id === element.id,
+  )
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header paddingRight="8" marginBottom="4">
-        <styled.div textStyle="caption" color="text.dimmed">{element.kind}</styled.div>
-        <styled.h1 textStyle="sectionTitle" color="text.heading">{element.title}</styled.h1>
-        {element.technology && (
+      <styled.header paddingRight="16" marginBottom="4">
+        <styled.div textStyle="caption">{element.kind}</styled.div>
+        <styled.h1 textStyle="sectionTitle">{element.title}</styled.h1>
+        {technologies.length > 0 && (
           <styled.div textStyle="caption" color="text.subtle" marginTop="1">
-            {element.technology}
+            {technologies.join(' · ')}
           </styled.div>
+        )}
+        {element.tags.length > 0 && (
+          <styled.ul
+            display="flex"
+            flexWrap="wrap"
+            gap="1"
+            marginTop="2"
+            padding="0"
+            listStyleType="none"
+            aria-label="Tags">
+            {element.tags.map(tag => <Tag key={tag}>#{tag}</Tag>)}
+          </styled.ul>
         )}
       </styled.header>
 
-      {description.nonEmpty && (
+      {element.hasSummary && (
+        <Section>
+          <SectionTitle>Summary</SectionTitle>
+          <Markdown value={element.summary} />
+        </Section>
+      )}
+
+      {element.description.nonEmpty && (
         <Section>
           <SectionTitle>Description</SectionTitle>
-          <styled.p textStyle="body" color="text" whiteSpace="pre-line">{description.text}</styled.p>
+          <Markdown value={element.description} />
+        </Section>
+      )}
+
+      {element.links.length > 0 && (
+        <Section>
+          <SectionTitle>Links</SectionTitle>
+          {element.links.map((link, i) => (
+            <RowAnchor key={`${link.url}-${i}`} href={link.url} target="_blank" rel="noopener noreferrer">
+              <RowText>
+                <span>{link.title ?? link.url}</span>
+                {link.title && <RowCaption>{link.url}</RowCaption>}
+              </RowText>
+              <IconExternalLink size={14} stroke={1.5} />
+            </RowAnchor>
+          ))}
+        </Section>
+      )}
+
+      {element.hasMetadata() && (
+        <Section>
+          <SectionTitle>Metadata</SectionTitle>
+          <MetadataList>
+            {entries(element.metadata)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([key, value]) => (
+                <Fragment key={key}>
+                  <styled.dt textStyle="caption" truncate title={key}>{key}</styled.dt>
+                  <styled.dd textStyle="control" overflowWrap="anywhere">
+                    {typeof value === 'string' ? value : value.join(', ')}
+                  </styled.dd>
+                </Fragment>
+              ))}
+          </MetadataList>
         </Section>
       )}
 
@@ -48,34 +120,167 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         <styled.code textStyle="caption" color="text" fontFamily="mono">{element.id}</styled.code>
       </Section>
 
-      <Section display="grid" gridTemplateColumns="1fr 1fr" gap="2">
-        <Stat>
-          <SectionTitle marginBottom="0">Incoming</SectionTitle>
-          <styled.div textStyle="count" color="text.heading">{incoming}</styled.div>
-        </Stat>
-        <Stat>
-          <SectionTitle marginBottom="0">Outgoing</SectionTitle>
-          <styled.div textStyle="count" color="text.heading">{outgoing}</styled.div>
-        </Stat>
-      </Section>
-
-      {views.length > 0 && (
-        <Section marginBottom="0">
-          <SectionTitle>Appears in views</SectionTitle>
-          {views.map(v => (
-            <RowLink
-              key={v.id}
-              from="/project/$projectId"
-              to="./next/$viewId/"
-              params={{ viewId: v.id }}
-              search>
-              <span>{v.titleOrId}</span>
-              <RowMeta>{v._type}</RowMeta>
-            </RowLink>
-          ))}
+      {parent && (
+        <Section>
+          <SectionTitle>Parent</SectionTitle>
+          <ElementRow element={parent} onClick={() => show(parent)} />
         </Section>
       )}
+
+      {children.length > 0 && (
+        <Section>
+          <SectionTitle>Nested elements · {children.length}</SectionTitle>
+          {children.map(child => <ElementRow key={child.id} element={child} onClick={() => show(child)} />)}
+        </Section>
+      )}
+
+      <Relationships
+        key={`incoming-${element.id}`}
+        title="Incoming"
+        element={element}
+        relationships={incoming}
+        direction="incoming"
+        onShow={show} />
+      <Relationships
+        key={`outgoing-${element.id}`}
+        title="Outgoing"
+        element={element}
+        relationships={outgoing}
+        direction="outgoing"
+        onShow={show} />
+
+      <ViewList title="Views of the element" views={scopedViews} />
+      <ViewList title="Appears in views" views={otherViews} />
     </DockBody>
+  )
+}
+
+const Tag = styled('li', {
+  base: {
+    layerStyle: 'surface.sunken',
+    textStyle: 'caption',
+    borderRadius: 'sm',
+    paddingInline: '1.5',
+  },
+})
+
+const MetadataList = styled('dl', {
+  base: {
+    display: 'grid',
+    gridTemplateColumns: '[minmax(0, max-content) minmax(0, 1fr)]',
+    columnGap: '3',
+    rowGap: '1',
+    alignItems: 'baseline',
+  },
+})
+
+/** Row of an external link */
+const RowAnchor = styled('a', {
+  base: {
+    layerStyle: 'listItem',
+    textStyle: 'control',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '2',
+    minHeight: '[30px]',
+    paddingInline: '2',
+    paddingBlock: '1',
+    borderRadius: 'sm',
+    textDecoration: 'none',
+    '& > span:first-child': { flex: '1' },
+    '& > svg': { flex: 'none', color: 'text.dimmed' },
+  },
+})
+
+/** Row of another element: shows it in the inspector */
+function ElementRow({ element, onClick }: { element: LikeC4Model.Element; onClick: () => void }) {
+  const meta = [element.kind, element.technology].filter(Boolean).join(' · ')
+  return (
+    <RowButton onClick={onClick}>
+      <RowText>
+        <styled.span fontWeight="medium">{element.title}</styled.span>
+        {meta && <RowCaption>{meta}</RowCaption>}
+      </RowText>
+    </RowButton>
+  )
+}
+
+/**
+ * Relationships of the element in one direction, as rows of the element on the other side.
+ * A relationship of a nested element names it, the title and technology of the relationship follow.
+ */
+function Relationships({
+  title,
+  element,
+  relationships,
+  direction,
+  onShow,
+}: {
+  title: string
+  element: LikeC4Model.Element
+  relationships: ReadonlyArray<LikeC4Model.Relationship>
+  direction: 'incoming' | 'outgoing'
+  onShow: (element: LikeC4Model.Element) => void
+}) {
+  const [expanded, setExpanded] = useState(false)
+  if (relationships.length === 0) {
+    return null
+  }
+  const shown = expanded ? relationships : relationships.slice(0, RELATIONSHIPS_LIMIT)
+  const hidden = relationships.length - shown.length
+
+  return (
+    <Section>
+      <SectionTitle>{title} · {relationships.length}</SectionTitle>
+      {shown.map(relation => {
+        const [other, own] = direction === 'incoming'
+          ? [relation.source, relation.target]
+          : [relation.target, relation.source]
+        const caption = [
+          own.id !== element.id && (direction === 'incoming' ? `to ${own.title}` : `from ${own.title}`),
+          relation.title,
+          relation.technology,
+        ].filter(Boolean).join(' · ')
+        return (
+          <RowButton key={relation.id} onClick={() => onShow(other)}>
+            <RowText>
+              <styled.span fontWeight="medium">
+                {direction === 'incoming' ? `${other.title} →` : `→ ${other.title}`}
+              </styled.span>
+              {caption && <RowCaption>{caption}</RowCaption>}
+            </RowText>
+          </RowButton>
+        )
+      })}
+      {hidden > 0 && (
+        <RowButton color="text.dimmed" onClick={() => setExpanded(true)}>
+          <span>Show {hidden} more</span>
+        </RowButton>
+      )}
+    </Section>
+  )
+}
+
+/** Views as links: they open in the tab, as the views navigation does */
+function ViewList({ title, views }: { title: string; views: ReadonlyArray<LikeC4ViewModel> }) {
+  if (views.length === 0) {
+    return null
+  }
+  return (
+    <Section>
+      <SectionTitle>{title}</SectionTitle>
+      {views.map(v => (
+        <RowLink
+          key={v.id}
+          from="/project/$projectId"
+          to="./next/$viewId/"
+          params={{ viewId: v.id }}
+          search>
+          <span>{v.titleOrId}</span>
+          <RowMeta>{v._type}</RowMeta>
+        </RowLink>
+      ))}
+    </Section>
   )
 }
 
