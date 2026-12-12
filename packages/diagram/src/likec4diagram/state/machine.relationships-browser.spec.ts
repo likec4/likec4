@@ -109,7 +109,7 @@ function openRelationshipsBrowser(scope?: 'global' | 'view') {
   )
   actor.start()
   actor.send({
-    type: 'xyflow.init',
+    type: 'canvas.attach',
     instance: mockXYFlow as unknown as XYFlowInstance,
     xystore: mockXYStore as unknown as XYStoreApi,
   })

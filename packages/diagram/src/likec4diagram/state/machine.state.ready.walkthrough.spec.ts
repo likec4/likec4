@@ -126,7 +126,7 @@ function createTestActor(xyedges: Types.Edge[]) {
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore })
+  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore })
   actor.send({
     type: 'update.view',
     view: mockDiagramDynamicView,

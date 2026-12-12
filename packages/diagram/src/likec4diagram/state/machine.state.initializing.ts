@@ -1,27 +1,40 @@
 import { assign } from 'xstate/actions'
 import { assignXYDataFromView, emitInitialized, updateProjectId } from './machine.actions'
 import { fitDiagram } from './machine.actions.layout'
-import { machine } from './machine.setup'
+import { machine, notInitialized } from './machine.setup'
 
 /**
  * To be in `initializing` state, the diagram must wait for two events:
- * - `xyflow.init` - indicates that the `xyflow` instance is ready
+ * - `canvas.attach` - indicates that the canvas (`xyflow` instance) is ready
  * - `update.view` - provides the initial diagram data (nodes and edges)
  *
  * Once both events have been received, the diagram transitions to `isReady` state.
  */
 export const initializing = machine.createStateConfig({
   on: {
-    'xyflow.init': {
+    'canvas.attach': {
       actions: assign(({ context, event }) => ({
         initialized: {
           ...context.initialized,
           xyflow: true,
         },
+        canvasAttached: true,
         xystore: event.xystore,
         xyflow: event.instance,
       })),
       target: 'isReady',
+    },
+    // The canvas went away before the diagram was ready: wait for the next one
+    'canvas.detach': {
+      actions: assign(({ context }) => ({
+        initialized: {
+          ...context.initialized,
+          xyflow: false,
+        },
+        canvasAttached: false,
+        xystore: notInitialized,
+        xyflow: notInitialized,
+      })),
     },
     'update.view': {
       actions: [

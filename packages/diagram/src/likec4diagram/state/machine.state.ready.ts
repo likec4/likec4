@@ -1,5 +1,5 @@
 import { invariant } from '@likec4/core/utils'
-import { assign, sendTo, spawnChild, stopChild } from 'xstate/actions'
+import { assign, enqueueActions, sendTo, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -39,7 +39,10 @@ import {
   selectNodesAndEdges,
   setViewport,
   startEditing,
+  startHotKeyActor,
   stopEditing,
+  stopEditorActor,
+  stopHotKeyActor,
   tagHighlight,
   triggerChange,
   undimEverything,
@@ -59,7 +62,7 @@ export const ready = machine.createStateConfig({
   initial: 'idle',
   entry: [
     ({ context }) => {
-      invariant(context.xyflow && context.xystore, 'Diagram entered ready before xyflow.init')
+      invariant(context.xyflow && context.xystore, 'Diagram entered ready before canvas.attach')
     },
     spawnChild('mediaPrint', { id: 'mediaPrint' }),
     ensureAllActors(),
@@ -85,6 +88,50 @@ export const ready = machine.createStateConfig({
     comparing,
   },
   on: {
+    /**
+     * The canvas unmounted (a hidden tab), the actor lives on: keep the viewport,
+     * stop what needs the canvas or listens to the whole document, and the editor sync
+     * (it comes back on attach). Search, navigation panel and overlays keep running:
+     * they hold what the user sees when the tab comes back.
+     */
+    'canvas.detach': {
+      actions: [
+        cancelFitDiagram(),
+        stopHotKeyActor(),
+        stopEditorActor(),
+        assign(({ context }) => {
+          const [x, y, zoom] = context.xystore.getState().transform
+          return {
+            canvasAttached: false,
+            viewport: { x, y, zoom },
+          }
+        }),
+      ],
+    },
+    /**
+     * A canvas mounted again: take it, then put the view back as it was
+     */
+    'canvas.attach': {
+      actions: [
+        assign(({ event }) => ({
+          canvasAttached: true,
+          xyflow: event.instance,
+          xystore: event.xystore,
+        })),
+        ensureEditorActor(),
+        enqueueActions(({ context, enqueue, system }) => {
+          if ((context.activeWalkthrough || context.focusedNode) && !system.get('hotkey')) {
+            enqueue(startHotKeyActor())
+          }
+          if (context.viewportChangedManually) {
+            enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
+          } else {
+            // fits the active step during a walkthrough
+            enqueue.raise({ type: 'xyflow.fitDiagram', duration: 0 })
+          }
+        }),
+      ],
+    },
     'layout.align': {
       guard: and([
         'not readonly',

@@ -47,6 +47,9 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
       duration = event.duration
     }
     duration = duration ?? 450
+    if (!context.canvasAttached) {
+      return
+    }
     const { panZoom } = context.xystore.getState()
     const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
@@ -68,6 +71,9 @@ export const setViewportCenter = (params?: { x: number; y: number }) =>
       center = BBox.center(viewBounds(context, event.view))
     } else {
       center = BBox.center(viewBounds(context))
+    }
+    if (!context.canvasAttached) {
+      return
     }
     const zoom = context.xyflow.getZoom()
     context.xyflow.setCenter(
@@ -118,6 +124,10 @@ export const centerOnNodeOrEdge = () =>
   })
 
 function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
+  // No canvas, no viewport to move: the canvas fits again when it attaches
+  if (!context.canvasAttached) {
+    return
+  }
   let { width, height, panZoom, transform } = context.xystore.getState()
   let left = undefined
 

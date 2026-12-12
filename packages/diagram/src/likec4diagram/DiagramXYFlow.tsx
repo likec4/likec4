@@ -9,6 +9,7 @@ import type { OnMove, OnMoveEnd } from '@xyflow/system'
 import type { MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { Simplify } from 'type-fest'
+import type { XYFlowInstance } from '../hooks/useXYFlow'
 import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
 import type { Types } from './types'
 import { type EdgeId, nonNullable } from '@likec4/core'
@@ -17,7 +18,7 @@ import { useDebouncedCallback, useTimeout } from '@mantine/hooks'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
 import { IS_SERVER } from '../base/const'
@@ -180,6 +181,17 @@ export function LikeC4DiagramXYFlow({
 
   const $panning = useRootContainer()
   const xystore = useXYStoreApi()
+
+  // The actor outlives the canvas: tell it when the canvas goes away and comes back.
+  // xyflow calls onInit once per store, so a canvas shown again (Activity, StrictMode)
+  // attaches from here with the instance it got before.
+  const instanceRef = useRef<XYFlowInstance | null>(null)
+  useEffect(() => {
+    if (instanceRef.current) {
+      diagram.send({ type: 'canvas.attach', instance: instanceRef.current, xystore })
+    }
+    return () => diagram.send({ type: 'canvas.detach' })
+  }, [diagram, xystore])
   const wasDragged = useRef(false)
 
   const nodeDragHandlers = useNodeDragHandlers({
@@ -333,7 +345,8 @@ export function LikeC4DiagramXYFlow({
       onMove={onMove}
       onMoveEnd={onMoveEnd}
       onInit={useCallbackRef((instance) => {
-        diagram.send({ type: 'xyflow.init', instance, xystore })
+        instanceRef.current = instance
+        diagram.send({ type: 'canvas.attach', instance, xystore })
       })}
       onNodeContextMenu={useCallbackRef((event, node) => {
         const diagramNode = diagram.findDiagramNode(node.data.id)

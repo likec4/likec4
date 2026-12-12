@@ -74,7 +74,7 @@ function createDiagram(enableElementDetails = true, currentView: DiagramView = v
     },
   ).start()
   actor.send({
-    type: 'xyflow.init',
+    type: 'canvas.attach',
     instance: { getViewport: () => ({ x: 0, y: 0, zoom: 1 }) } as XYFlowInstance,
     xystore: {
       getState: () => ({

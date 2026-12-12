@@ -129,7 +129,7 @@ function createTestActor(
     layoutTypeChanges.push(layoutType)
   })
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore(selectedNodeIds, view) })
+  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore(selectedNodeIds, view) })
   actor.send({ type: 'update.view', view, source: 'external', xynodes: [], xyedges: [] })
   // Editing is allowed, unless forced by the diagram state
   actor.send({ type: 'toggle.feature', feature: 'ReadOnly', forceValue: false })

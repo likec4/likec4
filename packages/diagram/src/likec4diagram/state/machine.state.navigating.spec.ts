@@ -124,10 +124,10 @@ function createTestActor(initialView: DiagramView) {
 
 /**
  * Advances the machine from `initializing` to `ready` state by sending the two
- * events required by the initializing state: xyflow.init and update.view.
+ * events required by the initializing state: canvas.attach and update.view.
  */
 function advanceToReady(actor: ReturnType<typeof createTestActor>, view: DiagramView) {
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow, xystore: mockXYStore })
+  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore })
   actor.send({
     type: 'update.view',
     view,

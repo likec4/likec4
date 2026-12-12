@@ -169,11 +169,18 @@ export interface Context extends Input {
   }
 
   /**
-   * Set by `xyflow.init`. The machine enters `ready` only after it (checked on entry),
+   * Set by `canvas.attach`. The machine enters `ready` only after it (checked on entry),
    * so inside `ready` and its children both are always set. Before that they hold `notInitialized`.
+   * After `canvas.detach` they keep the last canvas: its state is still readable,
+   * but the viewport must not be moved (see {@link canvasAttached}).
    */
   xystore: XYStoreApi
   xyflow: XYFlowInstance
+  /**
+   * Whether a canvas is mounted. The actor outlives its canvas (a hidden tab):
+   * while detached it keeps its state, moves no viewport and listens to no hotkeys.
+   */
+  canvasAttached: boolean
 
   // If Dynamic View
   dynamicViewVariant: DynamicViewDisplayVariant
@@ -193,7 +200,7 @@ export interface Context extends Input {
 }
 
 /**
- * Placeholder for `xyflow` and `xystore` before `xyflow.init` and after `destroy`.
+ * Placeholder for `xyflow` and `xystore` before `canvas.attach` and after `destroy`.
  * Typed as never, so the context stays non-null for the code inside `ready`.
  */
 export const notInitialized: never = null as never
@@ -217,6 +224,7 @@ export function Context({ input }: { input: Input }): Context {
       xydata: false,
       xyflow: false,
     },
+    canvasAttached: false,
     viewportChangedManually: false,
     lastOnNavigate: null,
     lastClickedNode: null,
@@ -248,7 +256,8 @@ export function Context({ input }: { input: Input }): Context {
 export type Events =
   | HotKeyEvent
   | MediaPrintEvent
-  | { type: 'xyflow.init'; instance: XYFlowInstance; xystore: XYStoreApi }
+  | { type: 'canvas.attach'; instance: XYFlowInstance; xystore: XYStoreApi }
+  | { type: 'canvas.detach' }
   | { type: 'xyflow.applyChanges'; edges?: EdgeChange<Types.Edge>[]; nodes?: NodeChange<Types.Node>[] }
   | { type: 'xyflow.viewportMoved'; viewport: Viewport; manually: boolean }
   | { type: 'xyflow.nodeClick'; node: Types.Node }

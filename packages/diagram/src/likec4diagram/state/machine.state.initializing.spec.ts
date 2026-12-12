@@ -85,7 +85,7 @@ function createTestActor({ fitView, initialZoom }: { fitView: boolean; initialZo
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: xyflow, xystore })
+  actor.send({ type: 'canvas.attach', instance: xyflow, xystore })
   actor.send({ type: 'update.view', view, source: 'external', xynodes: [], xyedges: [] })
   actor.send({ type: 'xyflow.viewportMoved', viewport: initialViewport!, manually: false })
 
