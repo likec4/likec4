@@ -1,5 +1,6 @@
 import type { IsEqual, Simplify } from 'type-fest'
 import type { IsAnyOrNever, IterableContainer } from './_common'
+import type { ProcessedDynamicView } from './view'
 import type { LayoutedDynamicView } from './view-layouted'
 import type { AnyStep } from './view-parsed.dynamic'
 import {
@@ -22,7 +23,6 @@ import {
 } from '../utils'
 import * as scalar from './scalar'
 import { isStepPath } from './scalar'
-import { type ProcessedDynamicView, isDynamicViewWithFlow } from './view'
 
 type WithFlowBase<Dict extends {}> = {
   [T in keyof Dict]: Simplify<
@@ -556,9 +556,6 @@ export function walkthroughFlow(
     return (view: ProcessedDynamicView<any>) => walkthroughFlow(view, callback)
   }
   const [view, callback] = args
-  if (!isDynamicViewWithFlow(view)) {
-    throw new Error(`Dynamic view ${view.id} does not have a flow`)
-  }
   /**
    * Global step num
    */
@@ -733,16 +730,11 @@ export function dynamicViewFlow<V extends ProcessedDynamicView<any>>(view: V): D
   return DynamicViewFlow.from(view)
 }
 
-type WithFlow<V> = V & { flow: DynamicViewFlowData }
-
 export class DynamicViewFlow<V extends ProcessedDynamicView<any> = LayoutedDynamicView> {
-  private static cache = new DefaultWeakMap((view: WithFlow<ProcessedDynamicView<any>>) => new DynamicViewFlow(view))
+  private static cache = new DefaultWeakMap((view: ProcessedDynamicView<any>) => new DynamicViewFlow(view))
 
   public static from<V extends ProcessedDynamicView<any>>(view: V): DynamicViewFlow<V> {
-    if (!isDynamicViewWithFlow(view)) {
-      throw new Error(`Dynamic view "${view.id}" does not have a flow, probably it is a stale snapshot`)
-    }
-    return this.cache.get(view as WithFlow<ProcessedDynamicView<any>>) as DynamicViewFlow<V>
+    return this.cache.get(view) as DynamicViewFlow<V>
   }
 
   public static readonly guards = flowGuards
@@ -755,17 +747,14 @@ export class DynamicViewFlow<V extends ProcessedDynamicView<any> = LayoutedDynam
   public readonly guards = flowGuards
   public readonly helpers = flowHelpers
 
-  /**
-   * View (flow is defined)
-   */
-  public readonly view: WithFlow<V>
+  public readonly view: V
 
   private levelById = new Map<scalar.StepPath, number>()
   private byId = new Map<scalar.StepPath, DynamicViewFlow.SubFlow.Any>()
 
   public readonly stepsCount: number
 
-  private constructor(view: WithFlow<V>) {
+  private constructor(view: V) {
     this.view = view
     let stepsCount = 0
     walkthroughFlow(view, {

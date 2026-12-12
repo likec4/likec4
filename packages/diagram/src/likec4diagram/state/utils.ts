@@ -215,7 +215,6 @@ export function nodeRef(node: Types.Node): Fqn | DeploymentFqn | null {
     case 'compound-deployment':
     case 'graph-element':
       return node.data.modelFqn ?? node.data.deploymentFqn
-    case 'seq-parallel':
     case 'seq-subflow':
     case 'view-group':
       return null

@@ -10,7 +10,6 @@ import {
   flowAncestors,
   flowHelpers,
   isDynamicView,
-  isDynamicViewWithFlow,
   isStepPath,
   parentFlow,
 } from '@likec4/core/types'
@@ -53,7 +52,7 @@ const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'active
 
 const guardContext = (context: Context) => {
   const { activeWalkthrough, view } = context
-  invariant(isDynamicViewWithFlow(view), 'View must be a dynamic view with flows')
+  invariant(isDynamicView(view), 'View must be a dynamic view')
   invariant(activeWalkthrough, 'Active walkthrough must not be null')
   return { activeWalkthrough, view }
 }
@@ -83,7 +82,7 @@ const updateActiveWalkthroughState = () =>
     }
     invariant(isDynamicView(context.view))
     let processedSteps
-    if (context.view.flow && context.dynamicViewVariant == 'sequence') {
+    if (context.dynamicViewVariant == 'sequence') {
       const flow = dynamicViewFlow(context.view)
       processedSteps = new Set(flow.stepPathsBefore(stepId))
     } else {

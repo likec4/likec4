@@ -54,9 +54,6 @@ export function computeFlow<V extends ComputedDynamicView<any> | LayoutedDynamic
   subflows?: readonly scalar.StepPath[]
 }): ComputeFlowResult<V> {
   const { view, subflows = [] } = opts
-  if (!view.flow) {
-    throw new Error(`view '${view.id}' is outdated and has no flow. Please refresh the view.`)
-  }
   const explicitlyVisible = new Set<string>(subflows)
 
   // Step paths (edge ids) and that must be shown.

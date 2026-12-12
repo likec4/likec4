@@ -3,7 +3,7 @@ import {
   dynamicViewFlow,
   flowAncestors,
   invariant,
-  isDynamicViewWithFlow,
+  isDynamicView,
 } from '@likec4/core'
 import { extractViewTitleFromPath } from '@likec4/core/model'
 import {
@@ -24,7 +24,7 @@ const selectFlow = selectDiagramContext((s) => {
   const description = s.view.description
   const activeStep = s.activeWalkthrough?.stepId ?? null
   if (activeStep) {
-    invariant(isDynamicViewWithFlow(s.view), 'View is not a dynamic view with flow')
+    invariant(isDynamicView(s.view), 'View is not a dynamic view')
     const flow = dynamicViewFlow(s.view)
     const { prev, next } = flow.prevAndNext(
       activeStep,

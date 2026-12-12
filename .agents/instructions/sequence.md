@@ -34,7 +34,7 @@ Syncing rules:
 
 - Iterate here first, then port stable changes to `packages/layouts/src/sequence/`.
 - Syncing is not a blind file copy. The entry signature intentionally differs: here `calcSequenceLayout(view, flow)` receives flow from the caller in `sequence-layout.ts`; in layouts, `calcSequenceLayout(view)` computes flow internally to match `GraphvizLayoter` call sites.
-- `const.ts` exports such as `SeqZIndex` and `SeqParallelAreaColor` are consumed only by local `sequence-layout.ts`, but the file is mirrored. Keep values consistent when syncing.
+- `const.ts` exports such as `SeqZIndex` are consumed only by local `sequence-layout.ts`, but the file is mirrored. Keep values consistent when syncing.
 - Always diff the two directories before syncing; do not assume they are currently identical.
 - After porting, run tests in both packages because `utils.spec.ts` exists in each.
 - Typecheck `packages/layouts` after porting.

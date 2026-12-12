@@ -7,7 +7,6 @@ import {
   ElementNode,
   GraphElementNode,
   SequenceActorNode,
-  SequenceParallelArea,
   SequenceSubflowArea,
   ViewGroupNode,
 } from './nodes'
@@ -19,7 +18,6 @@ export const BuiltinNodes = {
   CompoundDeploymentNode,
   ViewGroupNode,
   SequenceActorNode,
-  SequenceParallelArea,
   SequenceSubflowArea,
   GraphElementNode,
 }

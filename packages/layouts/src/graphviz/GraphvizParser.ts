@@ -262,7 +262,6 @@ export function parseGraphvizJson(
       sequenceLayout: {
         actors: [],
         compounds: [],
-        parallelAreas: [],
         subflows: [],
         steps: [],
         bounds,

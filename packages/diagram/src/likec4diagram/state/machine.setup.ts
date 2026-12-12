@@ -32,7 +32,6 @@ import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
 import {
-  hasProp,
   isDynamicView,
   nonexhaustive,
 } from '@likec4/core'
@@ -398,12 +397,11 @@ export const canCompareLayouts = (context: Context): boolean =>
 export function isActiveSequenceWalkthrough(
   context: Context,
 ): context is Context & {
-  view: LayoutedDynamicView & { flow: NonNullable<LayoutedDynamicView['flow']> }
+  view: LayoutedDynamicView
   dynamicViewVariant: 'sequence'
   activeWalkthrough: NonNullable<Context['activeWalkthrough']>
 } {
-  return isDynamicView(context.view) && context.dynamicViewVariant === 'sequence' && !!context.activeWalkthrough &&
-    hasProp(context.view, 'flow')
+  return isDynamicView(context.view) && context.dynamicViewVariant === 'sequence' && !!context.activeWalkthrough
 }
 
 export const targetState = {

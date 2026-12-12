@@ -158,32 +158,3 @@ export function SequenceActorNode(props: Types.NodeProps<'seq-actor'>) {
     </>
   )
 }
-
-export function SequenceParallelArea(props: Types.NodeProps<'seq-parallel'>) {
-  return (
-    <Box
-      data-likec4-color={props.data.color}
-      css={{
-        width: '100%',
-        height: '100%',
-        border: 'default',
-        rounded: 'sm',
-        '--_color': {
-          base: 'var(--likec4-palette-stroke)',
-          _dark: '[color-mix(in oklab, var(--likec4-palette-hiContrast) 40%, var(--likec4-palette-fill))]',
-        },
-        borderColor: '[var(--_color)/30]',
-        backgroundColor: 'var(--likec4-palette-fill)/15',
-        pointerEvents: 'none',
-        paddingLeft: '2',
-        paddingTop: '0.5',
-        fontSize: 'xs',
-        fontWeight: 'bold',
-        letterSpacing: '[0.75px]',
-        color: '[var(--_color)/75]',
-      }}
-    >
-      PARALLEL
-    </Box>
-  )
-}

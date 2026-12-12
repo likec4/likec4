@@ -41,10 +41,10 @@ const mockDynamicView = {
   ...mockView(),
   _type: 'dynamic',
   variant: 'diagram',
+  flow: [],
   sequenceLayout: {
     actors: [],
     compounds: [],
-    parallelAreas: [],
     subflows: [],
     steps: [],
     bounds: { x: 0, y: 0, width: 800, height: 600 },

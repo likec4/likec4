@@ -334,7 +334,6 @@ describe('computeCompareView', () => {
         ],
         steps: [{ id: 'step-01' }, { id: 'step-02' }, { id: 'step-03' }],
         compounds: [{ id: 'c', origin: 'c' }],
-        parallelAreas: [],
         subflows: [],
         bounds: { x: 0, y: 0, width: 0, height: 0 },
       },
