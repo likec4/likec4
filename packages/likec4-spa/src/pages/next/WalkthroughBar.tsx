@@ -30,7 +30,8 @@ const selectWalkthrough = selectDiagramContext(s => {
 
 /**
  * The top bar while a walkthrough runs, in place of the tabs: the view, the step it is on,
- * previous and next, and Stop (the steps themselves are in the left dock)
+ * previous and next, and Stop (the steps themselves are in the left dock).
+ * A panel, unlike the rest of the top bar: it stays readable over the diagram moved under it.
  */
 export function WalkthroughBar() {
   const diagram = useDiagram()
@@ -48,8 +49,10 @@ export function WalkthroughBar() {
       alignItems="center"
       gap="1"
       minWidth="0"
-      height="[44px]"
+      alignSelf="center"
+      height="[40px]"
       paddingInline="1.5"
+      layerStyle="surface.panel"
       pointerEvents="auto"
     >
       <ViewIcon view={view} colored size={15} />

@@ -110,7 +110,8 @@ A component picks a surface level, not individual properties. Use the layer styl
 | `surface.field`   | inputs and field-like boxes                    | form inputs: `border.field` | —      | none                                 |
 
 - No glow and no backdrop blur on panels.
-- The top bar is not a panel: logo, tabs and buttons sit directly on the canvas.
+- The top bar is not a panel: logo, tabs and buttons sit directly on the canvas. The walkthrough bar,
+  which takes the place of the tabs, is a panel: it is read while the diagram moves under it.
 - Floating panels keep an 8px gap from the screen edge and from each other.
 
 ### Canvas vignette
