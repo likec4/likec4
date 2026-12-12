@@ -146,19 +146,73 @@ function parseEdgePoints(
   }
 }
 
+function boxCenter({ x, y, width, height }: BoundingBox): Point {
+  return [x + width / 2, y + height / 2]
+}
+
+// Point where the ray from the center of `box` towards `to` crosses its border
+function clipToBorder(box: BoundingBox, to: Point): Point {
+  const [cx, cy] = boxCenter(box)
+  const dx = to[0] - cx
+  const dy = to[1] - cy
+  if (dx === 0 && dy === 0) {
+    return [cx, cy]
+  }
+  const scale = Math.min(
+    dx === 0 ? Infinity : (box.width / 2) / Math.abs(dx),
+    dy === 0 ? Infinity : (box.height / 2) / Math.abs(dy),
+    1,
+  )
+  return [Math.round(cx + dx * scale), Math.round(cy + dy * scale)]
+}
+
+// Graphviz leaves an edge without `_draw_` when spline routing fails ("triangulation failed"):
+// draw it straight as a degenerate cubic bezier rather than failing the whole view.
+export function straightEdgePoints(source: BoundingBox, target: BoundingBox): DiagramEdge['points'] {
+  const start = clipToBorder(source, boxCenter(target))
+  const end = clipToBorder(target, boxCenter(source))
+  const at = (ratio: number): Point => [
+    Math.round(start[0] + (end[0] - start[0]) * ratio),
+    Math.round(start[1] + (end[1] - start[1]) * ratio),
+  ]
+  return [start, at(1 / 3), at(2 / 3), end]
+}
+
+function middleOf(points: DiagramEdge['points']): GVPos {
+  const [x0, y0] = points[0]
+  const [x1, y1] = points[points.length - 1]!
+  return { x: Math.round((x0 + x1) / 2), y: Math.round((y0 + y1) / 2) }
+}
+
 function parseGraphvizEdge(
   graphvizEdge: GraphvizJson.Edge,
   { id, source, target, dir, label, description, ...computedEdge }: ComputedEdge,
   viewId: string,
   measuredLabels: boolean,
+  nodeBoxes: ReadonlyMap<string, BoundingBox>,
 ): DiagramEdge {
   const isBack = graphvizEdge.dir === 'back' || dir === 'back'
-  const box = measuredLabels ? edgeLabelBox({ label, technology: computedEdge.technology }) : null
+
+  let points: DiagramEdge['points']
+  const sourceBox = nodeBoxes.get(source)
+  const targetBox = nodeBoxes.get(target)
+  const unrouted = !graphvizEdge._draw_ && sourceBox !== undefined && targetBox !== undefined
+  if (unrouted) {
+    logger.warn(`view ${viewId} edge ${id} was not routed by graphviz, drawing it straight`)
+    // The printers emit a back edge target -> source, so its Graphviz points (and markers) run that way
+    points = dir === 'back' ? straightEdgePoints(targetBox, sourceBox) : straightEdgePoints(sourceBox, targetBox)
+  } else {
+    points = parseEdgePoints(graphvizEdge, viewId)
+  }
+
+  // An unrouted edge has no label position from Graphviz either: measure its label anyway
+  const box = measuredLabels || unrouted ? edgeLabelBox({ label, technology: computedEdge.technology }) : null
   const labelPos = graphvizEdge.lp ?? graphvizEdge.xlp
   let labelBBox: LabelBBox | null
-  if (box && labelPos) {
+  if (box && (labelPos || unrouted)) {
     // Label was measured, Graphviz reserved exact size, position it by the center
-    const { x, y } = parsePos(labelPos)
+    // (the middle of the line when Graphviz did not route the edge)
+    const { x, y } = labelPos ? parsePos(labelPos) : middleOf(points)
     labelBBox = {
       x: Math.round(x - box.width / 2),
       y: Math.round(y - box.height / 2),
@@ -179,7 +233,7 @@ function parseGraphvizEdge(
     target,
     label,
     ...isTruthy(description) && { description },
-    points: parseEdgePoints(graphvizEdge, viewId),
+    points,
     labelBBox,
     ...(isBack ? { dir: 'back' } : {}),
     ...computedEdge,
@@ -256,6 +310,7 @@ export function parseGraphvizJson(
   }
 
   const graphvizEdges = graphvizJson.edges ?? []
+  const nodeBoxes = new Map<string, BoundingBox>(nodes.map(node => [node.id, node]))
   for (const computedEdge of computedEdges) {
     const graphvizEdge = graphvizEdges.find(e => e.likec4_id === computedEdge.id)
     if (!graphvizEdge) {
@@ -264,7 +319,7 @@ export function parseGraphvizJson(
     }
     edges.push(
       // Labels of dynamic views (steps) are not measured yet, see stepEdgeLabel
-      parseGraphvizEdge(graphvizEdge, computedEdge, view.id, view._type !== 'dynamic'),
+      parseGraphvizEdge(graphvizEdge, computedEdge, view.id, view._type !== 'dynamic', nodeBoxes),
     )
   }
 

@@ -141,6 +141,37 @@ model {
 }
 ```
 
+#### Descrição, resumo e tecnologia
+
+`extend` também pode definir `description`, `summary` e `technology`, quando o elemento ainda não os tem.
+Isso ajuda quando o elemento vem de um arquivo gerado: a descrição é escrita à mão em outro arquivo, e gerar o modelo de novo não a sobrescreve.
+
+```likec4
+// generated.c4
+specification {
+  element service
+}
+model {
+  api = service 'API'
+}
+
+// notes.c4
+model {
+  extend api {
+    summary 'Public API of the shop'
+    description 'Owned by the payments team'
+    technology 'Go'
+  }
+}
+```
+
+Cada um desses campos tem um único valor, portanto tem uma única origem:
+
+- Se o elemento já define o campo, defini-lo no `extend` é um erro.
+- Se vários blocos `extend` do elemento definem o mesmo campo, cada um deles é reportado.
+- Um valor que o elemento recebe do seu tipo na especificação é um padrão, e o `extend` o substitui.
+- Um `extend` dentro de um [diff](/dsl/diff/) não pode definir esses campos.
+
 #### Combinação de metadados
 
 Ao estender elementos com metadados, chaves duplicadas do elemento original e da extensão são combinadas em arrays.
@@ -306,6 +337,30 @@ model {
       latency_p95 '80ms'
       cache_enabled 'true'
     }
+  }
+}
+```
+
+### Descrição e tecnologia
+
+`extend` pode definir a `description` e a `technology` de um relacionamento que ainda não as tem.
+As regras são as mesmas dos elementos: definir um campo que o relacionamento já define, ou que outro `extend` define, é um erro.
+
+```likec4
+specification {
+  element component
+}
+model {
+  component api
+  component database
+  api -> database "Queries data"
+}
+
+// In another file
+model {
+  extend api -> database "Queries data" {
+    description 'Reads from the replica'
+    technology 'SQL'
   }
 }
 ```

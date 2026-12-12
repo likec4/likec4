@@ -1,6 +1,5 @@
 import type { OutlineTreeNodeFlow } from './types'
 import { css, cva } from '@likec4/styles/css'
-import { styled } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import { m } from 'motion/react'
 import { recessed } from './depth-of-field'
@@ -29,7 +28,11 @@ const flowTagBase = cva({
   },
 })
 
-export const FlowTag = styled('div', flowTagBase)
+export const FlowTag = (props: { children: string; dimmed?: boolean }) => (
+  <m.div layout="position" layoutAnchor={{ x: 1, y: 1 }} className={flowTagBase({ dimmed: props.dimmed })}>
+    {props.children}
+  </m.div>
+)
 
 /** The header line of a sub-flow: its icon, title and operator tag. */
 export const FlowRow = ({ node, recession, isCollapsed }: {
@@ -39,8 +42,7 @@ export const FlowRow = ({ node, recession, isCollapsed }: {
 }) => {
   const { tag, Icon } = flowPresentation[node.nodeProps.type]
   return (
-    <m.div
-      layout
+    <div
       className={hstack(
         css.raw(
           recessed,
@@ -59,9 +61,14 @@ export const FlowRow = ({ node, recession, isCollapsed }: {
       )}
       style={{ ['--seq-r' as string]: recession }}
     >
-      <Icon size={13} className={css({ flex: 'none', color: 'colorPalette.text' })} />
-      <styled.span
-        css={{
+      <m.div layout="position" layoutAnchor={{ x: 0, y: 1 }} className={css({ flex: 'none' })}>
+        <Icon size={13} className={css({ color: 'colorPalette.text' })} />
+      </m.div>
+
+      <m.div
+        layout="position"
+        layoutAnchor={{ x: 0, y: 1 }}
+        className={css({
           flex: '1',
           minWidth: '0',
           fontSize: 'xs',
@@ -69,10 +76,10 @@ export const FlowRow = ({ node, recession, isCollapsed }: {
           whiteSpace: 'nowrap',
           overflow: 'hidden',
           textOverflow: 'ellipsis',
-        }}>
+        })}>
         {node.nodeProps.title ?? tag}
-      </styled.span>
+      </m.div>
       <FlowTag>{tag}</FlowTag>
-    </m.div>
+    </div>
   )
 }

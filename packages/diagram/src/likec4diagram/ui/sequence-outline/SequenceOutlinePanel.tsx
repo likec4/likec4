@@ -17,7 +17,7 @@ export const SequenceOutlinePanel = memo(() => {
       <PortalToContainer>
         <MotionConfig transition={SEQ_TRANSITION}>
           <LayoutGroup>
-            <AnimatePresence propagate mode="popLayout" anchorY="top">
+            <AnimatePresence>
               <SequenceOutlinePanelShell>
                 <OutlineHeader />
                 <OutlineBody />

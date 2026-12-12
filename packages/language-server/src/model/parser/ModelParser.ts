@@ -136,8 +136,13 @@ export function ModelParser<TBase extends WithExpressionV2>(B: TBase) {
       const tags = this.parseTags(astNode.body)
       const metadata = this.getMetadata(astNode.body?.props.find(ast.isMetadataProperty))
       const links = this.parseLinks(astNode.body)
+      const { summary, description, technology } = this.parseBaseProps(pipe(
+        astNode.body?.props ?? [],
+        filter(ast.isElementStringProperty),
+        mapToObj(p => [p.key, p.value as ast.MarkdownOrString | undefined]),
+      ))
 
-      if (!tags && isEmptyish(metadata) && !links) {
+      if (!tags && isEmptyish(metadata) && !links && !summary && !description && !technology) {
         return null
       }
 
@@ -150,6 +155,9 @@ export function ModelParser<TBase extends WithExpressionV2>(B: TBase) {
         metadata,
         tags,
         links,
+        summary,
+        description,
+        technology,
       })
     }
 
@@ -163,8 +171,13 @@ export function ModelParser<TBase extends WithExpressionV2>(B: TBase) {
       const metadata = this.getMetadata(astNode.body?.props.find(ast.isMetadataProperty))
       const astPath = this.getAstNodePath(astNode)
       const links = this.parseLinks(astNode.body)
+      const { description, technology } = this.parseBaseProps(pipe(
+        astNode.body?.props ?? [],
+        filter(ast.isRelationStringProperty),
+        mapToObj(p => [p.key, p.value as ast.MarkdownOrString | undefined]),
+      ))
 
-      if (!tags && isEmpty(metadata ?? {}) && !links) {
+      if (!tags && isEmpty(metadata ?? {}) && !links && !description && !technology) {
         return null
       }
 
@@ -190,6 +203,8 @@ export function ModelParser<TBase extends WithExpressionV2>(B: TBase) {
         metadata,
         tags,
         links,
+        description,
+        technology,
       })
     }
 
