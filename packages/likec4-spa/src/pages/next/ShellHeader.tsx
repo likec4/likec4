@@ -1,13 +1,16 @@
 import type { ViewId } from '@likec4/core/types'
 import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
-import { ViewIcon } from '@likec4/diagram'
+import { selectDiagramContext, useDiagram, useDiagramSelector, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { hstack, unstyledButton } from '@likec4/styles/patterns'
 import { MenuItem, Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
 import {
   IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconDownload,
   IconLayoutSidebar,
   IconLayoutSidebarRight,
   IconPlus,
@@ -16,9 +19,11 @@ import {
 } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
+import { shallowEqual } from 'fast-equals'
 import { useLikeC4Projects } from 'likec4:projects'
 import { useRef, useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
+import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
 import { useCurrentProject, useViewContext } from '../../hooks'
@@ -46,6 +51,26 @@ function ProjectButton(props: UnstyledButtonProps) {
       paddingInline="2"
       borderRadius="sm"
       css={{ '& > span': { truncate: true } }}
+      {...props}
+    />
+  )
+}
+
+/** Button of the top bar with an icon and a label */
+function TextButton(props: UnstyledButtonProps) {
+  return (
+    <UnstyledButton
+      type="button"
+      layerStyle="button.default"
+      textStyle="control"
+      fontWeight="medium"
+      display="inline-flex"
+      alignItems="center"
+      flex="none"
+      gap="1.5"
+      height="[28px]"
+      paddingInline="2"
+      borderRadius="sm"
       {...props}
     />
   )
@@ -110,6 +135,43 @@ function ProjectPicker() {
   )
 }
 
+const selectHistory = selectDiagramContext(
+  ({ navigationHistory: { currentIndex, history } }) => ({
+    canGoBack: currentIndex > 0,
+    canGoForward: currentIndex < history.length - 1,
+  }),
+  shallowEqual,
+)
+
+/**
+ * Back and forward through the views shown in the active tab (each tab has its own history)
+ */
+function HistoryButtons() {
+  const diagram = useDiagram()
+  const { canGoBack, canGoForward } = useDiagramSelector(selectHistory)
+  return (
+    <>
+      <IconButton aria-label="Back" disabled={!canGoBack} onClick={() => diagram.navigate('back')}>
+        <IconChevronLeft size={16} stroke={1.5} />
+      </IconButton>
+      <IconButton aria-label="Forward" disabled={!canGoForward} onClick={() => diagram.navigate('forward')}>
+        <IconChevronRight size={16} stroke={1.5} />
+      </IconButton>
+    </>
+  )
+}
+
+/** Vertical separator between groups of the top bar */
+const Separator = styled('span', {
+  base: {
+    flex: 'none',
+    width: '[1px]',
+    height: '[16px]',
+    marginInline: '1',
+    backgroundColor: 'border.subtle',
+  },
+})
+
 /**
  * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant).
  * A click on the active tab opens the views browser under the tab bar, to show another view in the tab;
@@ -161,52 +223,67 @@ function ViewTabs() {
   }
 
   return (
-    <Popover
-      opened={browser !== null}
-      onChange={opened => !opened && closeBrowser()}
-      position="bottom"
-      offset={{ mainAxis: 8, crossAxis: centerShift }}
-      trapFocus
-      keepMounted={false}
-      transitionProps={{ duration: 0, exitDuration: 110 }}
-    >
-      <PopoverTarget>
-        <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
-          {tabs.map(tab => {
-            const props = {
-              selected: tab.id === activeTabId,
-              browserOpen: browser === 'tab',
-              closable: tabs.length > 1,
-              onActivate: () => activate(tab),
-              onClose: () => close(tab),
-            }
-            return tab.actor
-              ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
-              : (
-                <TabButton
-                  key={tab.id}
-                  title={tab.dormant.title}
-                  view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
-                  {...props}
-                />
-              )
-          })}
-          <IconButton
-            aria-label="Open a view in a new tab"
-            aria-haspopup="dialog"
-            {...browser === 'newTab' && { 'aria-expanded': 'true' }}
-            onClick={() => toggleBrowser('newTab')}
-          >
-            <IconPlus size={16} stroke={1.5} />
-          </IconButton>
-        </CenterPanel>
-      </PopoverTarget>
-      <PopoverDropdown aria-label="Views" className={browserDropdownClass}>
-        {browser && <ViewsBrowser key={browser} mode={browser} onPicked={closeBrowser} />}
-      </PopoverDropdown>
-    </Popover>
+    <TabsRow>
+      <HistoryButtons />
+      <Separator aria-hidden />
+      <Popover
+        opened={browser !== null}
+        onChange={opened => !opened && closeBrowser()}
+        position="bottom"
+        offset={{ mainAxis: 8, crossAxis: centerShift }}
+        trapFocus
+        keepMounted={false}
+        transitionProps={{ duration: 0, exitDuration: 110 }}
+      >
+        <PopoverTarget>
+          <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
+            {tabs.map(tab => {
+              const props = {
+                selected: tab.id === activeTabId,
+                browserOpen: browser === 'tab',
+                closable: tabs.length > 1,
+                onActivate: () => activate(tab),
+                onClose: () => close(tab),
+              }
+              return tab.actor
+                ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
+                : (
+                  <TabButton
+                    key={tab.id}
+                    title={tab.dormant.title}
+                    view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
+                    {...props}
+                  />
+                )
+            })}
+            <IconButton
+              aria-label="Open a view in a new tab"
+              aria-haspopup="dialog"
+              {...browser === 'newTab' && { 'aria-expanded': 'true' }}
+              onClick={() => toggleBrowser('newTab')}
+            >
+              <IconPlus size={16} stroke={1.5} />
+            </IconButton>
+          </CenterPanel>
+        </PopoverTarget>
+        <PopoverDropdown aria-label="Views" className={browserDropdownClass}>
+          {browser && <ViewsBrowser key={browser} mode={browser} onPicked={closeBrowser} />}
+        </PopoverDropdown>
+      </Popover>
+    </TabsRow>
   )
 }
+
+/** Back and forward, then the tabs */
+const TabsRow = styled('div', {
+  base: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1',
+    minWidth: '0',
+    pointerEvents: 'auto',
+  },
+})
 
 /** As wide as the columns it shows, at least wide enough for the search */
 const browserDropdownClass = css({
@@ -393,6 +470,15 @@ export function ShellHeader() {
           <IconSearch size={16} stroke={1.5} />
         </IconButton>
         <ColorSchemeToggle />
+        <ExportMenu
+          position="bottom-end"
+          target={
+            <TextButton>
+              <IconDownload size={16} stroke={1.5} />
+              Export
+            </TextButton>
+          }
+        />
         <IconButton
           aria-label={rightOpen ? 'Hide inspector' : 'Show inspector'}
           {...rightOpen && { 'aria-pressed': 'true' }}
