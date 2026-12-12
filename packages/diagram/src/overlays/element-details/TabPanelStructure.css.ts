@@ -129,11 +129,12 @@ export const empty = css({
   padding: '[4px 6px]',
 })
 
-// `text` on a gray fill: the dimmed count would drop below 4.5:1 there
+// `text.heading` on a gray fill: the dimmed count would drop below 4.5:1 there,
+// and sibling rows are at 0.7 opacity (`text` would land at 4.49:1 in dark theme)
 export const nestedCount = css({
   flexShrink: 0,
   textStyle: 'count',
-  color: 'text',
+  color: 'text.heading',
   paddingInline: '1.5',
   paddingBlock: '0.5',
   borderRadius: 'sm',

@@ -310,9 +310,10 @@ export const searchOverlay = defineSlotRecipe({
       lineHeight: '[1.1]',
       color: {
         base: 'text.dimmed',
-        _groupHover: 'likec4.accent.1',
-        _groupFocus: 'likec4.accent.1',
-        [treeNodeFocus]: 'likec4.accent.1',
+        // the lightest accent: `likec4.accent.1` is 4.34:1 on the light hovered row
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+        [treeNodeFocus]: 'likec4.accent.0',
       },
     },
     // a chip on the gray `control` fill (element ID): the control label color at rest
