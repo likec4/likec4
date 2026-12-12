@@ -154,6 +154,8 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   `light` (secondary emphasis, an active filter), `outline` (the default with a `border.default` border, for the
   secondary actions beside an accent one), `sunken` (a `surface.sunken` fill; a hairline in light only, for a
   trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
+  The label sits 1px above the geometric middle (2px of bottom padding): centered by its line box, the
+  lowercase letters of IBM Plex Sans read low. Icon-only buttons are not nudged.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 
 A button that does not fit the recipe (a tab, a custom toggle) starts from the **`unstyledButton`** pattern
