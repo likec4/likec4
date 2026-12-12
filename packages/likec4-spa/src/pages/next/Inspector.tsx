@@ -103,7 +103,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         </Section>
       )}
 
-      {(metadata.length > 0 || element.links.length > 0) && (
+      {metadata.length > 0 && (
         <Section>
           <FactList>
             {metadata.map(([key, value]) => (
@@ -114,27 +114,11 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
                 </styled.dd>
               </Fragment>
             ))}
-            {element.links.length > 0 && (
-              <>
-                <styled.dt textStyle="caption" color="text.dimmed">Links</styled.dt>
-                <styled.dd display="flex" flexDirection="column" alignItems="flex-start" gap="0.5">
-                  {element.links.map((link, i) => (
-                    <FactLink
-                      key={`${link.url}-${i}`}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={link.url}>
-                      {link.title ?? link.url}
-                      <IconExternalLink size={12} stroke={1.5} aria-hidden="true" />
-                    </FactLink>
-                  ))}
-                </styled.dd>
-              </>
-            )}
           </FactList>
         </Section>
       )}
+
+      <Links links={element.links} />
 
       {(incoming.length > 0 || outgoing.length > 0) && (
         <Section>
@@ -292,21 +276,6 @@ const FactList = styled('dl', {
 })
 
 /** An external link among the facts */
-const FactLink = styled('a', {
-  base: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '1',
-    maxWidth: '100%',
-    textStyle: 'control',
-    color: 'text.link',
-    textDecoration: 'none',
-    overflowWrap: 'anywhere',
-    _hover: { textDecoration: 'underline', textUnderlineOffset: '2px' },
-    '& > svg': { flex: 'none', color: 'text.dimmed' },
-  },
-})
-
 const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
 const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
 
