@@ -49,7 +49,7 @@ export function diveTransition(params: {
   setViewport: (viewport: Viewport) => void
   duration?: number
 }): void {
-  const { domNode, target, keep, closesInto, setViewport, duration = 520 } = params
+  const { domNode, target, keep, closesInto, setViewport, duration = 490 } = params
   cancelRunning(domNode)
 
   const width = domNode.clientWidth
@@ -238,7 +238,7 @@ export function crossfadeTransition(params: {
 }
 
 /** How far the camera zooms in one move, in or out: further makes the eye lose the element */
-const MAX_ZOOM = 6
+const MAX_ZOOM = 5
 
 /** How much of the old picture around the element stays, while the element is followed */
 const DIMMED = 0.3
