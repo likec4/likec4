@@ -4,7 +4,7 @@ import type { TabActorRef } from './tab.machine'
 import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
-import { hstack } from '@likec4/styles/patterns'
+import { hstack, unstyledButton } from '@likec4/styles/patterns'
 import { MenuItem, Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
 import {
   IconChevronDown,
@@ -27,7 +27,7 @@ import { useShellActor, useShellSelector, useTab } from './shell.ctx'
 import { tabAfterClose } from './shell.machine'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
-import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
+import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
 
 /** Project title of the top bar: opens the projects menu */
 function ProjectButton(props: UnstyledButtonProps) {
@@ -107,29 +107,6 @@ function ProjectPicker() {
         Open this view in the classic page
       </MenuItem>
     </ProjectsMenu>
-  )
-}
-
-/** Tab of an open view */
-function ViewTab(props: UnstyledButtonProps) {
-  return (
-    <UnstyledButton
-      type="button"
-      role="tab"
-      layerStyle="button.default"
-      textStyle="control"
-      fontWeight="medium"
-      display="inline-flex"
-      alignItems="center"
-      gap="1.5"
-      minWidth="0"
-      maxWidth="[240px]"
-      height="[30px]"
-      paddingInline="2"
-      borderRadius="sm"
-      css={{ '& > span': { truncate: true } }}
-      {...props}
-    />
   )
 }
 
@@ -243,29 +220,45 @@ function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRe
 }
 
 /**
- * A tab and its close button, titled with the view of the tab
- * (a dormant tab: the view as it was saved, it may be gone since)
+ * A tab and its close button, titled with the view of the tab without its folders
+ * (a dormant tab: the view as it was saved, it may be gone since).
+ * The close button takes the place of the view icon while the tab is hovered (or the button is focused).
  */
 function TabButton({ title, view, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
   title: string
   view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
 }) {
+  const label = viewTitle(title)
   return (
-    <TabGroup>
-      <ViewTab
+    <TabGroup {...selected && { 'data-selected': '' }} {...closable && { 'data-closable': '' }}>
+      <UnstyledButton
+        type="button"
+        role="tab"
         aria-selected={selected}
         {...selected && { 'aria-haspopup': 'dialog', 'aria-expanded': browserOpen }}
         title={selected ? `${title}: other views` : title}
         onClick={onActivate}
+        textStyle="control"
+        fontWeight={selected ? 'medium' : 'normal'}
+        color="inherit"
+        display="flex"
+        alignItems="center"
+        gap="1.5"
+        flex="1"
+        minWidth="0"
+        height="full"
+        paddingInlineStart="2"
+        paddingInlineEnd="2"
+        css={{ '& > span': { truncate: true } }}
       >
-        <ViewIcon view={view} size={15} className={noShrinkClass} />
-        <span>{title}</span>
+        <ViewIcon view={view} colored size={15} className={tabIconClass} />
+        <span>{label}</span>
         {selected && <IconChevronDown size={13} stroke={1.5} className={noShrinkClass} />}
-      </ViewTab>
+      </UnstyledButton>
       {closable && (
-        <IconButton aria-label={`Close ${title}`} onClick={onClose}>
-          <IconX size={14} stroke={1.5} />
-        </IconButton>
+        <TabClose type="button" data-tab-close aria-label={`Close ${label}`} onClick={onClose}>
+          <IconX size={12} stroke={1.5} />
+        </TabClose>
       )}
     </TabGroup>
   )
@@ -273,14 +266,49 @@ function TabButton({ title, view, selected, browserOpen, closable, onActivate, o
 
 const noShrinkClass = css({ flex: 'none' })
 
-/** A tab and its close button */
+/** The icon of an inactive tab is dimmed; hidden under the close button */
+const tabIconClass = css({
+  flex: 'none',
+  opacity: '0.55',
+  '[data-selected] &': { opacity: '1' },
+  '[data-closable]:is(:hover, :has(:focus-visible)) &': { opacity: '0' },
+})
+
+/** A tab: the tab button and its close button on one fill */
 const TabGroup = styled('div', {
   base: {
+    layerStyle: 'button.default',
+    position: 'relative',
     display: 'flex',
     alignItems: 'center',
-    gap: '0.5',
-    minWidth: '0',
+    flex: '[0 1 auto]',
+    minWidth: '[72px]',
+    maxWidth: '[180px]',
+    height: '[28px]',
+    borderRadius: 'sm',
+    '&[data-selected]': { flex: 'none' },
+    // the close button shows over the view icon
+    '&:hover > [data-tab-close], & > [data-tab-close]:focus-visible': { opacity: '1', pointerEvents: 'auto' },
   },
+})
+
+/** Close button of a tab, over the view icon: shown while the tab is hovered or the button is focused */
+const TabClose = styled('button', {
+  base: unstyledButton.raw({
+    position: 'absolute',
+    top: '[4px]',
+    left: '[5px]',
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: '[20px]',
+    height: '[20px]',
+    borderRadius: 'sm',
+    color: 'text',
+    opacity: '0',
+    pointerEvents: 'none',
+    _hover: { backgroundColor: 'control.hover' },
+  }),
 })
 
 /** Top bar: groups of controls, each on its own panel */

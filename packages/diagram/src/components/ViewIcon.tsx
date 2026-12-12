@@ -7,9 +7,26 @@ const viewTypeIconCss = css({
   layerStyle: 'dimmed-group-icon',
 })
 
+const coloredViewIconCss = css({
+  verticalAlign: 'middle',
+  color: 'likec4.view',
+})
+
+/**
+ * Icon of a view by its type (the index view: a star).
+ * Dimmed by default, brighter when its group is hovered or focused;
+ * `colored` paints it in the color of views (`likec4.view`) instead.
+ */
 export function ViewIcon(
-  { type, view, ...props }:
+  { type, view, colored = false, ...props }:
     & IconProps
+    & {
+      /**
+       * Paint the icon in the color of views, not dimmed
+       * @default false
+       */
+      colored?: boolean | undefined
+    }
     & ({
       type: 'index' | ViewType
       view?: never
@@ -20,7 +37,7 @@ export function ViewIcon(
       type?: never
     }),
 ) {
-  const iconClass = cx(props.className, viewTypeIconCss)
+  const iconClass = cx(props.className, colored ? coloredViewIconCss : viewTypeIconCss)
   const viewType = type ?? (view.id === 'index' ? 'index' : (view._type ?? view.type))
   if (viewType === 'index') {
     return <IconStarFilled size={16} {...props} className={iconClass} />

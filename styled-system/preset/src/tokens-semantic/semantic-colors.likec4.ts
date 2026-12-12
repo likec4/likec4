@@ -32,6 +32,19 @@ export const { diagram, likec4 } = defineSemanticTokens.colors({
       dark: white,
     }),
 
+    // Model objects in the UI (icons, refs), one color per kind: not the shapes on the diagram
+    element: value({
+      description: 'An element of the model in the UI: its icon and refs to it. ' +
+        'Not the element shapes on the diagram, they take their own colors',
+      value: '#0969da',
+      dark: '#58a6ff',
+    }),
+    view: value({
+      description: 'A view of the model in the UI: colored view icons (`ViewIcon colored`) and refs to it',
+      value: '#8250df',
+      dark: '#a371f7',
+    }),
+
     tag: {
       DEFAULT: value({
         description: 'Background of a model tag, default color (tomato). ' +

@@ -41,17 +41,17 @@ Never use color for decoration. A tag in the shell gets a colored dot or `#`, it
 Use semantic tokens only. Raw palettes (`mantine.colors.*`, `likec4.accent.N`, `--mantine-color-*`)
 belong in the preset, not in components.
 
-| Group     | Use for                                                                                                                                                                          |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `surface` | backgrounds by level: `canvas`, `default` (panel), `popover`, `sunken`, `field`, plus `hover`, `selected`, `disabled`, `code`, `backdrop`                                        |
-| `text`    | text by emphasis: `display`, `heading`, `default`, `bright`, `dimmed`, `subtle`, `disabled`, `link`                                                                              |
-| `border`  | lines: `subtle` (hairlines, panel edges), `default` (cards, dividers), `strong`, `field` (input boundary, ≥3:1), `focus`, `disabled`                                             |
-| `accent`  | selection and the main action. Two variants with the same roles: `filled` and `light`, each with `DEFAULT`, `hover`, `active`, `text` (+`hover`), `border`                       |
-| `control` | neutral colors of anything clickable (buttons, tabs, toggles, list rows): `control` is the "on" fill, `control.hover` (= `surface.hover`), `control.text` (+`hover`, `disabled`) |
-| `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                |
-| `mark`    | search match highlight: `mark` (background) and `mark.text`                                                                                                                      |
-| `diagram` | canvas background and pattern                                                                                                                                                    |
-| `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff                                                        |
+| Group     | Use for                                                                                                                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `surface` | backgrounds by level: `canvas`, `default` (panel), `popover`, `sunken`, `field`, plus `hover`, `selected`, `disabled`, `code`, `backdrop`                                                         |
+| `text`    | text by emphasis: `display`, `heading`, `default`, `bright`, `dimmed`, `subtle`, `disabled`, `link`                                                                                               |
+| `border`  | lines: `subtle` (hairlines, panel edges), `default` (cards, dividers), `strong`, `field` (input boundary, ≥3:1), `focus`, `disabled`                                                              |
+| `accent`  | selection and the main action. Two variants with the same roles: `filled` and `light`, each with `DEFAULT`, `hover`, `active`, `text` (+`hover`), `border`                                        |
+| `control` | neutral colors of anything clickable (buttons, tabs, toggles, list rows): `control` is the "on" fill, `control.hover` (= `surface.hover`), `control.text` (+`hover`, `disabled`)                  |
+| `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                                 |
+| `mark`    | search match highlight: `mark` (background) and `mark.text`                                                                                                                                       |
+| `diagram` | canvas background and pattern                                                                                                                                                                     |
+| `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff; model objects in the UI (icons, refs): `likec4.element`, `likec4.view` |
 
 All groups follow the Mantine-like naming of `accent`: the token itself is the background, `text` is the color
 on it, states are suffixes (`hover`, `active`, `disabled`). There are no `fg` / `bg` names.

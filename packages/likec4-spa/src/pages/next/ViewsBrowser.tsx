@@ -252,8 +252,14 @@ function FolderItems({ folder, openPath, viewId, onOpenFolder, pick }: RowsProps
 const rowIconClass = css({ order: '-1', flex: 'none', color: 'text.dimmed' })
 
 /** Title of a view without its folders */
-const lastSegment = (view: LikeC4ViewModel) =>
-  view.titleOrId.split(VIEW_FOLDERS_SEPARATOR).at(-1)?.trim() || view.titleOrId
+const lastSegment = (view: LikeC4ViewModel) => viewTitle(view.titleOrId)
+
+/**
+ * Title of a view without its folders: the last part of its title path
+ */
+export function viewTitle(title: string): string {
+  return title.split(VIEW_FOLDERS_SEPARATOR).at(-1)?.trim() || title
+}
 
 /**
  * A view in a column: its title over its description, marked when its layout drifted
@@ -356,7 +362,7 @@ function ViewLink({ view, viewId, pick, expanded = false, children }: RowsProps 
       onClick={pick(view)}
     >
       {children}
-      <ViewIcon view={view} size={16} stroke={1.5} className={css({ order: '-1', flex: 'none' })} />
+      <ViewIcon view={view} colored size={16} stroke={1.5} className={css({ order: '-1', flex: 'none' })} />
     </RowLink>
   )
 }
