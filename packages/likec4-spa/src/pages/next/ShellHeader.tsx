@@ -302,7 +302,8 @@ const TabGroup = styled('div', {
     maxWidth: '[180px]',
     height: '[28px]',
     borderRadius: 'sm',
-    '&[data-selected]': { flex: 'none' },
+    // the active tab: the fill of the layer style and a hairline
+    '&[data-selected]': { flex: 'none', boxShadow: '[inset 0 0 0 1px var(--colors-border-subtle)]' },
     // the close button shows over the view icon
     '&:hover > [data-tab-close], & > [data-tab-close]:focus-visible': { opacity: '1', pointerEvents: 'auto' },
   },
@@ -346,10 +347,9 @@ const TopBarStack = styled('div', {
   }),
 })
 
-/** Panel of the top bar */
+/** Tab bar: no panel of its own, like the rest of the top bar; only the active tab is drawn as a tab */
 const CenterPanel = styled('div', {
   base: {
-    layerStyle: 'surface.panel',
     display: 'flex',
     alignItems: 'center',
     gap: '1',
