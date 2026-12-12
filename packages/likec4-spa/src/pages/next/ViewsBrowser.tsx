@@ -116,11 +116,13 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     const move = navigate(nav, from, key)
     switch (move.type) {
       case 'focus': {
-        if (move.openPath === undefined) {
-          focusRow(move.position)
-        } else {
+        if (move.openPath !== undefined && move.openPath !== folderPath) {
+          // the column opens with the key: focus its row once it is rendered
           focusRequest.current = move.position
           setFolderPath(move.openPath)
+        } else {
+          // the folder is open already (setting the same path would not render again)
+          focusRow(move.position)
         }
         break
       }
