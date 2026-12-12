@@ -1,4 +1,4 @@
-import type { DiagramView, ProjectId } from '@likec4/core/types'
+import type { DiagramView, DynamicViewDisplayVariant, ProjectId } from '@likec4/core/types'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import {
   type DiagramActorInput,
@@ -50,8 +50,16 @@ export type ShellEvents =
   /**
    * The URL shows a tab: `tabId` (its `tab` search parameter), in this project, on this view.
    * Creates the tab if there is none with this id.
+   * `dynamicViewVariant` (the `dynamic` search parameter) only sets up a diagram the shell creates:
+   * after that the variant is the diagram's own.
    */
-  | { type: 'url.changed'; tabId: string; projectId: ProjectId; view: DiagramView }
+  | {
+    type: 'url.changed'
+    tabId: string
+    projectId: ProjectId
+    view: DiagramView
+    dynamicViewVariant?: DynamicViewDisplayVariant | undefined
+  }
   | { type: 'tab.close'; tabId: string }
   /**
    * The area the diagrams fit into changed (the docks around them): for the open tabs and the ones to come
@@ -78,11 +86,16 @@ const findTab = (context: ShellContext, tabId: string | null): TabActorRef | nul
 const showUrlTab = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'url.changed')
-    const { tabId, projectId, view } = event
+    const { tabId, projectId, view, dynamicViewVariant } = event
     const tab = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = () =>
-      createDiagramActor({ logic: context.diagramLogic, projectId, view, input: context.diagramInput })
+      createDiagramActor({
+        logic: context.diagramLogic,
+        projectId,
+        view,
+        input: dynamicViewVariant ? { ...context.diagramInput, dynamicViewVariant } : context.diagramInput,
+      })
     if (!tab) {
       const active = findTab(context, context.activeTabId)
       // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it

@@ -7,10 +7,14 @@ import { type Actor, type AnyEventObject, createActor, emit, setup } from 'xstat
  */
 export const fakeDiagramMachine = setup({
   types: {
+    input: {} as Record<string, unknown>,
+    context: {} as { input: Record<string, unknown> },
     events: {} as { type: 'emit'; event: AnyEventObject },
     emitted: {} as AnyEventObject,
   },
 }).createMachine({
+  // what it was created with, for the tests to check
+  context: ({ input }) => ({ input }),
   on: {
     emit: {
       actions: emit(({ event }) => event.event),
@@ -37,7 +41,7 @@ export function asFake(diagram: DiagramActorRef): FakeDiagram {
  * A started fake diagram, as a diagram actor
  */
 export function createFakeDiagram(): DiagramActorRef {
-  return createActor(fakeDiagramMachine).start() as unknown as DiagramActorRef
+  return createActor(fakeDiagramMachine, { input: {} }).start() as unknown as DiagramActorRef
 }
 
 export const startWalkthrough = (diagram: FakeDiagram) =>

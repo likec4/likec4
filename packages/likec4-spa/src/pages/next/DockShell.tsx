@@ -78,7 +78,10 @@ export function DockShell() {
  * (taken once, when it is created). The URL drives it: the tab it shows, in its project and view,
  * is created if needed. The layout tells it where the diagrams fit.
  */
-function useShell({ view, viewId, projectId }: ViewContext, store: DockShellStore): ShellActorRef {
+function useShell(
+  { view, viewId, projectId, dynamicViewVariant }: ViewContext,
+  store: DockShellStore,
+): ShellActorRef {
   const diagramLogic = useDiagramActorLogic()
   const shell = useShellActorRef(() => ({
     diagramLogic,
@@ -105,9 +108,9 @@ function useShell({ view, viewId, projectId }: ViewContext, store: DockShellStor
   useEffect(() => {
     // the view of the URL, once loaded
     if (view?.id === viewId) {
-      shell.send({ type: 'url.changed', tabId, projectId, view })
+      shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
     }
-  }, [shell, tabId, projectId, viewId, view])
+  }, [shell, tabId, projectId, viewId, view, dynamicViewVariant])
 
   return shell
 }

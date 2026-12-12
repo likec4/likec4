@@ -148,6 +148,20 @@ describe('shellMachine', () => {
     expect(shell.getSnapshot().context.diagramInput).toEqual({ fitViewPadding: padding })
   })
 
+  it('sets up a diagram it creates with the variant of the URL, and leaves it to the diagram later', () => {
+    const { diagramOf, shell } = createShell()
+    const url = (dynamicViewVariant?: 'sequence') =>
+      shell.send({ type: 'url.changed', tabId: 'main', projectId: projectA, view, dynamicViewVariant })
+
+    url('sequence')
+    expect(diagramOf('main').getSnapshot().context.input).toMatchObject({ dynamicViewVariant: 'sequence' })
+
+    const send = vi.spyOn(diagramOf('main'), 'send')
+    url()
+    url('sequence')
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it('stops every tab and diagram when stopped', () => {
     const { shell, diagramOf, url } = createShell()
     url('main')
