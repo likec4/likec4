@@ -285,6 +285,30 @@ describe('tabMachine', () => {
       expect(inspector(tab)).toEqual({ subject: element('d'), canGoBack: false })
     })
 
+    it('shows the element the diagram asks the details of, with a way back, and asks for the inspector', () => {
+      const { tab, diagram } = createTab(false)
+      const requested = vi.fn<() => void>()
+      tab.on('inspector.requested', requested)
+      const openDetails = (subject: object) =>
+        diagram.send({ type: 'emit', event: { type: 'openElementDetails', subject, viewId: 'index' } })
+
+      nodeClick(diagram, 'a')
+      openDetails({ type: 'element', element: 'b' })
+      expect(inspector(tab)).toEqual({ subject: element('b'), canGoBack: true })
+      expect(requested).toHaveBeenCalledOnce()
+
+      // shown already: no step back to itself, the inspector is asked for still (it may be closed)
+      openDetails({ type: 'element', element: 'b' })
+      tab.send({ type: 'inspector.back' })
+      expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
+      expect(requested).toHaveBeenCalledTimes(2)
+
+      // a deployment node: its details stay in the overlay of the diagram
+      openDetails({ type: 'deployment', deployment: 'prod' })
+      expect(inspector(tab).subject).toEqual(element('a'))
+      expect(requested).toHaveBeenCalledTimes(2)
+    })
+
     it('shows the view of another view or project, but keeps the element when only the layout changes', () => {
       const { tab, diagram } = createTab(false)
       nodeClick(diagram, 'a')

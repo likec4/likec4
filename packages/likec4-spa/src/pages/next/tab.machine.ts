@@ -28,6 +28,12 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
         'openRelationshipsBrowser',
         ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
       ),
+      // the details of a deployment node stay in the overlay of the diagram (see the guard in `DockShell`)
+      diagram.on('openElementDetails', ({ subject }) => {
+        if (subject.type === 'element') {
+          sendBack({ type: 'diagram.openElementDetails', fqn: subject.element })
+        }
+      }),
     ]
     return () => {
       for (const subscription of subscriptions) {
@@ -135,6 +141,10 @@ export type TabEvents =
    */
   | { type: 'diagram.openRelationshipsBrowser'; subject: Fqn; scope: RelationshipsBrowserState['scope'] }
   /**
+   * The diagram asks for the details of an element: the inspector shows it
+   */
+  | { type: 'diagram.openElementDetails'; fqn: Fqn }
+  /**
    * Closes the relationships browser
    */
   | { type: 'relationships.close' }
@@ -158,11 +168,18 @@ export type TabEvents =
   | { type: 'leftDock.showViews' }
   | { type: 'leftDock.showOutline' }
 
+export type TabEmitted =
+  /**
+   * The inspector shows what the diagram asked for: the shell opens the inspector, if closed
+   */
+  { type: 'inspector.requested' }
+
 const machine = setup({
   types: {
     context: {} as TabContext,
     input: {} as TabInput,
     events: {} as TabEvents,
+    emitted: {} as TabEmitted,
     children: {} as {
       diagramLink: 'diagramLink'
       relationshipsBrowser: 'relationshipsBrowser'
@@ -188,7 +205,8 @@ const inspect = (subject: InspectorSubject) => machine.assign({ inspector: { sub
  *   A walkthrough opens the dock and shows its steps; the user may switch to the views and back while it runs.
  *   When it ends the dock shows the views and is put back as it was before.
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
- *   links in the inspector go further, with a way back. Another view, or another project, shows the view.
+ *   links in the inspector go further, with a way back, as the details the diagram asks for do (the tab emits
+ *   `inspector.requested` then). Another view, or another project, shows the view.
  * - `relationships`: the relationships browser, over the diagram. The diagram asks for it, the tab runs it
  *   (its actor is a child of the tab) and does what it asks of the diagram. Another view, or project, closes it.
  */
@@ -353,6 +371,16 @@ export const tabMachine = machine.createMachine({
         },
         'diagram.paneClick': {
           actions: inspect(InspectViewSubject),
+        },
+        // as a link in the inspector does (with a way back), unless the inspector shows the element already
+        'diagram.openElementDetails': {
+          actions: enqueueActions(({ context, event, enqueue }) => {
+            const { subject } = context.inspector
+            if (subject.type !== 'element' || subject.fqn !== event.fqn) {
+              enqueue.raise({ type: 'inspector.show', subject: { type: 'element', fqn: event.fqn } })
+            }
+            enqueue.emit({ type: 'inspector.requested' })
+          }),
         },
         'inspector.show': {
           actions: assign({

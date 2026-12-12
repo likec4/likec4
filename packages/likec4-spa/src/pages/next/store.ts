@@ -44,7 +44,8 @@ export interface DockShellState {
   }
   readonly right: {
     /**
-     * The inspector is shown or hidden only by the user; selection does not open or close it
+     * The inspector is shown or hidden by the user; selection does not open or close it,
+     * the details the diagram asks for open it (see {@link createDockStore} `showRight`)
      */
     readonly open: boolean
     readonly width: number
@@ -128,6 +129,19 @@ export function createDockStore() {
           ...context,
           right: next,
         })
+      },
+      /**
+       * Opens the inspector, if closed: the diagram asked for the details of an element
+       */
+      showRight: (context, _, enq) => {
+        if (context.right.open) {
+          return context
+        }
+        enq.emit.panelChanged({ panel: 'right', state: 'open' })
+        return {
+          ...context,
+          right: { ...context.right, open: true },
+        }
       },
       resizeLeft: (context, { width }: { width: number }) => ({
         ...context,

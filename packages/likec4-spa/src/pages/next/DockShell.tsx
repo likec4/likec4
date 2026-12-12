@@ -31,17 +31,23 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
 
   const shell = useShell(viewctx, store)
 
-  // The layout shows the left dock of the active tab: follows the tab, and moves to another when it changes.
+  // The layout shows the left dock of the active tab, and opens the inspector when the tab asks:
+  // follows the tab, and moves to another when it changes.
   // Subscriptions, not an effect per tab: the layout changes with the tab, in the same render
   useEffect(() => {
     let current: TabActorRef | null = null
-    let subscription: Subscription | null = null
+    let subscriptions: Subscription[] = []
+    const unsubscribe = () => {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe()
+      }
+      subscriptions = []
+    }
     const follow = (tab: TabActorRef | null) => {
       if (tab === current) {
         return
       }
-      subscription?.unsubscribe()
-      subscription = null
+      unsubscribe()
       current = tab
       if (!tab) {
         return
@@ -52,13 +58,16 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
         store.trigger.setLeftOpen({ open: selectLeftDockOpen(snapshot) })
       }
       update()
-      subscription = tab.subscribe(update)
+      subscriptions = [
+        tab.subscribe(update),
+        tab.on('inspector.requested', () => store.trigger.showRight()),
+      ]
     }
     follow(selectActiveTab(shell.getSnapshot()))
     const shellSubscription = shell.subscribe(snapshot => follow(selectActiveTab(snapshot)))
     return () => {
       shellSubscription.unsubscribe()
-      subscription?.unsubscribe()
+      unsubscribe()
     }
   }, [shell, store])
 
@@ -89,9 +98,16 @@ function useShell(
   store: DockShellStore,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
-  // The shell shows the relationships browser itself, over the diagram: the diagram only asks for it
+  // The shell shows the relationships browser itself, over the diagram, and the details of an element
+  // in the inspector: the diagram only asks for them. The inspector shows no deployment node: those stay in the overlay
   const diagramLogic = useMemo(
-    () => pageLogic.provide({ guards: { 'relationshipsBrowser: in overlay': () => false } }),
+    () =>
+      pageLogic.provide({
+        guards: {
+          'relationshipsBrowser: in overlay': () => false,
+          'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
+        },
+      }),
     [pageLogic],
   )
   const shell = useShellActorRef(() => ({
