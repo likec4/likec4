@@ -24,6 +24,7 @@ import {
   activeStepBounds,
   focusedBounds,
   getEdgeBounds,
+  getXYStoreState,
   viewBounds,
 } from './utils'
 
@@ -47,7 +48,7 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
       duration = event.duration
     }
     duration = duration ?? 450
-    const { panZoom } = nonNullable(context.xystore).getState()
+    const { panZoom } = getXYStoreState(context)
     const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
     panZoom?.setViewport({
@@ -83,7 +84,7 @@ export const setViewportCenter = (params?: { x: number; y: number }) =>
 export const centerOnNodeOrEdge = () =>
   machine.raise(({ context, event }) => {
     assertEvent(event, 'xyflow.centerViewport')
-    const xystate = context.xystore.getState()
+    const xystate = getXYStoreState(context)
     if ('edgeId' in event) {
       const edge = xystate.edgeLookup.get(event.edgeId)
       if (!edge) {
@@ -119,7 +120,7 @@ export const centerOnNodeOrEdge = () =>
   })
 
 function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
-  let { width, height, panZoom, transform } = nonNullable(context.xystore).getState()
+  let { width, height, panZoom, transform } = getXYStoreState(context)
   let left = undefined
 
   // Keep the active step clear of the step outline.

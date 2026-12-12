@@ -97,7 +97,6 @@ export interface Input {
    * @default 'default'
    */
   projectId?: ProjectId | undefined
-  xystore: XYStoreApi
   zoomable: boolean
   pannable: boolean
   fitView?: boolean | undefined
@@ -168,6 +167,8 @@ export interface Context extends Input {
     // in screen coordinates
     nodeRectScreen?: Rect | null
   }
+
+  xystore: XYStoreApi | null
   xyflow: XYFlowInstance | null
 
   // If Dynamic View
@@ -222,6 +223,7 @@ export function Context({ input }: { input: Input }): Context {
     },
     viewport: { x: 0, y: 0, zoom: 1 },
     xyflow: null,
+    xystore: null,
     dynamicViewVariant: input.dynamicViewVariant ?? (
       input.view._type === 'dynamic' ? input.view.variant : 'diagram'
     ) ?? 'diagram',
@@ -236,7 +238,7 @@ export function Context({ input }: { input: Input }): Context {
 export type Events =
   | HotKeyEvent
   | MediaPrintEvent
-  | { type: 'xyflow.init'; instance: XYFlowInstance }
+  | { type: 'xyflow.init'; instance: XYFlowInstance; xystore: XYStoreApi }
   | { type: 'xyflow.applyChanges'; edges?: EdgeChange<Types.Edge>[]; nodes?: NodeChange<Types.Node>[] }
   | { type: 'xyflow.viewportMoved'; viewport: Viewport; manually: boolean }
   | { type: 'xyflow.nodeClick'; node: Types.Node }

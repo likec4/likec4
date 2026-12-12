@@ -9,7 +9,7 @@ import { createProjectDiffsState } from '../components/model-diff/state'
 
 const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layouted>) => {
   return new DefaultMap((viewId: ViewId) => {
-    const $viewId = readonlyType(atom(viewId))
+    // const $viewId = readonlyType(atom(viewId))
     const $viewmodel = computed($model, (model) => model.findView(viewId))
     const $layoutType = atom<LayoutType>('manual')
     const $view = batched([$viewmodel, $layoutType], (viewModel, layoutType) => {
@@ -23,12 +23,12 @@ const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layo
     })
 
     return {
-      $viewId,
+      viewId,
       $viewmodel,
       $layoutType,
       $view,
       setLayoutType: (layoutType: LayoutType) => $layoutType.set(layoutType),
-    }
+    } as const
   })
 })
 
@@ -37,13 +37,12 @@ export function createViewAtoms($model: ReadableAtom<LikeC4Model.Layouted>, view
 }
 
 const projectAtomsCache = new DefaultMap((projectId: ProjectId) => {
-  const $projectId = readonlyType(atom(projectId))
   const $project = computed(
     $projects,
     projects => nonNullable(projects.find(p => p.id === projectId), `Project ${projectId} not found`),
   )
   return {
-    $projectId,
+    projectId,
     $project,
   }
 })

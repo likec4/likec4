@@ -9,7 +9,7 @@ import type {
   Events as DiagramEvents,
 } from './machine.setup'
 import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
-import { assign, stopChild } from 'xstate/actions'
+import { assign, log, stopChild } from 'xstate/actions'
 import {
   updateEdgeData,
   updateNodeData,
@@ -107,10 +107,13 @@ const _diagramMachine = machine.createMachine({
       }),
     },
     'xyflow.viewportMoved': {
-      actions: assign(({ event, context }) => ({
-        viewportChangedManually: context.viewportChangedManually || event.manually,
-        viewport: { ...event.viewport },
-      })),
+      actions: [
+        log(({ event }) => console.log('Viewport moved', event)),
+        assign(({ event }) => ({
+          viewportChangedManually: event.manually,
+          viewport: { ...event.viewport },
+        })),
+      ],
     },
     'destroy': {
       target: '.final',

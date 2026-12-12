@@ -51,7 +51,7 @@ import { focused } from './machine.state.ready.focused'
 import { idle } from './machine.state.ready.idle'
 import { printing } from './machine.state.ready.printing'
 import { walkthrough } from './machine.state.ready.walkthrough'
-import { typedSystem } from './utils'
+import { getXYStore, typedSystem } from './utils'
 
 // Main ready state with all its substates and transitions
 export const ready = machine.createStateConfig({
@@ -84,7 +84,7 @@ export const ready = machine.createStateConfig({
     'layout.align': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 2,
+        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 2,
       ]),
       actions: [
         startEditing('node'),
@@ -95,7 +95,7 @@ export const ready = machine.createStateConfig({
     'layout.distribute': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 3,
+        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 3,
       ]),
       actions: [
         startEditing('node'),
@@ -106,7 +106,7 @@ export const ready = machine.createStateConfig({
     'layout.resize': {
       guard: and([
         'not readonly',
-        ({ context }) => selectedNodesWithoutDescendants(context.xystore).length >= 2,
+        ({ context }) => selectedNodesWithoutDescendants(getXYStore(context)).length >= 2,
       ]),
       actions: [
         startEditing('node'),

@@ -69,24 +69,32 @@ export function FloatingSequenceActors({ isActiveWalkthrough }: { isActiveWalkth
 
 const variants = {
   initial: {
-    opacity: .7,
+    opacity: .8,
     scale: 0.9,
+    originY: 0.1,
   },
   normal: {
     opacity: .95,
     scale: 1,
+    originY: 0.3,
   },
   hovered: {
     opacity: 1,
     scale: 1.07,
+    originY: 0.3,
   },
   tap: {
     opacity: 1,
     scale: 0.98,
+    originY: 0.5,
   },
   exit: {
     opacity: 0,
-    scale: 0.9,
+    scale: 0.6,
+    originY: 0.1,
+    transition: {
+      duration: 0.12,
+    },
   },
 } satisfies Variants
 

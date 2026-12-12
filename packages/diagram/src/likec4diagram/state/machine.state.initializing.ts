@@ -18,6 +18,7 @@ export const initializing = machine.createStateConfig({
           ...context.initialized,
           xyflow: true,
         },
+        xystore: event.xystore,
         xyflow: event.instance,
       })),
       target: 'isReady',

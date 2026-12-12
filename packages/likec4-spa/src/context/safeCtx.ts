@@ -14,9 +14,9 @@ import { createContext, useContext } from 'react'
  * The project the user is in: its model and diffs, as atoms
  */
 export interface LikeC4ProjectContextValue extends ProjectDiffsState {
-  $projectId: ReadableAtom<ProjectId>
-  $project: ReadableAtom<Project>
-  $model: ReadableAtom<LikeC4Model.Layouted>
+  readonly projectId: ProjectId
+  readonly $project: ReadableAtom<Project>
+  readonly $model: ReadableAtom<LikeC4Model.Layouted>
   $viewmodel: (viewId: ViewId) => ReadableAtom<LikeC4Model.View<UnknownLayouted> | null>
 }
 

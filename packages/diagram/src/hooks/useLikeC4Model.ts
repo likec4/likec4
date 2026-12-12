@@ -1,7 +1,5 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type * as t from '@likec4/core/types'
-import { deepEqual } from 'fast-equals'
-import { useEffect, useState } from 'react'
 import { useOptionalLikeC4Model } from '../context/LikeC4ModelContext'
 
 type Any = t.aux.Any
@@ -29,24 +27,16 @@ export function useLikeC4ViewModel<A extends Any = t.aux.UnknownLayouted>(
   return model.view(viewId)
 }
 
+const EMPTY_SPECIFICATION: t.Specification<t.aux.UnknownLayouted> = {
+  elements: {},
+  deployments: {},
+  relationships: {},
+  tags: {},
+  customColors: {},
+  metadataKeys: [],
+}
+
 export function useLikeC4Specification(): t.Specification<t.aux.UnknownLayouted> {
   const model = useOptionalLikeC4Model()
-  const _specification = model?.specification ?? null
-
-  const [specification, setSpecification] = useState<t.Specification<t.aux.UnknownLayouted>>(() =>
-    _specification ?? ({
-      elements: {},
-      deployments: {},
-      relationships: {},
-      tags: {},
-    })
-  )
-
-  useEffect(() => {
-    if (_specification) {
-      setSpecification(current => deepEqual(current, _specification) ? current : _specification)
-    }
-  }, [_specification])
-
-  return specification
+  return model?.specification ?? EMPTY_SPECIFICATION
 }

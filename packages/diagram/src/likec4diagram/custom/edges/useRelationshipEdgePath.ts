@@ -19,6 +19,7 @@ export function useRelationshipEdgePath({
     id,
     source,
     target,
+
     data,
   },
   controlPoints,

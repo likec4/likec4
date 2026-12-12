@@ -62,12 +62,12 @@ export function CompoundNodeContainer({
   })
 
   return (
-    <m.div
+    <div
       className={cx(
         compoundClass,
         className,
       )}
-      initial={false}
+      // initial={false}
       data-likec4-hovered={isHovered}
       data-likec4-color={data.color}
       data-compound-depth={depth}
@@ -75,14 +75,14 @@ export function CompoundNodeContainer({
         'data-likec4-dimmed': isDimmed,
       }}
       tabIndex={-1}
-      animate={{
+      style={{
+        ...style,
         ['--_border-transparency']: `${borderOpacity}%`,
         ['--_compound-transparency']: `${opacity}%`,
       }}
-      style={style as MotionStyle}
       {...rest as any}
     >
       {children}
-    </m.div>
+    </div>
   )
 }

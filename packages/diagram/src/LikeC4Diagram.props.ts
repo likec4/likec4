@@ -534,7 +534,8 @@ export function useNormalizedDiagramProps(
       enableRelationshipBrowser: enableRelationshipBrowser && hasLikeC4Model,
       enableSearch: enableSearch && hasLikeC4Model,
       enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
-      enableDynamicViewWalkthrough: enableDynamicViewWalkthrough && hasLikeC4Model,
+      enableDynamicViewWalkthrough: view._type === 'dynamic' && enableDynamicViewWalkthrough &&
+        hasLikeC4Model,
       enableNotations,
       enableVscode: !!onOpenSource,
       enableControls: controls,

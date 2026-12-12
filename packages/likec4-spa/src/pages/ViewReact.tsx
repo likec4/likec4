@@ -9,6 +9,7 @@ import type { Fqn, ViewId } from '@likec4/core'
 import {
   LikeC4Diagram,
   selectDiagramContext,
+  selectDiagramSnapshot,
   useDiagram,
   useDiagramSelector,
   useOnDiagramEvent,
@@ -36,13 +37,9 @@ export function ViewReact() {
     setLayoutType,
     viewId,
     projectId,
+    dynamicViewVariant,
   } = useViewContext()
   const [relationshipBrowserScope, setRelationshipBrowserScope] = useRelationshipBrowserScope()
-
-  const dynamic = useSearch({
-    from: '__root__',
-    select: s => s.dynamic ?? false,
-  })
 
   const onNavigateTo = useCallbackRef((viewId: string) => {
     void navigate({
@@ -83,7 +80,7 @@ export function ViewReact() {
           enableSearch
           enableFocusMode
           enableDynamicViewWalkthrough={!isComparing}
-          dynamicViewVariant={dynamic || undefined}
+          dynamicViewVariant={dynamicViewVariant}
           enableElementDetails
           enableRelationshipDetails
           enableRelationshipBrowser
@@ -221,9 +218,9 @@ export function FocusElementFromUrl() {
   return null
 }
 
-const selectDiagramState = selectDiagramContext((c) => ({
-  dynamicViewVariant: c.dynamicViewVariant,
-  isWalkthroughActive: !!c.activeWalkthrough,
+const selectDiagramState = selectDiagramSnapshot((c) => ({
+  dynamicViewVariant: c.context.dynamicViewVariant,
+  isWalkthroughActive: c.matches({ ready: 'walkthrough' }),
 }))
 export function ListenForDiagramStateChanges() {
   const router = useRouter()

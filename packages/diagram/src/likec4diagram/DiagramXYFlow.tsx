@@ -333,7 +333,7 @@ export function LikeC4DiagramXYFlow({
       onMove={onMove}
       onMoveEnd={onMoveEnd}
       onInit={useCallbackRef((instance) => {
-        diagram.send({ type: 'xyflow.init', instance })
+        diagram.send({ type: 'xyflow.init', instance, xystore })
       })}
       onNodeContextMenu={useCallbackRef((event, node) => {
         const diagramNode = diagram.findDiagramNode(node.data.id)

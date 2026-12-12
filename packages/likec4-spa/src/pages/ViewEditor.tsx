@@ -35,9 +35,9 @@ export function ViewEditor() {
     viewId,
     projectId,
     $likec4model,
+    dynamicViewVariant,
   } = useViewContext()
   const [relationshipBrowserScope, setRelationshipBrowserScope] = useRelationshipBrowserScope()
-  const { dynamic } = useSearch({ strict: false })
 
   const onNavigateTo = useCallbackRef((viewId: string) => {
     void navigate({
@@ -110,7 +110,7 @@ export function ViewEditor() {
             onRelationshipBrowserScopeChange={setRelationshipBrowserScope}
             enableElementTags
             enableCompareWithLatest={!isComparing}
-            dynamicViewVariant={dynamic}
+            dynamicViewVariant={dynamicViewVariant}
             onNavigateTo={onNavigateTo}
             onOpenSource={openSourceInEditor ? (params) => openSourceInEditor!({ ...params, projectId }) : undefined}
             onLayoutTypeChange={setLayoutType}

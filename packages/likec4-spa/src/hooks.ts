@@ -3,7 +3,7 @@ import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/c
 import type { Project } from 'likec4:projects'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
-import { notFound } from '@tanstack/react-router'
+import { notFound, useSearch } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
@@ -36,7 +36,7 @@ export function useLikeC4Views(): ReadonlyArray<LayoutedView> {
 }
 
 export function useCurrentViewId(): ViewId {
-  return useStore(useLikeC4ViewContext().$viewId)
+  return useLikeC4ViewContext().viewId
 }
 
 /**
@@ -51,7 +51,7 @@ export function useCurrentViewModel(): LikeC4Model.View<UnknownLayouted> {
 }
 
 export function useCurrentProjectId(): ProjectId {
-  return useStore(useLikeC4ProjectContext().$projectId)
+  return useLikeC4ProjectContext().projectId
 }
 
 export function useCurrentProject(): Project {
@@ -63,19 +63,23 @@ export function useCurrentProject(): Project {
  * Returns the current view and a function to set the layout type.
  */
 export function useViewContext() {
-  const projectCtx = useLikeC4ProjectContext()
-  const { $viewId, $view, setLayoutType } = useLikeC4ViewContext()
+  const { projectId, $model } = useLikeC4ProjectContext()
+  const { viewId, $view, setLayoutType } = useLikeC4ViewContext()
 
-  const projectId = useStore(projectCtx.$projectId)
-  const viewId = useStore($viewId)
   const layoutedView = useStore($view)
-  const compareView = useStore(projectCtx.$compareView(viewId))
+  const compareView = useStore(useLikeC4ProjectContext().$compareView(viewId))
+
+  const dynamicViewVariant = useSearch({
+    from: '__root__',
+    select: s => s.dynamic ?? false,
+  }) || undefined
 
   const base = {
     projectId,
     viewId,
     setLayoutType,
-    $likec4model: projectCtx.$model,
+    $likec4model: $model,
+    dynamicViewVariant,
   }
 
   if (compareView) {
@@ -93,3 +97,4 @@ export function useViewContext() {
     isComparing: false,
   } as const
 }
+export type ViewContext = ReturnType<typeof useViewContext>
