@@ -16,6 +16,7 @@ import { useTab } from '../shell.ctx'
 import { useDockShell, useDockShellActions } from '../store'
 import { selectTabDiagram } from '../tab.machine'
 import { viewTitle } from '../ViewsBrowser'
+import { HitPreview } from './HitPreview'
 import {
   type SearchFilter,
   type SearchGroup,
@@ -320,6 +321,26 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const actionRow = actions.length > 0 && (
+    <ActionRow ref={actionsRef} role="toolbar" aria-label="Actions" onKeyDown={onActionsKeyDown}>
+      {actions.map((action, i) => (
+        <ActionButton
+          key={action.label}
+          type="button"
+          variant={i === 0 ? 'accent' : 'outline'}
+          size="md"
+          tabIndex={-1}
+          // the keys are in the footer and in the tooltip
+          title={`${action.label} (${action.keys})`}
+          aria-keyshortcuts={KEY_SHORTCUTS[action.keys]}
+          onClick={() => action.run()}
+        >
+          {action.label}
+        </ActionButton>
+      ))}
+    </ActionRow>
+  )
+
   return (
     <Dialog
       ref={dialogRef}
@@ -454,33 +475,18 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
             : `Nothing matches “${query.trim()}”. Try another word, or another scope with Tab.`}
         />
 
-        <Preview aria-live="polite">
-          {current && <HitPreview hit={current} />}
+        {/* the active option is announced already: the preview is not a live region */}
+        <Preview>
+          {current && <HitPreview hit={current} actions={actionRow} onClose={onClose} />}
           {item?.type === 'more' && (
-            <styled.p margin="0" textStyle="control" color="text.dimmed">
-              {`${item.group.hits.length} of ${item.group.total} ${
-                SCOPE_LABELS[item.group.scope].toLowerCase()
-              } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
-            </styled.p>
-          )}
-          {actions.length > 0 && (
-            <ActionRow ref={actionsRef} role="toolbar" aria-label="Actions" onKeyDown={onActionsKeyDown}>
-              {actions.map((action, i) => (
-                <ActionButton
-                  key={action.label}
-                  type="button"
-                  variant={i === 0 ? 'accent' : 'outline'}
-                  size="md"
-                  tabIndex={-1}
-                  // the keys are in the footer and in the tooltip
-                  title={`${action.label} (${action.keys})`}
-                  aria-keyshortcuts={KEY_SHORTCUTS[action.keys]}
-                  onClick={() => action.run()}
-                >
-                  {action.label}
-                </ActionButton>
-              ))}
-            </ActionRow>
+            <>
+              <styled.p margin="0" textStyle="control" color="text.dimmed">
+                {`${item.group.hits.length} of ${item.group.total} ${
+                  SCOPE_LABELS[item.group.scope].toLowerCase()
+                } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
+              </styled.p>
+              {actionRow}
+            </>
           )}
         </Preview>
       </Body>
@@ -793,108 +799,6 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   )
 }
 
-/**
- * What the active hit is, in short: the inspector has the rest
- */
-function HitPreview({ hit }: { hit: SearchHit }) {
-  const model = useProjectModel()
-  const styles = useLikeC4Styles()
-  switch (hit.type) {
-    case 'element': {
-      const element = model.findElement(hit.id)
-      return (
-        <div>
-          <styled.div display="flex" alignItems="center" gap="3">
-            <BigSquare
-              style={{ backgroundColor: element ? styles.colors(element.color).elements.fill : undefined }}
-            />
-            <styled.h2 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
-              {hit.title}
-            </styled.h2>
-          </styled.div>
-          <styled.div textStyle="caption" color="text.dimmed" marginTop="1">
-            {hit.kind} · <styled.span fontFamily="mono">{hit.id}</styled.span>
-          </styled.div>
-          {hit.tags.length > 0 && <Tags tags={hit.tags} />}
-          {hit.summary && <PreviewText>{hit.summary}</PreviewText>}
-        </div>
-      )
-    }
-    case 'view': {
-      const view = model.findView(hit.id)
-      return (
-        <div>
-          <styled.div display="flex" alignItems="center" gap="3">
-            {view && <ViewIcon view={view} colored size={24} />}
-            <styled.h2 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
-              {viewTitle(hit.title)}
-            </styled.h2>
-          </styled.div>
-          <styled.div textStyle="caption" color="text.dimmed" marginTop="1">
-            {[`${hit.viewType} view`, ...hit.folder].join(' · ')}
-          </styled.div>
-          {hit.tags.length > 0 && <Tags tags={hit.tags} />}
-          {hit.description && <PreviewText>{hit.description}</PreviewText>}
-        </div>
-      )
-    }
-    case 'relationship': {
-      const fill = (fqn: Fqn) => {
-        const element = model.findElement(fqn)
-        return element ? styles.colors(element.color).elements.fill : undefined
-      }
-      return (
-        <div>
-          <styled.div textStyle="caption" color="text.dimmed">Relationship</styled.div>
-          <styled.h2
-            margin="0"
-            marginTop="1"
-            textStyle="sectionTitle"
-            color="text.heading"
-            display="flex"
-            flexWrap="wrap"
-            alignItems="center"
-            gap="2">
-            <Square style={{ backgroundColor: fill(hit.source.id) }} />
-            {hit.source.title}
-            <styled.span color="text.dimmed" display="inline-flex" aria-label="to">
-              <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
-            </styled.span>
-            <Square style={{ backgroundColor: fill(hit.target.id) }} />
-            {hit.target.title}
-          </styled.h2>
-          {(hit.title || hit.technology) && (
-            <PreviewText>
-              {[hit.title, hit.technology].filter(Boolean).join(' · ')}
-            </PreviewText>
-          )}
-          {hit.tags.length > 0 && <Tags tags={hit.tags} />}
-        </div>
-      )
-    }
-  }
-}
-
-function Tags({ tags }: { tags: ReadonlyArray<string> }) {
-  return (
-    <styled.ul
-      aria-label="Tags"
-      listStyle="none"
-      margin="0"
-      marginTop="3"
-      padding="0"
-      display="flex"
-      flexWrap="wrap"
-      gap="1.5">
-      {tags.map(tag => (
-        <styled.li key={tag} layerStyle="surface.sunken" textStyle="caption" paddingInline="1.5" borderRadius="sm">
-          #{tag}
-        </styled.li>
-      ))}
-    </styled.ul>
-  )
-}
-
 const Dialog = styled('dialog', {
   base: {
     layerStyle: 'surface.popover',
@@ -1097,16 +1001,6 @@ const Square = styled('span', {
   },
 })
 
-const BigSquare = styled('span', {
-  base: {
-    display: 'inline-block',
-    flex: 'none',
-    width: '[28px]',
-    height: '[28px]',
-    borderRadius: 'sm',
-  },
-})
-
 const Preview = styled('div', {
   base: {
     flex: '1',
@@ -1120,21 +1014,13 @@ const Preview = styled('div', {
   },
 })
 
-const PreviewText = styled('p', {
-  base: {
-    margin: '0',
-    marginTop: '3',
-    textStyle: 'body',
-    whiteSpace: 'pre-line',
-  },
-})
-
 const ActionRow = styled('div', {
   base: {
     display: 'flex',
     flexWrap: 'wrap',
     gap: '1.5',
-    marginTop: '5',
+    marginTop: '4',
+    marginBottom: '5',
   },
 })
 

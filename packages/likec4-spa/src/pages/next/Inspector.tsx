@@ -182,7 +182,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
 /**
  * The element's mark: its icon, or a square of its color with the first letter of its title
  */
-function ElementMark({ element, fill }: { element: LikeC4Model.Element; fill: string }) {
+export function ElementMark({ element, fill }: { element: LikeC4Model.Element; fill: string }) {
   if (element.icon && element.icon !== 'none') {
     return (
       <styled.span flex="none" boxSize="[32px]" display="flex" alignItems="center" justifyContent="center">
@@ -264,7 +264,7 @@ const FqnSegment = styled('button', {
   }),
 })
 
-const FactList = styled('dl', {
+export const FactList = styled('dl', {
   base: {
     margin: '0',
     display: 'grid',
@@ -283,14 +283,14 @@ const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', margi
 /**
  * Rows of a section: they stand out of it by their own padding, so their text is on the edge of the titles
  */
-const RowList = styled('div', {
+export const RowList = styled('div', {
   base: {
     marginInline: '-2',
   },
 })
 
 /** A square of an element's color */
-function Swatch({ fill }: { fill: string }) {
+export function Swatch({ fill }: { fill: string }) {
   return (
     // on the line of the name: rows with a caption are aligned to the top
     <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flex: 'none', marginTop: 5 }}>
@@ -381,7 +381,7 @@ function Relationships({
   )
 }
 
-function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'ul'>) {
+export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'ul'>) {
   return (
     <styled.ul
       display="flex"
