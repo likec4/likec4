@@ -238,11 +238,12 @@ export const walkthrough = machine.createStateConfig({
       return {
         activeWalkthrough: isStepPath(stepId)
           ? {
-            stepId,
-            activeFlow: parentFlow(stepId),
-            outlinePanelWidth: outlinePanelWidth(context),
-          }
+              stepId,
+              activeFlow: parentFlow(stepId),
+              outlinePanelWidth: outlinePanelWidth(context),
+            }
           : null,
+        collapsedSequenceFlows: {},
       }
     }),
     updateActiveWalkthroughState(),

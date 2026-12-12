@@ -51,6 +51,20 @@ See [#2268](https://github.com/likec4/likec4/issues/2268) for discussion on Emac
 
 See [zed-likec4](https://github.com/Lenivvenil/zed-likec4).
 
+## JetBrains IDEs
+
+LikeC4 works with JetBrains IDEs (IntelliJ IDEA, WebStorm, PyCharm, etc.) through the standalone language server.
+
+In IntelliJ IDEA 2026.3 and later, the LSP Connection Manager plugin is bundled and enabled. Open Settings | Languages & Frameworks | Language Servers, then add the LikeC4 language server. On earlier versions, or in other JetBrains IDEs that do not bundle the plugin, install a generic LSP client plugin, such as [LSP4IJ](https://plugins.jetbrains.com/plugin/23257-lsp4ij). Then register the LikeC4 language server in that plugin's settings:
+
+- Server command: `likec4-lsp --stdio`
+- Language ID: `likec4`
+- File associations: `*.c4`, `*.likec4`, `*.like-c4`
+
+This gives you validation, error reporting, syntax highlighting, code completion, go-to-definition, hover information, and reference resolution.
+
+A dedicated JetBrains plugin with richer editor integration is also available on the [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/30490-likec4) and GitHub - [likec4/jetbrains-plugin](https://github.com/likec4/jetbrains-plugin).
+
 ## Programmatic API
 
 ```javascript
