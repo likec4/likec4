@@ -118,6 +118,12 @@ export type LikeC4DiagramCanvasProps = LikeC4DiagramXYFlowProps & {
    */
   initialWidth?: number | undefined
   initialHeight?: number | undefined
+  /**
+   * The popover of the relationships of an edge, on hover or selection. A host that shows them itself
+   * (listening to `edgeClick`) leaves it out.
+   * @default true
+   */
+  relationshipPopover?: boolean | undefined
 }
 
 /**
@@ -126,13 +132,15 @@ export type LikeC4DiagramCanvasProps = LikeC4DiagramXYFlowProps & {
  * Must be rendered inside {@link DiagramActorProvider}, fills the root container.
  * Starts from the diagram actor; it may unmount and mount again while the actor lives on.
  */
-export function LikeC4DiagramCanvas({ children, initialWidth, initialHeight, ...props }: LikeC4DiagramCanvasProps) {
+export function LikeC4DiagramCanvas(
+  { children, initialWidth, initialHeight, relationshipPopover, ...props }: LikeC4DiagramCanvasProps,
+) {
   return (
     <LikeC4DiagramXYFlowProvider initialWidth={initialWidth} initialHeight={initialHeight}>
       <LikeC4DiagramXYFlow {...props}>
         {children}
       </LikeC4DiagramXYFlow>
-      <LikeC4DiagramCanvasLayer />
+      <LikeC4DiagramCanvasLayer relationshipPopover={relationshipPopover} />
     </LikeC4DiagramXYFlowProvider>
   )
 }

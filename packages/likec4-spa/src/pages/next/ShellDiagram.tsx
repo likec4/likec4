@@ -72,7 +72,8 @@ export function ShellDiagram({ children }: PropsWithChildren) {
     >
       {/* Another tab, or the tab in another project: another diagram on the same canvas */}
       <DiagramActorProvider actorRef={diagram}>
-        <LikeC4DiagramCanvas>
+        {/* the relationships of an edge show in the inspector (see `tab.machine`) */}
+        <LikeC4DiagramCanvas relationshipPopover={false}>
           <Sync />
         </LikeC4DiagramCanvas>
         {/* Over the whole diagram, under the docks */}

@@ -1,4 +1,4 @@
-import type { DiagramView, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
   RelationshipsBrowserActorRef,
@@ -24,6 +24,7 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
       // a node of a deployment view may stand for no element: then the inspector shows the view
       diagram.on('nodeClick', ({ node }) => sendBack({ type: 'diagram.nodeClick', fqn: node.modelRef ?? null })),
       diagram.on('paneClick', () => sendBack({ type: 'diagram.paneClick' })),
+      diagram.on('edgeClick', ({ edge }) => sendBack({ type: 'diagram.edgeClick', edgeId: edge.id })),
       diagram.on(
         'openRelationshipsBrowser',
         ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
@@ -142,6 +143,10 @@ export type TabEvents =
   | { type: 'diagram.initialized' }
   | { type: 'diagram.nodeClick'; fqn: Fqn | null }
   | { type: 'diagram.paneClick' }
+  /**
+   * An edge clicked: the inspector shows its relationships
+   */
+  | { type: 'diagram.edgeClick'; edgeId: EdgeId }
   /**
    * The diagram asks for the relationships browser: the tab shows it, over the diagram
    */
@@ -410,6 +415,11 @@ export const tabMachine = machine.createMachine({
         },
         'diagram.paneClick': {
           actions: inspect(InspectViewSubject),
+        },
+        'diagram.edgeClick': {
+          actions: enqueueActions(({ event, enqueue }) => {
+            enqueue(inspect({ type: 'edge', id: event.edgeId }))
+          }),
         },
         // as a link in the inspector does (with a way back), unless the inspector shows the element already
         'diagram.openElementDetails': {

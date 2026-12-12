@@ -40,7 +40,7 @@ const RELATIONSHIPS_LIMIT = 8
 /**
  * Links in the Markdown of the inspector: an element shows in the inspector (with a way back), a view in the tab
  */
-function useInspectorRefActions(): MarkdownRefActions {
+export function useInspectorRefActions(): MarkdownRefActions {
   const tab = useTab()
   const navigateToView = useNavigateToView()
   return useMemo(() => ({

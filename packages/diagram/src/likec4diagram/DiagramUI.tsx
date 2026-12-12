@@ -27,7 +27,14 @@ const selectSequence = selectDiagramSnapshot(s =>
  * What lives on the canvas itself, in its coordinates: the sticky sequence actors
  * and the relationship popover on edge hover. Part of {@link LikeC4DiagramCanvas}.
  */
-export const LikeC4DiagramCanvasLayer = memo(() => {
+export const LikeC4DiagramCanvasLayer = memo(({ relationshipPopover = true }: {
+  /**
+   * The popover of the relationships of an edge, on hover or selection. A host that shows them itself
+   * (listening to `edgeClick`) leaves it out.
+   * @default true
+   */
+  relationshipPopover?: boolean | undefined
+}) => {
   const {
     enableRelationshipDetails,
     enableReadOnly,
@@ -36,7 +43,7 @@ export const LikeC4DiagramCanvasLayer = memo(() => {
   return (
     <ErrorBoundary>
       {isSequenceView && <FloatingSequenceActors isActiveWalkthrough={isActiveWalkthrough} />}
-      {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
+      {relationshipPopover && enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
     </ErrorBoundary>
   )
 })

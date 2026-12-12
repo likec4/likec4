@@ -309,6 +309,16 @@ describe('tabMachine', () => {
       expect(requested).toHaveBeenCalledTimes(2)
     })
 
+    it('shows the relationships of an edge clicked, and the view again on a click on the pane', () => {
+      const { tab, diagram } = createTab(false)
+
+      diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
+      expect(inspector(tab)).toEqual({ subject: { type: 'edge', id: 'e1' }, canGoBack: false })
+
+      diagram.send({ type: 'emit', event: { type: 'paneClick' } })
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+    })
+
     it('asks the shell for its search with what the diagram asks to search', () => {
       const { tab, diagram } = createTab(false)
       const requested = vi.fn<(event: { search: string }) => void>()

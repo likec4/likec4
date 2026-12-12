@@ -1,4 +1,4 @@
-import type { Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -34,10 +34,11 @@ export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
 const InspectorSubjectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('view') }),
   z.object({ type: z.literal('element'), fqn: id<Fqn>() }),
+  z.object({ type: z.literal('edge'), id: id<EdgeId>() }),
 ])
 
 /**
- * What the inspector of a tab shows: the view of the tab, or an element
+ * What the inspector of a tab shows: the view of the tab, an element, or an edge of the view (its relationships)
  */
 export type InspectorSubject = z.infer<typeof InspectorSubjectSchema>
 

@@ -1,5 +1,6 @@
 import { IconArrowLeft, IconX } from '@tabler/icons-react'
 import { Activity } from 'react'
+import { EdgeInspector } from './EdgeInspector'
 import { ElementInspector, ViewInspector } from './Inspector'
 import { selectTabSnapshot, useTab, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
@@ -40,9 +41,9 @@ export function RightColumn() {
         <IconX size={16} stroke={1.5} />
       </IconButton>
       <Activity mode={open ? 'visible' : 'hidden'}>
-        {subject.type === 'element'
-          ? <ElementInspector fqn={subject.fqn} />
-          : <ViewInspector viewId={viewId} />}
+        {subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
+        {subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
+        {subject.type === 'view' && <ViewInspector viewId={viewId} />}
       </Activity>
     </SideDock>
   )
