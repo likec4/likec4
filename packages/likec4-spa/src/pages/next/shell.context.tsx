@@ -2,8 +2,9 @@ import type { ViewId } from '@likec4/core/types'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
+import { ShellActorContext } from './shell.ctx'
 import {
   type ShellActorRef,
   type ShellInput,
@@ -12,8 +13,6 @@ import {
   selectActiveTab,
   shellMachine,
 } from './shell.machine'
-
-export const ShellActorContext = createContext<ShellActorRef | null>(null)
 
 export function useShellActor(): ShellActorRef {
   const actor = useContext(ShellActorContext)

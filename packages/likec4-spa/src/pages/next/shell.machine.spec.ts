@@ -2,7 +2,8 @@ import type { DiagramView } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { type Actor, type AnyEventObject, createActor, emit, setup } from 'xstate'
-import { type ShellEmitted, selectActiveTab, shellMachine } from './shell.machine'
+import { selectLeftColumnMode } from './leftColumn.machine'
+import { type ShellEmitted, selectActiveTab, selectLeftColumn, shellMachine } from './shell.machine'
 
 /**
  * Stands in for a diagram actor: emits whatever it is told to, as a diagram emits its events
@@ -55,7 +56,7 @@ describe('shellMachine', () => {
     expect(diagrams).toHaveLength(2)
     expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['tab-1', 'tab-2'])
     expect(selectActiveTab(shell.getSnapshot())?.id).toBe('tab-2')
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['bridge-tab-1', 'bridge-tab-2'])
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['leftColumn', 'bridge-tab-1', 'bridge-tab-2'])
   })
 
   it('relays the walkthrough of the active tab', () => {
@@ -145,6 +146,27 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.viewChanged', viewId: otherView.id })
 
     expect(shell.getSnapshot().context.tabs.map(t => t.viewId)).toEqual(['index', 'other'])
+  })
+
+  it('tells the left column about the walkthrough of the active tab', () => {
+    const { shell, diagrams } = createShell()
+    shell.send({ type: 'tab.open', view })
+    shell.send({ type: 'tab.open', view: otherView })
+    const leftColumn = selectLeftColumn(shell.getSnapshot())
+    expect(leftColumn).not.toBeNull()
+    const mode = () => selectLeftColumnMode(leftColumn!.getSnapshot())
+
+    startWalkthrough(diagrams[1]!)
+    expect(mode()).toBe('outline')
+
+    shell.send({ type: 'tab.activate', tabId: 'tab-1' })
+    expect(mode()).toBe('views')
+
+    shell.send({ type: 'tab.activate', tabId: 'tab-2' })
+    expect(mode()).toBe('outline')
+
+    stopWalkthrough(diagrams[1]!)
+    expect(mode()).toBe('views')
   })
 
   it('stops every diagram when destroyed', () => {

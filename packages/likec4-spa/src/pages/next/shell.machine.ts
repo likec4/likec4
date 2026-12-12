@@ -2,6 +2,7 @@ import type { DiagramView, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
 import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
+import { type LeftColumnActorRef, leftColumnMachine } from './leftColumn.machine'
 
 /**
  * An open view: a diagram actor of its own
@@ -81,6 +82,11 @@ export const diagramBridge = fromCallback<AnyEventObject, { tabId: string; diagr
 
 const bridgeId = (tabId: string) => `bridge-${tabId}`
 
+/**
+ * Id of the left column child: what the left dock shows
+ */
+export const LEFT_COLUMN = 'leftColumn'
+
 const machine = setup({
   types: {
     context: {} as ShellContext,
@@ -90,6 +96,7 @@ const machine = setup({
   },
   actors: {
     diagramBridge,
+    leftColumn: leftColumnMachine,
   },
 })
 
@@ -104,7 +111,8 @@ const setWalkthrough = (active: boolean) =>
       tabs: context.tabs.map(t => t === tab ? { ...t, walkthrough: active } : t),
     })
     if (tab.id === context.activeTabId) {
-      enqueue.emit({ type: 'activeWalkthroughChanged', active })
+      enqueue.emit({ type: 'activeWalkthroughChanged', active: active })
+      enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: active })
     }
   })
 
@@ -113,6 +121,7 @@ const setWalkthrough = (active: boolean) =>
  *
  * Each diagram actor is a root of its own system (see {@link ShellTab.diagram}): the shell keeps
  * a reference, stops it with its tab, and hears it through a {@link diagramBridge} child.
+ * The left column ({@link leftColumnMachine}) is a child: the shell tells it about the walkthrough of the active tab.
  */
 export const shellMachine = machine.createMachine({
   id: 'shell',
@@ -122,6 +131,11 @@ export const shellMachine = machine.createMachine({
     activeTabId: null,
     lastTabNum: 0,
   }),
+  // Hears the walkthrough of the active tab from the shell, not from the diagrams
+  invoke: {
+    id: LEFT_COLUMN,
+    src: 'leftColumn',
+  },
   initial: 'running',
   states: {
     running: {
@@ -148,6 +162,7 @@ export const shellMachine = machine.createMachine({
             })
             if (wasWalkthrough) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: false })
+              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: false })
             }
           }),
         },
@@ -168,6 +183,7 @@ export const shellMachine = machine.createMachine({
             enqueue.assign({ tabs, activeTabId: next?.id ?? null })
             if (tab.walkthrough !== (next?.walkthrough ?? false)) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: next?.walkthrough ?? false })
+              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: next?.walkthrough ?? false })
             }
           }),
         },
@@ -180,6 +196,7 @@ export const shellMachine = machine.createMachine({
             enqueue.assign({ activeTabId: event.tabId })
             if (next && next.walkthrough !== wasWalkthrough) {
               enqueue.emit({ type: 'activeWalkthroughChanged', active: next.walkthrough })
+              enqueue.sendTo(LEFT_COLUMN, { type: 'walkthrough.changed', active: next.walkthrough })
             }
           }),
         },
@@ -220,6 +237,13 @@ export const shellMachine = machine.createMachine({
 
 export type ShellActorRef = ActorRefFrom<typeof shellMachine>
 export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
+
+/**
+ * The left column child of the shell, `null` until the shell starts
+ */
+export function selectLeftColumn(snapshot: ShellSnapshot): LeftColumnActorRef | null {
+  return snapshot.children[LEFT_COLUMN] ?? null
+}
 
 /**
  * The tab shown in the shell, if any

@@ -1,6 +1,5 @@
 import type { DiagramView } from '@likec4/core/types'
 import type { ViewContext } from '../../hooks'
-import type { ShellActorRef } from './shell.machine'
 import { createDiagramActor, useCallbackRef, useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useDidUpdate } from '@mantine/hooks'
@@ -9,7 +8,9 @@ import { CompareModelProvider } from '../../components/model-diff/CompareModelPr
 import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
-import { ShellActorContext, useShellActorRef } from './shell.context'
+import { useShellActorRef } from './shell.context'
+import { ShellActorContext } from './shell.ctx'
+import { type ShellActorRef, selectLeftColumn } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
@@ -29,12 +30,23 @@ export function DockShell() {
 
   const shell = useShell(viewctx)
 
-  // The left dock shows the outline while the active tab runs a walkthrough
+  // The left column hears the dock state and asks the layout to open or close it (a walkthrough does)
   useEffect(() => {
-    const subscription = shell.on('activeWalkthroughChanged', ({ active }) => {
-      store.trigger.walkthroughChanged({ active })
-    })
-    return () => subscription.unsubscribe()
+    const leftColumn = selectLeftColumn(shell.getSnapshot())
+    if (!leftColumn) {
+      return
+    }
+    const dockOpen = store.select(c => c.left.open)
+    leftColumn.send({ type: 'dock.changed', open: dockOpen.get() })
+    const subscriptions = [
+      dockOpen.subscribe(open => leftColumn.send({ type: 'dock.changed', open })),
+      leftColumn.on('dockRequested', ({ open }) => store.trigger.setLeftOpen({ open })),
+    ]
+    return () => {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe()
+      }
+    }
   }, [shell, store])
 
   return (
