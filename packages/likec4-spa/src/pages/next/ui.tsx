@@ -1,4 +1,7 @@
-import { styled } from '@likec4/styles/jsx'
+import type { OmittedHTMLProps } from '@likec4/styles/types'
+import type { ComponentProps } from 'react'
+import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
+import { unstyledButton } from '@likec4/styles/patterns'
 import { createLink } from '@tanstack/react-router'
 
 /**
@@ -23,31 +26,6 @@ export const ShellGrid = styled('div', {
     _motionReduce: {
       transitionDuration: '[0ms]',
     },
-  },
-})
-
-/** Top bar: groups of controls, each on its own panel */
-export const TopBar = styled('div', {
-  base: {
-    gridArea: 'top',
-    display: 'flex',
-    alignItems: 'stretch',
-    gap: '2',
-    minWidth: '0',
-  },
-})
-
-/** Panel of the top bar */
-export const BarPanel = styled('div', {
-  base: {
-    layerStyle: 'surface.panel',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '1',
-    minWidth: '0',
-    height: '[44px]',
-    paddingInline: '1.5',
-    pointerEvents: 'auto',
   },
 })
 
@@ -92,8 +70,24 @@ export const Center = styled('div', {
 })
 
 /** Square icon button in the top bar */
+// export function IconButton(props: UnstyledButtonProps) {
+//   return (
+//     <UnstyledButton
+//       type="button"
+//       layerStyle="button.default"
+//       display="inline-flex"
+//       alignItems="center"
+//       justifyContent="center"
+//       flex="none"
+//       width="[28px]"
+//       height="[28px]"
+//       borderRadius="sm"
+//       {...props}
+//     />
+//   )
+// }
 export const IconButton = styled('button', {
-  base: {
+  base: unstyledButton.raw({
     layerStyle: 'button.default',
     display: 'inline-flex',
     alignItems: 'center',
@@ -102,8 +96,23 @@ export const IconButton = styled('button', {
     width: '[28px]',
     height: '[28px]',
     borderRadius: 'sm',
-  },
+  }),
 })
+//   return (
+//     <UnstyledButton
+//       type="button"
+//       layerStyle="button.default"
+//       display="inline-flex"
+//       alignItems="center"
+//       justifyContent="center"
+//       flex="none"
+//       width="[28px]"
+//       height="[28px]"
+//       borderRadius="sm"
+//       {...props}
+//     />
+//   )
+// }
 
 /** Scrollable body of a dock */
 export const DockBody = styled('div', {
@@ -144,7 +153,15 @@ const ListRowAnchor = styled('a', {
   },
 })
 
-export const RowLink = createLink(ListRowAnchor)
+/**
+ * `createLink` gets a component with plain `<a>` props, not the Panda styled one:
+ * comparing the link options with Panda style props takes TypeScript over ten seconds.
+ */
+function ListRowA(props: Omit<ComponentProps<'a'>, OmittedHTMLProps>) {
+  return <ListRowAnchor {...props} />
+}
+
+export const RowLink = createLink(ListRowA)
 
 /** Secondary text on the right of a row */
 export const RowMeta = styled('span', {

@@ -1,4 +1,4 @@
-import { useDebouncedCallback, useResizeObserver } from '@react-hookz/web'
+import { useDebouncedCallback, useRafCallback, useResizeObserver } from '@react-hookz/web'
 import { useRef } from 'react'
 import { useDockShellActions } from './store'
 import { Center } from './ui'
@@ -11,8 +11,8 @@ export function ShellCenter() {
   const ref = useRef<HTMLDivElement>(null)
   const trigger = useDockShellActions()
 
-  const measure = useDebouncedCallback(
-    () => {
+  const [measure] = useRafCallback(
+    (_entry: ResizeObserverEntry) => {
       const center = ref.current
       const grid = center?.parentElement
       if (!center || !grid) {
@@ -27,8 +27,6 @@ export function ShellCenter() {
         },
       })
     },
-    [trigger],
-    150,
   )
   useResizeObserver(ref, measure)
 

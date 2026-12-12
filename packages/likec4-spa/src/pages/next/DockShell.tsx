@@ -1,40 +1,43 @@
+import { LikeC4ModelProvider } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
-import { useStore } from '@xstate/store-react'
-import { useEffect } from 'react'
-import { useViewContext } from '../../hooks'
+import { useDidUpdate } from '@mantine/hooks'
+import { useStore } from '@nanostores/react'
+import { useMemo } from 'react'
+import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
+import { useCurrentViewId, useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
 import { RightColumn } from './RightColumn'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
-import { DockShellContext, dockShellLogic, selectGridColumns, useDockShell } from './store'
+import {
+  createDockStore,
+  DockShellContext,
+  useDockShellStore,
+} from './store'
 import { ShellGrid } from './ui'
 
-/**
- * Prototype: the diagram fills the window; a transparent grid over it holds the top bar
- * (one row over the whole width), the views on the left and the inspector on the right.
- * The middle row is a grid so a dock can later expand over the whole area. State lives in the shell store.
- */
 export function DockShell() {
-  const store = useStore(dockShellLogic)
-  const { viewId } = useViewContext()
-  // Another view: the selection belongs to the previous one, the inspector shows the new view
-  useEffect(() => {
-    store.trigger.select({ fqn: null })
-  }, [store, viewId])
+  const store = useMemo(() => createDockStore(), [])
+  const viewctx = useViewContext()
+  useDidUpdate(() => {
+    store.trigger.viewChanged()
+  }, [store, viewctx.viewId])
 
   return (
     <DockShellContext value={store}>
-      <styled.div position="relative" width="full" height="full" overflow="hidden">
-        <ShellDiagram />
-        <ShellLayout />
+      <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
+        <CompareModelProvider compareView={viewctx.compareView}>
+          <ShellDiagram viewctx={viewctx} />
+          <ShellLayout />
+        </CompareModelProvider>
       </styled.div>
     </DockShellContext>
   )
 }
 
 function ShellLayout() {
-  const columns = useDockShell(selectGridColumns)
+  const columns = useDockShellStore().use.gridColumns()
   return (
     <ShellGrid style={{ gridTemplateColumns: columns }}>
       <ShellHeader />

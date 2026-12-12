@@ -1,6 +1,6 @@
-import type { Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { Fqn, ViewId } from '@likec4/core/types'
 import { styled } from '@likec4/styles/jsx'
-import { useProjectModel } from '../../hooks'
+import { useCurrentViewId, useProjectModel } from '../../hooks'
 import { DockBody, RowLink, RowMeta, Section, SectionTitle } from './ui'
 
 const Stat = styled('div', {
@@ -14,9 +14,8 @@ const Stat = styled('div', {
 /**
  * Inspector of the selected element
  */
-export function ElementInspector({ fqn, projectId }: { fqn: Fqn; projectId: ProjectId }) {
-  const model = useProjectModel()
-  const element = model.findElement(fqn)
+export function ElementInspector({ fqn }: { fqn: Fqn }) {
+  const element = useProjectModel().findElement(fqn)
   if (!element) {
     return null
   }
@@ -64,7 +63,12 @@ export function ElementInspector({ fqn, projectId }: { fqn: Fqn; projectId: Proj
         <Section marginBottom="0">
           <SectionTitle>Appears in views</SectionTitle>
           {views.map(v => (
-            <RowLink key={v.id} to="/project/$projectId/next/$viewId/" params={{ projectId, viewId: v.id }} search>
+            <RowLink
+              key={v.id}
+              from="/project/$projectId"
+              to="./next/$viewId/"
+              params={{ viewId: v.id }}
+              search>
               <span>{v.titleOrId}</span>
               <RowMeta>{v._type}</RowMeta>
             </RowLink>
@@ -84,9 +88,13 @@ const viewKinds = {
 /**
  * Inspector of the current view: shown while no element is selected
  */
+export function CurrentViewInspector() {
+  const viewId = useCurrentViewId()
+  return <ViewInspector viewId={viewId} />
+}
+
 export function ViewInspector({ viewId }: { viewId: ViewId }) {
-  const model = useProjectModel()
-  const view = model.findView(viewId)
+  const view = useProjectModel().findView(viewId)
   if (!view) {
     return null
   }

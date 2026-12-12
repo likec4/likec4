@@ -1,13 +1,16 @@
+import type { OmittedHTMLProps } from '@likec4/styles/types'
+import type { ComponentProps } from 'react'
 import { ViewIcon } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
+import { hstack } from '@likec4/styles/patterns'
 import { IconLayoutSidebar, IconLayoutSidebarRight, IconSearch } from '@tabler/icons-react'
 import { createLink } from '@tanstack/react-router'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useDockShell, useDockShellActions } from './store'
-import { BarPanel, IconButton, TopBar } from './ui'
+import { IconButton } from './ui'
 
-const ProjectLink = createLink(styled('a', {
+const ProjectAnchor = styled('a', {
   base: {
     textStyle: 'control',
     fontWeight: 'medium',
@@ -17,23 +20,68 @@ const ProjectLink = createLink(styled('a', {
     paddingInline: '1',
     _hover: { color: 'text.bright' },
   },
-}))
+})
+
+/** Plain `<a>` props for `createLink`: Panda style props make its type check take seconds (see `RowLink`) */
+function ProjectA(props: Omit<ComponentProps<'a'>, OmittedHTMLProps>) {
+  return <ProjectAnchor {...props} />
+}
+
+const ProjectLink = createLink(ProjectA)
 
 /** Tab of an open view */
-const ViewTab = styled('button', {
+function ViewTab(props: UnstyledButtonProps) {
+  return (
+    <UnstyledButton
+      type="button"
+      role="tab"
+      layerStyle="button.default"
+      textStyle="control"
+      fontWeight="medium"
+      display="inline-flex"
+      alignItems="center"
+      gap="1.5"
+      minWidth="0"
+      maxWidth="[240px]"
+      height="[30px]"
+      paddingInline="2"
+      borderRadius="sm"
+      css={{ '& > span': { truncate: true } }}
+      {...props}
+    />
+  )
+}
+
+/** Top bar: groups of controls, each on its own panel */
+const TopBar = styled('div', {
   base: {
-    layerStyle: 'button.default',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '1.5',
+    gridArea: 'top',
+    display: 'flex',
+    alignItems: 'stretch',
+    justifyContent: 'space-between',
+    gap: '2',
     minWidth: '0',
-    maxWidth: '[240px]',
-    height: '[30px]',
-    paddingInline: '2',
-    borderRadius: 'sm',
-    textStyle: 'control',
-    fontWeight: 'medium',
-    '& > span': { truncate: true },
+  },
+})
+
+/** Panel of the top bar */
+const TopBarStack = styled('div', {
+  base: hstack.raw({
+    pointerEvents: 'auto',
+  }),
+})
+
+/** Panel of the top bar */
+const CenterPanel = styled('div', {
+  base: {
+    layerStyle: 'surface.panel',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '1',
+    minWidth: '0',
+    height: '[44px]',
+    paddingInline: '1.5',
+    pointerEvents: 'auto',
   },
 })
 
@@ -52,11 +100,10 @@ export function ShellHeader() {
 
   return (
     <TopBar>
-      <BarPanel flex="none" maxWidth="[280px]">
+      <TopBarStack>
         <IconButton
-          type="button"
           aria-label={leftOpen ? 'Hide views' : 'Show views'}
-          aria-pressed={leftOpen}
+          {...leftOpen && { 'aria-pressed': 'true' }}
           onClick={() => trigger.toggleLeft()}
         >
           <IconLayoutSidebar size={16} stroke={1.5} />
@@ -69,31 +116,30 @@ export function ShellHeader() {
         >
           {project.title ?? project.id}
         </ProjectLink>
-      </BarPanel>
+      </TopBarStack>
 
       {view && (
-        <BarPanel role="tablist" aria-label="Open views">
-          <ViewTab type="button" role="tab" aria-selected title={view.title ?? view.id}>
+        <CenterPanel role="tablist" aria-label="Open views">
+          <ViewTab aria-selected title={view.title ?? view.id}>
             <ViewIcon view={view} size={15} />
             <span>{view.title ?? view.id}</span>
           </ViewTab>
-        </BarPanel>
+        </CenterPanel>
       )}
 
-      <BarPanel marginLeft="auto" flex="none">
-        <IconButton type="button" aria-label="Search" disabled>
+      <TopBarStack>
+        <IconButton aria-label="Search" disabled>
           <IconSearch size={16} stroke={1.5} />
         </IconButton>
         <ColorSchemeToggle />
         <IconButton
-          type="button"
           aria-label={rightOpen ? 'Hide inspector' : 'Show inspector'}
-          aria-pressed={rightOpen}
+          {...rightOpen && { 'aria-pressed': 'true' }}
           onClick={() => trigger.toggleRight()}
         >
           <IconLayoutSidebarRight size={16} stroke={1.5} />
         </IconButton>
-      </BarPanel>
+      </TopBarStack>
     </TopBar>
   )
 }

@@ -1,14 +1,17 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import { imap, toArray } from '@likec4/core/utils'
 import { styled } from '@likec4/styles/jsx'
-import { useMemo, useState } from 'react'
-import { useProjectModel } from '../../hooks'
+import { useStore } from '@nanostores/react'
+import { atom, computed } from 'nanostores'
+import { useMemo } from 'react'
+import { entries, filter, groupBy, map, pipe } from 'remeda'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { DockBody, RowLink, Section, SectionTitle } from './ui'
 
-const GROUPS = [
-  { type: 'element', title: 'Views' },
-  { type: 'dynamic', title: 'Dynamic views' },
-  { type: 'deployment', title: 'Deployment views' },
-] as const
+const GROUPS = {
+  element: { title: 'Views' },
+  dynamic: { title: 'Dynamic views' },
+  deployment: { title: 'Deployment views' },
+} as const
 
 const FilterInput = styled('input', {
   base: {
@@ -35,25 +38,45 @@ const FilterInput = styled('input', {
 /**
  * Left dock: the project's views, grouped by kind, with a filter.
  */
-export function ViewsNav({
-  currentViewId,
-  projectId,
-}: {
-  currentViewId: ViewId
-  projectId: ProjectId
-}) {
-  const model = useProjectModel()
-  const [query, setQuery] = useState('')
+export function ViewsNav() {
+  const { $model } = useLikeC4ProjectContext()
+  const { $groups, $query } = useMemo(() => {
+    const $query = atom('')
 
-  const groups = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    const views = [...model.views()].filter(v =>
-      q === '' || v.titleOrId.toLowerCase().includes(q) || v.id.toLowerCase().includes(q)
-    )
-    return GROUPS
-      .map(g => ({ ...g, views: views.filter(v => v._type === g.type) }))
-      .filter(g => g.views.length > 0)
-  }, [model, query])
+    const $views = computed($model, (model) =>
+      pipe(
+        model.views(),
+        imap(v => ({
+          id: v.id,
+          type: v._type,
+          title: v.titleOrId,
+        })),
+        toArray(),
+      ))
+
+    const $groups = computed([$views, $query], (views, query) =>
+      pipe(
+        views,
+        filter(
+          (v) => query === '' || v.title.toLowerCase().includes(query) || v.id.toLowerCase().includes(query),
+        ),
+        groupBy(v => v.type),
+        entries(),
+        map(([type, views]) => ({
+          ...GROUPS[type],
+          type,
+          views,
+        })),
+      ))
+
+    return {
+      $groups,
+      $query,
+    }
+  }, [$model])
+
+  const groups = useStore($groups)
+  const query = useStore($query)
 
   return (
     <>
@@ -61,7 +84,7 @@ export function ViewsNav({
         <FilterInput
           type="search"
           value={query}
-          onChange={e => setQuery(e.currentTarget.value)}
+          onChange={e => $query.set(e.currentTarget.value)}
           placeholder="Filter views"
           aria-label="Filter views"
         />
@@ -73,12 +96,15 @@ export function ViewsNav({
             {group.views.map(v => (
               <RowLink
                 key={v.id}
-                to="/project/$projectId/next/$viewId/"
-                params={{ projectId, viewId: v.id }}
+                from="/project/$projectId/"
+                to="./next/$viewId/"
+                params={{ viewId: v.id }}
+                activeProps={{
+                  'aria-current': 'page',
+                }}
                 search
-                aria-current={v.id === currentViewId ? 'page' : undefined}
               >
-                <span>{v.titleOrId}</span>
+                <span>{v.title}</span>
               </RowLink>
             ))}
           </Section>

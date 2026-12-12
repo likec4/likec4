@@ -1,13 +1,14 @@
 import type { Fqn } from '@likec4/core/types'
+import type { ViewPadding } from '@likec4/diagram'
 import {
   type StandardSchemaV1,
-  type StoreFromStoreLogicCreator,
-  createStoreLogic,
+  createStore,
   useSelector,
 } from '@xstate/store-react'
 import { persist } from '@xstate/store/persist'
 import { shallowEqual } from 'fast-equals'
 import { createContext, use } from 'react'
+import { pick } from 'remeda'
 
 /** Gap between panels, same as the grid gap (`2` = 8px) */
 export const DOCK_GAP = 8
@@ -51,72 +52,154 @@ export interface DockShellState {
 }
 
 const initialState: DockShellState = {
-  left: { open: true, width: LEFT_WIDTH.default },
+  left: { open: false, width: LEFT_WIDTH.default },
   right: { open: true, width: RIGHT_WIDTH.default },
   selected: null,
   center: {
     top: 60,
-    right: RIGHT_WIDTH.default + DOCK_GAP * 2,
+    right: RIGHT_WIDTH.default + DOCK_GAP,
     bottom: DOCK_GAP,
-    left: LEFT_WIDTH.default + DOCK_GAP * 2,
+    left: DOCK_GAP,
   },
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, Math.round(value)))
 
-const baseLogic = createStoreLogic({
-  schemas: {
-    context: {} as StandardSchemaV1<DockShellState, DockShellState>,
-  },
-  context: initialState,
-  on: {
-    toggleLeft: context => ({ ...context, left: { ...context.left, open: !context.left.open } }),
-    resizeLeft: (context, { width }: { width: number }) => ({
-      ...context,
-      left: { ...context.left, width: clamp(width, LEFT_WIDTH) },
-    }),
-    resizeRight: (context, { width }: { width: number }) => ({
-      ...context,
-      right: { ...context.right, width: clamp(width, RIGHT_WIDTH) },
-    }),
-    toggleRight: context => ({ ...context, right: { ...context.right, open: !context.right.open } }),
-    select: (context, { fqn }: { fqn: Fqn | null }) =>
-      context.selected === fqn ? context : { ...context, selected: fqn },
-    centerMeasured: (context, { insets }: { insets: Insets }) =>
-      shallowEqual(context.center, insets) ? context : { ...context, center: insets },
-  },
-})
-
 /**
- * Shell logic with the docks (open, width) kept in localStorage.
- * Selection and the measured center are not kept: they belong to the current page.
+ * Grid columns: a closed dock is a zero-width column
  */
-export const dockShellLogic: typeof baseLogic = {
-  createStore: () =>
-    baseLogic.createStore().with(persist({
-      name: 'likec4.next.dock-shell',
-      version: 1,
-      pick: context => ({ left: context.left, right: context.right }),
-      // Keep new fields of a dock when the stored value predates them
-      merge: (stored, current) => ({
-        ...current,
-        left: { ...current.left, ...stored.left },
-        right: { ...current.right, ...stored.right },
-      }),
-    })),
+function selectGridColumns(state: DockShellState): string {
+  const left = state.left.open ? state.left.width + DOCK_GAP : 0
+  const right = state.right.open ? state.right.width + DOCK_GAP : 0
+  return `${left}px minmax(0, 1fr) ${right}px`
 }
 
-export type DockShellStore = StoreFromStoreLogicCreator<typeof dockShellLogic>
+/**
+ * Padding for the diagram to fit into the free center
+ */
+function selectFitPadding(state: DockShellState): ViewPadding {
+  const { top, right, bottom, left } = state.center
+  return {
+    top: `${top + FIT_MARGIN}px`,
+    right: `${right + FIT_MARGIN}px`,
+    bottom: `${bottom + FIT_MARGIN}px`,
+    left: `${left + FIT_MARGIN}px`,
+  }
+}
+
+function types<A>(): StandardSchemaV1<A, A> {
+  return {} as StandardSchemaV1<A, A>
+}
+
+export function createDockStore() {
+  const store = createStore({
+    schemas: {
+      context: types<DockShellState>(),
+      emitted: {
+        panelChanged: types<{ panel: 'left' | 'right'; state: 'open' | 'closed' }>(),
+        centerUpdated: types<{}>(),
+      },
+    },
+    context: initialState,
+    on: {
+      toggleLeft: (context, _, enq) => {
+        const next = {
+          ...context.left,
+          open: !context.left.open,
+        }
+        enq.emit.panelChanged({ panel: 'left', state: next.open ? 'open' : 'closed' })
+        return ({
+          ...context,
+          left: next,
+        })
+      },
+      toggleRight: (context, _, enq) => {
+        const next = {
+          ...context.right,
+          open: !context.right.open,
+        }
+        enq.emit.panelChanged({ panel: 'right', state: next.open ? 'open' : 'closed' })
+        return ({
+          ...context,
+          right: next,
+        })
+      },
+      resizeLeft: (context, { width }: { width: number }) => ({
+        ...context,
+        left: { ...context.left, width: clamp(width, LEFT_WIDTH) },
+      }),
+      resizeRight: (context, { width }: { width: number }) => ({
+        ...context,
+        right: { ...context.right, width: clamp(width, RIGHT_WIDTH) },
+      }),
+
+      select: (context, { fqn }: { fqn: Fqn | null }) =>
+        context.selected === fqn ? context : { ...context, selected: fqn },
+
+      centerMeasured: (context, { insets }: { insets: Insets }, enq) => {
+        if (shallowEqual(context.center, insets)) {
+          return context
+        }
+        enq.emit.centerUpdated()
+        return { ...context, center: insets }
+      },
+
+      viewChanged: (context) => ({ ...context, selected: null }),
+    },
+  }).with(persist({
+    name: 'likec4.next.dock-shell',
+    version: 1,
+    pick: pick(['center', 'left', 'right']),
+    // Keep new fields of a dock when the stored value predates them
+    merge: (stored, current) => ({
+      ...current,
+      center: { ...current.center, ...stored.center },
+      left: { ...current.left, ...stored.left },
+      right: { ...current.right, ...stored.right },
+    }),
+  }))
+
+  const selectors = {
+    gridColumns: store.select(
+      selectGridColumns,
+      shallowEqual,
+    ),
+
+    fitPadding: store.select(
+      selectFitPadding,
+      shallowEqual,
+    ),
+
+    left: store.select(c => c.left, shallowEqual),
+    right: store.select(c => ({
+      ...c.right,
+      selected: c.selected,
+    }), shallowEqual),
+  }
+
+  return Object.assign(store, {
+    selectors,
+  })
+}
+
+export type DockShellStore = ReturnType<typeof createDockStore>
 
 export const DockShellContext = createContext<DockShellStore | null>(null)
 
-export function useDockShellStore(): DockShellStore {
+export function useDockShellStore() {
   const store = use(DockShellContext)
   if (!store) {
     throw new Error('DockShellContext is missing')
   }
-  return store
+  return Object.assign(store, {
+    use: {
+      gridColumns: () => useSelector(store.selectors.gridColumns),
+      fitPadding: () => useSelector(store.selectors.fitPadding),
+      left: () => useSelector(store.selectors.left),
+      right: () => useSelector(store.selectors.right),
+    },
+  })
 }
 
 /**
@@ -131,26 +214,4 @@ export function useDockShell<T>(selector: (state: DockShellState) => T): T {
  */
 export function useDockShellActions(): DockShellStore['trigger'] {
   return useDockShellStore().trigger
-}
-
-/**
- * Grid columns: a closed dock is a zero-width column
- */
-export function selectGridColumns(state: DockShellState): string {
-  const left = state.left.open ? state.left.width + DOCK_GAP : 0
-  const right = state.right.open ? state.right.width + DOCK_GAP : 0
-  return `${left}px minmax(0, 1fr) ${right}px`
-}
-
-/**
- * Padding for the diagram to fit into the free center
- */
-export function selectFitPadding(state: DockShellState): Insets {
-  const { top, right, bottom, left } = state.center
-  return {
-    top: top + FIT_MARGIN,
-    right: right + FIT_MARGIN,
-    bottom: bottom + FIT_MARGIN,
-    left: left + FIT_MARGIN,
-  }
 }
