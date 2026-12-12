@@ -936,13 +936,24 @@ export const openOverlay = () =>
           console.warn('RelationshipBrowser feature is disabled')
           return
         }
+        const scope = event.scope ?? context.relationshipBrowserScope
+        enqueue.emit({
+          type: 'openRelationshipsBrowser',
+          fqn: event.fqn,
+          scope,
+          viewId: context.view.id,
+        })
+        // a host that shows the browser itself overrides the guard
+        if (!check('relationshipsBrowser: in overlay')) {
+          return
+        }
         enqueue.sendTo(
           typedSystem.overlaysActor,
           {
             type: 'open.relationshipsBrowser',
             subject: event.fqn,
             viewId: context.view.id,
-            scope: event.scope ?? context.relationshipBrowserScope,
+            scope,
             closeable: true,
             enableChangeScope: true,
             enableSelectSubject: true,

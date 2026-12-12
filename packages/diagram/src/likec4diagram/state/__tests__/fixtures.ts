@@ -510,6 +510,10 @@ export interface CreateDiagramOptions {
    * Replaces the children logic, over the defaults (see {@link stubActor})
    */
   actors?: Partial<Record<DiagramChildActor, AnyActorLogic>>
+  /**
+   * Overrides of the guards a host may provide
+   */
+  guards?: NonNullable<Parameters<DiagramMachineLogic['provide']>[0]['guards']>
 }
 
 /**
@@ -568,7 +572,12 @@ export function createTestDiagram(options: CreateDiagramOptions = {}): TestDiagr
   const actors = { ...defaultActors(), ...options.actors }
   const actor = createActor(
     // Stand-ins are not the exact logic types of the machine
-    diagramMachine.provide({ actors } as Parameters<DiagramMachineLogic['provide']>[0]),
+    diagramMachine.provide(
+      {
+        actors,
+        ...(options.guards && { guards: options.guards }),
+      } as Parameters<DiagramMachineLogic['provide']>[0],
+    ),
     {
       systemId: 'diagram',
       input: {

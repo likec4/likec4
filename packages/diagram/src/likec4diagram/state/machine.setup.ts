@@ -367,6 +367,21 @@ export type EmittedEvents =
   | { type: 'walkthroughStep'; edge: Types.Edge; stepId: StepPath }
   | { type: 'walkthroughStopped' }
   | { type: 'onLayoutTypeChange'; layoutType: LayoutType }
+  /**
+   * The relationships browser is asked for. It opens in the overlay as well, unless the host shows it
+   * (see {@link OverridableGuards})
+   */
+  | { type: 'openRelationshipsBrowser'; fqn: Fqn; scope: RelationshipBrowserScope; viewId: ViewId }
+
+/**
+ * Guards a host may override with `provide`, on the logic it creates its diagram actors with
+ */
+export type OverridableGuards =
+  /**
+   * Whether the relationships browser opens in the overlay of the diagram (the default).
+   * The diagram emits `openRelationshipsBrowser` either way: returning `false`, the host shows it.
+   */
+  { type: 'relationshipsBrowser: in overlay'; params: unknown }
 
 export type ActionArg = { context: Context; event: Events }
 
@@ -529,6 +544,7 @@ export const machine = setup({
       assertEvent(event, 'focus.node')
       return event.autoUnfocus === true
     },
+    'relationshipsBrowser: in overlay': () => true,
     'enabled: Overlays': ({ context }) =>
       context.features.enableElementDetails ||
       context.features.enableRelationshipBrowser ||
@@ -605,7 +621,7 @@ export interface BaseDiagramMachineLogic<
     Actors & Omit<ActorLogicMap, keyof Actors>,
     ChildrenActor,
     never,
-    never,
+    OverridableGuards,
     never,
     State,
     never,
