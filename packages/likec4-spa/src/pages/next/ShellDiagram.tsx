@@ -8,7 +8,7 @@ import {
   useDiagram,
 } from '@likec4/diagram'
 import { useStore } from '@nanostores/react'
-import { type PropsWithChildren, Activity, createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { type PropsWithChildren, useEffect } from 'react'
 import { useActiveTab, useNavigateToView } from './shell.context'
 import { selectTabSnapshot, TabActorContext, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
@@ -29,16 +29,6 @@ const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
   viewId: s.context.viewId,
 }))
-
-/**
- * TEMP (debug): hides the canvas as a background tab would (`Activity` hidden),
- * to try the diagram actor outliving its canvas: `canvas.detach`, then `canvas.attach` on show.
- */
-const CanvasToggleContext = createContext<{ hidden: boolean; toggle: () => void } | null>(null)
-
-export function useCanvasToggle() {
-  return useContext(CanvasToggleContext)
-}
 
 /**
  * The diagram providers around the whole shell: the canvas fills the shell under the grid,
@@ -63,11 +53,6 @@ function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewCont
   const { projectId, setLayoutType, dynamicViewVariant } = viewctx
   const { trigger, use } = useDockShellStore()
   const padding = use.fitPadding()
-  const [canvasHidden, setCanvasHidden] = useState(false)
-  const canvasToggle = useMemo(() => ({
-    hidden: canvasHidden,
-    toggle: () => setCanvasHidden(h => !h),
-  }), [canvasHidden])
 
   const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
 
@@ -104,16 +89,12 @@ function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewCont
       onNodeClick={(node) => trigger.select({ fqn: node.modelRef ?? null })}
       onCanvasClick={() => trigger.select({ fqn: null })}
     >
-      <Activity mode={canvasHidden ? 'hidden' : 'visible'}>
-        <LikeC4DiagramCanvas>
-          <Sync />
-        </LikeC4DiagramCanvas>
-      </Activity>
+      <LikeC4DiagramCanvas>
+        <Sync />
+      </LikeC4DiagramCanvas>
       {/* Only for the overlays (relationships), until the shell shows them itself */}
       <LikeC4DiagramUI />
-      <CanvasToggleContext.Provider value={canvasToggle}>
-        {children}
-      </CanvasToggleContext.Provider>
+      {children}
     </LikeC4DiagramProvider>
   )
 }

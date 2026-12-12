@@ -12,7 +12,6 @@ import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToView } from './shell.context'
 import { useShellActor, useShellSelector, useTabActor } from './shell.ctx'
-import { useCanvasToggle } from './ShellDiagram'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
 
@@ -60,19 +59,16 @@ function ViewTab(props: UnstyledButtonProps) {
 
 /**
  * Tabs of the shell: a click switches to a tab (the URL follows), `+` opens the index view in a new one.
- * TEMP (debug): a click on the active tab hides or shows its canvas.
  */
 function ViewTabs() {
   const shell = useShellActor()
   const { tabs, activeTabId } = useShellSelector(s => s.context)
   const model = useStore(useViewContext().$likec4model)
   const navigateToView = useNavigateToView()
-  const canvasToggle = useCanvasToggle()
   const indexView = model.findView('index')?.$view ?? null
 
   const activate = (tab: TabActorRef) => {
     if (tab.id === activeTabId) {
-      canvasToggle?.toggle()
       return
     }
     shell.send({ type: 'tab.activate', tabId: tab.id })
@@ -103,7 +99,6 @@ function ViewTabs() {
           tab={tab}
           selected={tab.id === activeTabId}
           closable={tabs.length > 1}
-          canvasHidden={canvasToggle?.hidden ?? false}
           onActivate={activate}
           onClose={close}
         />
@@ -118,11 +113,10 @@ function ViewTabs() {
 /**
  * A tab and its close button, titled with the view of the tab
  */
-function TabButton({ tab, selected, closable, canvasHidden, onActivate, onClose }: {
+function TabButton({ tab, selected, closable, onActivate, onClose }: {
   tab: TabActorRef
   selected: boolean
   closable: boolean
-  canvasHidden: boolean
   onActivate: (tab: TabActorRef) => void
   onClose: (tab: TabActorRef) => void
 }) {
@@ -134,7 +128,7 @@ function TabButton({ tab, selected, closable, canvasHidden, onActivate, onClose 
     <TabGroup>
       <ViewTab
         aria-selected={selected}
-        title={selected ? (canvasHidden ? 'Show the canvas (debug)' : 'Hide the canvas (debug)') : title}
+        title={title}
         onClick={() => onActivate(tab)}
       >
         {view && <ViewIcon view={view} size={15} />}
