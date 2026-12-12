@@ -63,13 +63,30 @@ function ProjectButton(props: UnstyledButtonProps) {
 /** Project title of the top bar when there is no other project to pick */
 const ProjectTitle = styled('span', {
   base: {
-    textStyle: 'control',
-    fontWeight: 'medium',
-    truncate: true,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1',
+    minWidth: '0',
     maxWidth: '[240px]',
     paddingInline: '2',
+    textStyle: 'control',
+    fontWeight: 'medium',
+    '& > span': { truncate: true },
   },
 })
+
+/** The LikeC4 mark: four squares in the colors of the brand */
+function LikeC4Mark() {
+  return (
+    // a step further from the title than the title from its chevron
+    <svg width="16" height="16" viewBox="0 0 22 22" aria-hidden="true" style={{ flex: 'none', marginInlineEnd: 4 }}>
+      <rect x="1" y="1" width="9" height="9" rx="2" fill="#5e98af" />
+      <rect x="12" y="1" width="9" height="9" rx="2" fill="#34748d" />
+      <rect x="1" y="12" width="9" height="9" rx="2" fill="#34748d" />
+      <rect x="12" y="12" width="9" height="9" rx="2" fill="#bcdae6" />
+    </svg>
+  )
+}
 
 /**
  * Title of the project of the active tab. With other projects it opens the projects menu:
@@ -84,13 +101,19 @@ function ProjectPicker() {
   const title = project.title ?? project.id
 
   if (projects.length < 2) {
-    return <ProjectTitle>{title}</ProjectTitle>
+    return (
+      <ProjectTitle>
+        <LikeC4Mark />
+        <span>{title}</span>
+      </ProjectTitle>
+    )
   }
 
   return (
     <ProjectsMenu
       target={
         <ProjectButton title={title}>
+          <LikeC4Mark />
           <span>{title}</span>
           <IconChevronDown size={14} stroke={1.5} />
         </ProjectButton>
