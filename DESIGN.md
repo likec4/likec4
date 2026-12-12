@@ -148,7 +148,8 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
 
 - **`button`** — every button in the shell: panel actions, toolbar buttons, tabs.
   Variants: `default` (no fill until hover), `accent` (the main action, at most one per screen),
-  `light` (secondary emphasis, an active filter), `sunken` (a `surface.sunken` fill; a hairline in light only, for a
+  `light` (secondary emphasis, an active filter), `outline` (the default with a `border.default` border, for the
+  secondary actions beside an accent one), `sunken` (a `surface.sunken` fill; a hairline in light only, for a
   trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 

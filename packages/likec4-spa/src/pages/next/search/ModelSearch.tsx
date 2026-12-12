@@ -463,8 +463,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
                 <ActionButton
                   key={action.label}
                   type="button"
-                  variant={i === 0 ? 'accent' : 'default'}
-                  boxShadow={i > 0 ? '[inset 0 0 0 1px {colors.border.default}]' : undefined}
+                  variant={i === 0 ? 'accent' : 'outline'}
                   size="md"
                   tabIndex={-1}
                   onClick={() => action.run()}

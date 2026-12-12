@@ -12,7 +12,7 @@ import { buttonReset } from '../pattens/unstyledButton'
  */
 export const button = defineRecipe({
   className: 'likec4-button',
-  description: 'Button: default, accent (main action), light and sunken variants',
+  description: 'Button: default, accent (main action), light, outline and sunken variants',
   base: {
     ...buttonReset,
     display: 'inline-flex',
@@ -49,6 +49,9 @@ export const button = defineRecipe({
       light: {
         layerStyle: 'button.light',
       },
+      outline: {
+        layerStyle: 'button.outline',
+      },
       sunken: {
         layerStyle: 'button.sunken',
       },
@@ -74,4 +77,7 @@ export const button = defineRecipe({
     variant: 'default',
     size: 'md',
   },
+  // Components wrap it under their own names (`styled('button', button)`), which Panda does not track:
+  // emit every variant, there are only a few
+  staticCss: ['*'],
 })
