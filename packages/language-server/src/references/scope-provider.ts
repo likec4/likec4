@@ -81,6 +81,10 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
         return scope(this.fqnIndex.rootElements(projectId))
       }
 
+      if (ast.isTagRef(container)) {
+        return this.scopeForTagRef(container)
+      }
+
       if (ast.isViewRef(container) || ast.isDynamicViewRef(container)) {
         const diff = AstUtils.getContainerOfType(container, ast.isModelDiff)
         if (diff) {
@@ -380,6 +384,30 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
 
       container = container.$container
     }
+  }
+
+  /**
+   * Scope for a tag reference (`#tag`).
+   *
+   * A tag declared in specification wins over the same tag declared inline, so
+   * references resolve to the specification (with its color) when there is one,
+   * and to the first inline use otherwise. Inline declarations shadowed by a
+   * specification tag are excluded, which also keeps completion free of duplicates.
+   * Cached per project, like {@link projectScope}.
+   */
+  protected scopeForTagRef(container: ast.TagRef): Scope {
+    const projectId = projectIdFrom(container)
+    return this.globalScopeCache.get(
+      `${projectId}::TagScope`,
+      () => {
+        const specTags = this.indexManager.projectElements(projectId, ast.Tag.$type).toArray()
+        const specNames = new Set(specTags.map(desc => desc.name))
+        const inlineTags = this.indexManager.projectElements(projectId, ast.TagRef.$type)
+          .filter(desc => !specNames.has(desc.name))
+          .toArray()
+        return new StreamScope(stream([...specTags, ...inlineTags]))
+      },
+    )
   }
 
   /**

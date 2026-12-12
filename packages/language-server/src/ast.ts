@@ -501,6 +501,23 @@ export function parseAstSizingValue({ value }: { value: ast.SizingValue }): c4.S
   }
 }
 
+/**
+ * Name of a tag (without the `#` prefix) as used in the model, for a tag reference.
+ *
+ * The reference resolves either to a `tag` declared in specification, or to another
+ * tag reference: the first use of an undeclared tag declares it inline, so the
+ * reference text itself carries the name. Falls back to the reference text when
+ * the reference is not resolved (yet).
+ */
+export function tagNameOfTagRef(tagRef: ast.TagRef): c4.Tag | undefined {
+  const ref = tagRef.tag.ref
+  if (ref && ast.isTag(ref)) {
+    return ref.name as c4.Tag
+  }
+  const text = ref && ast.isTagRef(ref) ? ref.tag.$refText : tagRef.tag.$refText
+  return text?.startsWith('#') && text.length > 1 ? text.slice(1) as c4.Tag : undefined
+}
+
 export function toRelationshipStyle(props: ast.RelationshipStyleProperty[] | undefined, isValid: IsValidFn) {
   const result = {} as {
     color?: c4.Color

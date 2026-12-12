@@ -1,6 +1,6 @@
 import type * as c4 from '@likec4/core'
 import { invariant, isAndOperator, isNonEmptyArray, isOrOperator, nonexhaustive } from '@likec4/core'
-import { ast } from '../ast'
+import { ast, tagNameOfTagRef } from '../ast'
 
 const parseMetadataEquals = (
   { operator, not }: ast.WhereMetadataEqual,
@@ -47,7 +47,7 @@ function parseParticipant(astNode: ast.WhereExpression): ast.Participant | null 
 export function parseWhereClause(astNode: ast.WhereExpression): c4.WhereOperator {
   switch (true) {
     case ast.isWhereTagEqual(astNode): {
-      const tag = astNode.value.tag.ref?.name
+      const tag = tagNameOfTagRef(astNode.value)
       const participant = parseParticipant(astNode)
       invariant(tag, 'Expected tag name')
       const tagOperator = { tag: parseEquals(astNode, tag) }

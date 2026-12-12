@@ -155,4 +155,126 @@ describe('IndexManager', () => {
       expect(project2.docs.diagnostics).toBe(project2Diagnostics)
     })
   })
+
+  describe('isAffected by specification tag declarations', () => {
+    // The `#shared` use in `model` is a local inline declaration (no Langium reference
+    // to specTag), so only the tag-declaration check in IndexManager can mark it affected
+    // when specTag changes. The element kind comes from specKind, not from specTag.
+    const setup = async () => {
+      const services = await createMultiProjectTestServices({
+        project1: {
+          specKind: spec,
+          specTag: `
+            specification {
+              tag other
+            }
+          `,
+          model: `
+            model {
+              component cloud {
+                #shared
+              }
+            }
+          `,
+        },
+      })
+      await services.validateAll()
+      const { specTag, model } = services.projects.project1
+      const indexManager = services.services.shared.workspace.IndexManager
+      const textDocuments = services.services.shared.workspace.TextDocuments!
+      const setFreshText = (content: string) =>
+        textDocuments.set(TextDocument.create(
+          specTag.uri.toString(),
+          specTag.textDocument.languageId,
+          specTag.textDocument.version + 1,
+          content,
+        ))
+      return { specTag, model, indexManager, textDocuments, setFreshText }
+    }
+
+    it('invalidates conservatively when fresh text of a closed changed file is unavailable', async ({ expect }) => {
+      const { specTag, model, indexManager, textDocuments } = await setup()
+      // Closed file: no open-editor text, cached Langium text still says `tag other`
+      expect(textDocuments.get(specTag.uri.toString())).toBeUndefined()
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a compact declaration separated by a tab', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag\tshared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a declaration with a block comment between `tag` and its name', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* note */ shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { tag/*note*/shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a declaration with a line comment between `tag` and its name', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag // note\nshared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not treat a tag name inside a comment as a declaration', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* shared */ other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('invalidates conservatively when a block comment after `tag` is unterminated', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag /* shared')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a declaration after many adjacent block comments', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      // 30 adjacent comments: a combined whitespace/comment regex backtracks
+      // exponentially on this input (seconds at ~26 copies), the forward scan is linear
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} shared }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not invalidate after many adjacent comments with no matching tag', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} other }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('invalidates conservatively when a block comment after many comments is unterminated', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} /* shared`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('recognizes a declaration after a line comment containing `tag`', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification {\n  // tag\n  tag shared\n}')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { // tag shared\n tag other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('recognizes a declaration after a block comment containing `tag`', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { /* tag */ tag shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { /* tag shared */ tag other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+      setFreshText('specification { tag /* tag */ shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not invalidate when fresh text declares no matching tag', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { tag other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+  })
 })
