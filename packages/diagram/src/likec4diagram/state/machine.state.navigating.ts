@@ -1,5 +1,6 @@
 import type { NodeId } from '@likec4/core/types'
 import type { Viewport } from '@xyflow/system'
+import type { Types } from '../types'
 import { BBox } from '@likec4/core/geometry'
 import { invariant } from '@likec4/core/utils'
 import { isTruthy } from 'remeda'
@@ -145,6 +146,50 @@ export const navigating = machine.createStateConfig({
 
         const currentViewport = xyflow.getViewport()
 
+        /**
+         * Experiment: the transition through an element both views show. Into it when it opens
+         * (a leaf, or a compound still, in the new view a compound, or not there), out of it when it closes
+         * (a compound becomes a leaf: the old view shrinks into it). False when it does not apply.
+         */
+        const diveThrough = (ref: string | null | undefined, target: Viewport): boolean => {
+          const domNode = context.xystore.getState().domNode
+          if (!ref || !domNode || isAnotherProject || prefersReducedMotion()) {
+            return false
+          }
+          const before = context.xynodes.find(n => nodeRef(n) === ref)
+          const internal = before ? xyflow.getInternalNode(before.id) : null
+          if (!before || !internal) {
+            return false
+          }
+          const after = eventWithXYData.xynodes.find(n => nodeRef(n) === ref)
+          const closes = isCompound(before) && !!after && !isCompound(after)
+          let rect: ScreenRect
+          if (closes) {
+            rect = {
+              x: after.data.x * target.zoom + target.x,
+              y: after.data.y * target.zoom + target.y,
+              width: (after.width ?? after.initialWidth ?? 0) * target.zoom,
+              height: (after.height ?? after.initialHeight ?? 0) * target.zoom,
+            }
+          } else {
+            const { x, y, zoom } = currentViewport
+            rect = {
+              x: internal.internals.positionAbsolute.x * zoom + x,
+              y: internal.internals.positionAbsolute.y * zoom + y,
+              width: (internal.measured.width ?? internal.width ?? 0) * zoom,
+              height: (internal.measured.height ?? internal.height ?? 0) * zoom,
+            }
+          }
+          diveTransition({
+            domNode,
+            direction: closes ? 'out' : 'in',
+            rect,
+            target,
+            setViewport: viewport => void xyflow.setViewport(viewport),
+          })
+          return true
+        }
+
         const calcZoomTowardsNextViewport = (nextViewport: Viewport) => {
           // When navigating to a different project, we don't want to animate the zoom
           if (isAnotherProject) {
@@ -203,27 +248,12 @@ export const navigating = machine.createStateConfig({
             collapsedSequenceFlows,
           } satisfies Partial<typeof context>
 
-          // Back out of an element view into its node in the view it came from
-          const viewOf = context.view._type === 'element' ? context.view.viewOf : null
-          const outOf = viewOf && !isAnotherProject && !prefersReducedMotion()
-            ? eventWithXYData.xynodes.find(n => nodeRef(n) === viewOf)
-            : null
-          const domNode = context.xystore.getState().domNode
-          if (outOf && domNode) {
-            const v = nextCtx.viewport
-            diveTransition({
-              domNode,
-              direction: 'out',
-              rect: {
-                x: outOf.data.x * v.zoom + v.x,
-                y: outOf.data.y * v.zoom + v.y,
-                width: (outOf.width ?? outOf.initialWidth ?? 0) * v.zoom,
-                height: (outOf.height ?? outOf.initialHeight ?? 0) * v.zoom,
-              },
-              target: v,
-              setViewport: viewport => void xyflow.setViewport(viewport),
-            })
-          } else {
+          // Back or forward in the history: through the element of the view left, or of the view shown
+          const viewOf = (view: typeof context.view) => view._type === 'element' ? view.viewOf ?? null : null
+          if (
+            !diveThrough(viewOf(context.view), nextCtx.viewport)
+            && !diveThrough(viewOf(eventWithXYData.view), nextCtx.viewport)
+          ) {
             moveTowardsNextViewport(nextCtx.viewport)
           }
           enqueue.assign(nextCtx)
@@ -247,32 +277,9 @@ export const navigating = machine.createStateConfig({
         )
 
         const { fromNode, toNode } = findCorrespondingNode(context, eventWithXYData)
-        const domNode = context.xystore.getState().domNode
-        // Into the node clicked: its rectangle on the screen, before the swap
-        const diveRect: ScreenRect | null = (() => {
-          const fromNodeId = context.lastOnNavigate?.fromNode
-          const internal = fromNodeId && !isAnotherProject && !prefersReducedMotion()
-            ? xyflow.getInternalNode(fromNodeId)
-            : null
-          if (!internal) {
-            return null
-          }
-          const { x, y, zoom } = currentViewport
-          return {
-            x: internal.internals.positionAbsolute.x * zoom + x,
-            y: internal.internals.positionAbsolute.y * zoom + y,
-            width: (internal.measured.width ?? internal.width ?? 0) * zoom,
-            height: (internal.measured.height ?? internal.height ?? 0) * zoom,
-          }
-        })()
-        if (diveRect && domNode) {
-          diveTransition({
-            domNode,
-            direction: 'in',
-            rect: diveRect,
-            target: nextViewport,
-            setViewport: viewport => void xyflow.setViewport(viewport),
-          })
+        // Through the node clicked
+        if (fromNode && diveThrough(nodeRef(fromNode), nextViewport)) {
+          // the camera goes through it
         } else if (fromNode && toNode) {
           const elFrom = xyflow.getInternalNode(fromNode.id)!
           const fromPoint = xyflow.flowToScreenPosition({
@@ -364,3 +371,10 @@ export const navigating = machine.createStateConfig({
     ],
   },
 })
+
+/**
+ * A node drawn as a container of others
+ */
+function isCompound(node: Types.Node): boolean {
+  return node.type === 'compound-element' || node.type === 'compound-deployment'
+}
