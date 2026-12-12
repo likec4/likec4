@@ -405,7 +405,8 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
   return (
     <Section>
       <SectionTitle>Links</SectionTitle>
-      <RowList>
+      {/* filled, so they read as buttons; on the edge of the title, unlike plain rows */}
+      <styled.div display="flex" flexDirection="column" gap="1">
         {links.map((link, i) => (
           <RowAnchor key={`${link.url}-${i}`} href={link.url} target="_blank" rel="noopener noreferrer">
             <RowText>
@@ -415,7 +416,7 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
             <IconExternalLink size={14} stroke={1.5} />
           </RowAnchor>
         ))}
-      </RowList>
+      </styled.div>
     </Section>
   )
 }
@@ -524,7 +525,7 @@ const Tag = styled('li', {
 /** Row of an external link */
 const RowAnchor = styled('a', {
   base: {
-    layerStyle: 'listItem',
+    layerStyle: 'button.sunken',
     textStyle: 'control',
     display: 'flex',
     alignItems: 'center',
