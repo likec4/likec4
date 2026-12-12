@@ -68,22 +68,79 @@ export class IndexManager extends DefaultIndexManager {
       if (changedText === undefined) {
         return true
       }
-      // Any grammar-supported position and whitespace (including tabs and compact
-      // `specification { tag shared }`): no line-start anchor. Comments are hidden
-      // terminals in the grammar, so they may appear between `tag` and its name
-      // (e.g. `tag /* note */ shared`, `tag // note\nshared`, with no surrounding
-      // whitespace). Mirror those terminals here.
-      // False positives (e.g. `where tag is ...`) only cause a harmless relink.
-      if (/\btag(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*)*\/\*(?![\s\S]*?\*\/)/.test(changedText)) {
-        // `tag` followed by an unterminated block comment: the scan cannot exclude
-        // a declaration, so invalidate conservatively.
+      if (this.declaresTagUsedIn(changedText, text)) {
         return true
       }
-      for (const match of changedText.matchAll(/\btag(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*)+([-\w]+)/g)) {
-        const defined = match[1]
-        if (defined && text.includes(`#${defined}`)) {
-          return true
+    }
+    return false
+  }
+
+  /**
+   * Whether `changedText` declares a tag that `text` uses inline (`#name`).
+   *
+   * Any grammar-supported position and whitespace (including tabs and compact
+   * `specification { tag shared }`): no line-start anchor. Comments are hidden
+   * terminals in the grammar, so block and line comments may appear between
+   * `tag` and its name, with no surrounding whitespace. Mirror those terminals here.
+   * False positives (e.g. `where tag is ...`) only cause a harmless relink.
+   *
+   * Forward-only scan: each position is visited at most once across all `tag`
+   * occurrences, so many adjacent comments cannot cause the exponential
+   * backtracking that a combined whitespace/comment regex would.
+   */
+  private declaresTagUsedIn(changedText: string, text: string): boolean {
+    const tagPattern = /\btag/g
+    const namePattern = /[-\w]+/y
+    const whitespace = /\s/
+    let tagMatch: RegExpExecArray | null
+    while ((tagMatch = tagPattern.exec(changedText)) !== null) {
+      let pos = tagMatch.index + tagMatch[0].length
+      let separated = false
+      let scanning = true
+      while (pos < changedText.length && scanning) {
+        switch (true) {
+          case whitespace.test(changedText.charAt(pos)):
+            pos++
+            separated = true
+            break
+          case changedText.startsWith('//', pos): {
+            pos += 2
+            separated = true
+            while (pos < changedText.length && changedText.charAt(pos) !== '\n' && changedText.charAt(pos) !== '\r') {
+              pos++
+            }
+            break
+          }
+          case changedText.startsWith('/*', pos): {
+            const end = changedText.indexOf('*/', pos + 2)
+            if (end === -1) {
+              // `tag` followed by an unterminated block comment: the scan cannot
+              // exclude a declaration, so invalidate conservatively.
+              return true
+            }
+            pos = end + 2
+            separated = true
+            break
+          }
+          default:
+            scanning = false
         }
+      }
+      if (!separated) {
+        continue
+      }
+      namePattern.lastIndex = pos
+      const nameMatch = namePattern.exec(changedText)
+      if (!nameMatch) {
+        tagPattern.lastIndex = Math.max(pos, tagMatch.index + tagMatch[0].length)
+        continue
+      }
+      const defined = nameMatch[0]
+      // Skip past the declaration (including any comments consumed above), so a
+      // `tag` mentioned inside those comments is not scanned again.
+      tagPattern.lastIndex = namePattern.lastIndex
+      if (text.includes(`#${defined}`)) {
+        return true
       }
     }
     return false

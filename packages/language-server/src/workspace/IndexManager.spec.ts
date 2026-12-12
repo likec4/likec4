@@ -231,6 +231,28 @@ describe('IndexManager', () => {
       expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
     })
 
+    it('recognizes a declaration after many adjacent block comments', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      // 30 adjacent comments: a combined whitespace/comment regex backtracks
+      // exponentially on this input (seconds at ~26 copies), the forward scan is linear
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} shared }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('does not invalidate after many adjacent comments with no matching tag', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} other }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('invalidates conservatively when a block comment after many comments is unterminated', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText(`specification { tag ${'/*x*/'.repeat(30)} /* shared`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
     it('does not invalidate when fresh text declares no matching tag', async ({ expect }) => {
       const { specTag, model, indexManager, setFreshText } = await setup()
       setFreshText('specification { tag other }')
