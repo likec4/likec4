@@ -14,6 +14,7 @@ import {
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
+import { type ScreenRect, diveTransition, prefersReducedMotion } from './navigation-dive'
 import {
   calcViewportForBounds,
   findCorrespondingNode,
@@ -202,7 +203,29 @@ export const navigating = machine.createStateConfig({
             collapsedSequenceFlows,
           } satisfies Partial<typeof context>
 
-          moveTowardsNextViewport(nextCtx.viewport)
+          // Back out of an element view into its node in the view it came from
+          const viewOf = context.view._type === 'element' ? context.view.viewOf : null
+          const outOf = viewOf && !isAnotherProject && !prefersReducedMotion()
+            ? eventWithXYData.xynodes.find(n => nodeRef(n) === viewOf)
+            : null
+          const domNode = context.xystore.getState().domNode
+          if (outOf && domNode) {
+            const v = nextCtx.viewport
+            diveTransition({
+              domNode,
+              direction: 'out',
+              rect: {
+                x: outOf.data.x * v.zoom + v.x,
+                y: outOf.data.y * v.zoom + v.y,
+                width: (outOf.width ?? outOf.initialWidth ?? 0) * v.zoom,
+                height: (outOf.height ?? outOf.initialHeight ?? 0) * v.zoom,
+              },
+              target: v,
+              setViewport: viewport => void xyflow.setViewport(viewport),
+            })
+          } else {
+            moveTowardsNextViewport(nextCtx.viewport)
+          }
           enqueue.assign(nextCtx)
 
           if (wasFocused) {
@@ -224,7 +247,33 @@ export const navigating = machine.createStateConfig({
         )
 
         const { fromNode, toNode } = findCorrespondingNode(context, eventWithXYData)
-        if (fromNode && toNode) {
+        const domNode = context.xystore.getState().domNode
+        // Into the node clicked: its rectangle on the screen, before the swap
+        const diveRect: ScreenRect | null = (() => {
+          const fromNodeId = context.lastOnNavigate?.fromNode
+          const internal = fromNodeId && !isAnotherProject && !prefersReducedMotion()
+            ? xyflow.getInternalNode(fromNodeId)
+            : null
+          if (!internal) {
+            return null
+          }
+          const { x, y, zoom } = currentViewport
+          return {
+            x: internal.internals.positionAbsolute.x * zoom + x,
+            y: internal.internals.positionAbsolute.y * zoom + y,
+            width: (internal.measured.width ?? internal.width ?? 0) * zoom,
+            height: (internal.measured.height ?? internal.height ?? 0) * zoom,
+          }
+        })()
+        if (diveRect && domNode) {
+          diveTransition({
+            domNode,
+            direction: 'in',
+            rect: diveRect,
+            target: nextViewport,
+            setViewport: viewport => void xyflow.setViewport(viewport),
+          })
+        } else if (fromNode && toNode) {
           const elFrom = xyflow.getInternalNode(fromNode.id)!
           const fromPoint = xyflow.flowToScreenPosition({
             x: elFrom.internals.positionAbsolute.x,
