@@ -155,7 +155,7 @@ const showUrlTab = () =>
                   diagram,
                   leftOpen: saved.leftOpen,
                   restore,
-                  ...sameView && { inspector: saved.inspector },
+                  ...sameView && { inspector: saved.inspector, relationships: saved.relationships },
                 },
               }),
               dormant: null,

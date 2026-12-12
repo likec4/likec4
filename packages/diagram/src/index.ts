@@ -29,6 +29,14 @@ export {
 } from './likec4diagram/state/DiagramActorProvider'
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'
+export {
+  type RelationshipsBrowserActorRef,
+  type RelationshipsBrowserInput,
+  type RelationshipsBrowserLogic,
+  relationshipsBrowserLogic,
+  type RelationshipsBrowserRequest,
+} from './overlays/relationships-browser/actor'
+export { RelationshipsBrowser } from './overlays/relationships-browser/RelationshipsBrowser'
 
 export type {
   ElementIconRenderer,

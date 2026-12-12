@@ -1,7 +1,8 @@
-import type { DiagramView, Fqn, ProjectId, StepPath } from '@likec4/core/types'
+import type { DiagramView, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramTabState } from './tab.state'
+import { relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
-import { createActor } from 'xstate'
+import { assign, createActor, setup } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import {
   selectInspector,
@@ -9,6 +10,7 @@ import {
   selectLeftDockMode,
   selectLeftDockOpen,
   selectLeftDockPreferredOpen,
+  selectRelationshipsBrowser,
   selectSavedTab,
   selectTabDiagram,
   tabMachine,
@@ -129,6 +131,113 @@ describe('tabMachine', () => {
     it('is saved as it was given until the diagram is ready', () => {
       const { tab } = createTab(true, restore)
       expect(selectSavedTab(tab.getSnapshot())).toMatchObject({ id: 'tab-1', leftOpen: true, diagram: restore })
+    })
+  })
+
+  describe('relationships browser', () => {
+    /**
+     * Stands in for the browser, which takes another subject only once its canvas is up
+     */
+    const browserStub = setup({
+      types: {
+        input: {} as { subject: string; scope: string },
+        context: {} as { subject: string; scope: string },
+        events: {} as { type: 'navigate.to'; subject: string } | { type: 'change.scope'; scope: string },
+      },
+    }).createMachine({
+      context: ({ input }) => ({ subject: input.subject, scope: input.scope }),
+      on: {
+        'navigate.to': { actions: assign({ subject: ({ event }) => event.subject }) },
+        'change.scope': { actions: assign({ scope: ({ event }) => event.scope }) },
+      },
+    })
+    const createTab = (leftOpen: boolean) => {
+      const diagramRef = createFakeDiagram()
+      const logic = tabMachine.provide({
+        // a partial stand-in
+        actors: { relationshipsBrowser: browserStub as unknown as typeof relationshipsBrowserLogic },
+      })
+      const tab = createActor(logic, {
+        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen },
+      }).start()
+      return { tab, diagram: asFake(diagramRef) }
+    }
+    const openBrowser = (diagram: ReturnType<typeof createTab>['diagram'], fqn: string, scope = 'view') =>
+      diagram.send({ type: 'emit', event: { type: 'openRelationshipsBrowser', fqn, scope, viewId: 'index' } })
+    const browser = (tab: ReturnType<typeof createTab>['tab']) => selectRelationshipsBrowser(tab.getSnapshot())
+
+    it('runs the browser the diagram asks for, and shows another subject in the same one', () => {
+      const { tab, diagram } = createTab(false)
+      expect(browser(tab)).toBeNull()
+
+      openBrowser(diagram, 'cloud')
+      const first = browser(tab)
+      expect(first?.getSnapshot().context).toMatchObject({ subject: 'cloud', scope: 'view' })
+
+      openBrowser(diagram, 'amazon', 'global')
+      expect(browser(tab)).toBe(first)
+      expect(first?.getSnapshot().context).toMatchObject({ subject: 'amazon', scope: 'global' })
+    })
+
+    it('closes on its close button, and on another view or project', () => {
+      const { tab, diagram } = createTab(false)
+      openBrowser(diagram, 'cloud')
+      tab.send({ type: 'close', actorId: 'relationshipsBrowser' })
+      expect(browser(tab)).toBeNull()
+
+      openBrowser(diagram, 'cloud')
+      // the same view in another layout keeps it
+      tab.send({ type: 'view.changed', view: { ...view } as DiagramView })
+      expect(browser(tab)).not.toBeNull()
+      tab.send({ type: 'view.changed', view: otherView })
+      expect(browser(tab)).toBeNull()
+
+      openBrowser(diagram, 'cloud')
+      tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, view, diagram: createFakeDiagram() })
+      expect(browser(tab)).toBeNull()
+    })
+
+    it('does on the diagram what the browser asks', () => {
+      const { tab, diagram } = createTab(false)
+      const send = vi.spyOn(diagram, 'send')
+      openBrowser(diagram, 'cloud')
+
+      tab.send({ type: 'relationshipsBrowser.openSource', relation: 'r1' as RelationId })
+      tab.send({
+        type: 'relationshipsBrowser.openRelationshipDetails',
+        viewId: 'index' as ViewId,
+        source: 'cloud' as Fqn,
+        target: 'amazon' as Fqn,
+      })
+      expect(send).toHaveBeenCalledWith({ type: 'open.source', relation: 'r1' })
+      expect(send).toHaveBeenCalledWith({
+        type: 'open.relationshipDetails',
+        params: { source: 'cloud', target: 'amazon' },
+      })
+    })
+
+    it('is saved with what it shows, and opens with the tab', () => {
+      const { tab, diagram } = createTab(false)
+      expect(selectSavedTab(tab.getSnapshot()).relationships).toBeNull()
+      openBrowser(diagram, 'cloud')
+      openBrowser(diagram, 'amazon', 'global')
+      expect(selectSavedTab(tab.getSnapshot()).relationships).toEqual({ subject: 'amazon', scope: 'global' })
+
+      const woken = createActor(tabMachine, {
+        input: {
+          id: 'tab-2',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: createFakeDiagram(),
+          leftOpen: false,
+          relationships: { subject: 'amazon' as Fqn, scope: 'global' },
+        },
+      }).start()
+      expect(browser(woken)?.getSnapshot().context).toMatchObject({
+        subject: 'amazon',
+        scope: 'global',
+        viewId: 'index',
+      })
     })
   })
 

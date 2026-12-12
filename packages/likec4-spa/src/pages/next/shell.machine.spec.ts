@@ -195,6 +195,7 @@ describe('shellMachine', () => {
       leftOpen: true,
       diagram: savedState,
       inspector: { type: 'element', fqn: 'cloud.backend' as Fqn },
+      relationships: null,
     })
 
     it('starts with them dormant, and saves them as they were', () => {
@@ -265,6 +266,7 @@ describe('shellMachine', () => {
           collapsedFlows: ['step-01'],
         },
         inspector: { type: 'view' },
+        relationships: null,
       }])
     })
 

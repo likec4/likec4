@@ -46,6 +46,16 @@ export type InspectorSubject = z.infer<typeof InspectorSubjectSchema>
  */
 export const InspectViewSubject: InspectorSubject = { type: 'view' }
 
+const RelationshipsBrowserStateSchema = z.object({
+  subject: id<Fqn>(),
+  scope: z.enum(['global', 'view']),
+})
+
+/**
+ * The relationships browser of a tab: whose relationships it shows, and in what scope
+ */
+export type RelationshipsBrowserState = z.infer<typeof RelationshipsBrowserStateSchema>
+
 const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
@@ -64,6 +74,10 @@ const SavedTabSchema = z.object({
    * What the inspector shows (tabs saved before it had one show the view)
    */
   inspector: InspectorSubjectSchema.default(InspectViewSubject),
+  /**
+   * The relationships browser, if open
+   */
+  relationships: RelationshipsBrowserStateSchema.nullable().default(null),
 })
 
 /**

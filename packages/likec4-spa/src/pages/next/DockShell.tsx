@@ -84,7 +84,12 @@ function useShell(
   { view, projectId, dynamicViewVariant }: LoadedViewContext,
   store: DockShellStore,
 ): ShellActorRef {
-  const diagramLogic = useDiagramActorLogic()
+  const pageLogic = useDiagramActorLogic()
+  // The shell shows the relationships browser itself, over the diagram: the diagram only asks for it
+  const diagramLogic = useMemo(
+    () => pageLogic.provide({ guards: { 'relationshipsBrowser: in overlay': () => false } }),
+    [pageLogic],
+  )
   const shell = useShellActorRef(() => ({
     diagramLogic,
     leftOpen: store.getSnapshot().context.left.open,
