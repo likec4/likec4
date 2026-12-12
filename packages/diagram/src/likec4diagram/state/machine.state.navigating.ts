@@ -15,7 +15,13 @@ import {
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
-import { type RectOrCanvas, type ScreenRect, diveTransition, prefersReducedMotion } from './navigation-dive'
+import {
+  type RectOrCanvas,
+  type ScreenRect,
+  crossfadeTransition,
+  diveTransition,
+  prefersReducedMotion,
+} from './navigation-dive'
 import {
   calcViewportForBounds,
   findCorrespondingNode,
@@ -230,6 +236,53 @@ export const navigating = machine.createStateConfig({
           return true
         }
 
+        const viewOf = (view: typeof context.view) => view._type === 'element' ? view.viewOf ?? null : null
+
+        /**
+         * Without a node clicked: the element to go through, of those both views show. The one searched for,
+         * then the subject of the new view, then of the old one, then the largest in the new view
+         */
+        const sharedAnchor = (): string | null => {
+          const oldRefs = new Set<string>(context.xynodes.map(nodeRef).filter(isTruthy))
+          const newNodes = eventWithXYData.xynodes
+          const isShared = (ref: string | null | undefined): ref is string =>
+            !!ref && oldRefs.has(ref) && newNodes.some(n => nodeRef(n) === ref)
+          for (
+            const ref of [context.lastOnNavigate?.focusOnElement, viewOf(eventWithXYData.view), viewOf(context.view)]
+          ) {
+            if (isShared(ref)) {
+              return ref
+            }
+          }
+          let largest: string | null = null
+          let area = 0
+          for (const node of newNodes) {
+            const ref = nodeRef(node)
+            const a = (node.width ?? node.initialWidth ?? 0) * (node.height ?? node.initialHeight ?? 0)
+            if (ref && oldRefs.has(ref) && a > area) {
+              largest = ref
+              area = a
+            }
+          }
+          return largest
+        }
+
+        /**
+         * Nothing to go through: the new view in its place at once, the old one dissolving over it
+         */
+        const crossfade = (target: Viewport): boolean => {
+          const domNode = context.xystore.getState().domNode
+          if (!domNode) {
+            return false
+          }
+          crossfadeTransition({
+            domNode,
+            target,
+            setViewport: viewport => void xyflow.setViewport(viewport),
+          })
+          return true
+        }
+
         const calcZoomTowardsNextViewport = (nextViewport: Viewport) => {
           // When navigating to a different project, we don't want to animate the zoom
           if (isAnotherProject) {
@@ -288,11 +341,13 @@ export const navigating = machine.createStateConfig({
             collapsedSequenceFlows,
           } satisfies Partial<typeof context>
 
-          // Back or forward in the history: through the element of the view left, or of the view shown
-          const viewOf = (view: typeof context.view) => view._type === 'element' ? view.viewOf ?? null : null
+          // Back or forward in the history: through the element of the view left, or of the view shown,
+          // or another both show; with nothing shared, a crossfade
           if (
             !diveThrough(viewOf(context.view), nextCtx.viewport)
             && !diveThrough(viewOf(eventWithXYData.view), nextCtx.viewport)
+            && !diveThrough(sharedAnchor(), nextCtx.viewport)
+            && !crossfade(nextCtx.viewport)
           ) {
             moveTowardsNextViewport(nextCtx.viewport)
           }
@@ -320,6 +375,10 @@ export const navigating = machine.createStateConfig({
         // Through the node clicked
         if (fromNode && diveThrough(nodeRef(fromNode), nextViewport)) {
           // the camera goes through it
+        } else if (!fromNode && diveThrough(sharedAnchor(), nextViewport)) {
+          // no node clicked (views browser, search, a link): through an element both views show
+        } else if (!fromNode && crossfade(nextViewport)) {
+          // nothing shared: the views do not move
         } else if (fromNode && toNode) {
           const elFrom = xyflow.getInternalNode(fromNode.id)!
           const fromPoint = xyflow.flowToScreenPosition({

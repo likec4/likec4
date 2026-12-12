@@ -63,8 +63,9 @@ export function diveTransition(params: {
     return
   }
 
-  // The move: `from` fitted into `to`, centred (x' = k·x + t)
-  const k = Math.min(to.width / from.width, to.height / from.height)
+  // The move: `from` fitted into `to`, centred (x' = k·x + t). Not more than MAX_ZOOM either way: the centres still
+  // meet, the sizes only nearly
+  const k = Math.min(MAX_ZOOM, Math.max(1 / MAX_ZOOM, Math.min(to.width / from.width, to.height / from.height)))
   const tx = to.x + to.width / 2 - k * (from.x + from.width / 2)
   const ty = to.y + to.height / 2 - k * (from.y + from.height / 2)
   const panOnly = Math.abs(1 - k) < 1e-3
@@ -184,6 +185,60 @@ export function diveTransition(params: {
   domNode.addEventListener('pointerdown', interrupt, { once: true })
   domNode.addEventListener('wheel', interrupt, { once: true, passive: true })
 }
+
+/**
+ * Experiment: the transition between two views with nothing in common: no camera move, the new view in its place
+ * at once, the old one dissolving over it (and receding a little, unless the user asked for less motion)
+ */
+export function crossfadeTransition(params: {
+  /** The canvas (`.react-flow`), the old view still drawn in it */
+  domNode: HTMLElement
+  target: Viewport
+  setViewport: (viewport: Viewport) => void
+}): void {
+  const { domNode, target, setViewport } = params
+  cancelRunning(domNode)
+  const viewport = domNode.querySelector<HTMLElement>('.react-flow__viewport')
+  if (!viewport) {
+    setViewport(target)
+    return
+  }
+  const layer = document.createElement('div')
+  layer.setAttribute('aria-hidden', 'true')
+  Object.assign(
+    layer.style,
+    {
+      position: 'absolute',
+      inset: '0',
+      overflow: 'hidden',
+      pointerEvents: 'none',
+      zIndex: '5',
+    } satisfies Partial<CSSStyleDeclaration>,
+  )
+  const copy = viewport.cloneNode(true) as HTMLElement
+  for (const el of copy.querySelectorAll('[id]')) {
+    el.removeAttribute('id')
+  }
+  layer.appendChild(copy)
+  domNode.appendChild(layer)
+  setViewport(target)
+
+  const recede = prefersReducedMotion() ? {} : { transform: 'scale(0.98)' }
+  const fade = layer.animate(
+    [{ opacity: 1, transform: 'none' }, { opacity: 0, ...recede }],
+    { duration: 220, easing: 'ease-out', fill: 'forwards' },
+  )
+  const stop = () => {
+    fade.cancel()
+    layer.remove()
+    running.delete(domNode)
+  }
+  running.set(domNode, stop)
+  fade.finished.then(stop, () => {})
+}
+
+/** How far the camera zooms in one move, in or out: further makes the eye lose the element */
+const MAX_ZOOM = 6
 
 /** How much of the old picture around the element stays, while the element is followed */
 const DIMMED = 0.3
