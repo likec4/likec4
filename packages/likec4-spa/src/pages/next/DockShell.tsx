@@ -1,7 +1,7 @@
 import type { DiagramView } from '@likec4/core/types'
 import type { Subscription } from 'xstate'
 import type { ViewContext } from '../../hooks'
-import type { LeftColumnActorRef } from './leftColumn.machine'
+import type { TabActorRef } from './tab.machine'
 import { createDiagramActor, useCallbackRef, useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useDidUpdate } from '@mantine/hooks'
@@ -9,11 +9,10 @@ import { useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { useViewContext } from '../../hooks'
 import { LeftColumn } from './LeftColumn'
-import { selectLeftColumnOpen } from './leftColumn.machine'
 import { RightColumn } from './RightColumn'
 import { useShellActorRef } from './shell.context'
 import { ShellActorContext } from './shell.ctx'
-import { type ShellActorRef, selectLeftColumn } from './shell.machine'
+import { type ShellActorRef, selectActiveTab } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
@@ -22,6 +21,7 @@ import {
   DockShellContext,
   useDockShellStore,
 } from './store'
+import { selectLeftDockOpen } from './tab.machine'
 import { ShellGrid } from './ui'
 
 export function DockShell() {
@@ -33,27 +33,27 @@ export function DockShell() {
 
   const shell = useShell(viewctx, store.getSnapshot().context.left.open)
 
-  // The layout shows the left dock of the active tab: follows it, and moves to another when the tab changes.
+  // The layout shows the left dock of the active tab: follows the tab, and moves to another when it changes.
   // Subscriptions, not an effect per tab: the layout changes with the tab, in the same render
   useEffect(() => {
-    let current: LeftColumnActorRef | null = null
+    let current: TabActorRef | null = null
     let subscription: Subscription | null = null
-    const follow = (leftColumn: LeftColumnActorRef | null) => {
-      if (leftColumn === current) {
+    const follow = (tab: TabActorRef | null) => {
+      if (tab === current) {
         return
       }
       subscription?.unsubscribe()
       subscription = null
-      current = leftColumn
-      if (!leftColumn) {
+      current = tab
+      if (!tab) {
         return
       }
-      const update = () => store.trigger.setLeftOpen({ open: selectLeftColumnOpen(leftColumn.getSnapshot()) })
+      const update = () => store.trigger.setLeftOpen({ open: selectLeftDockOpen(tab.getSnapshot()) })
       update()
-      subscription = leftColumn.subscribe(update)
+      subscription = tab.subscribe(update)
     }
-    follow(selectLeftColumn(shell.getSnapshot()))
-    const shellSubscription = shell.subscribe(snapshot => follow(selectLeftColumn(snapshot)))
+    follow(selectActiveTab(shell.getSnapshot()))
+    const shellSubscription = shell.subscribe(snapshot => follow(selectActiveTab(snapshot)))
     return () => {
       shellSubscription.unsubscribe()
       subscription?.unsubscribe()

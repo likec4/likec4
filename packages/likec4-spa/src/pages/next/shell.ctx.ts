@@ -1,5 +1,5 @@
-import type { LeftColumnActorRef } from './leftColumn.machine'
 import type { ShellActorRef } from './shell.machine'
+import type { TabActorRef } from './tab.machine'
 import { createSafeContextForActor } from '@likec4/diagram/custom'
 
 /*
@@ -15,9 +15,12 @@ export const {
   useActorSelector: useShellSelector,
 } = createSafeContextForActor<ShellActorRef>('ShellActor')
 
+/**
+ * The active tab
+ */
 export const {
-  ContextProvider: LeftColumnActorContext,
-  useActorRef: useLeftColumnActor,
-  selectSnapshot: selectLeftColumnSnapshot,
-  useActorSelector: useLeftColumnSelector,
-} = createSafeContextForActor<LeftColumnActorRef>('LeftColumnActor')
+  ContextProvider: TabActorContext,
+  useActorRef: useTabActor,
+  selectSnapshot: selectTabSnapshot,
+  useActorSelector: useTabSelector,
+} = createSafeContextForActor<TabActorRef>('TabActor')

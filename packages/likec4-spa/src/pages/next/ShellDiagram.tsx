@@ -1,6 +1,5 @@
 import type { ViewId } from '@likec4/core'
 import type { ViewContext } from '../../hooks'
-import type { ShellTab } from './shell.machine'
 import {
   LikeC4DiagramCanvas,
   LikeC4DiagramProvider,
@@ -11,22 +10,25 @@ import {
 import { useStore } from '@nanostores/react'
 import { type PropsWithChildren, Activity, createContext, useContext, useEffect, useMemo, useState } from 'react'
 import { useActiveTab, useNavigateToView } from './shell.context'
+import { selectTabSnapshot, TabActorContext, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
 
 /**
  * The view of the tab: the one of the URL once it shows this tab (manual layout, comparing...),
  * the model's meanwhile (a tab was just switched, the URL follows a moment later)
  */
-function useTabView({ view, $likec4model }: ViewContext, tab: ShellTab | null) {
+function useTabView({ view, $likec4model }: ViewContext, viewId: ViewId) {
   const model = useStore($likec4model)
-  if (!tab) {
-    return null
-  }
-  if (view?.id === tab.viewId) {
+  if (view?.id === viewId) {
     return view
   }
-  return model.findView(tab.viewId)?.$view ?? null
+  return model.findView(viewId)?.$view ?? null
 }
+
+const selectTabDiagram = selectTabSnapshot(s => ({
+  diagram: s.context.diagram,
+  viewId: s.context.viewId,
+}))
 
 /**
  * TEMP (debug): hides the canvas as a background tab would (`Activity` hidden),
@@ -41,9 +43,22 @@ export function useCanvasToggle() {
 /**
  * The diagram providers around the whole shell: the canvas fills the shell under the grid,
  * and the docks and the top bar (the children) read the diagram through its hooks.
- * The diagram actor is the active tab's, owned by the shell actor; nothing renders until the first tab opens.
+ * The diagram actor is the active tab's; nothing renders until the first tab opens.
+ * The children read the active tab from its context.
  */
 export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
+  const tab = useActiveTab()
+  if (!tab) {
+    return null
+  }
+  return (
+    <TabActorContext value={tab}>
+      <TabDiagram key={tab.id} viewctx={viewctx}>{children}</TabDiagram>
+    </TabActorContext>
+  )
+}
+
+function TabDiagram({ viewctx, children }: PropsWithChildren<{ viewctx: ViewContext }>) {
   const navigateToView = useNavigateToView()
   const { projectId, setLayoutType, dynamicViewVariant } = viewctx
   const { trigger, use } = useDockShellStore()
@@ -56,10 +71,11 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
 
   const onNavigateTo = useCallbackRef((target: string) => navigateToView(target as ViewId))
 
-  const tab = useActiveTab()
-  const view = useTabView(viewctx, tab)
+  const { diagram, viewId } = useTabSelector(selectTabDiagram)
+  const view = useTabView(viewctx, viewId)
 
-  if (!tab) {
+  // the tab creates its diagram when it starts
+  if (!diagram) {
     return null
   }
   if (!view) {
@@ -68,8 +84,7 @@ export function ShellDiagram({ viewctx, children }: PropsWithChildren<{ viewctx:
 
   return (
     <LikeC4DiagramProvider
-      key={tab.id}
-      actorRef={tab.diagram}
+      actorRef={diagram}
       view={view}
       projectId={projectId}
       zoomable

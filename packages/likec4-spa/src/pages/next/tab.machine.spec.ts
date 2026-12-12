@@ -1,0 +1,139 @@
+import type { DiagramView } from '@likec4/core/types'
+import { describe, expect, it } from 'vitest'
+import { createActor } from 'xstate'
+import { fakeDiagrams, startWalkthrough, stopWalkthrough } from './fakeDiagram'
+import {
+  provideDiagram,
+  selectIsWalkthrough,
+  selectLeftDockMode,
+  selectLeftDockOpen,
+  selectLeftDockPreferredOpen,
+  selectTabDiagram,
+} from './tab.machine'
+
+const view = { id: 'index' } as DiagramView
+
+function createTab(leftOpen: boolean) {
+  const { diagrams, createDiagram } = fakeDiagrams()
+  const tab = createActor(provideDiagram(createDiagram), { input: { id: 'tab-1', view, leftOpen } }).start()
+  const diagram = diagrams[0]!
+  return {
+    tab,
+    diagram,
+    open: () => selectLeftDockOpen(tab.getSnapshot()),
+    mode: () => selectLeftDockMode(tab.getSnapshot()),
+    walkthrough: () => selectIsWalkthrough(tab.getSnapshot()),
+  }
+}
+
+describe('tabMachine', () => {
+  it('creates its diagram when it starts, and stops it when stopped', () => {
+    const { tab, diagram } = createTab(false)
+    expect(selectTabDiagram(tab.getSnapshot())).toBe(diagram)
+
+    tab.stop()
+
+    expect(diagram.getSnapshot().status).toBe('stopped')
+  })
+
+  it('moves to another view', () => {
+    const { tab } = createTab(false)
+    tab.send({ type: 'view.changed', viewId: 'other' as DiagramView['id'] })
+    expect(tab.getSnapshot().context.viewId).toBe('other')
+  })
+
+  describe('left dock', () => {
+    it('shows the views, open as it was given', () => {
+      const { open, mode, walkthrough } = createTab(true)
+      expect(mode()).toBe('views')
+      expect(open()).toBe(true)
+      expect(walkthrough()).toBe(false)
+    })
+
+    it('opens and closes on toggle', () => {
+      const { tab, open } = createTab(false)
+      tab.send({ type: 'leftDock.toggle' })
+      expect(open()).toBe(true)
+      tab.send({ type: 'leftDock.toggle' })
+      expect(open()).toBe(false)
+    })
+
+    it('opens a closed dock for a walkthrough of the diagram, and closes it again when the walkthrough ends', () => {
+      const { diagram, open, mode } = createTab(false)
+
+      startWalkthrough(diagram)
+      expect(mode()).toBe('outline')
+      expect(open()).toBe(true)
+
+      stopWalkthrough(diagram)
+      expect(mode()).toBe('views')
+      expect(open()).toBe(false)
+    })
+
+    it('leaves an open dock open', () => {
+      const { diagram, open } = createTab(true)
+      startWalkthrough(diagram)
+      stopWalkthrough(diagram)
+      expect(open()).toBe(true)
+    })
+
+    it('puts the dock back as it was before the walkthrough, even if the user toggled it meanwhile', () => {
+      const { tab, diagram, open } = createTab(true)
+      startWalkthrough(diagram)
+      // the user closes the dock during the walkthrough
+      tab.send({ type: 'leftDock.toggle' })
+      expect(open()).toBe(false)
+
+      stopWalkthrough(diagram)
+
+      expect(open()).toBe(true)
+    })
+
+    it('prefers the dock as the user keeps it, leaving out what a walkthrough did', () => {
+      const { tab, diagram, open } = createTab(false)
+      startWalkthrough(diagram)
+
+      expect(open()).toBe(true)
+      expect(selectLeftDockPreferredOpen(tab.getSnapshot())).toBe(false)
+    })
+
+    it('switches between the steps and the views while the walkthrough goes on', () => {
+      const { tab, diagram, mode, walkthrough } = createTab(true)
+      startWalkthrough(diagram)
+
+      tab.send({ type: 'leftDock.showViews' })
+      expect(mode()).toBe('views')
+      expect(walkthrough()).toBe(true)
+
+      tab.send({ type: 'leftDock.showOutline' })
+      expect(mode()).toBe('outline')
+
+      tab.send({ type: 'leftDock.showViews' })
+      stopWalkthrough(diagram)
+      expect(walkthrough()).toBe(false)
+
+      // the next walkthrough starts with its steps again
+      startWalkthrough(diagram)
+      expect(mode()).toBe('outline')
+    })
+
+    it('ignores a repeated signal', () => {
+      const { tab, diagram, open, mode } = createTab(false)
+      startWalkthrough(diagram)
+      tab.send({ type: 'leftDock.showViews' })
+
+      startWalkthrough(diagram)
+
+      expect(mode()).toBe('views')
+      expect(open()).toBe(true)
+    })
+
+    it('stops listening to the diagram when stopped', () => {
+      const { tab, diagram } = createTab(false)
+      tab.stop()
+      // a stopped diagram emits nothing, but a leaked subscription would still reach the tab
+      startWalkthrough(diagram)
+      expect(selectIsWalkthrough(tab.getSnapshot())).toBe(false)
+    })
+  })
+})

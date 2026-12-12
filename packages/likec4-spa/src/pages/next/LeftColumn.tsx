@@ -1,46 +1,26 @@
 import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { Activity } from 'react'
-import { selectIsWalkthrough, selectLeftColumnMode, selectLeftColumnOpen } from './leftColumn.machine'
-import {
-  LeftColumnActorContext,
-  selectLeftColumnSnapshot,
-  useLeftColumnActor,
-  useLeftColumnSelector,
-  useShellSelector,
-} from './shell.ctx'
-import { selectLeftColumn } from './shell.machine'
+import { selectTabSnapshot, useTabActor, useTabSelector } from './shell.ctx'
 import { useDockShellStore } from './store'
+import { selectIsWalkthrough, selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 import { SideDock } from './ui'
 import { ViewsNav } from './ViewsNav'
 
-/**
- * Left dock: the project's views, or the walkthrough outline while a walkthrough runs.
- * Shows the left column actor of the active tab: whether it is open and what it shows.
- * Its width is the same for all tabs (the layout's); the views filter too, it lives in this component.
- */
-export function LeftColumn() {
-  const leftColumn = useShellSelector(selectLeftColumn)
-  // none until the first tab opens
-  if (!leftColumn) {
-    return null
-  }
-  return (
-    <LeftColumnActorContext value={leftColumn}>
-      <LeftDock />
-    </LeftColumnActorContext>
-  )
-}
-
-const selectDock = selectLeftColumnSnapshot(s => ({
-  open: selectLeftColumnOpen(s),
-  mode: selectLeftColumnMode(s),
+const selectDock = selectTabSnapshot(s => ({
+  open: selectLeftDockOpen(s),
+  mode: selectLeftDockMode(s),
   walkthrough: selectIsWalkthrough(s),
 }))
 
-function LeftDock() {
+/**
+ * Left dock: the project's views, or the walkthrough outline while a walkthrough runs.
+ * Whether it is open and what it shows are the active tab's (its `leftDock` region).
+ * Its width is the same for all tabs (the layout's); the views filter too, it lives in this component.
+ */
+export function LeftColumn() {
   const { width } = useDockShellStore().use.left()
-  const { open, mode, walkthrough } = useLeftColumnSelector(selectDock)
+  const { open, mode, walkthrough } = useTabSelector(selectDock)
 
   return (
     <SideDock
@@ -65,13 +45,13 @@ function LeftDock() {
  * During a walkthrough: switch between its steps and the views, the walkthrough goes on
  */
 function ModeTabs({ mode }: { mode: 'views' | 'outline' }) {
-  const leftColumn = useLeftColumnActor()
+  const tab = useTabActor()
   return (
     <ModeTabList role="tablist" aria-label="Left dock">
-      <ModeTab selected={mode === 'outline'} onClick={() => leftColumn.send({ type: 'show.outline' })}>
+      <ModeTab selected={mode === 'outline'} onClick={() => tab.send({ type: 'leftDock.showOutline' })}>
         Steps
       </ModeTab>
-      <ModeTab selected={mode === 'views'} onClick={() => leftColumn.send({ type: 'show.views' })}>
+      <ModeTab selected={mode === 'views'} onClick={() => tab.send({ type: 'leftDock.showViews' })}>
         Views
       </ModeTab>
     </ModeTabList>

@@ -1,17 +1,17 @@
-import type { ViewId } from '@likec4/core/types'
 import type { OmittedHTMLProps } from '@likec4/styles/types'
 import type { ComponentProps } from 'react'
+import type { TabActorRef } from './tab.machine'
 import { ViewIcon } from '@likec4/diagram'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import { useStore } from '@nanostores/react'
 import { IconLayoutSidebar, IconLayoutSidebarRight, IconPlus, IconSearch, IconX } from '@tabler/icons-react'
 import { createLink } from '@tanstack/react-router'
+import { useSelector } from '@xstate/react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { useCurrentProject, useViewContext } from '../../hooks'
 import { useNavigateToView } from './shell.context'
-import { useShellActor, useShellSelector } from './shell.ctx'
-import { selectLeftColumn } from './shell.machine'
+import { useShellActor, useShellSelector, useTabActor } from './shell.ctx'
 import { useCanvasToggle } from './ShellDiagram'
 import { useDockShell, useDockShellActions } from './store'
 import { IconButton } from './ui'
@@ -70,21 +70,20 @@ function ViewTabs() {
   const canvasToggle = useCanvasToggle()
   const indexView = model.findView('index')?.$view ?? null
 
-  const activate = (tabId: string, viewId: ViewId) => {
-    if (tabId === activeTabId) {
+  const activate = (tab: TabActorRef) => {
+    if (tab.id === activeTabId) {
       canvasToggle?.toggle()
       return
     }
-    shell.send({ type: 'tab.activate', tabId })
-    navigateToView(viewId)
+    shell.send({ type: 'tab.activate', tabId: tab.id })
+    navigateToView(tab.getSnapshot().context.viewId)
   }
 
-  const close = (tabId: string) => {
-    const rest = tabs.filter(t => t.id !== tabId)
-    shell.send({ type: 'tab.close', tabId })
-    const next = rest.at(-1)
-    if (tabId === activeTabId && next) {
-      navigateToView(next.viewId)
+  const close = (tab: TabActorRef) => {
+    const next = tabs.filter(t => t !== tab).at(-1)
+    shell.send({ type: 'tab.close', tabId: tab.id })
+    if (tab.id === activeTabId && next) {
+      navigateToView(next.getSnapshot().context.viewId)
     }
   }
 
@@ -98,34 +97,55 @@ function ViewTabs() {
 
   return (
     <CenterPanel role="tablist" aria-label="Open views">
-      {tabs.map(tab => {
-        const view = model.findView(tab.viewId)?.$view
-        const title = view?.title ?? tab.viewId
-        const selected = tab.id === activeTabId
-        return (
-          <TabGroup key={tab.id}>
-            <ViewTab
-              aria-selected={selected}
-              title={selected
-                ? (canvasToggle?.hidden ? 'Show the canvas (debug)' : 'Hide the canvas (debug)')
-                : title}
-              onClick={() => activate(tab.id, tab.viewId)}
-            >
-              {view && <ViewIcon view={view} size={15} />}
-              <span>{title}</span>
-            </ViewTab>
-            {tabs.length > 1 && (
-              <IconButton aria-label={`Close ${title}`} onClick={() => close(tab.id)}>
-                <IconX size={14} stroke={1.5} />
-              </IconButton>
-            )}
-          </TabGroup>
-        )
-      })}
+      {tabs.map(tab => (
+        <TabButton
+          key={tab.id}
+          tab={tab}
+          selected={tab.id === activeTabId}
+          closable={tabs.length > 1}
+          canvasHidden={canvasToggle?.hidden ?? false}
+          onActivate={activate}
+          onClose={close}
+        />
+      ))}
       <IconButton aria-label="Open the index view in a new tab" disabled={!indexView} onClick={openIndex}>
         <IconPlus size={16} stroke={1.5} />
       </IconButton>
     </CenterPanel>
+  )
+}
+
+/**
+ * A tab and its close button, titled with the view of the tab
+ */
+function TabButton({ tab, selected, closable, canvasHidden, onActivate, onClose }: {
+  tab: TabActorRef
+  selected: boolean
+  closable: boolean
+  canvasHidden: boolean
+  onActivate: (tab: TabActorRef) => void
+  onClose: (tab: TabActorRef) => void
+}) {
+  const viewId = useSelector(tab, s => s.context.viewId)
+  const model = useStore(useViewContext().$likec4model)
+  const view = model.findView(viewId)?.$view
+  const title = view?.title ?? viewId
+  return (
+    <TabGroup>
+      <ViewTab
+        aria-selected={selected}
+        title={selected ? (canvasHidden ? 'Show the canvas (debug)' : 'Hide the canvas (debug)') : title}
+        onClick={() => onActivate(tab)}
+      >
+        {view && <ViewIcon view={view} size={15} />}
+        <span>{title}</span>
+      </ViewTab>
+      {closable && (
+        <IconButton aria-label={`Close ${title}`} onClick={() => onClose(tab)}>
+          <IconX size={14} stroke={1.5} />
+        </IconButton>
+      )}
+    </TabGroup>
   )
 }
 
@@ -184,7 +204,7 @@ export function ShellHeader() {
     rightOpen: s.right.open,
   }))
   const trigger = useDockShellActions()
-  const leftColumn = useShellSelector(selectLeftColumn)
+  const tab = useTabActor()
 
   return (
     <TopBar>
@@ -192,7 +212,7 @@ export function ShellHeader() {
         <IconButton
           aria-label={leftOpen ? 'Hide views' : 'Show views'}
           {...leftOpen && { 'aria-pressed': 'true' }}
-          onClick={() => leftColumn?.send({ type: 'toggle' })}
+          onClick={() => tab.send({ type: 'leftDock.toggle' })}
         >
           <IconLayoutSidebar size={16} stroke={1.5} />
         </IconButton>

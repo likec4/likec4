@@ -1,19 +1,17 @@
 import type { ViewId } from '@likec4/core/types'
+import type { CreateDiagram, TabActorRef } from './tab.machine'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { useShellSelector } from './shell.ctx'
-import {
-  type ShellActorRef,
-  type ShellInput,
-  type ShellTab,
-  selectActiveTab,
-  shellMachine,
-} from './shell.machine'
+import { type ShellActorRef, type ShellInput, createShellLogic, selectActiveTab } from './shell.machine'
 
-export function useActiveTab(): ShellTab | null {
-  return useShellSelector(selectActiveTab)
+/**
+ * The active tab actor, `null` with no tab
+ */
+export function useActiveTab(): TabActorRef | null {
+  return useShellSelector(selectActiveTab, Object.is)
 }
 
 /**
@@ -42,11 +40,13 @@ export function useNavigateToView(): (viewId: ViewId) => void {
  * Here the actor is created once, started on mount, and destroyed (diagrams stopped) only
  * if the component does not mount again right away.
  *
- * @param input read once, when the actor is created
+ * @param input read once, when the actor is created (`createDiagram` too: keep it stable, it may call the latest closure)
  */
-export function useShellActorRef(input: ShellInput): ShellActorRef {
+export function useShellActorRef(
+  { createDiagram, ...input }: ShellInput & { createDiagram: CreateDiagram },
+): ShellActorRef {
   // Created on every first render (twice in StrictMode), started only once: creating does nothing
-  const [actor] = useState(() => createActor(shellMachine, { input }))
+  const [actor] = useState(() => createActor(createShellLogic(createDiagram), { input }))
   const started = useRef(false)
   const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -62,7 +62,7 @@ export function useShellActorRef(input: ShellInput): ShellActorRef {
     return () => {
       pendingStop.current = setTimeout(() => {
         pendingStop.current = null
-        actor.send({ type: 'destroy' })
+        // stops the tabs, and their diagrams
         actor.stop()
       }, 0)
     }
