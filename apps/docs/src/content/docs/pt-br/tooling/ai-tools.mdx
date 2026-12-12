@@ -148,6 +148,13 @@ Inicie o servidor MCP com transporte `http` na porta `1234`:
 likec4 mcp -p 1234
 ```
 
+Quando o servidor http é acessível pela rede, restrinja as origens de navegador autorizadas a chamá-lo
+(requisições com outro cabeçalho `Origin` recebem 403; clientes que não enviam nenhum, como agentes CLI, não são afetados):
+
+```sh
+likec4 mcp --http --allowed-origins https://architecture.example.com
+```
+
 Quando o servidor é compartilhado, deixe de fora as ferramentas que escrevem no workspace (`apply-semantic-layout`):
 
 ```sh

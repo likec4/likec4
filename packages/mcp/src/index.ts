@@ -21,8 +21,9 @@ export interface FromWorkspaceOptions {
   /**
    * Whether to start MCP server
    * @default 'stdio' (use stdio transport), set to { port: number } to use streamable http transport
+   * (`allowedOrigins`: origins allowed to call it from a browser, any by default)
    */
-  mcp?: 'stdio' | { port: number }
+  mcp?: 'stdio' | { port: number; allowedOrigins?: ReadonlyArray<string> | undefined }
   /**
    * Whether to configure the logger. Set this to false if you want to configure the logger yourself before calling `fromWorkspace`.
    * @default true
@@ -119,7 +120,10 @@ export async function initLikeC4MCP(
 
   let server = opts.mcp === 'stdio'
     ? new StdioLikeC4MCPServer(services, { ...opts.stdio, readOnly: opts.readOnly })
-    : new StreamableLikeC4MCPServer(services, opts.mcp.port, { readOnly: opts.readOnly })
+    : new StreamableLikeC4MCPServer(services, opts.mcp.port, {
+      allowedOrigins: opts.mcp.allowedOrigins,
+      readOnly: opts.readOnly,
+    })
 
   return {
     server,
