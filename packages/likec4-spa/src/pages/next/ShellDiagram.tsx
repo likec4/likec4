@@ -70,8 +70,8 @@ export function ShellDiagram({ children }: PropsWithChildren) {
         onCanvasClick: useCallbackRef(() => trigger.select({ fqn: null })),
       }}
     >
-      {/* Another tab, or the tab in another project: another diagram, so another provider (its actor must not change) */}
-      <DiagramActorProvider key={diagram.sessionId} actorRef={diagram}>
+      {/* Another tab, or the tab in another project: another diagram on the same canvas */}
+      <DiagramActorProvider actorRef={diagram}>
         <LikeC4DiagramCanvas>
           <Sync />
         </LikeC4DiagramCanvas>

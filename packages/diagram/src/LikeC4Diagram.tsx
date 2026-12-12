@@ -77,6 +77,7 @@ export type LikeC4DiagramProviderProps<A extends t.Any = t.Any> =
     /**
      * Diagram actor owned by the host, from `createDiagramActor`.
      * Then the props only set the container (features, handlers, icons...): the host feeds the actor.
+     * It may change to another one: the canvas stays and shows it.
      * Without it the provider creates its own from the props, feeds it the props, and stops it on unmount.
      */
     actorRef?: DiagramActorRef | undefined

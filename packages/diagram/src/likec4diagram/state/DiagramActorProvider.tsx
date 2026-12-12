@@ -180,7 +180,8 @@ export function DiagramActorSync({
 /**
  * Provides the diagram actor to the children: the actor, its API, the view model, the features it toggled,
  * and its events to the handlers. Feeds it nothing and never stops it: whoever created it owns it.
- * The actor must not change between renders.
+ * The actor may change between renders (a host showing another diagram): the canvas stays and attaches the new one,
+ * the old one is detached and keeps its viewport. `onInitialized` is called for the first actor only.
  */
 export function DiagramActorProvider({ actorRef: actor, children }: PropsWithChildren<{ actorRef: DiagramActorRef }>) {
   return (
