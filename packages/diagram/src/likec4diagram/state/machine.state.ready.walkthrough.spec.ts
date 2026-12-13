@@ -219,3 +219,51 @@ describe('walkthrough state - outline panel width', () => {
     actor.stop()
   })
 })
+
+describe('walkthrough state - persisted outline panel width', () => {
+  const key = 'likec4:diagram:walkthroughPanelWidth'
+  let storage: Map<string, string>
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    storage = new Map()
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => storage.get(k) ?? null,
+      setItem: (k: string, v: string) => storage.set(k, v),
+      removeItem: (k: string) => storage.delete(k),
+    })
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('stores the resized width', () => {
+    const actor = createTestActor([mockStepEdge(1), mockStepEdge(2)], { width: 1920 })
+
+    actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
+    actor.send({ type: 'walkthrough.resizePanel', width: 900 })
+    expect(storage.get(key)).toBe('900')
+
+    actor.stop()
+  })
+
+  it.each([
+    { stored: '900', width: 1920, expected: 900 },
+    { stored: '1500', width: 1000, expected: 850 },
+    { stored: '100', width: 1920, expected: 240 },
+    { stored: 'garbage', width: 1920, expected: 576 },
+  ])(
+    'starts at $expected px with $stored stored on a $width px wide canvas',
+    ({ stored, width, expected }) => {
+      storage.set(key, stored)
+      const actor = createTestActor([mockStepEdge(1), mockStepEdge(2)], { width })
+
+      actor.send({ type: 'walkthrough.start', stepId: scalar.StepPath('01') })
+      expect(actor.getSnapshot().context.activeWalkthrough?.outlinePanelWidth).toBe(expected)
+
+      actor.stop()
+    },
+  )
+})

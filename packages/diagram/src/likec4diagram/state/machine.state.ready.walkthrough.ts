@@ -36,20 +36,10 @@ import {
   updateView,
 } from './machine.actions'
 import { type Context, machine, targetState, to } from './machine.setup'
+import { WalkthroughPanelWidthPersistence } from './persistence'
 
 const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: { stepnum: number } } =>
   e.data.id === id && isNumber(e.data.stepnum)
-
-const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'activeWalkthrough' | 'xystore'>) => {
-  if (activeWalkthrough) {
-    return activeWalkthrough.outlinePanelWidth
-  }
-  const { width } = xystore.getState()
-  return clamp(roundDpr(width * 0.3), {
-    min: 240,
-    max: 800,
-  })
-}
 
 /**
  * Width of the outline panel resized by the user.
@@ -57,6 +47,26 @@ const outlinePanelWidth = ({ activeWalkthrough, xystore }: Pick<Context, 'active
  */
 const resizedOutlinePanelWidth = (width: number, { xystore }: Pick<Context, 'xystore'>) =>
   roundDpr(Math.min(Math.max(width, 240), xystore.getState().width * 0.85))
+
+const outlinePanelWidth = (
+  { activeWalkthrough, walkthroughPanelWidth, xystore }: Pick<
+    Context,
+    'activeWalkthrough' | 'walkthroughPanelWidth' | 'xystore'
+  >,
+) => {
+  if (activeWalkthrough) {
+    return activeWalkthrough.outlinePanelWidth
+  }
+  // Width picked in a previous walkthrough, clamped to the current canvas
+  if (walkthroughPanelWidth !== null) {
+    return resizedOutlinePanelWidth(walkthroughPanelWidth, { xystore })
+  }
+  const { width } = xystore.getState()
+  return clamp(roundDpr(width * 0.3), {
+    min: 240,
+    max: 800,
+  })
+}
 
 const guardContext = (context: Context) => {
   const { activeWalkthrough, view } = context
@@ -296,13 +306,20 @@ export const walkthrough = machine.createStateConfig({
             context.activeWalkthrough,
             'walkthrough.resizePanel: activeWalkthrough is null',
           )
+          const outlinePanelWidth = resizedOutlinePanelWidth(event.width, context)
           return {
             activeWalkthrough: {
               ...activeWalkthrough,
-              outlinePanelWidth: resizedOutlinePanelWidth(event.width, context),
+              outlinePanelWidth,
             },
+            walkthroughPanelWidth: outlinePanelWidth,
           }
         }),
+        ({ context }) => {
+          if (context.walkthroughPanelWidth !== null) {
+            WalkthroughPanelWidthPersistence.write(context.walkthroughPanelWidth)
+          }
+        },
         // Keep the active step next to the panel while it is being dragged
         fitFocusedBounds({ duration: 0 }),
       ],

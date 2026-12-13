@@ -55,7 +55,7 @@ import { searchActorLogic } from '../../search/searchActor'
 import { defineActors } from '../../utils/defineActors'
 import { type HotKeyEvent, hotkeyActorLogic } from './hotkeyActor'
 import { type MediaPrintEvent, mediaPrintActorLogic } from './mediaPrintActor'
-import { DiagramToggledFeaturesPersistence } from './persistence'
+import { DiagramToggledFeaturesPersistence, WalkthroughPanelWidthPersistence } from './persistence'
 
 /**
  * Display variant for element views: plain boxes-and-lines diagram, or a compact graph
@@ -180,6 +180,11 @@ export interface Context extends Input {
     activeFlow: StepPath | null
     outlinePanelWidth: number
   }
+  /**
+   * Outline panel width the user resized to, persisted in localStorage.
+   * `null` if never resized, the default width is used then.
+   */
+  walkthroughPanelWidth: number | null
   collapsedSequenceFlows: {
     [flowId: StepPath]: boolean
   }
@@ -228,6 +233,7 @@ export function Context({ input }: { input: Input }): Context {
     ) ?? 'diagram',
     elementViewVariant: 'diagram',
     activeWalkthrough: null,
+    walkthroughPanelWidth: WalkthroughPanelWidthPersistence.read(),
     collapsedSequenceFlows: {},
     minZoom: input.minZoom ?? MinZoom,
     maxZoom: input.maxZoom ?? MaxZoom,
