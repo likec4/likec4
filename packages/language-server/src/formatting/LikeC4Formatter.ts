@@ -249,6 +249,7 @@ export class LikeC4Formatter extends AbstractFormatter {
       || ast.isDiffAdd(node)
       || ast.isElementBody(node)
       || ast.isExtendElementBody(node)
+      || ast.isExtendRelationBody(node)
       || ast.isRelationBody(node)
       || ast.isRelationStyleProperty(node)
       || ast.isMetadataBody(node)
