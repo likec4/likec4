@@ -699,6 +699,100 @@ describe('formating', () => {
         `),
     )
 
+    it(
+      'indents comments in multiline include/exclude expressions',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          specification {
+            element el
+            deploymentNode node
+          }
+          model {
+            el test
+            el test1
+            el test2
+          }
+          deployment {
+            node prod {
+              instanceOf test
+              instanceOf test1
+            }
+          }
+          views {
+            view index {
+              include
+              // first
+              test,
+              // second
+                test1, // same line
+                  /* third */
+              test2
+              exclude
+                test1,
+            // removed
+                test2
+            }
+            deployment view prod {
+              include
+                test,
+              // second
+                test1
+            }
+            dynamic view dyn {
+              include
+              test,
+              // second
+              test1
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          specification {
+            element el
+            deploymentNode node
+          }
+          model {
+            el test
+            el test1
+            el test2
+          }
+          deployment {
+            node prod {
+              instanceOf test
+              instanceOf test1
+            }
+          }
+          views {
+            view index {
+              include
+                // first
+                test,
+                // second
+                test1, // same line
+                /* third */
+                test2
+              exclude
+                test1,
+                // removed
+                test2
+            }
+            deployment view prod {
+              include
+                test,
+                // second
+                test1
+            }
+            dynamic view dyn {
+              include
+                test,
+                // second
+                test1
+            }
+          }"
+        `),
+    )
+
     it('formats relation predicates', async ({ expect, format }) => {
       expect(
         await format`
