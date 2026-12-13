@@ -1,5 +1,5 @@
 import { css } from '@likec4/styles/css'
-import { type PointerEvent, useRef } from 'react'
+import { type PointerEvent, useEffect, useRef } from 'react'
 import { useDiagram } from '../../../hooks/safeContext'
 
 const handle = css({
@@ -23,6 +23,24 @@ const handle = css({
 export const OutlinePanelResizeHandle = ({ width }: { width: number }) => {
   const diagram = useDiagram()
   const dragStart = useRef<{ pointerX: number; width: number } | null>(null)
+  // Pointer events can fire several times per frame, only the latest width is sent, once per frame
+  const pendingWidth = useRef<number | null>(null)
+  const frame = useRef<number | null>(null)
+
+  const sendPendingWidth = () => {
+    frame.current = null
+    const width = pendingWidth.current
+    pendingWidth.current = null
+    if (width !== null) {
+      diagram.send({ type: 'walkthrough.resizePanel', width })
+    }
+  }
+
+  useEffect(() => () => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current)
+    }
+  }, [])
 
   const endDrag = () => {
     dragStart.current = null
@@ -48,7 +66,8 @@ export const OutlinePanelResizeHandle = ({ width }: { width: number }) => {
       onPointerMove={(e: PointerEvent<HTMLDivElement>) => {
         const start = dragStart.current
         if (start) {
-          diagram.send({ type: 'walkthrough.resizePanel', width: start.width + e.clientX - start.pointerX })
+          pendingWidth.current = start.width + e.clientX - start.pointerX
+          frame.current ??= requestAnimationFrame(sendPendingWidth)
         }
       }}
       onLostPointerCapture={endDrag}
