@@ -10,7 +10,7 @@ File-level + routes (for large repos): `scan --symbol-kinds route` (or `--no-sym
 | `kind`       | string             | emit defaults       | `person, system, container, component, database` (parents with children default to `container`)                         |
 | `title`      | string             | yes                 | human label                                                                                                             |
 | `file`       | string             | yes                 | repo-relative path                                                                                                      |
-| `lang`       | `ts`\|`py`         | yes                 | scanner source                                                                                                          |
+| `lang`       | `ts`\|`py`\|`java` | yes                 | scanner source                                                                                                          |
 | `symbol`     | string\|null       | no                  | class/function/route name (`null` = file parent)                                                                        |
 | `symbolKind` | string\|null       | no                  | `class`, `function`, `variable`, `route`                                                                                |
 | `line`       | number             | no                  | 1-based evidence line, rendered as `// evidence: file:line`                                                             |
@@ -36,7 +36,7 @@ Relationship kinds (fixed set): `http, kafka, s3, promql, inproc, calls, imports
 }
 ```
 
-Sources: k8s `kind`/`metadata.name`/`image` (line-regex, no YAML dep), prometheus `job_name` entries, compose services (skips `-data` volumes), client-lib signals (`aiokafka`, `mlflow`, `prometheus_client`, `boto3`, `redis`, ...).
+Sources: k8s `kind`/`metadata.name`/`image` (line-regex, no YAML dep), prometheus `job_name` entries, compose services (skips `-data` volumes), client-lib signals (`aiokafka`, `mlflow`, `prometheus_client`, `boto3`, `redis`, ...; Java by package prefix: `org.springframework.kafka`, `jakarta.persistence`, `org.springframework.data.redis`, ...).
 
 Labeled example (child):
 

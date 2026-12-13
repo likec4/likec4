@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scan.mjs — node stdlib only. Walks TS/JS, extracts imports + titles, spawns scan.py once, merges to IR JSON.
+// scan.mjs — node stdlib only. Walks TS/JS and Java, extracts imports + titles, spawns scan.py once, merges to IR JSON.
 // Usage: node scan.mjs --root <dir> --out <file|-> [--max-files N] [--include-tests] [--include G ...] [--exclude G ...]
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -18,13 +18,13 @@ const DEFAULT_IGNORE_DIRS = new Set([
   '.next',
   'out',
 ])
-const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'])
+const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java'])
 const TEST_RE =
-  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$)/
+  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/\w*[Tt]est\w*\/.*\.java$)/
 
 /** Print CLI usage information for the scanner. */
 function help() {
-  console.log(`scan.mjs — scan TS/JS (+ Python via scan.py) to IR JSON
+  console.log(`scan.mjs — scan TS/JS and Java (+ Python via scan.py) to IR JSON
 Usage: node scan.mjs --root <dir> --out <file|-> [options]
 Options:
   --root <dir>        repo root to scan (default .)
@@ -318,6 +318,250 @@ function extractTs(src, file = '') {
 }
 
 /**
+ * Blank Java comments (and, with `strings`, the contents of string, text block and char literals)
+ * with spaces, keeping newlines so offsets and line numbers stay aligned with the source.
+ */
+function maskJava(src, strings) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ')
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '/') {
+      const end = src.indexOf('\n', i)
+      const j = end === -1 ? src.length : end
+      out += blank(src.slice(i, j))
+      i = j
+    } else if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2)
+      const j = end === -1 ? src.length : end + 2
+      out += blank(src.slice(i, j))
+      i = j
+    } else if (src.startsWith('"""', i)) {
+      let end = src.indexOf('"""', i + 3)
+      while (end !== -1 && /(^|[^\\])(\\\\)*\\$/.test(src.slice(Math.max(i + 3, end - 64), end))) {
+        end = src.indexOf('"""', end + 1)
+      }
+      const body = src.slice(i + 3, end === -1 ? src.length : end)
+      out += `"""${strings ? blank(body) : body}${end === -1 ? '' : '"""'}`
+      i = end === -1 ? src.length : end + 3
+    } else if (c === '"' || c === '\'') {
+      let j = i + 1
+      while (j < src.length && src[j] !== c && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1
+      const closed = src[j] === c
+      const body = src.slice(i + 1, Math.min(j, src.length))
+      out += `${c}${strings ? blank(body) : body}${closed ? c : ''}`
+      i = closed ? j + 1 : Math.min(j, src.length)
+    } else {
+      out += c
+      i++
+    }
+  }
+  return out
+}
+
+/** Return the index of the `)` matching the `(` at `open` (or the end of the text). */
+function closeParen(text, open) {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '(') depth++
+    else if (text[i] === ')' && --depth === 0) return i
+  }
+  return text.length - 1
+}
+
+/**
+ * Read a Spring mapping path from annotation arguments: `"/x"`, `{"/x", "/y"}`, `value = "/x"` or `path = "/x"`.
+ * A constant (`Paths.ITEM`) is kept as `<Paths.ITEM>` so it is not mistaken for the root path.
+ */
+function mappingPath(args) {
+  const named = /\b(?:value|path)\s*=\s*\{?\s*"([^"]*)"/.exec(args)
+  if (named) return named[1]
+  const positional = /^\s*\{?\s*"([^"]*)"/.exec(args)
+  if (positional) return positional[1]
+  const constant = /\b(?:value|path)\s*=\s*\{?\s*([A-Za-z_$][\w$.]*)/.exec(args)
+    || /^\s*\{?\s*([A-Za-z_$][\w$.]*)\s*(?:[,}+]|$)/.exec(args)
+  return constant ? `<${constant[1]}>` : ''
+}
+
+/** Find the method name declared after the annotation run that starts at `i` (`bare` has literals blanked). */
+function methodNameAfter(bare, i) {
+  while (i < bare.length) {
+    while (/\s/.test(bare[i] ?? '')) i++
+    const a = bare[i] === '@' ? /^@[\w$.]+/.exec(bare.slice(i, i + 200)) : null
+    if (!a) break
+    i += a[0].length
+    let j = i
+    while (/\s/.test(bare[j] ?? '')) j++
+    if (bare[j] === '(') i = closeParen(bare, j) + 1
+  }
+  // Annotations after a modifier (`public @Nullable(x) Foo get()`) would otherwise read as the method name.
+  const window = bare.slice(i, i + 500).replace(/@[\w$.]+(\s*\((?:[^()]|\([^()]*\))*\))?/g, (m) => ' '.repeat(m.length))
+  const head = /^[^;{}]*?([A-Za-z_$][\w$]*)\s*\(/.exec(window)
+  return head ? head[1] : null
+}
+
+/**
+ * Extract package, imports, top-level types (with extends/implements), Spring MVC routes and
+ * referenced type names from Java source.
+ */
+function extractJava(src) {
+  const code = maskJava(src, false)
+  const bare = maskJava(src, true)
+  const offs = lineOffsets(src)
+  const at = (index) => lineOf(offs, index) + 1
+  const depth = new Int32Array(bare.length + 1)
+  for (let i = 0, d = 0; i < bare.length; i++) {
+    depth[i] = d
+    if (bare[i] === '{') d++
+    else if (bare[i] === '}') d = Math.max(0, d - 1)
+  }
+  // `[ \t]*` rather than `\s*`: with /m, `^\s*` rescans every blank line of a long masked block (quadratic).
+  const pkg = (/^[ \t]*package\s+([\w$.]+)\s*;/m.exec(bare) || [])[1] || ''
+  const imports = []
+  for (const m of bare.matchAll(/^[ \t]*import\s+(static\s+)?([\w$.]+?)(\.\*)?\s*;/gm)) {
+    imports.push({ name: m[2], isStatic: Boolean(m[1]), wildcard: Boolean(m[3]) })
+  }
+  const types = []
+  let prevClose = 0
+  for (const m of bare.matchAll(/(?:^|[^\w$.])(class|interface|enum|record)\s+([A-Za-z_$][\w$]*)/g)) {
+    const index = m.index + m[0].length - m[2].length
+    if (depth[index] !== 0 || index < prevClose) continue
+    const brace = bare.indexOf('{', index)
+    let close = bare.length
+    for (let j = brace + 1; brace !== -1 && j < bare.length; j++) {
+      if (bare[j] === '}' && depth[j] === 1) {
+        close = j
+        break
+      }
+    }
+    const annotations = bare.slice(prevClose, index)
+    prevClose = close
+    let header = bare.slice(index + m[2].length, brace === -1 ? bare.length : brace)
+    for (let prev = ''; prev !== header;) {
+      prev = header
+      header = header.replace(/<[^<>]*>/g, '')
+    }
+    header = header.replace(/\([^)]*\)/g, ' ')
+    const names = (rx) =>
+      ((rx.exec(header) || [])[1] || '').split(',').map((s) => s.trim().split('.').pop()).filter(Boolean)
+    types.push({
+      name: m[2],
+      line: at(index),
+      start: index - annotations.length,
+      index,
+      brace,
+      close,
+      // Feign interfaces describe outbound calls to another service, not routes this code serves.
+      feign: /@(?:[\w$]+\.)*FeignClient\b/.test(annotations),
+      prefix: null,
+      extends: [
+        ...names(/\bextends\s+([\w$.,\s]+?)(?=\bimplements\b|\bpermits\b|$)/),
+        ...names(/\bimplements\s+([\w$.,\s]+?)(?=\bpermits\b|$)/),
+      ],
+    })
+  }
+  const routes = []
+  for (const m of bare.matchAll(/@(?:[\w$]+\.)*(Get|Post|Put|Delete|Patch|Request)Mapping\b/g)) {
+    const d = depth[m.index]
+    if (d > 1) continue
+    const owner = types.find((t) =>
+      d === 0 ? t.start <= m.index && m.index < t.index : t.brace < m.index && m.index < t.close
+    )
+    if (!owner || owner.feign) continue
+    let end = m.index + m[0].length
+    let args = ''
+    let j = end
+    while (/\s/.test(bare[j] ?? '')) j++
+    if (bare[j] === '(') {
+      const close = closeParen(bare, j)
+      args = code.slice(j + 1, close)
+      end = close + 1
+    }
+    const path = mappingPath(args).replace(/^\/|\/$/g, '')
+    if (d === 0) {
+      if (m[1] === 'Request' && owner.prefix === null) owner.prefix = path
+      continue
+    }
+    const name = methodNameAfter(bare, end)
+    if (!name) continue
+    const methods = /\bmethod\s*=\s*(\{[^}]*\}|[\w$.]+)/.exec(args)?.[1] ?? ''
+    const verb = m[1] === 'Request'
+      ? [...new Set(methods.match(/\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\b/g))].join(',') || 'ALL'
+      : m[1].toUpperCase()
+    routes.push({ name, line: at(m.index), path, verb, owner })
+  }
+  const symbols = [
+    ...types.map((t) => ({ name: t.name, kind: 'class', line: t.line, extends: t.extends })),
+    ...routes.map((r) => {
+      const route = `${r.verb} /${[r.owner.prefix, r.path].filter(Boolean).join('/')}`
+      return { name: r.name, kind: 'route', line: r.line, route, verb: r.verb }
+    }),
+  ]
+  const body = bare.replace(/^[ \t]*(?:package|import)\b[^;]*;/gm, '')
+  // ALL_CAPS tokens are constants, not types; a project type spelled that way is rare enough to miss.
+  const refs = new Set((body.match(/(?<![\w$.])[A-Z][\w$]*/g) || []).filter((r) => !/^[A-Z][A-Z0-9_]+$/.test(r)))
+  const qualified = new Set(body.match(/(?<![\w$.])[a-z_][\w$]*(?:\.[a-z_][\w$]*)+\.[A-Z][\w$]*/g) || [])
+  return { pkg, imports, types: types.map((t) => t.name), symbols, refs, qualified }
+}
+
+/**
+ * Resolve Java imports, wildcard imports and same-package references to the scanned files
+ * that declare the referenced types. Types outside the scanned tree (JDK, libraries) are skipped.
+ */
+function resolveJava(parsed) {
+  const typeIndex = new Map()
+  for (const p of parsed) {
+    for (const t of p.types) {
+      const fqn = p.pkg ? `${p.pkg}.${t}` : t
+      if (!typeIndex.has(fqn)) typeIndex.set(fqn, [])
+      typeIndex.get(fqn).push(p.rel)
+    }
+  }
+  const shared = (a, b) => {
+    const x = a.split('/'), y = b.split('/')
+    let n = 0
+    while (n < x.length && x[n] === y[n]) n++
+    return n
+  }
+  // Modules of one repo often declare the same FQN: prefer the file itself, then the closest path.
+  const pick = (fqn, from) => {
+    const files = typeIndex.get(fqn)
+    if (!files) return null
+    if (files.includes(from)) return from
+    return files.reduce((best, f) => shared(f, from) > shared(best, from) ? f : best)
+  }
+  // Nested types and static members: drop trailing segments, but never down to a bare package.
+  const lookup = (fqn, trims, from) => {
+    for (let name = fqn, n = 0; n <= trims && name; n++, name = name.slice(0, Math.max(0, name.lastIndexOf('.')))) {
+      if (n > 0 && !/(^|\.)[A-Z][\w$]*$/.test(name)) break
+      const hit = pick(name, from)
+      if (hit) return hit
+    }
+    return null
+  }
+  const out = new Map()
+  for (const p of parsed) {
+    const deps = new Set()
+    const add = (hit) => hit && hit !== p.rel && deps.add(hit)
+    const explicit = new Set(p.imports.filter((i) => !i.wildcard && !i.isStatic).map((i) => i.name.split('.').pop()))
+    const implicit = [...p.refs].filter((r) => !explicit.has(r))
+    for (const imp of p.imports) {
+      if (imp.wildcard && !imp.isStatic) {
+        add(pick(imp.name, p.rel))
+        for (const ref of implicit) add(pick(`${imp.name}.${ref}`, p.rel))
+      } else {
+        add(lookup(imp.name, imp.isStatic && !imp.wildcard ? 2 : 1, p.rel))
+      }
+    }
+    for (const ref of implicit) add(pick(p.pkg ? `${p.pkg}.${ref}` : ref, p.rel))
+    for (const q of p.qualified ?? []) add(lookup(q, 1, p.rel))
+    out.set(p.rel, [...deps].sort())
+  }
+  return out
+}
+
+/**
  * Strip single-line and multi-line comments from JSONC text without treating
  * block comment delimiters (`/*` and `*\/`) inside string literals as comment markers.
  */
@@ -453,8 +697,18 @@ if (files.length > args.maxFiles) {
 }
 
 const elements = []
+const javaParsed = []
 for (const full of files) {
   const rel = relative(args.root, full).replace(/\\/g, '/')
+  if (rel.endsWith('.java')) {
+    if (/(^|\/)(package|module)-info\.java$/.test(rel)) continue
+    let parsed = { pkg: '', imports: [], types: [], symbols: [], refs: new Set(), qualified: new Set() }
+    try {
+      parsed = extractJava(readFileSync(full, 'utf8'))
+    } catch { /* unreadable -> bare record */ }
+    javaParsed.push({ rel, ...parsed })
+    continue
+  }
   let symbols = [], imports = [], srcText = ''
   try {
     srcText = readFileSync(full, 'utf8')
@@ -516,6 +770,59 @@ for (const full of files) {
       rawAllImports: [],
       route: s.route ?? null,
       extends: [],
+      calls: [],
+    })
+  }
+}
+
+const javaDeps = resolveJava(javaParsed)
+for (const p of javaParsed) {
+  const base = p.rel.split('/').pop().replace(/\.java$/, '')
+  const mod = p.pkg ? `${p.pkg}.${base}` : base
+  // The type named after the file is the file element itself (emit.mjs drops same-name children).
+  const primary = p.symbols.find((s) => s.kind === 'class' && s.name === base)
+  elements.push({
+    file: p.rel,
+    lang: 'java',
+    module: mod,
+    title: base,
+    symbol: null,
+    line: 1,
+    parent: null,
+    rawImports: javaDeps.get(p.rel) ?? [],
+    rawDepCount: p.imports.length,
+    rawAllImports: [],
+    aliasImports: [],
+    extends: primary?.extends ?? [],
+  })
+  const seen = new Set([base.toLowerCase()])
+  const keepKind = (kind) => !args.noSymbols && (!args.symbolKinds || args.symbolKinds.includes(kind))
+  for (const s of p.symbols) {
+    if (s === primary) continue
+    let name = s.name
+    if (s.kind === 'route') {
+      // Overloads and handlers named like the file or a type would otherwise collide or be dropped.
+      if (seen.has(name.toLowerCase())) name = `${s.name}_${s.verb.split(',')[0].toLowerCase()}`
+      for (let n = 2; seen.has(name.toLowerCase()); n++) name = `${s.name}_${n}`
+    } else if (seen.has(name.toLowerCase())) {
+      continue
+    }
+    seen.add(name.toLowerCase())
+    if (!keepKind(s.kind)) continue
+    elements.push({
+      file: p.rel,
+      lang: 'java',
+      module: `${mod}.${name}`,
+      title: name,
+      symbol: name,
+      symbolKind: s.kind,
+      line: s.line,
+      parent: p.rel,
+      rawImports: [],
+      rawDepCount: 0,
+      rawAllImports: [],
+      route: s.route ?? null,
+      extends: s.extends ?? [],
       calls: [],
     })
   }
@@ -621,8 +928,26 @@ const LIB_SIGNALS = [
   ['typeorm', 'database', 'SQL Database', 'TypeORM'],
   ['prisma', 'database', 'SQL Database', 'Prisma'],
 ]
+// Java imports are dotted package names, so they match by prefix instead of first segment.
+const JAVA_LIB_SIGNALS = [
+  ['org.apache.kafka', 'container', 'Kafka Message Broker', 'Apache Kafka'],
+  ['org.springframework.kafka', 'container', 'Kafka Message Broker', 'Apache Kafka'],
+  ['org.springframework.amqp', 'container', 'RabbitMQ Broker', 'RabbitMQ'],
+  ['com.rabbitmq', 'container', 'RabbitMQ Broker', 'RabbitMQ'],
+  ['jakarta.persistence', 'database', 'Relational Database', 'JPA'],
+  ['javax.persistence', 'database', 'Relational Database', 'JPA'],
+  ['org.springframework.data.jpa', 'database', 'Relational Database', 'JPA'],
+  ['org.springframework.jdbc', 'database', 'Relational Database', 'JDBC'],
+  ['org.springframework.data.redis', 'database', 'Redis Cache', 'Redis'],
+  ['redis.clients.jedis', 'database', 'Redis Cache', 'Redis'],
+  ['io.lettuce', 'database', 'Redis Cache', 'Redis'],
+  ['org.springframework.data.mongodb', 'database', 'MongoDB', 'MongoDB'],
+  ['com.mongodb', 'database', 'MongoDB', 'MongoDB'],
+  ['software.amazon.awssdk.services.s3', 'database', 'S3 Artifact Store', 'S3'],
+  ['com.amazonaws.services.s3', 'database', 'S3 Artifact Store', 'S3'],
+]
 /** Detect infrastructure containers, external actors, and client-lib proposals from repo manifests. */
-function scanInfra(root, o, gitignore, allImports, routes) {
+function scanInfra(root, o, gitignore, allImports, routes, javaImports = []) {
   const proposals = []
   const seenTitles = new Set()
   const push = (p) => {
@@ -730,6 +1055,17 @@ function scanInfra(root, o, gitignore, allImports, routes) {
       push({ kind, title, technology: tech, source: `client-lib:${lib}`, reason: `code imports ${lib}` })
     }
   }
+  for (const [prefix, kind, title, tech] of JAVA_LIB_SIGNALS) {
+    if (javaImports.some((s) => s === prefix || s.startsWith(`${prefix}.`))) {
+      push({
+        kind,
+        title,
+        technology: tech,
+        source: `client-lib:${prefix.replace(/\./g, '-')}`,
+        reason: `code imports ${prefix}`,
+      })
+    }
+  }
   // 3. HTTP routes imply an external client actor (promote/drop at labeling).
   if (routes.length) {
     push({
@@ -749,10 +1085,17 @@ const routes = [
   ...elements.filter((e) => e.route).map((e) => ({ route: e.route, file: e.file })),
   ...pyElements.filter((e) => e.route).map((e) => ({ route: e.route, file: e.file })),
 ]
-const { proposals, yamlFiles } = scanInfra(args.root, args, gitignore, [
-  ...tsAllImports,
-  ...pyElements.flatMap((e) => e.rawImports ?? []),
-], routes)
+const { proposals, yamlFiles } = scanInfra(
+  args.root,
+  args,
+  gitignore,
+  [
+    ...tsAllImports,
+    ...pyElements.flatMap((e) => e.rawImports ?? []),
+  ],
+  routes,
+  javaParsed.flatMap((p) => p.imports.map((i) => i.name)),
+)
 const out = {
   elements: [
     ...elements.map((e) => ({
@@ -760,7 +1103,7 @@ const out = {
       kind: 'component',
       title: e.title,
       file: e.file,
-      lang: 'ts',
+      lang: e.lang ?? 'ts',
       symbol: e.symbol ?? null,
       symbolKind: e.symbolKind ?? null,
       line: e.line ?? 1,
@@ -804,5 +1147,7 @@ if (args.out === '-' || !args.out) process.stdout.write(json + '\n')
 else (await import('node:fs')).writeFileSync(args.out, json)
 if (pyBudgetExceeded) process.exitCode = 3
 console.error(
-  `scan.mjs: ${files.length} ts/js files + ${yamlFiles} yaml -> ${args.out}; proposals: ${proposals.length}`,
+  `scan.mjs: ${
+    files.length - javaParsed.length
+  } ts/js files + ${javaParsed.length} java files + ${yamlFiles} yaml -> ${args.out}; proposals: ${proposals.length}`,
 )
