@@ -276,5 +276,31 @@ describe('IndexManager', () => {
       setFreshText('specification { tag other }')
       expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
     })
+
+    it('does not treat `//` or `/*` inside quoted strings as comments', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { element service { description "https://example.com" } tag shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { element service { description \'/* not a comment\' } tag shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { element service { description "escaped \\" // still string" } tag shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
+
+    it('skips multiline triple-quoted strings before checking for comments or tags', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText(`specification { element service { description '''https://example.com /* x''' } tag shared }`)
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { element service { description """https://example.com /* x""" } tag shared }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+      setFreshText('specification { element service { description "tag shared" } tag other }')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(false)
+    })
+
+    it('invalidates conservatively when a quoted string is unterminated', async ({ expect }) => {
+      const { specTag, model, indexManager, setFreshText } = await setup()
+      setFreshText('specification { element service { description "https://example.com')
+      expect(indexManager.isAffected(model, new Set([specTag.uri.toString()]))).toBe(true)
+    })
   })
 })

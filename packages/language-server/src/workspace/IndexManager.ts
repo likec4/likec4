@@ -107,8 +107,43 @@ export class IndexManager extends DefaultIndexManager {
       const end = changedText.indexOf('*/', pos + 2)
       return end === -1 ? -1 : end + 2
     }
+    // Skip a quoted string starting at `pos`; returns the position after it, or
+    // -1 for an unterminated string. Handles multiline `'''` / `"""` and escapes.
+    const skipString = (pos: number): number => {
+      if (changedText.startsWith('\'\'\'', pos) || changedText.startsWith('"""', pos)) {
+        const delim = changedText.slice(pos, pos + 3)
+        const end = changedText.indexOf(delim, pos + 3)
+        return end === -1 ? -1 : end + 3
+      }
+      const quote = changedText.charAt(pos)
+      let end = pos + 1
+      while (end < changedText.length) {
+        const ch = changedText.charAt(end)
+        if (ch === '\\') {
+          end += 2
+          continue
+        }
+        if (ch === quote) {
+          return end + 1
+        }
+        end++
+      }
+      return -1
+    }
     let pos = 0
     while (pos < changedText.length) {
+      // Skip quoted strings before checking for comments, so `//` or `/*` inside
+      // strings (e.g. URLs) does not hide a subsequent `tag` declaration.
+      const ch = changedText.charAt(pos)
+      if (ch === '"' || ch === '\'') {
+        const after = skipString(pos)
+        if (after === -1) {
+          // Unterminated string swallows the rest while editing: invalidate conservatively.
+          return true
+        }
+        pos = after
+        continue
+      }
       // Skip comments before looking for a keyword, so e.g. `// tag\n tag shared`
       // does not consume the real declaration as the name of the commented `tag`.
       if (changedText.startsWith('//', pos) || changedText.startsWith('/*', pos)) {
