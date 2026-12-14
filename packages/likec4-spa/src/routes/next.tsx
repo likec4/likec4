@@ -1,0 +1,55 @@
+import { Box } from '@likec4/styles/jsx'
+import { useDocumentTitle } from '@mantine/hooks'
+import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { pageTitle } from 'likec4:app-config'
+import { lazy } from 'react'
+import { z } from 'zod'
+
+const WorkspaceHome = lazy(async () => {
+  const { WorkspaceHome } = await import('../pages/next/workspace/WorkspaceHome')
+  return {
+    default: WorkspaceHome,
+  }
+})
+
+/**
+ * Prototype of the workspace overview of the docking shell (see the "LikeC4 shell prototype" artifact).
+ * Lives next to `/projects` and does not change it.
+ */
+export const Route = createFileRoute('/next')({
+  validateSearch: z.object({
+    layout: z.enum(['cards', 'list', 'map']).optional().catch('cards'),
+  }),
+  search: {
+    middlewares: [
+      stripSearchParams({
+        layout: 'cards',
+      }),
+    ],
+  },
+  component: RouteComponent,
+  head: () => ({
+    meta: [
+      {
+        title: `Workspace - ${pageTitle}`,
+      },
+    ],
+  }),
+  wrapInSuspense: true,
+})
+
+function RouteComponent() {
+  useDocumentTitle(`Workspace - ${pageTitle}`)
+  const layout = Route.useSearch({ select: s => s.layout ?? 'cards' })
+  const navigate = Route.useNavigate()
+  return (
+    <Box w={'100%'} h={'100%'} overflow={'hidden'}>
+      <WorkspaceHome
+        layout={layout}
+        onLayoutChange={next => {
+          void navigate({ search: prev => ({ ...prev, layout: next }), replace: true })
+        }}
+      />
+    </Box>
+  )
+}

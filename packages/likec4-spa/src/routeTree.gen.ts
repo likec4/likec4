@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NextRouteImport } from './routes/next'
 import { Route as ProjectsRouteImport } from './routes/projects'
 import { Route as SingleIndexRouteImport } from './routes/single-index'
 import { Route as ProjectProjectIdRouteRouteImport } from './routes/project.$projectId/route'
@@ -28,6 +29,11 @@ import { Route as ProjectProjectIdViewViewIdPumlRouteImport } from './routes/pro
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NextRoute = NextRouteImport.update({
+  id: '/next',
+  path: '/next',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProjectsRoute = ProjectsRouteImport.update({
@@ -112,6 +118,7 @@ const ProjectProjectIdViewViewIdPumlRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/next': typeof NextRoute
   '/projects': typeof ProjectsRoute
   '/single-index': typeof SingleIndexRoute
   '/project/$projectId': typeof ProjectProjectIdRouteRouteWithChildren
@@ -129,6 +136,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/next': typeof NextRoute
   '/projects': typeof ProjectsRoute
   '/single-index': typeof SingleIndexRoute
   '/webcomponent/$': typeof WebcomponentSplatRoute
@@ -145,6 +153,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/next': typeof NextRoute
   '/projects': typeof ProjectsRoute
   '/single-index': typeof SingleIndexRoute
   '/project/$projectId': typeof ProjectProjectIdRouteRouteWithChildren
@@ -164,6 +173,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/next'
     | '/projects'
     | '/single-index'
     | '/project/$projectId'
@@ -181,6 +191,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/next'
     | '/projects'
     | '/single-index'
     | '/webcomponent/$'
@@ -196,6 +207,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/next'
     | '/projects'
     | '/single-index'
     | '/project/$projectId'
@@ -214,6 +226,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NextRoute: typeof NextRoute
   ProjectsRoute: typeof ProjectsRoute
   SingleIndexRoute: typeof SingleIndexRoute
   ProjectProjectIdRouteRoute: typeof ProjectProjectIdRouteRouteWithChildren
@@ -227,6 +240,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/next': {
+      id: '/next'
+      path: '/next'
+      fullPath: '/next'
+      preLoaderRoute: typeof NextRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/projects': {
@@ -375,6 +395,7 @@ const ProjectProjectIdRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NextRoute: NextRoute,
   ProjectsRoute: ProjectsRoute,
   SingleIndexRoute: SingleIndexRoute,
   ProjectProjectIdRouteRoute: ProjectProjectIdRouteRouteWithChildren,

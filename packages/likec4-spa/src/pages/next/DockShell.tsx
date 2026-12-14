@@ -6,6 +6,7 @@ import { styled } from '@likec4/styles/jsx'
 import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { LeftColumn } from './LeftColumn'
+import { RecentViewsStorage } from './recent'
 import { RightColumn } from './RightColumn'
 import { ModelSearch } from './search/ModelSearch'
 import { useShellActorRef, useUrlTabId } from './shell.context'
@@ -155,6 +156,11 @@ function useShell(
   useEffect(() => {
     shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
   }, [shell, tabId, projectId, view, dynamicViewVariant])
+
+  // The views shown, for the workspace overview ("Recently opened")
+  useEffect(() => {
+    RecentViewsStorage.push({ projectId, viewId: view.id, title: view.title ?? view.id, viewType: view._type })
+  }, [projectId, view.id, view.title, view._type])
 
   return shell
 }

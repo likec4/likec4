@@ -1,11 +1,10 @@
 import type { ViewId } from '@likec4/core/types'
 import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
-import { selectDiagramContext, useDiagram, useDiagramSelector, ViewIcon } from '@likec4/diagram'
+import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
-import { hstack, unstyledButton } from '@likec4/styles/patterns'
-import { token } from '@likec4/styles/tokens'
+import { hstack } from '@likec4/styles/patterns'
 import { MenuItem, Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
 import {
   IconChevronDown,
@@ -16,9 +15,8 @@ import {
   IconLayoutSidebarRight,
   IconPlus,
   IconSearch,
-  IconX,
 } from '@tabler/icons-react'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'
 import { useLikeC4Projects } from 'likec4:projects'
@@ -34,8 +32,9 @@ import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { useDockShell, useDockShellActions } from './store'
 import { selectInspector, selectIsWalkthrough } from './tab.machine'
-import { IconButton, Separator, TextButton } from './ui'
-import { type ViewsBrowserMode, ViewsBrowser, viewTitle } from './ViewsBrowser'
+import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
+import { IconButton, LikeC4Mark, Separator, TextButton } from './ui'
+import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
 import { ViewVariantMenu } from './ViewVariantMenu'
 import { WalkthroughBar } from './WalkthroughBar'
 
@@ -76,22 +75,6 @@ const ProjectTitle = styled('span', {
     '& > span': { truncate: true, smDown: { srOnly: true } },
   },
 })
-
-/**
- * The LikeC4 mark: four squares of the accent ramp. The light one is step 3, not 2 as on the site:
- * step 2 glares on the dark bar (11.4:1, the others 5.2 and 3.2) and fades on a white one (1.5:1)
- */
-function LikeC4Mark() {
-  return (
-    // a step further from the title than the title from its chevron
-    <svg width="16" height="16" viewBox="0 0 22 22" aria-hidden="true" style={{ flex: 'none', marginInlineEnd: 4 }}>
-      <rect x="1" y="1" width="9" height="9" rx="2" fill={token.var('colors.likec4.accent.4')} />
-      <rect x="12" y="1" width="9" height="9" rx="2" fill={token.var('colors.likec4.accent.6')} />
-      <rect x="1" y="12" width="9" height="9" rx="2" fill={token.var('colors.likec4.accent.6')} />
-      <rect x="12" y="12" width="9" height="9" rx="2" fill={token.var('colors.likec4.accent.3')} />
-    </svg>
-  )
-}
 
 /**
  * Title of the project of the active tab. With other projects it opens the projects menu:
@@ -179,11 +162,15 @@ function HistoryButtons() {
  * Tabs of the shell. A tab is a URL: a click goes to it (the shell follows the URL, and wakes it up if it is dormant).
  * A click on the active tab opens the views browser under the tab bar, to show another view in the tab;
  * `+` opens it to show a view in a new tab.
+ * With more than one project, the workspace tab comes first: it goes to the workspace overview (`/next/`).
  */
 function ViewTabs() {
   const shell = useShellActor()
   const { tabs, activeTabId } = useShellSelector(s => s.context)
   const navigateToTab = useNavigateToTab()
+  const navigate = useNavigate()
+  // the workspace overview, with more than one project
+  const hasWorkspace = useLikeC4Projects().length > 1
   const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
   // a query is typed in the browser: Escape clears it, and does not close the browser
   const [searching, setSearching] = useState(false)
@@ -247,6 +234,15 @@ function ViewTabs() {
       >
         <PopoverTarget>
           <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
+            {hasWorkspace && (
+              <WorkspaceTab
+                selected={false}
+                onActivate={() => {
+                  closeBrowser()
+                  void navigate({ to: '/next/' })
+                }}
+              />
+            )}
             {tabs.map(tab => {
               const props = {
                 selected: tab.id === activeTabId,
@@ -307,15 +303,6 @@ const browserDropdownClass = css({
   maxWidth: '[calc(100vw - 32px)]',
 })
 
-type TabButtonProps = {
-  selected: boolean
-  /** The views browser of the active tab is open */
-  browserOpen: boolean
-  closable: boolean
-  onActivate: () => void
-  onClose: () => void
-}
-
 /**
  * A live tab, titled with the view it shows now
  */
@@ -323,101 +310,6 @@ function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRe
   const view = useSelector(actor, s => s.context.view)
   return <TabButton title={view.title ?? view.id} view={view} {...props} />
 }
-
-/**
- * A tab and its close button, titled with the view of the tab without its folders
- * (a dormant tab: the view as it was saved, it may be gone since).
- * The close button takes the place of the view icon while the tab is hovered (or the button is focused).
- */
-function TabButton({ title, view, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
-  title: string
-  view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
-}) {
-  const label = viewTitle(title)
-  return (
-    <TabGroup {...selected && { 'data-selected': '' }} {...closable && { 'data-closable': '' }}>
-      <UnstyledButton
-        type="button"
-        role="tab"
-        aria-selected={selected}
-        {...selected && { 'aria-haspopup': 'dialog', 'aria-expanded': browserOpen }}
-        title={selected ? `${title}: other views` : title}
-        onClick={onActivate}
-        textStyle="control"
-        fontWeight={selected ? 'medium' : 'normal'}
-        color="inherit"
-        display="flex"
-        alignItems="center"
-        gap="1.5"
-        flex="1"
-        minWidth="0"
-        height="full"
-        paddingInlineStart="2"
-        paddingInlineEnd="2"
-        css={{ '& > span': { truncate: true } }}
-      >
-        <ViewIcon view={view} colored size={15} className={tabIconClass} />
-        <span>{label}</span>
-        {selected && <IconChevronDown size={13} stroke={1.5} className={noShrinkClass} />}
-      </UnstyledButton>
-      {closable && (
-        <TabClose type="button" data-tab-close aria-label={`Close ${label}`} onClick={onClose}>
-          <IconX size={12} stroke={1.5} />
-        </TabClose>
-      )}
-    </TabGroup>
-  )
-}
-
-const noShrinkClass = css({ flex: 'none' })
-
-/** The icon of an inactive tab is dimmed; hidden under the close button */
-const tabIconClass = css({
-  flex: 'none',
-  // a lighter dim in light: at 0.55 the purple washes out to lavender on the light canvas
-  opacity: { base: '0.75', _dark: '0.55' },
-  '[data-selected] &': { opacity: '1' },
-  '[data-closable]:is(:hover, :has(:focus-visible)) &': { opacity: '0' },
-})
-
-/** A tab: the tab button and its close button on one fill */
-const TabGroup = styled('div', {
-  base: {
-    layerStyle: 'button.default',
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    flex: '[0 1 auto]',
-    // a crowded bar shrinks the inactive tabs down to their icon
-    minWidth: '[40px]',
-    maxWidth: '[180px]',
-    height: '[28px]',
-    borderRadius: 'sm',
-    // the active tab: the fill of the layer style and a hairline
-    '&[data-selected]': { flex: 'none', boxShadow: '[inset 0 0 0 1px var(--colors-border-subtle)]' },
-    // the close button shows over the view icon
-    '&:hover > [data-tab-close], & > [data-tab-close]:focus-visible': { opacity: '1', pointerEvents: 'auto' },
-  },
-})
-
-/** Close button of a tab, over the view icon: shown while the tab is hovered or the button is focused */
-const TabClose = styled('button', {
-  base: unstyledButton.raw({
-    position: 'absolute',
-    top: '[4px]',
-    left: '[5px]',
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '[20px]',
-    height: '[20px]',
-    borderRadius: 'sm',
-    color: 'text',
-    opacity: '0',
-    pointerEvents: 'none',
-    _hover: { backgroundColor: 'control.hover' },
-  }),
-})
 
 /** Top bar: groups of controls, each on its own panel */
 const TopBar = styled('div', {
