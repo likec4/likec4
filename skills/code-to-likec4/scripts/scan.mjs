@@ -3,7 +3,7 @@
 // Usage: node scan.mjs --root <dir> --out <file|-> [--max-files N] [--include-tests] [--include G ...] [--exclude G ...]
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
-import { dirname, extname, join, relative, resolve } from 'node:path'
+import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -21,6 +21,11 @@ const DEFAULT_IGNORE_DIRS = new Set([
 const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java'])
 const TEST_RE =
   /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/(?:test|[a-z][\w$]*Test)(?:[A-Z][\w$]*)?\/.*\.java$)/
+
+/** Match `rel` against TEST_RE; a root named `src` keeps its name so Java source sets like `integrationTest/` still count. */
+function isTestPath(root, rel) {
+  return TEST_RE.test(basename(resolve(root)) === 'src' ? `src/${rel}` : rel)
+}
 
 /** Print CLI usage information for the scanner. */
 function help() {
@@ -176,7 +181,7 @@ function walk(root, o, gitignore) {
         if (!excluded(rel, DEFAULT_IGNORE_DIRS, gitignore, o.exclude, true)) stack.push(full)
       } else if (st.isFile()) {
         if (excluded(rel, DEFAULT_IGNORE_DIRS, gitignore, o.exclude)) continue
-        if (!o.includeTests && TEST_RE.test(rel)) continue
+        if (!o.includeTests && isTestPath(root, rel)) continue
         const ext = extname(e)
         if (ext === '.py') continue // handled by scan.py
         if (o.include.length) {
@@ -472,15 +477,17 @@ function extractJava(src) {
     if (!owner || owner.feign) continue
     let end = m.index + m[0].length
     let args = ''
+    let bareArgs = ''
     let j = end
     while (/\s/.test(bare[j] ?? '')) j++
     if (bare[j] === '(') {
       const close = closeParen(bare, j)
       args = code.slice(j + 1, close)
+      bareArgs = bare.slice(j + 1, close)
       end = close + 1
     }
     const path = mappingPath(args).replace(/^\/|\/$/g, '')
-    const methods = /\bmethod\s*=\s*(\{[^}]*\}|[\w$.]+)/.exec(args)?.[1] ?? ''
+    const methods = /\bmethod\s*=\s*(\{[^}]*\}|[\w$.]+)/.exec(bareArgs)?.[1] ?? ''
     const verbs = m[1] === 'Request'
       ? [...new Set(methods.match(/\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\b/g))]
       : [m[1].toUpperCase()]

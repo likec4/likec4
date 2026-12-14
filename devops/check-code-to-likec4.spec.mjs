@@ -647,4 +647,40 @@ void describe('code-to-likec4 skill', () => {
     ])
     assert.ok(!scanned.elements.some((e) => e.file.endsWith('Fixture.java')))
   })
+
+  void it('reads request methods outside string arguments and skips test source sets under a src root', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src')
+    for (const dir of ['main', 'integrationTest', 'testFixtures']) {
+      mkdirSync(path.join(src, dir, 'java/demo'), { recursive: true })
+    }
+    writeFileSync(path.join(src, 'integrationTest/java/demo/Flow.java'), 'package demo;\nclass Flow {}\n')
+    writeFileSync(path.join(src, 'testFixtures/java/demo/Support.java'), 'package demo;\nclass Support {}\n')
+    writeFileSync(
+      path.join(src, 'main/java/demo/Api.java'),
+      [
+        'package demo;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", params = "method=GET", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @PostMapping("/save") String save() { return ""; }',
+        '  @RequestMapping(value = "/find", headers = "X-method=PUT") String find() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', src, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 1 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['find', 'POST /api/find'],
+    ])
+  })
 })
