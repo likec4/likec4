@@ -35,6 +35,7 @@ export const ShellFeatures: EnabledFeatures = {
   enableElementTags: true,
   enableCompareWithLatest: true,
   enableNotes: true,
+  enableExperimentalViewTransitions: true,
 }
 
 const selectTabDiagram = selectTabSnapshot(s => ({

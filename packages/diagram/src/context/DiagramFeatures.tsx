@@ -35,6 +35,11 @@ const FeatureNames = [
    */
   'Vscode',
   'ElementTags',
+  /**
+   * Experimental: navigating between views, the camera goes through an element both views show
+   * (into it, out of it, or from its old place to its new one), or the views crossfade
+   */
+  'ExperimentalViewTransitions',
 ] as const
 export type FeatureName = typeof FeatureNames[number]
 
@@ -70,6 +75,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableVscode: false,
   enableElementTags: false,
   enableNotes: false,
+  enableExperimentalViewTransitions: false,
 }
 const DiagramFeaturesContext = createContext<EnabledFeatures>(DefaultFeatures)
 

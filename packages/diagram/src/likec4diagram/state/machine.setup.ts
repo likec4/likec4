@@ -557,6 +557,7 @@ export const machine = setup({
     'enabled: RelationshipDetails': ({ context }) => context.features.enableRelationshipDetails,
     'enabled: Search': ({ context }) => context.features.enableSearch,
     'enabled: ElementDetails': ({ context }) => context.features.enableElementDetails,
+    'enabled: ExperimentalViewTransitions': ({ context }) => context.features.enableExperimentalViewTransitions,
     'enabled: OpenSource': ({ context }) => context.features.enableVscode,
     'enabled: DynamicViewWalkthrough': ({ context }) => context.features.enableDynamicViewWalkthrough,
     'enabled: NavigationPanel': ({ context }) => context.features.enableControls, // TODO rename legacy
