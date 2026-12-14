@@ -13,6 +13,9 @@ export function LikeC4ProjectsContext({ children }: PropsWithChildren) {
       params: { projectId },
     }).catch(console.error)
   })
+  if (projects.length < 2) {
+    return <>{children}</>
+  }
   return (
     <LikeC4ProjectsProvider
       projects={projects}

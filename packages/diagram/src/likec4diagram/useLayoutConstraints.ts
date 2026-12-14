@@ -540,7 +540,6 @@ export function createLayoutConstraints(
       nodeUpdates.push({
         id: r.id,
         type: 'position',
-        dragging: false,
         position: r.position,
         positionAbsolute: r.positionAbsolute,
       })
@@ -688,9 +687,18 @@ export function useLayoutConstraints({
     return ({
       onNodeDragStart: (_event, xynode) => {
         const { nodeLookup } = xystore.getState()
-        const draggingNodes = pipe(
+        const isTargetSelected = xynode.selected === true
+        let draggingNodes = pipe(
           Array.from(nodeLookup.values()),
-          filter(n => (n.dragging === true || n.id === xynode.id || n.selected === true)),
+          filter(n => {
+            const isDragging = n.dragging === true
+            const isTarget = n.id === xynode.id
+
+            // Include selected nodes if only the target was selected too (dragging multiple nodes)
+            const isSelected = n.selected === true && isTargetSelected
+
+            return isDragging || isTarget || isSelected
+          }),
           map(n => n.id),
         )
         if (hasAtLeast(draggingNodes, 1)) {

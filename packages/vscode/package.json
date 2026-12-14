@@ -200,6 +200,12 @@
           "scope": "machine-overridable",
           "markdownDescription": "%ext.config.cli.path.description%"
         },
+        "likec4.export.sessionTimeout": {
+          "type": "number",
+          "default": 10,
+          "minimum": 0,
+          "markdownDescription": "%ext.config.export.sessionTimeout.description%"
+        },
         "likec4.export.notation.enabled": {
           "type": "boolean",
           "default": false,
@@ -389,6 +395,7 @@
   },
   "devDependencies": {
     "@hpcc-js/wasm-graphviz": "catalog:externals",
+    "@likec4/cli-services": "workspace:*",
     "@likec4/config": "workspace:*",
     "@likec4/core": "workspace:*",
     "@likec4/devops": "workspace:*",

@@ -58,7 +58,6 @@ export function calcSequenceLayout(view: LayoutedDynamicView): LayoutedDynamicVi
       actors: [],
       steps: [],
       compounds: [],
-      parallelAreas: [],
       subflows: [],
       bounds: { x: 0, y: 0, width: 0, height: 0 },
     } satisfies LayoutedDynamicView.Sequence.Layout
@@ -158,7 +157,6 @@ export function calcSequenceLayout(view: LayoutedDynamicView): LayoutedDynamicVi
         },
       }),
     })),
-    parallelAreas: [],
     subflows: layout.getSubflowAreas(),
     bounds,
   }

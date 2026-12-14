@@ -2,6 +2,7 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
+import { RichText } from '@likec4/core'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -63,8 +64,10 @@ vi.mock('../context/LikeC4ModelContext', () => ({
 }))
 
 vi.mock('../hooks', () => ({
-  useCurrentView: () => [testState.diagram],
-  useProjectModel: () => ({ resolveMarkdownRef: () => null }),
+  useCurrentViewModel: () => ({
+    $layouted: testState.diagram,
+    description: RichText.from(testState.diagram.description),
+  }),
   useTransparentBackground: vi.fn<(transparent: boolean) => void>(),
 }))
 

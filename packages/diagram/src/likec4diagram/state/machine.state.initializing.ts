@@ -1,5 +1,5 @@
 import { assign } from 'xstate/actions'
-import { assignXYDataFromView, emitInitialized } from './machine.actions'
+import { assignXYDataFromView, emitInitialized, updateProjectId } from './machine.actions'
 import { fitDiagram } from './machine.actions.layout'
 import { machine } from './machine.setup'
 
@@ -25,6 +25,7 @@ export const initializing = machine.createStateConfig({
     'update.view': {
       actions: [
         assignXYDataFromView(),
+        updateProjectId(),
         assign(({ context }) => ({
           initialized: {
             ...context.initialized,

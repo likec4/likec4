@@ -14,7 +14,14 @@ import {
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
-import { calcViewportForBounds, findCorrespondingNode, findNodeByModelFqn, nodeRef, viewBounds } from './utils'
+import {
+  calcViewportForBounds,
+  findCorrespondingNode,
+  findNodeByModelFqn,
+  nodeRef,
+  typedSystem,
+  viewBounds,
+} from './utils'
 
 /**
  * If the user navigates back or forward using the browser's back/forward buttons,
@@ -23,6 +30,17 @@ import { calcViewportForBounds, findCorrespondingNode, findNodeByModelFqn, nodeR
 const handleBrowserForwardBackward = () =>
   machine.assign(({ context, event }) => {
     assertEvent(event, 'update.view')
+
+    const projectId = event.projectId ?? context.projectId
+    if (projectId !== context.projectId) {
+      return {
+        navigationHistory: {
+          currentIndex: 0,
+          history: [],
+        },
+      }
+    }
+
     let {
       lastOnNavigate,
       navigationHistory: {
@@ -83,7 +101,7 @@ export const navigating = machine.createStateConfig({
     actions: [
       cancelFitDiagram(),
       handleBrowserForwardBackward(),
-      enqueueActions(({ enqueue, context, event }) => {
+      enqueueActions(({ enqueue, context, event, check }) => {
         assertEvent(event, 'update.view')
         const {
           xyflow,
@@ -93,6 +111,19 @@ export const navigating = machine.createStateConfig({
             history,
           },
         } = context
+
+        const projectId = event.projectId ?? context.projectId
+        const isAnotherProject = projectId !== context.projectId
+        if (isAnotherProject) {
+          enqueue.assign({
+            projectId,
+          })
+          if (check('enabled: Search')) {
+            enqueue.sendTo(typedSystem.searchActor, {
+              type: 'reset',
+            })
+          }
+        }
 
         // We are navigating to a new view, so we don't want to collapse any flows
         const collapsedSequenceFlows = {}
@@ -114,15 +145,22 @@ export const navigating = machine.createStateConfig({
 
         const currentViewport = xyflow.getViewport()
 
-        // Make 60% zoom step towards the target viewport if zooming out,
-        // and 30% if zooming in, to make the transition smoother
         const calcZoomTowardsNextViewport = (nextViewport: Viewport) => {
-          const zoom = currentViewport.zoom
-          const diff = nextViewport.zoom - zoom
-          if (Math.abs(diff) < 0.01) {
+          // When navigating to a different project, we don't want to animate the zoom
+          if (isAnotherProject) {
             return nextViewport.zoom
           }
-          const coef = diff < 0 ? 0.6 : 0.3
+          const zoom = currentViewport.zoom
+          const diff = nextViewport.zoom - zoom
+
+          // If the difference is less than 10% of the current zoom, change zoom to the target zoom
+          if (Math.abs(diff * 100 / zoom) < 10) {
+            return nextViewport.zoom
+          }
+
+          // Make 80% zoom step towards the target viewport if zooming out,
+          // and 60% if zooming in, to make the transition smoother
+          const coef = diff < 0 ? 0.8 : 0.6
           return Math.trunc(10000 * (zoom + diff * coef)) / 10000
         }
 

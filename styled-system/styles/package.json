@@ -50,7 +50,6 @@
   ],
   "scripts": {
     "sources": "pandacss codegen --clean",
-    "emit-pkg": "pandacss emit-pkg --base dist",
     "clean": "likec4ops clean",
     "prepack": "likec4ops prepack",
     "build": "",
@@ -59,7 +58,8 @@
     "lint:package": "pnpx publint ./package.tgz"
   },
   "dependencies": {
-    "@likec4/style-preset": "workspace:*"
+    "@likec4/style-preset": "workspace:*",
+    "@pandacss/preset-base": "catalog:css"
   },
   "devDependencies": {
     "@likec4/devops": "workspace:*",

@@ -89,7 +89,9 @@ export function NavigationBreadcrumbs({ viewTitle, viewModel }: NavigationBreadc
         flexGrow: 1,
         flexWrap: 'nowrap',
         overflow: 'hidden',
-      })}>
+      })}
+      onMouseLeave={() => actor.send({ type: 'breadcrumbs.mouseLeave' })}
+    >
       <LayoutGroup id="navigation-panel-breadcrumbs">
         <AnimatePresence mode="popLayout" anchorX="left">
           {folderBreadcrumbs}

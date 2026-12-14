@@ -1,8 +1,20 @@
-import type { ReactNode } from 'react'
-import { createStyleContext } from '@likec4/styles/jsx'
+import type { ComponentPropsWithoutRef, ReactNode } from 'react'
+import { createSlotRecipeContext } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 
-const { withRootProvider, withContext } = createStyleContext(searchOverlay)
+type SearchOverlayButtonIconProps = {
+  size?: 'sm' | 'md'
+} & ComponentPropsWithoutRef<'span'>
+
+function ButtonIcon({ size, ...props }: SearchOverlayButtonIconProps) {
+  return (
+    <span
+      {...size ? { 'data-icon-size': size } : {}}
+      {...props} />
+  )
+}
+
+const { withRootProvider, withContext } = createSlotRecipeContext(searchOverlay)
 
 /**
  * Building blocks in the look of the diagram search, defined by the `searchOverlay` recipe of the style preset
@@ -18,7 +30,7 @@ export const SearchPanel = {
   List: withContext('div', 'list'),
   GroupHead: withContext('div', 'groupHead'),
   Button: withContext('button', 'button'),
-  ButtonIcon: withContext('span', 'buttonIcon'),
+  ButtonIcon: withContext(ButtonIcon, 'buttonIcon'),
   ButtonTitle: withContext('span', 'buttonTitle'),
   ButtonDescription: withContext('span', 'buttonDescription'),
   ButtonMeta: withContext('span', 'buttonMeta'),

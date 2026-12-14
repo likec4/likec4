@@ -1,12 +1,12 @@
 import type { ComponentPropsWithRef } from 'react'
 import { cx } from '@likec4/styles/css'
-import { createStyleContext, isCssProperty } from '@likec4/styles/jsx'
+import { createSlotRecipeContext, isCssProperty } from '@likec4/styles/jsx'
 import { navigationPanel } from '@likec4/styles/recipes'
 import { type ForwardRefComponent, type HTMLMotionProps, isValidMotionProp } from 'motion/react'
 import * as m from 'motion/react-m'
 import { Logo as LogoWithText, LogoIcon } from './Logo'
 
-const { withProvider, withContext } = createStyleContext(navigationPanel)
+const { withProvider, withContext } = createSlotRecipeContext(navigationPanel)
 
 const shouldForwardProp = (prop: string, variantKeys: string[]): boolean =>
   !variantKeys.includes(prop) && (isValidMotionProp(prop) || !isCssProperty(prop))

@@ -76,6 +76,7 @@ const main = defineCommand({
       useHashHistory: config.useHashHistory,
       webcomponentPrefix: config.webcomponentPrefix,
       customization: config.customization,
+      projectsOverview: config.projectsOverview,
       userPublicDir: config.publicDir,
       listen: config.server.host,
       port: config.server.port,

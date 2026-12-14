@@ -26,6 +26,7 @@ export const projectWebcomponentsModule: ProjectVirtualModule = {
     return {
       code: generateWebcomponentsCode(project.id),
       moduleType: 'js',
+      moduleSideEffects: 'no-treeshake',
     }
   },
 }

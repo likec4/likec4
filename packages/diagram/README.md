@@ -174,8 +174,10 @@ Here are the options:
 
 ### With PandaCSS
 
+The preset requires Panda CSS 2. If you use Panda CSS 1, upgrade to Panda CSS 2 before you add it.
+
 ```bash
-pnpm add @likec4/styles @likec4/style-preset
+pnpm add @likec4/styles @likec4/style-preset @pandacss/preset-base
 ```
 
 Configure your `panda.config.ts`:
@@ -193,6 +195,7 @@ export default defineConfig({
     '@likec4/styles',
   ],
   presets: [
+    '@pandacss/preset-base',
     '@likec4/style-preset',
   ],
   theme: {

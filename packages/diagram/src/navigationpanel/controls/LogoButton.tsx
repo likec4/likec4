@@ -1,4 +1,4 @@
-import type { CssProperty } from '@likec4/styles/types'
+import type { SystemProperties } from '@likec4/styles/types'
 import type { ComponentPropsWithRef } from 'react'
 import * as m from 'motion/react-m'
 import { NavigationPanel } from '../../components/NavigationPanel'
@@ -10,7 +10,7 @@ type LogoButtonProps = {
   onClick: React.MouseEventHandler<HTMLButtonElement>
   onMouseEnter: React.MouseEventHandler<HTMLButtonElement>
   onMouseLeave: React.MouseEventHandler<HTMLButtonElement>
-} & Omit<ComponentPropsWithRef<'button'>, CssProperty>
+} & Omit<ComponentPropsWithRef<'button'>, keyof SystemProperties>
 
 // const NavigationPanelLogo = customizable('NavigationPanelLogo')(
 //   (props: LogoButtonProps) => <NavigationPanel.Logo {...props} />,

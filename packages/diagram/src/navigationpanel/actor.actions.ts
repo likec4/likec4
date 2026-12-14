@@ -15,6 +15,7 @@ export const updateActivatedBy = () =>
           return context.activatedBy
       }
     },
+    lastEvent: ({ event }) => event.type,
   })
 
 export const keepDropdownOpen = () =>
@@ -25,18 +26,19 @@ export const keepDropdownOpen = () =>
 export const updateSelectedFolder = () =>
   actor.assign(({ event }) => {
     if (event.type === 'breadcrumbs.click.root') {
-      return { selectedFolder: '' } // reset to root
+      return { selectedFolder: '', lastEvent: event.type } // reset to root
     }
     if (event.type === 'select.view') {
-      return { selectedFolder: event.viewFolder ?? '' }
+      return { selectedFolder: event.viewFolder ?? '', lastEvent: event.type }
     }
     assertEvent(event, ['breadcrumbs.click.folder', 'select.folder'])
-    return { selectedFolder: event.folderPath }
+    return { selectedFolder: event.folderPath, lastEvent: event.type }
   })
 
 export const resetSelectedFolder = () =>
   actor.assign({
     selectedFolder: ({ context }) => context.viewFolder,
+    lastEvent: ({ event }) => event.type,
   })
 
 export const updateInputs = () =>

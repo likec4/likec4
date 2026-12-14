@@ -35,7 +35,7 @@ const model = Builder
   )
   .toLikeC4Model()
 
-const search = createRelationshipSearch([...model.relationships()])
+const search = createRelationshipSearch(model)
 const found = (text: string) => search(normalizeSearch(text)).map(r => `${r.source.id} -> ${r.target.id}`)
 
 describe('createRelationshipSearch', () => {

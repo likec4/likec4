@@ -260,6 +260,43 @@ describe('computeCompareView', () => {
     expect(filterCompareView(view, 'changes')).toBe(view)
   })
 
+  it('matches dynamic view steps by source path, not by position', () => {
+    const base = modelData()
+    const step = (source: string, target: string, title: string, astPath: string) => ({
+      source,
+      target,
+      title,
+      astPath,
+    })
+    const flow = {
+      [_type]: 'dynamic',
+      [_stage]: 'parsed',
+      id: ViewId('flow'),
+      title: null,
+      description: null,
+      tags: null,
+      links: null,
+      rules: [],
+      variant: 'sequence',
+      steps: [
+        step('cloud.api', 'customer', 'calls', '/steps@0'),
+        // only exists after the diff, so the steps below it are numbered one higher
+        step('customer', 'cloud.payments', 'pays', '/steps@1'),
+        step('cloud.api', 'cloud.audit', 'logs', '/steps@2'),
+        step('customer', 'cloud.audit', 'audits', '/steps@3'),
+      ],
+    } as unknown as ParsedView
+    const data = { ...base, views: { ...base.views, [flow.id]: flow } }
+    const { view } = computeCompareView(flow, createCompareModels(data, DiffId('rfc1'))!)!
+    const steps = view.edges.map(e => `${e.label}:${e.diffStatus ?? 'unchanged'}`)
+    expect(steps).toEqual([
+      'calls:unchanged',
+      'pays:added',
+      'logs:unchanged',
+      'audits:unchanged',
+    ])
+  })
+
   it('drops sequence steps hidden by the mode', () => {
     const node = (id: string, diffStatus?: 'added') => ({
       id,
@@ -297,7 +334,6 @@ describe('computeCompareView', () => {
         ],
         steps: [{ id: 'step-01' }, { id: 'step-02' }, { id: 'step-03' }],
         compounds: [{ id: 'c', origin: 'c' }],
-        parallelAreas: [],
         subflows: [],
         bounds: { x: 0, y: 0, width: 0, height: 0 },
       },
@@ -336,6 +372,62 @@ describe('computeCompareView', () => {
     const api = (mode: 'as-is' | 'to-be') => filterCompareView(view, mode).nodes.find(n => n.id === 'cloud.api')
     expect(api('as-is')?.tags).toEqual([])
     expect(api('to-be')?.tags).toEqual(['next'])
+  })
+
+  it('does not keep in the as-is mode an icon that the node gets only after the diff', () => {
+    const cloud = data.views[ViewId('cloud')]!
+    // The diff tags cloud.api with #next, and elements with #next get an icon
+    const source = {
+      ...cloud,
+      rules: [...cloud.rules, { targets: [{ elementTag: 'next', isEqual: true }], style: { icon: 'tech:react' } }],
+    } as unknown as ParsedView
+    const { view } = computeCompareView(source, models)!
+    const api = (mode: 'as-is' | 'to-be') => filterCompareView(view, mode).nodes.find(n => n.id === 'cloud.api')
+    expect(api('to-be')?.icon).toBe('tech:react')
+    expect(api('as-is')?.icon ?? null).toBeNull()
+  })
+
+  it('does not keep in the as-is mode the technology and description that the edge gets only after the diff', () => {
+    const base = Builder
+      .specification({ elements: { actor: {}, component: {} } })
+      .model(({ actor, component, rel }, _) =>
+        _(
+          actor('customer'),
+          component('api'),
+          rel('customer', 'api', { title: 'uses' }),
+        )
+      )
+      .views(({ view, $include }, _) => _(view('index', $include('*'))))
+      .build()
+    const uses = values(base.relations)[0]!
+    // The diff replaces the relationship with one that has technology and description
+    const diff = {
+      id: DiffId('rest'),
+      title: null,
+      remove: { elements: [], relations: [uses.id] },
+      add: {
+        elements: {},
+        relations: {
+          'diff-rest': {
+            id: 'diff-rest',
+            source: { model: 'customer' },
+            target: { model: 'api' },
+            title: 'calls',
+            technology: 'REST',
+            description: { txt: 'New API' },
+          },
+        },
+      },
+      modify: { elements: {} },
+    } as unknown as ModelDiff
+    const withDiff: ParsedLikeC4ModelData = { ...base, diffs: { [diff.id]: diff } }
+    const { view } = computeCompareView(withDiff.views[ViewId('index')]!, createCompareModels(withDiff, diff.id)!)!
+    const [asIs] = filterCompareView(view, 'as-is').edges
+    const [toBe] = filterCompareView(view, 'to-be').edges
+    expect(toBe).toMatchObject({ label: 'calls', technology: 'REST', description: { txt: 'New API' } })
+    expect(asIs).toMatchObject({ label: 'uses' })
+    expect(asIs?.technology ?? null).toBeNull()
+    expect(asIs?.description ?? null).toBeNull()
   })
 
   it('removes references to diff-only elements from views before the diff', () => {

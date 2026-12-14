@@ -22,7 +22,7 @@ async function pickLandscapeView(page: Page) {
 
 /**
  * E2E tests for the overview page header features:
- * search bar, sidebar navigation drawer, theme toggle, and logo.
+ * search bar, theme toggle, and logo.
  *
  * Runs against `likec4 start` (port 5173) via the main Playwright config.
  */
@@ -31,12 +31,11 @@ test.describe('Overview page', () => {
   test.beforeEach(async ({ page }) => {
     // Navigate directly to single-project overview (/ may redirect to /projects/ in multi-project E2E workspace)
     await page.goto('/single-index/')
-    // Wait for the page to be interactive (view cards rendered)
-    await expect(page.getByRole('button', { name: 'Toggle navigation' })).toBeVisible()
+    // Wait for the page to be interactive (header rendered)
+    await expect(page.getByRole('button', { name: /Search/ })).toBeVisible()
   })
 
-  test('header shows burger, logo, search bar, and theme toggle', async ({ page }) => {
-    await expect(page.getByRole('button', { name: 'Toggle navigation' })).toBeVisible()
+  test('header shows search bar and theme toggle', async ({ page }) => {
     await expect(page.getByRole('button', { name: /Search/ })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Toggle color scheme' })).toBeVisible()
   })
@@ -64,12 +63,6 @@ test.describe('Overview page', () => {
     await expect(searchInput(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(searchInput(page)).not.toBeVisible()
-  })
-
-  test('burger opens sidebar drawer', async ({ page }) => {
-    await page.getByRole('button', { name: 'Toggle navigation' }).click()
-    // Drawer should open
-    await expect(page.getByRole('dialog')).toBeVisible()
   })
 
   test('theme toggle switches color scheme', async ({ page }) => {

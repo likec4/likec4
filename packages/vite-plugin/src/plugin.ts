@@ -100,10 +100,18 @@ export function LikeC4VitePlugin({
   useHashHistory,
   webcomponentPrefix,
   customization,
+  projectsOverview,
   ai: _ai = 'auto',
   ...pluginOpts
 }: LikeC4VitePluginOptions): PluginOption {
-  const appOptions = resolveAppOptions({ title, theme, useHashHistory, webcomponentPrefix, customization }, appConfig)
+  const appOptions = resolveAppOptions({
+    title,
+    theme,
+    useHashHistory,
+    webcomponentPrefix,
+    customization,
+    projectsOverview,
+  }, appConfig)
 
   let likec4: LikeC4LanguageServices
   /**
@@ -114,6 +122,7 @@ export function LikeC4VitePlugin({
   let assetsDir: string
   let customizationFile: string | undefined
   let rpcEnabled = false
+  let openInEditor = pluginOpts.openInEditor ?? true
   let ai: AIOptions | undefined = undefined
 
   const virtuals = indexByName([
@@ -145,12 +154,14 @@ export function LikeC4VitePlugin({
     const isAIAvailable = !!ai
     return {
       rpcEnabled,
+      openInEditor,
       isAIAvailable,
       ai,
       assetsDir,
       customizationFile,
       likec4,
       logger,
+      projectsOverview: appOptions.projectsOverview,
       ...value,
     }
   }
@@ -205,8 +216,13 @@ export function LikeC4VitePlugin({
   /**
    * Dev server only: results generated while checking for changes,
    * served by the next `load` instead of generating again.
+   *
+   * `epoch` is the model generation the result was built from. A newer
+   * {@link LikeC4.onModelUpdate} makes the result stale: `load` regenerates
+   * instead of serving an update that finished after a newer one.
    */
-  const pendingResults = new Map<string, VirtualModuleLoadResult>()
+  const pendingResults = new Map<string, { result: VirtualModuleLoadResult; epoch: number }>()
+  let modelEpoch = 0
 
   const mainPlugin: Plugin = {
     name: VITE_PLUGIN_LIKEC4,
@@ -219,6 +235,11 @@ export function LikeC4VitePlugin({
 
     async configResolved(config) {
       const isDev = rpcEnabled = config.command === 'serve'
+
+      // Disable open-in-editor in build mode
+      if (config.command === 'build') {
+        openInEditor = false
+      }
 
       if (appOptions.customization) {
         customizationFile = resolve(config.root, appOptions.customization)
@@ -293,11 +314,22 @@ export function LikeC4VitePlugin({
         id: /^\0likec4:/,
       },
       async handler(id) {
-        let result = pendingResults.get(id)
-        if (result) {
+        const pending = pendingResults.get(id)
+        if (pending) {
           pendingResults.delete(id)
+        }
+        let result: VirtualModuleLoadResult | undefined
+        if (pending && pending.epoch === modelEpoch) {
+          result = pending.result
         } else {
-          result = await generate(id) ?? undefined
+          // A model update during generate() makes that result stale. Retry while the epoch moves.
+          for (let attempt = 0; attempt < 4; attempt++) {
+            const epoch = modelEpoch
+            result = await generate(id) ?? undefined
+            if (!result || epoch === modelEpoch) {
+              break
+            }
+          }
         }
         if (!result) {
           return null
@@ -317,25 +349,26 @@ export function LikeC4VitePlugin({
 
     configureServer: {
       async handler(server) {
-        if (!rpcEnabled) {
-          return
+        if (openInEditor) {
+          enableOpenProjectInEditor(server, likec4)
         }
-        enableOpenProjectInEditor(server, likec4)
-        // Enable RPC via HMR
-        enablePluginRPC.call(
-          this,
-          moduleopts({ server }),
-        )
-
-        if (ai) {
-          logger.info(
-            k.dim('enabling') + ' ' + k.magenta('AI Chat'),
-          )
-          const { enableAIServer } = await import('./ai/enableServer')
-          enableAIServer.call(
+        if (rpcEnabled) {
+          // Enable RPC via HMR
+          enablePluginRPC.call(
             this,
             moduleopts({ server }),
           )
+
+          if (ai) {
+            logger.info(
+              k.dim('enabling') + ' ' + k.magenta('AI Chat'),
+            )
+            const { enableAIServer } = await import('./ai/enableServer')
+            enableAIServer.call(
+              this,
+              moduleopts({ server }),
+            )
+          }
         }
         // Call when server is ready
         return () => {
@@ -349,9 +382,11 @@ export function LikeC4VitePlugin({
             if (!isModuleImported(server, id)) {
               return false
             }
+            const epoch = modelEpoch
             try {
               const result = await generate(id)
-              if (!result) {
+              if (!result || epoch !== modelEpoch) {
+                pendingResults.delete(id)
                 return false
               }
               const hash = codeHash(codeOf(result))
@@ -361,7 +396,7 @@ export function LikeC4VitePlugin({
                 logger.trace(k.dim('unchanged ') + id.slice(1))
                 return false
               }
-              pendingResults.set(id, result)
+              pendingResults.set(id, { result, epoch })
               return await reloadModuleInEnvironments(server, id, hash)
             } catch (err) {
               pendingResults.delete(id)
@@ -422,9 +457,15 @@ export function LikeC4VitePlugin({
               reloadAllProjects.clearQueue()
               reloadModels.clearQueue()
             },
+            likec4.projectsManager.onProjectsUpdate(() => {
+              modelEpoch++
+            }),
             likec4.projectsManager.onProjectsUpdate(
               onProjectsUpdateBatched(reloadAllProjects),
             ),
+            likec4.builder.onModelParsed(() => {
+              modelEpoch++
+            }),
             likec4.builder.onModelParsed(
               onModelParsedBatched(reloadModels),
             ),

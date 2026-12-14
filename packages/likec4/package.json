@@ -233,6 +233,7 @@
   "devDependencies": {
     "@dagrejs/dagre": "catalog:",
     "@fontsource-variable/ibm-plex-sans": "catalog:",
+    "@likec4/cli-services": "workspace:*",
     "@likec4/config": "workspace:*",
     "@likec4/core": "workspace:*",
     "@likec4/devops": "workspace:*",
@@ -331,7 +332,7 @@
     }
   },
   "engines": {
-    "node": ">=22.23.3"
+    "node": ">=22.24.0"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

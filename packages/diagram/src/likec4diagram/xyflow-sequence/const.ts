@@ -1,5 +1,3 @@
-import type { ThemeColor } from '@likec4/core/types'
-
 // minimum space between actors
 export const ACTOR_GAP = 80
 
@@ -30,8 +28,3 @@ export const SeqZIndex = {
   actor: 50,
   step: 100,
 }
-
-export const SeqParallelAreaColor = {
-  default: 'gray',
-  active: 'amber',
-} satisfies Record<string, ThemeColor>

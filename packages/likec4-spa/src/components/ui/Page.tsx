@@ -51,7 +51,7 @@ export const PageHeader = styled('section', {
 })
 
 /**
- * Logo (or burger) and the title
+ * Logo and the title
  */
 export const PageHeading = styled('div', {
   base: {

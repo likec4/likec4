@@ -80,6 +80,7 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
               nodePath: config.node.path,
               cliPath: config.cli.path,
               notation: config.export.notation,
+              sessionTimeoutMinutes: config.export.sessionTimeout,
             }),
         )
         logUsedCli(output, cli, cliVersion)

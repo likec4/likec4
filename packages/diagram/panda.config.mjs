@@ -4,6 +4,5 @@ export default defineConfig({
   include: [
     'src/**/*.{ts,tsx}',
   ],
-  clean: false,
   outdir: '../../styled-system/styles/dist',
 })

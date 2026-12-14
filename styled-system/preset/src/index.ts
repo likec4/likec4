@@ -1,4 +1,4 @@
-import { definePreset } from '@pandacss/dev'
+import { type Preset, definePreset } from '@pandacss/dev'
 import { animationStyles, keyframes } from './animations.ts'
 import { conditions } from './conditions.ts'
 import { vars as likec4vars } from './defaults/vars.ts'
@@ -29,7 +29,7 @@ export const theme = {
   recipes,
   slotRecipes,
   containerNames: ['likec4-root', 'likec4-dialog'],
-  containerSizes: {
+  containers: {
     xs: '384px',
     sm: '640px',
     md: '768px',
@@ -38,7 +38,7 @@ export const theme = {
   keyframes,
   animationStyles,
 }
-export const likec4preset = /* @__PURE__ */ definePreset({
+export const likec4preset: Preset = /* @__PURE__ */ definePreset({
   name: 'likec4',
   globalVars,
   globalCss: {

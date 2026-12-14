@@ -1,4 +1,5 @@
 export { edgeControlPoints } from './edgeControlPoints.ts'
+export { edgePath } from './edgePath.ts'
 export { navigationLink } from './navigationLink.ts'
 export { navigationPanel } from './navigationPanel.ts'
 export { searchOverlay } from './searchOverlay.ts'

@@ -86,6 +86,12 @@ describe('edgeLabelBox', () => {
     })
   })
 
+  it('truncates long technology to maxTextWidth', () => {
+    const technology = 'dwframework::dwBaseDrainerTemplate<dwObjectArray_t>::CGFNodeChannelPacketFingerprint_v2'
+    // 220 + 2 * 6
+    expect(edgeLabelBox({ label: 'short', technology })).toMatchObject({ label: 'short', width: 232 })
+  })
+
   it('technology only', () => {
     expect(edgeLabelBox({ label: null, technology: 'JSON' })).toMatchObject({ label: null, height: 19 })
   })

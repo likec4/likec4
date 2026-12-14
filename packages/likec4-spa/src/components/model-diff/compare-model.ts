@@ -36,7 +36,8 @@ export function compareLookupModel(
   // A diff view is parsed and has no nodes. The open compare view is passed in separately.
   const after = input.mode === 'as-is'
     ? before
-    : LikeC4Model.create(applyModelDiff(before.$data as ParsedLikeC4ModelData, { ...diff, views: {} }))
+    // use new instance to avoid caching, as the model is mutated by the diff
+    : new LikeC4Model(applyModelDiff(before.$data as ParsedLikeC4ModelData, { ...diff, views: {} }))
   const useAfter = input.mode !== 'as-is'
 
   let compareViewModel: LikeC4ViewModel | undefined

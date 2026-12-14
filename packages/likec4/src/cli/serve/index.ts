@@ -95,6 +95,7 @@ const serveCmd = (yargs: yargs.Argv) => {
           title: config.title,
           theme: config.theme,
           customization: config.customization,
+          projectsOverview: config.projectsOverview,
           appConfigFile: config.configFile,
           useHashHistory: config.useHashHistory,
           listen: config.server.host,

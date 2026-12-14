@@ -16,6 +16,7 @@ import type {
   LayoutType,
   NodeId,
   NodeNotation as ElementNotation,
+  ProjectId,
   StepPath,
   ViewChange,
   ViewId,
@@ -31,7 +32,6 @@ import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
 import {
-  hasProp,
   isDynamicView,
   nonexhaustive,
 } from '@likec4/core'
@@ -92,6 +92,11 @@ export interface NavigationHistory {
 
 export interface Input {
   view: DiagramView
+  /**
+   * Project the view belongs to
+   * @default 'default'
+   */
+  projectId?: ProjectId | undefined
   xystore: XYStoreApi
   zoomable: boolean
   pannable: boolean
@@ -113,6 +118,7 @@ export type ToggledFeatures = {
 }
 
 export interface Context extends Input {
+  projectId: ProjectId
   relationshipBrowserScope: RelationshipBrowserScope
   xynodes: Types.Node[]
   xyedges: Types.Edge[]
@@ -184,6 +190,7 @@ export interface Context extends Input {
 export function Context({ input }: { input: Input }): Context {
   return {
     ...input,
+    projectId: input.projectId ?? 'default' as ProjectId,
     fitView: input.fitView ?? true,
     relationshipBrowserScope: input.relationshipBrowserScope ?? 'view',
     xynodes: [],
@@ -253,6 +260,7 @@ export type Events =
   | {
     type: 'update.view'
     view: DiagramView
+    projectId?: ProjectId | undefined
     source?: 'editor' | 'external'
   }
   | {
@@ -260,11 +268,15 @@ export type Events =
     type: 'update.view'
     view: DiagramView
     source?: 'editor' | 'external'
+    projectId?: ProjectId | undefined
     xynodes: Types.Node[]
     xyedges: Types.Edge[]
   }
   | { type: 'update.view-bounds'; bounds: BBox }
-  | { type: 'update.inputs'; inputs: Partial<Omit<Input, 'view' | 'xystore' | 'dynamicViewVariant' | 'features'>> }
+  | {
+    type: 'update.inputs'
+    inputs: Partial<Omit<Input, 'view' | 'xystore' | 'dynamicViewVariant' | 'features' | 'projectId'>>
+  }
   | { type: 'update.features'; features: EnabledFeatures }
   | ({ type: 'open.source' } & OpenSourceParams)
   | { type: 'open.nodeDetails'; target: NodeId | DetailsSubject; fromNode?: NodeId | undefined }
@@ -272,7 +284,13 @@ export type Events =
   | { type: 'open.relationshipsBrowser'; fqn: Fqn; scope?: RelationshipBrowserScope | undefined }
   | { type: 'open.search'; search?: string }
   // | { type: 'close.overlay' }
-  | { type: 'navigate.to'; viewId: ViewId; fromNode?: NodeId | undefined; focusOnElement?: Fqn | undefined }
+  | {
+    type: 'navigate.to'
+    viewId: ViewId
+    fromNode?: NodeId | undefined
+    focusOnElement?: Fqn | undefined
+    projectId?: ProjectId | undefined
+  }
   | { type: 'navigate.back' }
   | { type: 'navigate.forward' }
   | { type: 'layout.align'; mode: AlignmentMode }
@@ -308,7 +326,7 @@ export type Events =
 
 export type EmittedEvents =
   | { type: 'initialized'; instance: XYFlowInstance }
-  | { type: 'navigateTo'; viewId: ViewId }
+  | { type: 'navigateTo'; viewId: ViewId; projectId: ProjectId }
   | { type: 'openSource'; params: OpenSourceParams }
   | { type: 'paneClick' }
   | { type: 'nodeClick'; node: DiagramNode; xynode: Types.Node }
@@ -376,15 +394,17 @@ export const canCompareLayouts = (context: Context): boolean =>
   && !!context.view.drifts
   && context.view.drifts.length > 0
 
-export function isActiveSequenceWalkthrough(
+/**
+ * Returns true if a dynamic view walkthrough is running (in any variant).
+ * The step outline then covers the left side of the canvas.
+ */
+export function isActiveWalkthrough(
   context: Context,
 ): context is Context & {
-  view: LayoutedDynamicView & { flow: NonNullable<LayoutedDynamicView['flow']> }
-  dynamicViewVariant: 'sequence'
+  view: LayoutedDynamicView
   activeWalkthrough: NonNullable<Context['activeWalkthrough']>
 } {
-  return isDynamicView(context.view) && context.dynamicViewVariant === 'sequence' && !!context.activeWalkthrough &&
-    hasProp(context.view, 'flow')
+  return isDynamicView(context.view) && !!context.activeWalkthrough
 }
 
 export const targetState = {
@@ -409,6 +429,18 @@ const isReadOnly = or([
     ({ context }: GuardArgs) => context.view._layout === 'auto',
   ]),
 ])
+
+const isSameViewUpdate = ({ context, event }: GuardArgs) => {
+  if (event.type === 'update.view') {
+    const projectId = event.projectId ?? context.projectId
+    return context.view.id === event.view.id && context.projectId === projectId
+  }
+  if (event.type === 'navigate.to') {
+    const projectId = event.projectId ?? context.projectId
+    return context.view.id === event.viewId && context.projectId === projectId
+  }
+  return false
+}
 
 const actors = defineActors({
   hotkey: hotkeyActorLogic,
@@ -463,26 +495,8 @@ export const machine = setup({
     'is dynamic view': ({ context }) => context.view._type === 'dynamic',
     'is dynamic view in sequence variant': ({ context }) =>
       context.view._type === 'dynamic' && context.dynamicViewVariant === 'sequence',
-    'is same view': ({ context, event }) => {
-      assertEvent(event, ['update.view', 'navigate.to'])
-      if (event.type === 'update.view') {
-        return context.view.id === event.view.id
-      }
-      if (event.type === 'navigate.to') {
-        return context.view.id === event.viewId
-      }
-      nonexhaustive(event)
-    },
-    'is another view': ({ context, event }) => {
-      assertEvent(event, ['update.view', 'navigate.to'])
-      if (event.type === 'update.view') {
-        return context.view.id !== event.view.id
-      }
-      if (event.type === 'navigate.to') {
-        return context.view.id !== event.viewId
-      }
-      nonexhaustive(event)
-    },
+    'is same view': isSameViewUpdate,
+    'is another view': not(isSameViewUpdate),
     'click: node has modelFqn': ({ event }) => {
       assertEvent(event, 'xyflow.nodeClick')
       return 'modelFqn' in event.node.data

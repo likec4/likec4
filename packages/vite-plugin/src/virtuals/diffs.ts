@@ -12,10 +12,9 @@ interface ProjectDiffs {
 }
 
 const code = (data: ProjectDiffs) => `
-import { atom, deepEqual } from 'likec4/vite-plugin/internal'
+import { atom } from 'likec4/vite-plugin/internal'
 
 export let $diffs = atom(${JSON5.stringify(data)})
-$diffs.eq = deepEqual
 
 if (import.meta.hot) {
   import.meta.hot.accept(md => {

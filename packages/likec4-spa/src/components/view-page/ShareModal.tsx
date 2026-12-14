@@ -11,7 +11,7 @@ import {
   TabsTab,
 } from '@mantine/core'
 import { useState } from 'react'
-import { useCurrentView } from '../../hooks'
+import { useCurrentViewModel } from '../../hooks'
 import { EmbedPanel } from './share-modal/EmbedPanel'
 import { WebcomponentsPanel } from './share-modal/WebcomponentsPanel'
 
@@ -22,11 +22,8 @@ type ShareModalOpts = {
 export function ShareModal({
   onClose,
 }: ShareModalOpts) {
-  const [diagram] = useCurrentView()
+  const diagram = useCurrentViewModel().$layouted
   const [activeTab, setActiveTab] = useState('webcomponent')
-  if (!diagram) {
-    return null
-  }
   return (
     <ModalRoot
       size={'xl'}

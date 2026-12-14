@@ -5,15 +5,16 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { DiagramView, DynamicViewDisplayVariant, WhereOperator } from '@likec4/core/types'
+import type { DiagramView, DynamicViewDisplayVariant, ProjectId, WhereOperator } from '@likec4/core/types'
 import type { RelationshipBrowserScope, ViewPaddings } from '../../LikeC4Diagram.props'
 import type { Types } from '../types'
 import { useActorRef } from '@xstate/react'
 import { useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { type PropsWithChildren, useEffect } from 'react'
+import { type PropsWithChildren, memo, useEffect } from 'react'
 import { MaxZoom, MinZoom } from '../../base/const'
 import { ComparingLayoutsProvider } from '../../context/ComparingLayoutsContext'
+import { CurrentViewModelProvider } from '../../context/CurrentViewModelProvider'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
 import { DiagramFeatures, useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useEditorActorLogic } from '../../editor/useEditorActorLogic'
@@ -35,13 +36,14 @@ import { DiagramToggledFeaturesPersistence } from './persistence'
 
 export function DiagramActorProvider({
   id,
+  projectId = 'default' as ProjectId,
   view,
   zoomable,
   pannable,
   fitView,
   initialZoom,
-  nodesDraggable,
-  nodesSelectable,
+  nodesDraggable = true,
+  nodesSelectable: _nodesSelectable,
   fitViewPadding,
   where = null,
   minZoom = MinZoom,
@@ -51,6 +53,7 @@ export function DiagramActorProvider({
   relationshipBrowserScope,
 }: PropsWithChildren<{
   id: string
+  projectId?: ProjectId | undefined
   view: DiagramView
   zoomable: boolean
   pannable: boolean
@@ -58,8 +61,8 @@ export function DiagramActorProvider({
   initialZoom?: number | undefined
   minZoom?: number | undefined
   maxZoom?: number | undefined
-  nodesDraggable: boolean
-  nodesSelectable: boolean
+  nodesDraggable?: boolean
+  nodesSelectable?: boolean
   fitViewPadding: ViewPaddings
   where?: WhereOperator | null
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
@@ -69,6 +72,8 @@ export function DiagramActorProvider({
 
   const editor = useEditorActorLogic()
   const features = useEnabledFeatures()
+
+  const nodesSelectable = _nodesSelectable ?? (features.enableEditor || features.enableFocusMode)
 
   const actor = useActorRef(
     diagramMachine.provide({
@@ -83,6 +88,7 @@ export function DiagramActorProvider({
       input: {
         xystore,
         view,
+        projectId,
         zoomable,
         pannable,
         fitView,
@@ -100,7 +106,7 @@ export function DiagramActorProvider({
     },
   )
 
-  useEffect(() => {
+  useUpdateEffect(() => {
     actor.send({ type: 'update.features', features })
   }, [features])
 
@@ -143,17 +149,19 @@ export function DiagramActorProvider({
   }, [_defaultVariant])
 
   useEffect(
-    () => actor.send({ type: 'update.view', view, source: 'external' }),
-    [view],
+    () => actor.send({ type: 'update.view', view, source: 'external', projectId }),
+    [view, projectId],
   )
 
   return (
     <DiagramActorContextProvider value={actor}>
       <DiagramApiContextProvider value={DiagramApi.withActor(actor)}>
-        <ToggledFeatures>
-          {children}
-        </ToggledFeatures>
-        <PropagateDiagramActorEvents />
+        <CurrentViewModelProvider>
+          <ToggledFeatures>
+            {children}
+          </ToggledFeatures>
+          <PropagateDiagramActorEvents />
+        </CurrentViewModelProvider>
       </DiagramApiContextProvider>
     </DiagramActorContextProvider>
   )
@@ -178,7 +186,7 @@ function ToggledFeatures({ children }: PropsWithChildren) {
   )
 }
 
-function PropagateDiagramActorEvents() {
+const PropagateDiagramActorEvents = memo(() => {
   const diagram = useDiagram()
 
   const handlers = useDiagramEventHandlers()
@@ -204,4 +212,5 @@ function PropagateDiagramActorEvents() {
   )
 
   return null
-}
+})
+PropagateDiagramActorEvents.displayName = 'PropagateDiagramActorEvents'

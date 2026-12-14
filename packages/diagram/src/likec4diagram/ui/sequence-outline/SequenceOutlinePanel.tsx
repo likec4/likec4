@@ -17,7 +17,7 @@ export const SequenceOutlinePanel = memo(() => {
       <PortalToContainer>
         <MotionConfig transition={SEQ_TRANSITION}>
           <LayoutGroup>
-            <AnimatePresence propagate mode="popLayout" anchorY="top">
+            <AnimatePresence>
               <SequenceOutlinePanelShell>
                 <OutlineHeader />
                 <OutlineBody />
@@ -45,6 +45,7 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
         gap: '0',
         padding: '0',
         pointerEvents: 'all',
+        // Keep in sync with fitBoundsInViewport (machine.actions.layout.ts)
         maxWidth: '[85cqw]',
         height: '100cqh',
         maxHeight: '100cqh',

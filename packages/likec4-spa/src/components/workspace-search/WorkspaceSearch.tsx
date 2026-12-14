@@ -4,7 +4,10 @@ import { FramerMotionConfig, Overlay } from '@likec4/diagram/custom'
 import { Center } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import { Loader } from '@mantine/core'
+import { useHotkeys } from '@mantine/hooks'
 import { useNavigate } from '@tanstack/react-router'
+import { useSelector } from '@xstate/store-react'
+import { shallowEqual } from 'fast-equals'
 import { AnimatePresence } from 'motion/react'
 import {
   type KeyboardEvent,
@@ -24,7 +27,7 @@ import { type SearchElement, searchWorkspace } from './search-index'
 import { SearchField } from './SearchField'
 import { SearchFooter } from './SearchFooter'
 import { SearchPanel } from './SearchPanel'
-import { useWorkspaceSearch, useWorkspaceSearchActions } from './store'
+import { useWorkspaceSearch, useWorkspaceSearchActions, useWorkspaceSearchStore } from './store'
 import { useRowFocus } from './useRowFocus'
 import { useWorkspaceIndex } from './useWorkspaceIndex'
 
@@ -36,9 +39,22 @@ const searchClasses = searchOverlay()
  * Rendered by the WorkspaceSearchProvider
  */
 export const WorkspaceSearch = memo(() => {
-  const opened = useWorkspaceSearch(s => s.opened)
-  const session = useWorkspaceSearch(s => s.session)
-  const { close } = useWorkspaceSearchActions()
+  const store = useWorkspaceSearchStore()
+  const { opened, session } = useSelector(
+    store,
+    s => ({
+      opened: s.context.opened,
+      session: s.context.session,
+    }),
+    shallowEqual,
+  )
+
+  useHotkeys(
+    opened ? [] : [
+      ['mod+k', () => store.trigger.open({}), { preventDefault: true }],
+      ['/', () => store.trigger.open({}), { preventDefault: true }],
+    ],
+  )
 
   // Retains dialog elements beyond unmount, so onExitComplete can close them after the exit animation.
   // Reopening during the exit mounts a new dialog (keyed by session), the exiting one is closed here.
@@ -50,10 +66,10 @@ export const WorkspaceSearch = memo(() => {
       activeDialog.current = node
     }
   }, [])
-  const isOpened = useCallbackRef(() => opened)
-  const handleExitComplete = useCallback(() => {
+  const handleExitComplete = useCallbackRef(() => {
+    const opened = store.getSnapshot().context.opened
     for (const dialog of dialogs.current) {
-      if (isOpened() && dialog === activeDialog.current) {
+      if (opened && dialog === activeDialog.current) {
         continue
       }
       if (dialog.open) {
@@ -61,7 +77,7 @@ export const WorkspaceSearch = memo(() => {
       }
       dialogs.current.delete(dialog)
     }
-  }, [isOpened])
+  })
 
   return (
     <FramerMotionConfig>
@@ -77,7 +93,7 @@ export const WorkspaceSearch = memo(() => {
             classes={{ dialog: searchClasses.dialog, body: searchClasses.body }}
             openDelay={0}
             motionPreset="lift"
-            onClose={() => close()}
+            onClose={() => store.trigger.close()}
             data-likec4-search="true"
           >
             <Suspense fallback={loader}>
@@ -117,7 +133,7 @@ function SearchBody() {
     pickedScope: s.scope,
     pick: s.pick,
   }))
-  const query = useDeferredValue(currentQuery, '')
+  const query = useDeferredValue(currentQuery, currentQuery)
   const actions = useWorkspaceSearchActions()
 
   // a workspace with one project searches just that project: no scope chips, no groups

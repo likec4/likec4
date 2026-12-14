@@ -1,67 +1,38 @@
-import type { JSX } from 'react/jsx-runtime'
 import { type ViewType, nonexhaustive } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
 import { type IconProps, IconDirectionSignFilled, IconStack2, IconStarFilled, IconZoomScan } from '@tabler/icons-react'
 
 const viewTypeIconCss = css({
   verticalAlign: 'middle',
-  opacity: {
-    base: '0.4',
-    _dark: '0.5',
-    _groupHover: '0.8',
-    _groupActive: '0.8',
-    _groupFocus: '0.8',
-  },
+  layerStyle: 'dimmed-group-icon',
 })
-const viewIcons = {
-  index: <IconStarFilled size={16} className={viewTypeIconCss} />,
-  element: (
-    <IconZoomScan
-      size={18}
-      stroke={2}
-      className={viewTypeIconCss} />
-  ),
-  deployment: <IconStack2 size={16} stroke={1.5} className={viewTypeIconCss} />,
-  dynamic: <IconDirectionSignFilled size={18} className={viewTypeIconCss} />,
-}
-
-/**
- * Returns the appropriate icon component for a given view type.
- * @param viewType - The type of view ('index', 'element', 'deployment', or 'dynamic')
- * @returns The corresponding icon component
- */
-export function viewIcon(viewType: 'index' | 'element' | 'deployment' | 'dynamic'): JSX.Element {
-  return viewIcons[viewType]
-}
 
 export function ViewIcon(
-  { type, view, className, ...props }:
+  { type, view, ...props }:
     & IconProps
     & ({
       type: 'index' | ViewType
       view?: never
     } | {
       view:
-        & { id: string }
-        & (
-          | { type: ViewType; _type?: never }
-          | { _type: ViewType; type?: never }
-        )
+        | { id: string; type: ViewType; _type?: never }
+        | { id: string; _type: ViewType; type?: never }
       type?: never
     }),
 ) {
+  const iconClass = cx(props.className, viewTypeIconCss)
   const viewType = type ?? (view.id === 'index' ? 'index' : (view._type ?? view.type))
   if (viewType === 'index') {
-    return <IconStarFilled size={16} className={cx(viewTypeIconCss, className)} {...props} />
+    return <IconStarFilled size={16} {...props} className={iconClass} />
   }
   if (viewType === 'element') {
-    return <IconZoomScan size={18} stroke={2} className={cx(viewTypeIconCss, className)} {...props} />
+    return <IconZoomScan size={18} stroke={2} {...props} className={iconClass} />
   }
   if (viewType === 'deployment') {
-    return <IconStack2 size={16} stroke={1.5} className={cx(viewTypeIconCss, className)} {...props} />
+    return <IconStack2 size={18} stroke={1.5} {...props} className={iconClass} />
   }
   if (viewType === 'dynamic') {
-    return <IconDirectionSignFilled size={18} className={cx(viewTypeIconCss, className)} {...props} />
+    return <IconDirectionSignFilled size={18} {...props} className={iconClass} />
   }
   nonexhaustive(viewType)
 }

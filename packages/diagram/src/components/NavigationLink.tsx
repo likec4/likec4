@@ -5,7 +5,7 @@ import { type NavLinkProps, NavLink } from '@mantine/core'
 import { forwardRef } from 'react'
 
 export interface NavigationLinkProps
-  extends Omit<NavLinkProps, 'classNames'>, Omit<ComponentPropsWithoutRef<'button'>, keyof NavLinkProps>
+  extends Omit<NavLinkProps, 'classNames' | 'component'>, Omit<ComponentPropsWithoutRef<'button'>, keyof NavLinkProps>
 {
   truncateLabel?: boolean
 }

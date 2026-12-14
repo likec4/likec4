@@ -312,7 +312,7 @@ Full syntax, options per kind, and worked example → `references/specification.
 
 Hierarchical structure of elements and relationships. Elements have a kind (from specification), a unique identifier within their parent, and optional properties and nested elements.
 
-Key reminders: `this`/`it` aliases the current element in nested relationships; cross-file references require full FQN; parent-child direct relationships are forbidden; `extend FQN { }` merges tags, metadata, and links into an existing element without redefining it.
+Key reminders: `this`/`it` aliases the current element in nested relationships; cross-file references require full FQN; parent-child direct relationships are forbidden; `extend FQN { }` merges tags, metadata, and links into an existing element without redefining it, and sets `description`, `summary` or `technology` only when the element has none.
 
 Full syntax, extend patterns, property table, and worked example → `references/model.md`
 

@@ -23,8 +23,14 @@
       "likec4/vite-plugin/internal": [
         "./src/internal.ts"
       ],
-      "likec4/model": [
-        "./src/typings/likec4-model.ts"
+      "likec4/core/types": [
+        "../core/src/types/index.ts"
+      ],
+      "likec4/core/model": [
+        "../core/src/model/index.ts"
+      ],
+      "likec4/core/compute-view": [
+        "../core/src/compute-view/index.ts"
       ],
       "likec4/react": [
         "../react/src/index.ts"

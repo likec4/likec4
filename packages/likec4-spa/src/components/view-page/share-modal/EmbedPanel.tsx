@@ -15,13 +15,13 @@ import { IconExternalLink } from '@tabler/icons-react'
 import { useRouter } from '@tanstack/react-router'
 import { useHashHistory } from 'likec4:app-config'
 import { useState } from 'react'
-import { useCurrentProject } from '../../../hooks'
+import { useCurrentProjectId } from '../../../hooks'
 import { AlertLocalhost } from './AlertLocalhost'
 import { CopyButtonChild } from './CopyButtonChild'
 
 export const EmbedPanel = ({ diagram }: { diagram: DiagramView }) => {
   const router = useRouter()
-  const { id: projectId } = useCurrentProject()
+  const projectId = useCurrentProjectId()
 
   const { colorScheme } = useMantineColorScheme()
   const [theme, setTheme] = useState<MantineColorScheme>(colorScheme)

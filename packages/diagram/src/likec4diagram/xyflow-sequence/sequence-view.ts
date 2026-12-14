@@ -149,7 +149,6 @@ export function calcSequenceLayout(
       }),
       hidden: layout.isStepCollapsed(s),
     })),
-    parallelAreas: [],
     subflows: layout.getSubflowAreas(),
     bounds,
   }

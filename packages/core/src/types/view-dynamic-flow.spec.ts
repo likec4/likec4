@@ -1,4 +1,3 @@
-import type { ComputedDynamicView } from './view-computed'
 import { indexBy, mapValues, pipe, prop } from 'remeda'
 import { describe, expect, it, vi } from 'vitest'
 import { Builder } from '../builder/Builder'
@@ -225,11 +224,6 @@ describe('walkthroughFlow', () => {
         "#5/2 step-03 (b.child1 -> shopify) parent=null",
       ]
     `)
-  })
-
-  it('throws when the view has no flow', () => {
-    const noFlow = { ...walkView, flow: undefined } as unknown as ComputedDynamicView
-    expect(() => walkthroughFlow(noFlow, {})).toThrow('does not have a flow')
   })
 
   it('prunes a subtree when the subflow callback returns false', () => {

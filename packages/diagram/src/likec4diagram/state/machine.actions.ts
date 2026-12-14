@@ -33,7 +33,7 @@ import { getViewFolderPath } from '@likec4/core/model'
 import { isString } from '@likec4/core/utils'
 import { type NodeChange, type Rect, getNodeDimensions, nodeToRect } from '@xyflow/system'
 import { produce } from 'immer'
-import { hasAtLeast, isTruthy, mapToObj, omit } from 'remeda'
+import { hasAtLeast, mapToObj, omit } from 'remeda'
 import {
   type ActorSystem,
   assertEvent,
@@ -213,6 +213,12 @@ export const updateInputs = () =>
     return exact({ ...event.inputs })
   })
 
+export const updateProjectId = () =>
+  machine.assign(({ event, context }) => {
+    assertEvent(event, 'update.view')
+    return { projectId: event.projectId ?? context.projectId }
+  })
+
 export const assignXYDataFromView = (view?: DiagramView) =>
   machine.assign(({ context, event }) => {
     let xydata
@@ -387,6 +393,7 @@ export const emitNavigateTo = (params?: { viewId: ViewId }) =>
   machine.emit(({ context }) => ({
     type: 'navigateTo',
     viewId: params?.viewId ?? nonNullable(context.lastOnNavigate, 'Invalid state, lastOnNavigate is null').toView,
+    projectId: context.projectId,
   }))
 
 export const emitEdgeClick = () =>
@@ -740,12 +747,12 @@ export const assignToggledFeatures = () =>
 
 // SendTo actions that don't depend on others
 export const closeSearch = () =>
-  machine.sendTo(
-    typedSystem.searchActor,
-    {
-      type: 'close',
-    },
-  )
+  machine.enqueueActions(({ enqueue, system }) => {
+    const searchActor = typedSystem(system).searchActorRef
+    if (searchActor) {
+      enqueue.sendTo(searchActor, { type: 'close' })
+    }
+  })
 
 export const closeAllOverlays = () =>
   machine.sendTo(

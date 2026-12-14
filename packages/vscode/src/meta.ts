@@ -150,6 +150,7 @@ export type ConfigKey =
   | "likec4.formatting.quoteStyle"
   | "likec4.node.path"
   | "likec4.cli.path"
+  | "likec4.export.sessionTimeout"
   | "likec4.export.notation.enabled"
   | "likec4.export.notation.position"
   | "likec4.export.notation.text"
@@ -163,6 +164,7 @@ export interface ConfigKeyTypeMap {
   "likec4.formatting.quoteStyle": ("auto" | "single" | "double" | "ignore"),
   "likec4.node.path": string,
   "likec4.cli.path": string,
+  "likec4.export.sessionTimeout": number,
   "likec4.export.notation.enabled": boolean,
   "likec4.export.notation.position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   "likec4.export.notation.text": ("short" | "full" | "kind"),
@@ -177,6 +179,7 @@ export interface ConfigShorthandMap {
   formattingQuoteStyle: "likec4.formatting.quoteStyle",
   nodePath: "likec4.node.path",
   cliPath: "likec4.cli.path",
+  exportSessionTimeout: "likec4.export.sessionTimeout",
   exportNotationEnabled: "likec4.export.notation.enabled",
   exportNotationPosition: "likec4.export.notation.position",
   exportNotationText: "likec4.export.notation.text",
@@ -191,6 +194,7 @@ export interface ConfigShorthandTypeMap {
   formattingQuoteStyle: ("auto" | "single" | "double" | "ignore"),
   nodePath: string,
   cliPath: string,
+  exportSessionTimeout: number,
   exportNotationEnabled: boolean,
   exportNotationPosition: ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   exportNotationText: ("short" | "full" | "kind"),
@@ -279,6 +283,16 @@ export const configs = {
   } as ConfigItem<"likec4.cli.path">,
   /**
    *
+   * @key `likec4.export.sessionTimeout`
+   * @default `10`
+   * @type `number`
+   */
+  exportSessionTimeout: {
+    key: "likec4.export.sessionTimeout",
+    default: 10,
+  } as ConfigItem<"likec4.export.sessionTimeout">,
+  /**
+   *
    * @key `likec4.export.notation.enabled`
    * @default `false`
    * @type `boolean`
@@ -327,6 +341,7 @@ export interface ScopedConfigKeyTypeMap {
   "formatting.quoteStyle": ("auto" | "single" | "double" | "ignore"),
   "node.path": string,
   "cli.path": string,
+  "export.sessionTimeout": number,
   "export.notation.enabled": boolean,
   "export.notation.position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   "export.notation.text": ("short" | "full" | "kind"),
@@ -343,6 +358,7 @@ export const scopedConfigs = {
     "formatting.quoteStyle": "auto",
     "node.path": "",
     "cli.path": "",
+    "export.sessionTimeout": 10,
     "export.notation.enabled": false,
     "export.notation.position": "bottom-right",
     "export.notation.text": "short",
@@ -370,6 +386,7 @@ export interface NestedConfigs {
       "path": string,
     },
     "export": {
+      "sessionTimeout": number,
       "notation": {
         "enabled": boolean,
         "position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
@@ -399,6 +416,7 @@ export interface NestedScopedConfigs {
     "path": string,
   },
   "export": {
+    "sessionTimeout": number,
     "notation": {
       "enabled": boolean,
       "position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),

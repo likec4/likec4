@@ -63,6 +63,8 @@ export interface Context {
    */
   activatedBy: 'hover' | 'click'
 
+  lastEvent: Events['type'] | null
+
   /**
    * The folder that is currently selected in the dropdown
    * By default it is the root
@@ -79,6 +81,7 @@ export function Context({ input }: { input: Input }): Context {
     viewId: input.viewId,
     viewFolder: input.viewFolder ?? '',
     activatedBy: 'hover',
+    lastEvent: null,
     selectedFolder: '',
     searchQuery: '',
   }
@@ -97,6 +100,9 @@ export const actor = setup({
     'close timeout': 350,
   },
   guards: {
+    'toggle by folder click': ({ context, event }) =>
+      context.lastEvent === event.type && event.type === 'breadcrumbs.click.folder' &&
+      context.selectedFolder === event.folderPath,
     'was opened on hover': ({ context }) => context.activatedBy === 'hover',
     'has search query': ({ context }) => !isEmpty(context.searchQuery),
     'search query is empty': ({ context }) => isEmpty(context.searchQuery),

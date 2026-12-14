@@ -1,4 +1,4 @@
-import { hasProp, isDynamicView } from '@likec4/core'
+import { isDynamicView } from '@likec4/core'
 import { useRerender } from '@react-hookz/web'
 import { memo, useCallback } from 'react'
 import { ErrorBoundary } from '../components/ErrorFallback'
@@ -19,13 +19,10 @@ const selectChildren = selectDiagramSnapshot(s => ({
   ...(isDynamicView(s.context.view) ?
     {
       isSequenceView: s.context.dynamicViewVariant === 'sequence',
-      isActiveWalkthrough: s.context.dynamicViewVariant === 'sequence'
-        && !!s.context.activeWalkthrough
-        && hasProp(s.context.view, 'flow'),
+      isActiveWalkthrough: !!s.context.activeWalkthrough,
     } :
     {
       isSequenceView: false,
-      hasSequenceFlow: false,
       isActiveWalkthrough: false,
     }),
 }))
@@ -59,7 +56,11 @@ export const LikeC4DiagramUI = memo(() => {
       ) && <NavigationPanel actorRef={actors.navigation} isComparing={isComparing} />}
       {actors.overlays && <Overlays overlaysActorRef={actors.overlays} />}
       {enableNotations && <NotationPanel />}
-      {enableSearch && actors.search && <Search searchActorRef={actors.search} />}
+      {enableSearch && actors.search && (
+        <ErrorBoundary onReset={() => actors.search?.send({ type: 'reset' })}>
+          <Search searchActorRef={actors.search} />
+        </ErrorBoundary>
+      )}
       {enableRelationshipDetails && enableReadOnly && <RelationshipPopover />}
     </ErrorBoundary>
   )

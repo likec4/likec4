@@ -1,4 +1,4 @@
-import type { Tokens } from '@likec4/styles/tokens'
+import type { Tokens } from '@likec4/styles/types'
 import { type RichTextOrEmpty as RichTextType, isRichText } from '@likec4/core/types'
 import { nonNullable } from '@likec4/core/utils'
 import { cx } from '@likec4/styles/css'

@@ -1,5 +1,6 @@
-import { defineParts, defineRecipe } from '@pandacss/dev'
+import { defineRecipe } from '@pandacss/dev'
 import { __v, vars } from '../const.ts'
+import { defineParts } from '../define-parts.ts'
 import { alpha } from '../helpers.ts'
 
 const borderWidth = {

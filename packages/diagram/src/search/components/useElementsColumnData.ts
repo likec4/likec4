@@ -43,6 +43,7 @@ export interface LikeC4ModelTreeNodeData extends TreeNodeData {
 }
 
 function dfs(model: LikeC4Model) {
+  const empty: LikeC4ModelTreeNodeData[] = []
   const allNodes: LikeC4ModelTreeNodeData[] = []
   const index = new Map<Fqn, LikeC4ModelTreeNodeData>()
   function buildNode(element: LikeC4Model.Element): LikeC4ModelTreeNodeData {
@@ -101,7 +102,7 @@ function dfs(model: LikeC4Model) {
      */
     filterTree: (visibleElements: LikeC4ModelTreeNodeData[]) => {
       if (visibleElements.length === 0) {
-        return { treeData: [], lookup, expanded: null }
+        return { treeData: empty, lookup, expanded: null }
       }
       if (visibleElements === allNodes) {
         // unfiltered tree opens every node with children
@@ -165,7 +166,7 @@ export function useElementsColumnData() {
 
   return useMemo(() => {
     const searchTerms = search.split('.')
-    let elements
+    let elements: LikeC4ModelTreeNodeData[]
     if (search === '' || search === 'kind:') {
       elements = allNodes
     } else if (search.startsWith('kind:')) {

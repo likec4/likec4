@@ -1,4 +1,5 @@
-import { filterProjects, projectSearchHighlights, useLikeC4Projects } from '@likec4/diagram'
+import type { ViewId } from '@likec4/core/types'
+import { filterProjects, projectSearchHighlights } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { Txt } from '@likec4/styles/jsx'
 import {
@@ -14,10 +15,11 @@ import {
 } from '@mantine/core'
 import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useLikeC4Projects } from 'likec4:projects'
+import { memo, useState } from 'react'
 import { useCurrentProject } from '../../hooks'
 
-export function SelectProject() {
+export const SelectProject = memo(() => {
   const projects = useLikeC4Projects()
   const currentProject = useCurrentProject()
   const [search, setSearch] = useState('')
@@ -63,8 +65,8 @@ export function SelectProject() {
         <MenuItem
           renderRoot={(props) => (
             <Link
-              {...props}
-              to={'/projects'}
+              {...(props as {})}
+              to={'/projects/'}
             />
           )}
         >
@@ -86,7 +88,7 @@ export function SelectProject() {
                   to={'/project/$projectId/view/$viewId/'}
                   params={{
                     projectId: id,
-                    viewId: 'index',
+                    viewId: 'index' as ViewId,
                   }}
                 />
               )}
@@ -109,4 +111,5 @@ export function SelectProject() {
       </MenuDropdown>
     </Menu>
   )
-}
+})
+SelectProject.displayName = 'SelectProject'

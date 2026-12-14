@@ -130,6 +130,9 @@ export interface ParsedAstExtend {
   tags?: c4.NonEmptyArray<c4.Tag> | null
   links?: c4.NonEmptyArray<c4.Link> | null
   metadata?: { [key: string]: string | string[] }
+  summary?: c4.MarkdownOrString
+  description?: c4.MarkdownOrString
+  technology?: string
 }
 
 export interface ParsedAstExtendRelation {
@@ -139,6 +142,8 @@ export interface ParsedAstExtendRelation {
   tags?: c4.NonEmptyArray<c4.Tag> | null
   links?: c4.NonEmptyArray<c4.Link> | null
   metadata?: { [key: string]: string | string[] }
+  description?: c4.MarkdownOrString
+  technology?: string
 }
 
 export interface ParsedAstRelation {
@@ -558,6 +563,7 @@ export function toAutoLayout(
 ): c4.ViewRuleAutoLayout {
   const rankSep = rule.rankSep
   const nodeSep = rule.nodeSep
+  const compoundSep = rule.compoundSep
 
   let direction: c4.ViewRuleAutoLayout['direction']
   switch (rule.direction) {
@@ -585,6 +591,7 @@ export function toAutoLayout(
     direction,
     ...(nodeSep && { nodeSep }),
     ...(rankSep && { rankSep }),
+    ...(compoundSep && { compoundSep }),
   }
 }
 

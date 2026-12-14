@@ -521,10 +521,10 @@ Here are the options:
 ### With PandaCSS
 
 Check the [PandaCSS](https://panda-css.com) docs for full setup instructions.  
-LikeC4 provides a preset.
+LikeC4 provides a preset. The preset requires Panda CSS 2. If you use Panda CSS 1, upgrade to Panda CSS 2 before you add it.
 
 <PackageManagers
-    pkg="@likec4/styles @likec4/style-preset"
+    pkg="@likec4/styles @likec4/style-preset @pandacss/preset-base"
     pkgManagers={['npm', 'pnpm', 'yarn', 'bun']}
     frame="none"
   />
@@ -545,6 +545,7 @@ export default defineConfig({
     '@likec4/styles',
   ],
   presets: [
+    '@pandacss/preset-base',
     '@likec4/style-preset',
   ],
   theme: {

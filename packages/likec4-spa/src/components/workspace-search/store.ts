@@ -82,7 +82,7 @@ export type WorkspaceSearchStore = StoreFromStoreLogicCreator<typeof workspaceSe
 
 export const WorkspaceSearchContext = createContext<WorkspaceSearchStore | null>(null)
 
-function useWorkspaceSearchStore(): WorkspaceSearchStore {
+export function useWorkspaceSearchStore(): WorkspaceSearchStore {
   const store = use(WorkspaceSearchContext)
   if (!store) {
     throw new Error('WorkspaceSearchProvider is missing')

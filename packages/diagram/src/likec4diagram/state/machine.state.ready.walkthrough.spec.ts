@@ -35,10 +35,10 @@ const mockDiagramDynamicView = {
   edges: [mockViewEdge(1), mockViewEdge(2)],
   bounds: { x: 0, y: 0, width: 800, height: 600 },
   variant: 'diagram' as const,
+  flow: [],
   sequenceLayout: {
     actors: [],
     compounds: [],
-    parallelAreas: [],
     subflows: [],
     steps: [],
     bounds: { x: 0, y: 0, width: 800, height: 600 },

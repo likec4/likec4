@@ -416,6 +416,7 @@ export const LikeC4View = customizable('LikeC4View')(<A extends t.Any = t.Any>(p
     )
   }
 
+  const projectId = likec4model.projectId
   const viewModel = likec4model.findView(viewId)
 
   if (!viewModel) {
@@ -472,6 +473,7 @@ export const LikeC4View = customizable('LikeC4View')(<A extends t.Any = t.Any>(p
       style={style}>
       <LikeC4Diagram<A>
         view={view}
+        projectId={projectId}
         pannable={pannable}
         zoomable={zoomable}
         background={background}
@@ -511,6 +513,7 @@ export const LikeC4View = customizable('LikeC4View')(<A extends t.Any = t.Any>(p
         <Overlay onClose={closeBrowser}>
           <LikeC4Diagram<A>
             view={browserView}
+            projectId={projectId}
             pannable
             zoomable
             background="dots"

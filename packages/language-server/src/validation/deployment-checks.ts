@@ -158,5 +158,12 @@ export const extendDeploymentChecks = (_services: LikeC4Services): ValidationChe
         property: 'deploymentNode',
       })
     }
+    // The body shares its properties with element extend, which can also set the string properties
+    for (const prop of el.body.props.filter(ast.isElementStringProperty)) {
+      accept('error', 'Deployment extend can only add tags, links and metadata', {
+        node: prop,
+        property: 'key',
+      })
+    }
   })
 }

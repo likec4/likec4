@@ -110,12 +110,16 @@ export default defineConfig([
     // @likec4/core is built separately (see below), share a single copy of it
     deps: {
       onlyBundle: false,
+      alwaysBundle: ['@likec4/cli-services'],
       neverBundle: [
         '@likec4/log',
         /^likec4\/core/,
         /^likec4\/layouts/,
       ],
       resolveDepSubpath: true,
+      dts: {
+        alwaysBundle: ['@likec4/cli-services'],
+      },
     },
     plugins: [aliasCore(), aliasLayouts()],
     hooks: {

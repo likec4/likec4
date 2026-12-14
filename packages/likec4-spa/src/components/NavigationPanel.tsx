@@ -1,12 +1,12 @@
 import { Logo as LogoWithText, LogoIcon } from '@likec4/diagram'
 import { cx } from '@likec4/styles/css'
-import { createStyleContext, isCssProperty } from '@likec4/styles/jsx'
+import { createSlotRecipeContext, isCssProperty } from '@likec4/styles/jsx'
 import { navigationPanel } from '@likec4/styles/recipes'
 import { type ForwardRefComponent, type HTMLMotionProps, isValidMotionProp } from 'motion/react'
 import { m } from 'motion/react'
 import { type HTMLAttributes, forwardRef } from 'react'
 
-const { withProvider, withContext } = createStyleContext(navigationPanel)
+const { withProvider, withContext } = createSlotRecipeContext(navigationPanel)
 
 const shouldForwardProp = (prop: string, variantKeys: string[]): boolean =>
   !variantKeys.includes(prop) && (isValidMotionProp(prop) || !isCssProperty(prop))

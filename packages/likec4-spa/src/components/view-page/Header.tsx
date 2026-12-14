@@ -16,6 +16,7 @@ import {
   useMantineTheme,
 } from '@mantine/core'
 import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useStore } from '@nanostores/react'
 import { IconChevronDown, IconShare } from '@tabler/icons-react'
 import {
   Link,
@@ -33,7 +34,8 @@ import { ShareModal } from './ShareModal'
 import { useHeaderVisible } from './state'
 
 export const Header = memo(() => {
-  const { projects } = useRouteContext({ from: '__root__' })
+  const { $projects } = useRouteContext({ from: '__root__' })
+  const projects = useStore($projects)
   const isReactDiagramRoute = useMatches({
     select(matches) {
       return matches.some(({ routeId }) => routeId === '/project/$projectId/view/$viewId/')

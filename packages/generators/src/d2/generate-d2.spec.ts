@@ -131,6 +131,24 @@ test('generate D2 - element names that are D2 keywords, titles with ${}', () => 
   expect(d2).toContain('"Label"."Icon" -> "Top": "uses \\${x}"')
 })
 
+test('generate D2 - titles with a $ that does not start a substitution', () => {
+  const m = Builder
+    .specification({ elements: { component: {} } })
+    .model(({ component, rel }, _) =>
+      _(
+        component('shop', 'Shop $5 deals'),
+        component('bank', 'Bank $'),
+        rel('shop', 'bank', { title: 'pays $amount, ${x} and $$' }),
+      )
+    )
+    .views(({ view, $include }) => view('index').with($include('*')))
+    .toLikeC4Model()
+  const d2 = generateD2(m.view('index'))
+  expect(d2).toContain('label: "Shop \\$5 deals"')
+  expect(d2).toContain('label: "Bank \\$"')
+  expect(d2).toContain('"Shop" -> "Bank": "pays \\$amount, \\${x} and \\$\\$"')
+})
+
 test.each<{ id: 'Api' | 'API' }>([{ id: 'Api' }, { id: 'API' }])(
   'generate D2 - case-colliding ids remain distinct: $id',
   ({ id }) => {

@@ -1,7 +1,8 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { ProjectId } from '@likec4/core/types'
-import type { ProjectDiffs } from 'likec4:diffs'
+import type { ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
+import type { Project } from 'likec4:projects'
 import type { ReadableAtom } from 'nanostores'
+import type { ProjectDiffsState } from '../components/model-diff/state'
 import type { LikeC4ViewContextValue } from './LikeC4ViewContext'
 import { createContext, useContext } from 'react'
 
@@ -12,10 +13,11 @@ import { createContext, useContext } from 'react'
 /**
  * The project the user is in: its model and diffs, as atoms
  */
-export interface LikeC4ProjectContextValue {
-  projectId: ProjectId
+export interface LikeC4ProjectContextValue extends ProjectDiffsState {
+  $projectId: ReadableAtom<ProjectId>
+  $project: ReadableAtom<Project>
   $model: ReadableAtom<LikeC4Model.Layouted>
-  $diffs: ReadableAtom<ProjectDiffs>
+  $viewmodel: (viewId: ViewId) => ReadableAtom<LikeC4Model.View<UnknownLayouted> | null>
 }
 
 export const LikeC4ProjectCtx = createContext<LikeC4ProjectContextValue | null>(null)
@@ -44,11 +46,4 @@ export function useLikeC4ViewContext(): LikeC4ViewContextValue {
     throw new Error('LikeC4ViewContext is not provided')
   }
   return ctx
-}
-
-/**
- * @returns The view context, or null outside of a view (for example, on the project index page)
- */
-export function useOptionalLikeC4ViewContext(): LikeC4ViewContextValue | null {
-  return useContext(LikeC4ViewCtx)
 }

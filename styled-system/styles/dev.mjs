@@ -1,5 +1,6 @@
 import { likec4preset } from '@likec4/style-preset/src'
 import { defineConfig as pandaDefineConfig } from '@pandacss/dev'
+import presetBase from '@pandacss/preset-base'
 
 /**
  * @param {Omit<import('@pandacss/types').Config, 'importMap' | 'presets' | 'plugins'>} config
@@ -10,10 +11,12 @@ export function defineConfig(config) {
     // preflight: true,
     importMap: '@likec4/styles',
     presets: [
+      presetBase,
       likec4preset,
     ],
     cssVarRoot: ':where(:root,:host)',
-    forceConsistentTypeExtension: true,
+    forceImportExtension: true,
+    outExtension: 'mjs',
     strictTokens: true,
     validation: 'error',
     jsxFramework: 'react',

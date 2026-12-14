@@ -28,7 +28,6 @@ export const Route = createFileRoute('/single-index')({
       }),
     ],
   },
-  staleTime: Infinity,
   loader: async ({ context }) => {
     const projectId = context.projectId
     const [data, { $diffs }, IconRenderer] = await Promise.all([
@@ -41,7 +40,7 @@ export const Route = createFileRoute('/single-index')({
       throw notFound()
     }
     return {
-      $likec4model: data.$likec4model,
+      $model: data.$likec4model,
       $diffs,
       IconRenderer,
       projectId,
@@ -52,13 +51,13 @@ export const Route = createFileRoute('/single-index')({
 })
 
 function RouteComponent() {
-  const { $likec4model, $diffs, IconRenderer, projectId } = Route.useLoaderData()
+  const data = Route.useLoaderData()
   const section = Route.useSearch({ select: s => s.section ?? 'views' })
   const mode = Route.useSearch({ select: s => s.view ?? 'cards' })
   const navigate = Route.useNavigate()
   return (
     <ViewOutlet>
-      <LikeC4ProjectContext projectId={projectId} $model={$likec4model} $diffs={$diffs} IconRenderer={IconRenderer}>
+      <LikeC4ProjectContext {...data}>
         <ProjectIndexPage
           section={section}
           onSectionChange={next => {

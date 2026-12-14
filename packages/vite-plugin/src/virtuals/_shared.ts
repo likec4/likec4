@@ -7,6 +7,7 @@
 
 import type { LikeC4ProjectConfig, WebappExportFormat } from '@likec4/config'
 import type { LikeC4Project, NonEmptyArray, ProjectId } from '@likec4/core'
+import type { ProjectsOverviewOptions } from '@likec4/core/compute-view'
 import type { LikeC4LanguageServices } from '@likec4/language-services'
 import type { URI } from 'langium'
 import type { Rolldown } from 'vite'
@@ -31,8 +32,13 @@ export type VirtualModuleLoadResult = Rolldown.SourceDescription | string
 export type SharedVirtualModuleOptions =
   & {
     rpcEnabled: boolean
+    openInEditor: boolean
     logger: ViteLogger
     likec4: LikeC4LanguageServices
+    /**
+     * Options of the projects overview from the app config
+     */
+    projectsOverview: ProjectsOverviewOptions | undefined
     assetsDir: string
     /**
      * Absolute path to the file with UI customizations, if configured
@@ -170,19 +176,16 @@ export function generateCombinedProjects(
     async load({ projects }) {
       logGenerating(moduleId)
 
-      const enabledProjects = exportFormat
-        ? projects.filter(({ config }) => isWebappExportFormatEnabled(config, exportFormat))
-        : projects
-
-      const cases = enabledProjects.map(({ id }) => {
+      const cases = projects.map(({ id, config }) => {
+        const isEnabled = !exportFormat || isWebappExportFormatEnabled(config, exportFormat)
         const idLiteral = hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(id))
-        const pkgLiteral = hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(joinURL(`likec4:${moduleId}`, id)))
-        return `${idLiteral}: () => import(${pkgLiteral})`
+        if (isEnabled) {
+          const pkgLiteral = hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(joinURL(`likec4:${moduleId}`, id)))
+          return `${idLiteral}: () => import(${pkgLiteral})`
+        }
+        const message = `Project ${id} does not enable ${exportFormat} export`
+        return `${idLiteral}: async () => { throw new Error(${JSON.stringify(message)}) }`
       })
-      const disabledExportMessageLiteral = exportFormat
-        ? hardenJsonStringLiteralForEmbeddedScript(JSON.stringify(`Project does not enable ${exportFormat} export: `))
-        : null
-
       const registryName = fnName + 'Registry'
 
       const code = `
@@ -198,19 +201,9 @@ export function ${fnName}(projectId) {
   let fn = ${registryName}[projectId]
   if (!fn) {
     const projects = Object.keys(${registryName})
-    console.error('Unknown projectId: ' + projectId + ' (available: ' + projects + ')')
-    ${
-      exportFormat
-        ? `return Promise.reject(new Error(${disabledExportMessageLiteral} + projectId))`
-        : `
-    if (projects.length === 0) {
-      return Promise.reject(new Error('No projects found, invalid state'))
-    }
-    projectId = projects[0]
-    console.warn('Falling back to project: ' + projectId)
-    return ${fnName}(projectId)
-    `
-    }
+    const message = 'Unknown projectId: ' + projectId + ' (available: ' + projects.join(', ') + ')'
+    console.error(message)
+    return Promise.reject(new Error(message))
   }
   const promise = fn()
   cachedPromises.set(projectId, promise)
@@ -242,6 +235,7 @@ if (import.meta.hot) {
       return {
         code,
         moduleType: 'js',
+        moduleSideEffects: false,
       }
     },
   }

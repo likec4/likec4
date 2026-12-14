@@ -333,6 +333,35 @@ describe('formating', () => {
     )
 
     it(
+      'formats description, summary and technology in extends',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            extend    sys1   {
+              summary    'short'
+              description:'long'   ;
+              technology   'Go'
+            }
+            extend sys1 -> sys2 'calls' {
+              technology  'gRPC'
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            extend sys1 {
+              summary 'short'
+              description: 'long';
+              technology 'Go'
+            }
+            extend sys1 -> sys2 'calls' {
+              technology 'gRPC'
+            }
+          }"
+        `),
+    )
+    it(
       'formats metadata',
       async ({ expect, format }) =>
         expect(
@@ -916,6 +945,9 @@ describe('formating', () => {
             view {
               autoLayout     TopBottom   123   321
             }
+            view {
+              autoLayout     TopBottom   123   321   80    ortho
+            }
           }`,
         ).toMatchInlineSnapshot(`
           "
@@ -925,6 +957,9 @@ describe('formating', () => {
             }
             view {
               autoLayout TopBottom 123 321
+            }
+            view {
+              autoLayout TopBottom 123 321 80 ortho
             }
           }"
         `),
@@ -1348,6 +1383,34 @@ describe('formating', () => {
               link http://example.com
               link http://example.com 'title'
               link: http://example.com 'title';
+            }
+          }"
+        `),
+    )
+
+    it(
+      'indents a comment after a link without a title like the link',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            system sys1 {
+              link http://example.com
+          // docs
+              link ../src/index.ts
+                  // sources
+              link http://example.com 'title'
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            system sys1 {
+              link http://example.com
+              // docs
+              link ../src/index.ts
+              // sources
+              link http://example.com 'title'
             }
           }"
         `),

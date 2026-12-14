@@ -1,3 +1,4 @@
+import type { ProjectsOverviewOptions } from '@likec4/core/compute-view'
 import { startDev } from '@likec4/spa/vite'
 import k from 'tinyrainbow'
 import { normalizePath } from 'vite'
@@ -36,6 +37,11 @@ type HandlerParams = {
    * Absolute path to the file with UI customizations
    */
   customization?: string | undefined
+
+  /**
+   * Options of the projects overview from the app config
+   */
+  projectsOverview?: ProjectsOverviewOptions | undefined
 
   /**
    * The loaded app config, its changes require a restart
@@ -94,6 +100,7 @@ export async function handler({
   title,
   theme,
   customization,
+  projectsOverview,
   appConfigFile,
   useHashHistory,
   enableWebcomponent = true,
@@ -120,6 +127,7 @@ export async function handler({
     title,
     theme,
     customization,
+    projectsOverview,
     likec4: languageServices,
     useHashHistory,
     listen,

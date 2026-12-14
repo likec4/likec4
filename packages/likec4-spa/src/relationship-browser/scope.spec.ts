@@ -7,7 +7,6 @@ import {
   isRelationshipBrowserScope,
   readRelationshipBrowserScope,
   relationshipBrowserScopeStorageKey,
-  resolveRelationshipBrowserScope,
   saveRelationshipBrowserScope,
 } from './scope'
 
@@ -22,31 +21,6 @@ function createStorage(initial: Record<string, string> = {}) {
     },
   }
 }
-
-describe('resolveRelationshipBrowserScope', () => {
-  it('uses URL scope before saved and configured scopes', () => {
-    expect(resolveRelationshipBrowserScope({
-      urlScope: 'global',
-      savedScope: 'view',
-      configuredScope: 'view',
-    })).toBe('global')
-  })
-
-  it('uses saved scope before configured scope', () => {
-    expect(resolveRelationshipBrowserScope({
-      savedScope: 'global',
-      configuredScope: 'view',
-    })).toBe('global')
-  })
-
-  it('uses configured scope when no override exists', () => {
-    expect(resolveRelationshipBrowserScope({ configuredScope: 'global' })).toBe('global')
-  })
-
-  it('defaults to view', () => {
-    expect(resolveRelationshipBrowserScope({})).toBe('view')
-  })
-})
 
 describe('relationship browser scope storage', () => {
   it('isolates saved preferences by project id', () => {

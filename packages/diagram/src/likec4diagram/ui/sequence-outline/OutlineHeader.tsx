@@ -22,7 +22,7 @@ export const OutlineHeader = () => {
     title: s.title,
     description: s.description,
     stepnum: s.stepNum,
-    stepCount: s.flow.steps.length,
+    stepCount: s.stepCount,
   }))
   const pad = String(stepCount).length
   return (

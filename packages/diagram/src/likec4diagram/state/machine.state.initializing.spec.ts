@@ -2,7 +2,7 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
-import type { LayoutedElementView } from '@likec4/core/types'
+import type { LayoutedElementView, ProjectId } from '@likec4/core/types'
 import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
 import { scalar } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
@@ -71,6 +71,7 @@ function createTestActor({ fitView, initialZoom }: { fitView: boolean; initialZo
     {
       input: {
         view,
+        projectId: 'default' as ProjectId,
         xystore,
         zoomable: true,
         pannable: true,

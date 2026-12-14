@@ -1,12 +1,16 @@
 import type { LikeC4EditorCallbacks } from './LikeC4EditorCallbacks'
 import { type PropsWithChildren, createContext, useContext } from 'react'
 
-export type LikeC4EditorProviderProps = PropsWithChildren<{ editor: LikeC4EditorCallbacks }>
-
 const LikeC4EditorReactContext = createContext<LikeC4EditorCallbacks | null>(null)
+
+export type LikeC4EditorProviderProps = PropsWithChildren<{
+  editor: LikeC4EditorCallbacks | null
+}>
 
 /**
  * Provider for the LikeC4 Editor.
+ *
+ * When editor is null, the editor functionality is disabled.
  * @example
  * ```tsx
  *
@@ -20,8 +24,7 @@ const LikeC4EditorReactContext = createContext<LikeC4EditorCallbacks | null>(nul
  *   }
  * })
  *
- * <LikeC4EditorProvider
- *  editor={editor}>
+ * <LikeC4EditorProvider editor={editor}>
  *   <App />
  * </LikeC4EditorProvider>
  * ```
