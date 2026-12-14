@@ -1,0 +1,7 @@
+{
+  "name": "shared-spec",
+  "title": "Shared spec",
+  "metadata": {
+    "kind": "metamodel"
+  }
+}

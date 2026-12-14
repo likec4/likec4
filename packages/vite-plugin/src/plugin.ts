@@ -100,10 +100,18 @@ export function LikeC4VitePlugin({
   useHashHistory,
   webcomponentPrefix,
   customization,
+  projectsOverview,
   ai: _ai = 'auto',
   ...pluginOpts
 }: LikeC4VitePluginOptions): PluginOption {
-  const appOptions = resolveAppOptions({ title, theme, useHashHistory, webcomponentPrefix, customization }, appConfig)
+  const appOptions = resolveAppOptions({
+    title,
+    theme,
+    useHashHistory,
+    webcomponentPrefix,
+    customization,
+    projectsOverview,
+  }, appConfig)
 
   let likec4: LikeC4LanguageServices
   /**
@@ -153,6 +161,7 @@ export function LikeC4VitePlugin({
       customizationFile,
       likec4,
       logger,
+      projectsOverview: appOptions.projectsOverview,
       ...value,
     }
   }

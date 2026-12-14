@@ -55,7 +55,7 @@ import { defineActors } from '../../utils/defineActors'
 import { convertToXYFlow } from '../convert-to-xyflow'
 import { type HotKeyEvent, hotkeyActorLogic } from './hotkeyActor'
 import { type MediaPrintEvent, mediaPrintActorLogic } from './mediaPrintActor'
-import { DiagramToggledFeaturesPersistence } from './persistence'
+import { DiagramToggledFeaturesPersistence, WalkthroughPanelWidthPersistence } from './persistence'
 
 /**
  * Display variant for element views: plain boxes-and-lines diagram, or a compact graph
@@ -186,6 +186,11 @@ export interface Context extends Input {
     activeFlow: StepPath | null
     outlinePanelWidth: number
   }
+  /**
+   * Outline panel width the user resized to, persisted in localStorage.
+   * `null` if never resized, the default width is used then.
+   */
+  walkthroughPanelWidth: number | null
   collapsedSequenceFlows: {
     [flowId: StepPath]: boolean
   }
@@ -256,6 +261,7 @@ export function Context({ input }: { input: Input }): Context {
     dynamicViewVariant,
     elementViewVariant: 'diagram',
     activeWalkthrough: null,
+    walkthroughPanelWidth: WalkthroughPanelWidthPersistence.read(),
     collapsedSequenceFlows: {},
     minZoom: input.minZoom ?? MinZoom,
     maxZoom: input.maxZoom ?? MaxZoom,
@@ -336,6 +342,7 @@ export type Events =
   | { type: 'walkthrough.step'; direction: 'next' | 'prev'; stepId?: never }
   | { type: 'walkthrough.step'; stepId: StepPath; direction?: never }
   | { type: 'walkthrough.end' }
+  | { type: 'walkthrough.resizePanel'; width: number }
   | { type: 'compare.start' }
   | { type: 'compare.end' }
   | { type: 'sequence.flow.collapse'; flowId: StepPath }

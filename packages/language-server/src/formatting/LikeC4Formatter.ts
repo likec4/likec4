@@ -413,7 +413,8 @@ export class LikeC4Formatter extends AbstractFormatter {
           .prepend(FormattingOptions.noSpace)
           .append(FormattingOptions.oneSpace)
       }
-      f.property('value').append(FormattingOptions.oneSpace)
+      // A space after the value would also go before a comment on the next line
+      f.property('title').prepend(FormattingOptions.oneSpace)
 
       f.keyword(';')
         .prepend(FormattingOptions.noSpace)

@@ -35,16 +35,27 @@ import {
   updateView,
 } from './machine.actions'
 import { type Context, isCanvasDetach, machine, targetState, to } from './machine.setup'
+import { WalkthroughPanelWidthPersistence } from './persistence'
 
 const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: { stepnum: number } } =>
   e.data.id === id && isNumber(e.data.stepnum)
+
+/**
+ * Width of the outline panel resized by the user.
+ * No fixed upper limit, only the share of the canvas the panel is allowed to cover (its CSS `maxWidth`).
+ */
+const resizedOutlinePanelWidth = (width: number, { xystore }: Pick<Context, 'xystore'>) =>
+  roundDpr(Math.min(Math.max(width, 240), xystore.getState().width * 0.85))
 
 /**
  * Width the outline docked over the canvas takes, kept clear when fitting the active step.
  * Zero when the host renders the outline outside the canvas.
  */
 const outlinePanelWidth = (
-  { activeWalkthrough, xystore, features }: Pick<Context, 'activeWalkthrough' | 'xystore' | 'features'>,
+  { activeWalkthrough, walkthroughPanelWidth, xystore, features }: Pick<
+    Context,
+    'activeWalkthrough' | 'walkthroughPanelWidth' | 'xystore' | 'features'
+  >,
 ) => {
   if (activeWalkthrough) {
     return activeWalkthrough.outlinePanelWidth
@@ -52,10 +63,14 @@ const outlinePanelWidth = (
   if (!features.enableWalkthroughOutline) {
     return 0
   }
+  // Width picked in a previous walkthrough, clamped to the current canvas
+  if (walkthroughPanelWidth !== null) {
+    return resizedOutlinePanelWidth(walkthroughPanelWidth, { xystore })
+  }
   const { width } = xystore.getState()
   return clamp(roundDpr(width * 0.3), {
     min: 240,
-    max: 500,
+    max: 800,
   })
 }
 
@@ -328,6 +343,31 @@ export const walkthrough = machine.createStateConfig({
         collapseOrExpandSequenceFlow(),
         resetLastClickedNode(),
         checkIfActiveStepCollapsed(),
+      ],
+    },
+    'walkthrough.resizePanel': {
+      actions: [
+        assign(({ context, event }) => {
+          const activeWalkthrough = nonNullable(
+            context.activeWalkthrough,
+            'walkthrough.resizePanel: activeWalkthrough is null',
+          )
+          const outlinePanelWidth = resizedOutlinePanelWidth(event.width, context)
+          return {
+            activeWalkthrough: {
+              ...activeWalkthrough,
+              outlinePanelWidth,
+            },
+            walkthroughPanelWidth: outlinePanelWidth,
+          }
+        }),
+        ({ context }) => {
+          if (context.walkthroughPanelWidth !== null) {
+            WalkthroughPanelWidthPersistence.write(context.walkthroughPanelWidth)
+          }
+        },
+        // Keep the active step next to the panel while it is being dragged
+        fitFocusedBounds({ duration: 0 }),
       ],
     },
     'walkthrough.step': {

@@ -1389,6 +1389,34 @@ describe('formating', () => {
     )
 
     it(
+      'indents a comment after a link without a title like the link',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            system sys1 {
+              link http://example.com
+          // docs
+              link ../src/index.ts
+                  // sources
+              link http://example.com 'title'
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            system sys1 {
+              link http://example.com
+              // docs
+              link ../src/index.ts
+              // sources
+              link http://example.com 'title'
+            }
+          }"
+        `),
+    )
+
+    it(
       'formats link and metadata colons idempotently',
       async ({ expect, format }) => {
         const expected = [

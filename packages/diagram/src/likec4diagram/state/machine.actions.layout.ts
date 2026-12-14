@@ -18,6 +18,7 @@ import {
 import {
   assertEvent,
 } from 'xstate'
+import { roundDpr } from '../../utils'
 import { calcEdgeBounds } from '../../utils/view-bounds'
 import { type Context, isActiveWalkthrough, machine } from './machine.setup'
 import {
@@ -145,7 +146,7 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   // The outline is capped at 85% of the canvas (maxWidth in SequenceOutlinePanel),
   // so the stored width may be wider than the panel after the canvas shrinks.
   if (isActiveWalkthrough(context)) {
-    left = Math.min(context.activeWalkthrough.outlinePanelWidth, Math.round(width * 0.85))
+    left = Math.min(context.activeWalkthrough.outlinePanelWidth, roundDpr(width * 0.85))
     width -= left
   }
 
