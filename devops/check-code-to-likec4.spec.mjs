@@ -585,4 +585,66 @@ void describe('code-to-likec4 skill', () => {
     assert.ok(!scanned.elements.some((e) => /package-info|FlowCheck/.test(e.file)))
     assert.ok(scanned.proposals.some((p) => p.source === 'client-lib:jakarta-persistence'))
   })
+
+  void it('combines class-level request methods and resolves Java names like javac', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src/contest/java')
+    for (const dir of ['demo', 'mine', 'other']) mkdirSync(path.join(src, dir), { recursive: true })
+    mkdirSync(path.join(root, 'src/latest/java/other'), { recursive: true })
+    mkdirSync(path.join(root, 'src/testFixtures/java/demo'), { recursive: true })
+    writeFileSync(path.join(src, 'demo/Service.java'), 'package demo;\npublic class Service {}\n')
+    writeFileSync(
+      path.join(root, 'src/latest/java/other/Client.java'),
+      'package other;\nclass Client { demo.Service service; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/Helper.java'), 'package mine;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Helper.java'), 'package other;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Tool.java'), 'package other;\npublic class Tool {}\n')
+    writeFileSync(
+      path.join(src, 'mine/UsesHelper.java'),
+      'package mine;\nimport other.*;\nclass UsesHelper { Helper h; Tool t; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/package-info.java'), 'package mine;\n')
+    writeFileSync(path.join(root, 'src/testFixtures/java/demo/Fixture.java'), 'package demo;\nclass Fixture {}\n')
+    writeFileSync(
+      path.join(src, 'mine/Api.java'),
+      [
+        'package mine;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @RequestMapping("/save") String save() { return ""; }',
+        '  @GetMapping("/read") String read() { return ""; }',
+        '}',
+        '',
+        '@RestController',
+        '@RequestMapping("/open")',
+        'class Open {',
+        '  @RequestMapping("/any") String any() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 7 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['read', 'POST,GET /api/read'],
+      ['any', 'ALL /open/any'],
+    ])
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.java`) && !e.symbol)
+    assert.deepEqual(file('Client')._rawImports, ['src/contest/java/demo/Service.java'])
+    assert.deepEqual(file('UsesHelper')._rawImports, [
+      'src/contest/java/mine/Helper.java',
+      'src/contest/java/other/Tool.java',
+    ])
+    assert.ok(!scanned.elements.some((e) => e.file.endsWith('Fixture.java')))
+  })
 })

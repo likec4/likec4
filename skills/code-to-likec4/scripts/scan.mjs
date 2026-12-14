@@ -20,7 +20,7 @@ const DEFAULT_IGNORE_DIRS = new Set([
 ])
 const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java'])
 const TEST_RE =
-  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/\w*[Tt]est\w*\/.*\.java$)/
+  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/(?:test|[a-z][\w$]*Test)(?:[A-Z][\w$]*)?\/.*\.java$)/
 
 /** Print CLI usage information for the scanner. */
 function help() {
@@ -455,6 +455,7 @@ function extractJava(src) {
       // Feign interfaces describe outbound calls to another service, not routes this code serves.
       feign: /@(?:[\w$]+\.)*FeignClient\b/.test(annotations),
       prefix: null,
+      methods: [],
       extends: [
         ...names(/\bextends\s+([\w$.,\s]+?)(?=\bimplements\b|\bpermits\b|$)/),
         ...names(/\bimplements\s+([\w$.,\s]+?)(?=\bpermits\b|$)/),
@@ -479,29 +480,34 @@ function extractJava(src) {
       end = close + 1
     }
     const path = mappingPath(args).replace(/^\/|\/$/g, '')
+    const methods = /\bmethod\s*=\s*(\{[^}]*\}|[\w$.]+)/.exec(args)?.[1] ?? ''
+    const verbs = m[1] === 'Request'
+      ? [...new Set(methods.match(/\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\b/g))]
+      : [m[1].toUpperCase()]
     if (d === 0) {
-      if (m[1] === 'Request' && owner.prefix === null) owner.prefix = path
+      if (m[1] === 'Request' && owner.prefix === null) {
+        owner.prefix = path
+        owner.methods = verbs
+      }
       continue
     }
     const name = methodNameAfter(bare, end)
     if (!name) continue
-    const methods = /\bmethod\s*=\s*(\{[^}]*\}|[\w$.]+)/.exec(args)?.[1] ?? ''
-    const verb = m[1] === 'Request'
-      ? [...new Set(methods.match(/\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS|TRACE)\b/g))].join(',') || 'ALL'
-      : m[1].toUpperCase()
-    routes.push({ name, line: at(m.index), path, verb, owner })
+    routes.push({ name, line: at(m.index), path, verbs, owner })
   }
   const symbols = [
     ...types.map((t) => ({ name: t.name, kind: 'class', line: t.line, extends: t.extends })),
     ...routes.map((r) => {
-      const route = `${r.verb} /${[r.owner.prefix, r.path].filter(Boolean).join('/')}`
-      return { name: r.name, kind: 'route', line: r.line, route, verb: r.verb }
+      // Spring serves the union of the class-level and handler-level methods; neither restricts → any method.
+      const verb = [...new Set([...r.owner.methods, ...r.verbs])].join(',') || 'ALL'
+      const route = `${verb} /${[r.owner.prefix, r.path].filter(Boolean).join('/')}`
+      return { name: r.name, kind: 'route', line: r.line, route, verb }
     }),
   ]
   const body = bare.replace(/^[ \t]*(?:package|import)\b[^;]*;/gm, '')
   // ALL_CAPS tokens are constants, not types; a project type spelled that way is rare enough to miss.
   const refs = new Set((body.match(/(?<![\w$.])[A-Z][\w$]*/g) || []).filter((r) => !/^[A-Z][A-Z0-9_]+$/.test(r)))
-  const qualified = new Set(body.match(/(?<![\w$.])[a-z_][\w$]*(?:\.[a-z_][\w$]*)+\.[A-Z][\w$]*/g) || [])
+  const qualified = new Set(body.match(/(?<![\w$.])[a-z_][\w$]*(?:\.[a-z_][\w$]*)*\.[A-Z][\w$]*/g) || [])
   return { pkg, imports, types: types.map((t) => t.name), symbols, refs, qualified }
 }
 
@@ -546,15 +552,17 @@ function resolveJava(parsed) {
     const add = (hit) => hit && hit !== p.rel && deps.add(hit)
     const explicit = new Set(p.imports.filter((i) => !i.wildcard && !i.isStatic).map((i) => i.name.split('.').pop()))
     const implicit = [...p.refs].filter((r) => !explicit.has(r))
+    // Same-package types shadow wildcard imports, so a wildcard package is searched only for the rest.
+    const samePackage = new Map(implicit.map((r) => [r, pick(p.pkg ? `${p.pkg}.${r}` : r, p.rel)]))
     for (const imp of p.imports) {
       if (imp.wildcard && !imp.isStatic) {
         add(pick(imp.name, p.rel))
-        for (const ref of implicit) add(pick(`${imp.name}.${ref}`, p.rel))
+        for (const ref of implicit) if (!samePackage.get(ref)) add(pick(`${imp.name}.${ref}`, p.rel))
       } else {
         add(lookup(imp.name, imp.isStatic && !imp.wildcard ? 2 : 1, p.rel))
       }
     }
-    for (const ref of implicit) add(pick(p.pkg ? `${p.pkg}.${ref}` : ref, p.rel))
+    for (const hit of samePackage.values()) add(hit)
     for (const q of p.qualified ?? []) add(lookup(q, 1, p.rel))
     out.set(p.rel, [...deps].sort())
   }
@@ -1148,6 +1156,6 @@ else (await import('node:fs')).writeFileSync(args.out, json)
 if (pyBudgetExceeded) process.exitCode = 3
 console.error(
   `scan.mjs: ${
-    files.length - javaParsed.length
+    files.filter((f) => !f.endsWith('.java')).length
   } ts/js files + ${javaParsed.length} java files + ${yamlFiles} yaml -> ${args.out}; proposals: ${proposals.length}`,
 )
