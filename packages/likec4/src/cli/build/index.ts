@@ -116,6 +116,7 @@ const buildCmd = (yargs: yargs.Argv) => {
           title: config.title,
           theme: config.theme,
           customization: config.customization,
+          projectsOverview: config.projectsOverview,
           likec4: languageServices,
           outputDir,
           outputSingleFile: config.build.singleFile,

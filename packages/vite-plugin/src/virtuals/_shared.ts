@@ -7,6 +7,7 @@
 
 import type { LikeC4ProjectConfig, WebappExportFormat } from '@likec4/config'
 import type { LikeC4Project, NonEmptyArray, ProjectId } from '@likec4/core'
+import type { ProjectsOverviewOptions } from '@likec4/core/compute-view'
 import type { LikeC4LanguageServices } from '@likec4/language-services'
 import type { URI } from 'langium'
 import type { Rolldown } from 'vite'
@@ -34,6 +35,10 @@ export type SharedVirtualModuleOptions =
     openInEditor: boolean
     logger: ViteLogger
     likec4: LikeC4LanguageServices
+    /**
+     * Options of the projects overview from the app config
+     */
+    projectsOverview: ProjectsOverviewOptions | undefined
     assetsDir: string
     /**
      * Absolute path to the file with UI customizations, if configured

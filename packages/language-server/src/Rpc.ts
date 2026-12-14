@@ -362,7 +362,7 @@ export class Rpc extends ADisposable {
       // ----------
       connection.onRequest(FetchProjectsOverview.req, async (cancelToken) => {
         logger.debug`received request ${'FetchProjectsOverview'}`
-        const projectsView = await likec4Services.LanguageServices.projectsOverview(cancelToken)
+        const projectsView = await likec4Services.LanguageServices.projectsOverview(undefined, cancelToken)
         return {
           projectsView,
         }
