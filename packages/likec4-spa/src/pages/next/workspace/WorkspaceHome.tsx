@@ -11,7 +11,16 @@ import { IconBook2, IconChevronRight, IconLayoutGrid, IconList, IconTopologyStar
 import { createLink } from '@tanstack/react-router'
 import { $projects } from 'likec4:projects'
 import { $exports, $viewdata } from 'likec4:projects-overview'
-import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from 'react'
+import {
+  type ComponentProps,
+  type KeyboardEvent,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react'
 import { ColorSchemeToggle } from '../../../components/ColorSchemeToggle'
 import { type ViewModeOption, ViewModeSwitch } from '../../../components/ui/Toolbar'
 import { createWorkspaceCatalog } from '../../../components/workspace-overview/catalog'
@@ -32,6 +41,7 @@ import {
   filterProjects,
   isFiltered,
   NoHomeFilter,
+  projectTab,
   sectionsByArea,
 } from './home-data'
 import { useOpenInShell, useSavedTabs, WorkspaceTabs } from './WorkspaceTabs'
@@ -47,6 +57,11 @@ const LAYOUTS: ReadonlyArray<ViewModeOption<WorkspaceHomeLayout>> = [
 const DOCS_URL = 'https://likec4.dev/'
 
 const { $catalog } = createWorkspaceCatalog($projects, $viewdata)
+
+/**
+ * The tabs the shell saved: a project opens in its tab, if it has one
+ */
+const SavedTabsContext = createContext<ReadonlyArray<SavedTab>>([])
 
 /**
  * The workspace overview of the docking shell (see "Projects" in the "LikeC4 shell prototype" artifact):
@@ -72,18 +87,20 @@ export function WorkspaceHome({ layout, onLayoutChange }: {
           </HeaderEnd>
         </Header>
         <Scroll>
-          <HomeContent layout={layout} onLayoutChange={onLayoutChange} savedTabs={savedTabs} />
+          <SavedTabsContext.Provider value={savedTabs}>
+            <HomeContent layout={layout} onLayoutChange={onLayoutChange} />
+          </SavedTabsContext.Provider>
         </Scroll>
       </Page>
     </WorkspaceSearchProvider>
   )
 }
 
-function HomeContent({ layout, onLayoutChange, savedTabs }: {
+function HomeContent({ layout, onLayoutChange }: {
   layout: WorkspaceHomeLayout
   onLayoutChange: (layout: WorkspaceHomeLayout) => void
-  savedTabs: ReadonlyArray<SavedTab>
 }) {
+  const savedTabs = useContext(SavedTabsContext)
   const catalog = useStore($catalog)
   const overview = useStore($viewdata)
   const projects = useMemo(() => buildHomeProjects(overview, catalog.projects), [overview, catalog])
@@ -155,7 +172,16 @@ function HomeContent({ layout, onLayoutChange, savedTabs }: {
           {layout !== 'map' && <Facets facets={facets} filter={filter} onChange={setFilter} />}
 
           {layout === 'map'
-            ? <OverviewMap onOpen={projectId => openInShell({ projectId, viewId: 'index' as ViewId })} />
+            ? (
+              <OverviewMap
+                onOpen={projectId => {
+                  const tab = projectTab(savedTabs, projectId)
+                  openInShell(
+                    tab ? { projectId, viewId: tab.viewId, tabId: tab.id } : { projectId, viewId: 'index' as ViewId },
+                  )
+                }}
+              />
+            )
             : shown.length === 0
             ? <Empty>No projects match the search or filters.</Empty>
             : layout === 'list'
@@ -343,7 +369,7 @@ function ProjectsGrid({ projects, areas }: {
 }
 
 /**
- * Link to a project in the docking shell, on its index view, in a new tab
+ * Link to a project in the docking shell: to its saved tab, if it has one, else to its index view in a new tab
  */
 function ProjectLink({ project, variant, children }: {
   project: HomeProject
@@ -351,12 +377,13 @@ function ProjectLink({ project, variant, children }: {
   variant: 'card' | 'row'
   children: ReactNode
 }) {
-  const [tabId] = useState(newTabId)
+  const [newTab] = useState(newTabId)
+  const tab = projectTab(useContext(SavedTabsContext), project.id)
   return (
     <AnchorLink
       to="/project/$projectId/next/$viewId/"
-      params={{ projectId: project.id, viewId: 'index' as ViewId }}
-      search={{ tab: tabId }}
+      params={{ projectId: project.id, viewId: tab?.viewId ?? ('index' as ViewId) }}
+      search={{ tab: tab?.id ?? newTab }}
       title={project.title}
       {...variant === 'card' ? { 'data-stretched': '' } : { 'data-row': '' }}
     >

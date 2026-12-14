@@ -1,6 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core'
 import type { ProjectId, ThemeColor } from '@likec4/core/types'
 import type { CatalogProject } from '../../../components/workspace-overview/catalog'
+import type { SavedTab } from '../tab.state'
 
 /**
  * The `colorBy` value of a project, as the projects overview colors it
@@ -150,4 +151,13 @@ export function sectionsByArea(
     sections.push({ name: null, projects: rest })
   }
   return sections.filter(s => s.projects.length > 0)
+}
+
+/**
+ * The saved tab a project opens in: the one on its index view, else its first tab.
+ * Null if no tab shows the project (it opens in a new tab).
+ */
+export function projectTab(tabs: ReadonlyArray<SavedTab>, projectId: ProjectId): SavedTab | null {
+  const ofProject = tabs.filter(t => t.projectId === projectId)
+  return ofProject.find(t => t.viewId === 'index') ?? ofProject[0] ?? null
 }

@@ -2,10 +2,18 @@ import type { LayoutedProjectsView } from '@likec4/core'
 import type { ProjectId } from '@likec4/core/types'
 import type { CatalogProject } from '../../../components/workspace-overview/catalog'
 import type { RecentView } from '../recent'
+import type { SavedTab } from '../tab.state'
 import { ViewId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { pushRecent } from '../recent'
-import { buildHomeFacets, buildHomeProjects, filterProjects, NoHomeFilter, sectionsByArea } from './home-data'
+import {
+  buildHomeFacets,
+  buildHomeProjects,
+  filterProjects,
+  NoHomeFilter,
+  projectTab,
+  sectionsByArea,
+} from './home-data'
 
 const project = (id: string, title: string, deps: string[] = []): CatalogProject => ({
   id: id as ProjectId,
@@ -105,5 +113,40 @@ describe('pushRecent', () => {
       views = pushRecent(views, recent(id))
     }
     expect(views.map(v => v.viewId)).toEqual(['i', 'h', 'g', 'f', 'e', 'd', 'b', 'a'])
+  })
+})
+
+describe('projectTab', () => {
+  const tab = (id: string, projectId: string, viewId: string): SavedTab => ({
+    id,
+    projectId: projectId as ProjectId,
+    viewId: ViewId(viewId),
+    title: viewId,
+    viewType: 'element',
+    leftOpen: false,
+    diagram: {
+      viewport: { x: 0, y: 0, zoom: 1 },
+      viewportChangedManually: false,
+      dynamicViewVariant: 'diagram',
+      walkthroughStepId: null,
+      focusedNode: null,
+      collapsedFlows: [],
+    },
+    inspector: { type: 'view' },
+    relationships: null,
+  })
+
+  it('prefers the tab on the index view', () => {
+    const tabs = [tab('a', 'p1', 'context'), tab('b', 'p1', 'index'), tab('c', 'p2', 'index')]
+    expect(projectTab(tabs, 'p1' as ProjectId)?.id).toBe('b')
+  })
+
+  it('takes the first tab of the project if none is on index', () => {
+    const tabs = [tab('a', 'p2', 'index'), tab('b', 'p1', 'context'), tab('c', 'p1', 'landscape')]
+    expect(projectTab(tabs, 'p1' as ProjectId)?.id).toBe('b')
+  })
+
+  it('is null if no tab shows the project', () => {
+    expect(projectTab([tab('a', 'p2', 'index')], 'p1' as ProjectId)).toBeNull()
   })
 })
