@@ -8,9 +8,8 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { DiagramEdge, DiagramNode, EdgeId, ViewId } from '@likec4/core/types'
 import { autoPlacement, autoUpdate, computePosition, hide, offset, size } from '@floating-ui/dom'
-import { nameFromFqn } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
-import { Box, HStack, styled, VStack } from '@likec4/styles/jsx'
+import { Box, HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
 import { bleed } from '@likec4/styles/patterns'
 import { token } from '@likec4/styles/tokens'
 import {
@@ -33,6 +32,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -45,10 +45,12 @@ import { useRootContainerRef } from '../../context'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { selectDiagramContext, useDiagram, useDiagramSelector, useOnDiagramEvent } from '../../hooks/useDiagram'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
+import { computeEdgeDetailsViewData } from '../../overlays/relationship-details/compute'
 import { roundDpr } from '../../utils'
 import { findDiagramEdge, findDiagramNode } from '../state/utils'
 import { RelationshipPopoverActorLogic } from './actor'
 import { Endpoint, RelationshipTitle } from './components'
+import { endpointFqn, getEndpointId } from './endpoints'
 
 const selector = selectDiagramContext(c => {
   let selected: EdgeId | null = null
@@ -159,9 +161,18 @@ export const RelationshipPopover = memo(() => {
         }
       }),
       filter(isTruthy),
-      partition(r => r.source.id === edgeData.sourceNode.id && r.target.id === edgeData.targetNode.id),
+      partition(r =>
+        endpointFqn(r.source) === edgeData.sourceNode.id && endpointFqn(r.target) === edgeData.targetNode.id
+      ),
     ) :
     [[], []]
+
+  // The details overlay shows model relationships only
+  const canBrowse = useMemo(() => {
+    const view = likec4model.findView(viewId)
+    return !!view && !!edgeData.diagramEdge
+      && computeEdgeDetailsViewData([edgeData.diagramEdge.id], view).relationships.size > 0
+  }, [likec4model, viewId, edgeData.diagramEdge])
 
   let component: React.ReactNode = null
 
@@ -172,6 +183,7 @@ export const RelationshipPopover = memo(() => {
         direct={direct}
         nested={nested}
         diagramEdge={edgeData.diagramEdge}
+        canBrowse={canBrowse}
         sourceNode={edgeData.sourceNode}
         targetNode={edgeData.targetNode}
         onMouseEnter={onMouseEnter}
@@ -197,6 +209,7 @@ type RelationshipPopoverInternalProps = {
   direct: LikeC4Model.AnyRelation[]
   nested: LikeC4Model.AnyRelation[]
   diagramEdge: DiagramEdge
+  canBrowse: boolean
   sourceNode: DiagramNode
   targetNode: DiagramNode
   onMouseEnter: MouseEventHandler<HTMLDivElement>
@@ -206,6 +219,7 @@ const POPOVER_PADDING = 8
 const RelationshipPopoverInternal = ({
   viewId,
   diagramEdge,
+  canBrowse,
   direct,
   nested,
   sourceNode,
@@ -357,22 +371,24 @@ const RelationshipPopoverInternal = ({
           diagram.select({ edges: [diagramEdge.id] })
         }}
       >
-        <Button
-          variant="default"
-          color="gray"
-          size="compact-xs"
-          style={{
-            alignSelf: 'flex-start',
-            fontWeight: 'medium',
-            ['--button-fz']: 'var(--font-sizes-xxs)',
-          }}
-          onClick={(e) => {
-            e.stopPropagation()
-            diagram.openRelationshipDetails(diagramEdge.id)
-          }}
-        >
-          browse relationships
-        </Button>
+        {canBrowse && (
+          <Button
+            variant="default"
+            color="gray"
+            size="compact-xs"
+            style={{
+              alignSelf: 'flex-start',
+              fontWeight: 'medium',
+              ['--button-fz']: 'var(--font-sizes-xxs)',
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              diagram.openRelationshipDetails(diagramEdge.id)
+            }}
+          >
+            browse relationships
+          </Button>
+        )}
         {direct.length > 0 && (
           <>
             <Label>DIRECT RELATIONSHIPS</Label>
@@ -591,12 +607,18 @@ const Relationship = forwardRef<
       {r.technology && (
         <HStack gap="2">
           <Label>technology</Label>
-          <Text
-            size="xs"
-            className={css({ userSelect: 'all', wordBreak: 'break-word', minWidth: '0' })}
+          <Txt
+            css={{
+              fontSize: 'xs',
+              userSelect: 'all',
+              whiteSpace: 'preserve-breaks',
+              wordBreak: 'break-all',
+              textWrap: 'balance',
+              minWidth: '0',
+            }}
           >
             {r.technology}
-          </Text>
+          </Txt>
         </HStack>
       )}
       {tags.length > 0 && (
@@ -668,19 +690,3 @@ const Tooltip = MantineTooltip.withProps({
   offset: 8,
   withinPortal: false,
 })
-
-function getEndpointId(
-  r: LikeC4Model.AnyRelation,
-  endpoint: 'source' | 'target',
-  diagramNode: DiagramNode,
-) {
-  const diagramNodeId = r.isDeploymentRelation()
-    // Relation defined in deployment model. Use id of the deployment node as is.
-    ? diagramNode.id
-    // Relation defined in model. Get id of the model element
-    : diagramNode.modelRef || ''
-
-  const full = r[endpoint].id
-  const short = nameFromFqn(diagramNodeId) + full.slice(diagramNodeId.length)
-  return { full, short }
-}

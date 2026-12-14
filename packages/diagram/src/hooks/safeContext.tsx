@@ -5,13 +5,13 @@ import type { DiagramActorRef, DiagramContext } from '../likec4diagram/state/typ
 import { useSelector as useXstateSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'
 import { invariant } from 'motion'
-import { type Provider, createContext, use, useContext } from 'react'
+import { type Context as ReactContext, type Provider, createContext, use } from 'react'
 import { isFunction } from 'remeda'
 
 const DiagramApiSafeContext = createContext<DiagramApi>(null as any)
 DiagramApiSafeContext.displayName = 'DiagramApiSafeContext'
 
-export const DiagramApiContextProvider: Provider<DiagramApi> = DiagramApiSafeContext.Provider
+export const DiagramApiContextProvider: Provider<DiagramApi> = DiagramApiSafeContext
 
 export function useDiagram(): DiagramApi {
   const ctx = use(DiagramApiSafeContext)
@@ -60,9 +60,9 @@ export function createSafeContextForActor<
 
   type SafeContextForActor = {
     /**
-     * The React context provider for this actor
+     * The React context, used as provider: `<ContextProvider value={actorRef}>`
      */
-    ContextProvider: Provider<A>
+    ContextProvider: ReactContext<A>
 
     /**
      * Hook to get the actor ref from context
@@ -122,7 +122,7 @@ export function createSafeContextForActor<
   // useActorRef hook
   // -----------------
   function useActorRef(): A {
-    const actorRef = useContext(Ctx)
+    const actorRef = use(Ctx)
     if (actorRef === null) {
       throw new Error(`${name}SafeContext is not provided `)
     }
@@ -158,7 +158,7 @@ export function createSafeContextForActor<
   }
 
   return {
-    ContextProvider: Ctx.Provider,
+    ContextProvider: Ctx,
     selectSnapshot,
     selectContext,
     useActorSelector,

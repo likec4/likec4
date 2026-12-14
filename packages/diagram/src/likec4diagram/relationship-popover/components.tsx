@@ -40,12 +40,13 @@ export const Endpoint = ({ children, likec4color }: PropsWithChildren<{ likec4co
 
 export const RelationshipTitle = styled('div', {
   base: {
-    whiteSpaceCollapse: 'preserve-breaks',
+    whiteSpace: 'preserve-breaks',
     fontSize: 'sm',
     lineHeight: 'sm',
     userSelect: 'all',
     overflowWrap: 'anywhere',
-    wordBreak: 'break-word',
     minWidth: '0',
+    wordBreak: 'break-all',
+    textWrap: 'balance',
   },
 })

@@ -6,32 +6,28 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn } from '@likec4/core/types'
+import type { Fqn, ViewId } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
-import { Box } from '@likec4/styles/jsx'
-import { vstack } from '@likec4/styles/patterns'
+import { Box, HStack } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type ElementProps,
   type UnstyledButtonProps,
   Badge,
   createScopedKeydownHandler,
-  Group,
   Highlight,
-  ThemeIcon,
   UnstyledButton,
-  VisuallyHidden,
 } from '@mantine/core'
 import { m } from 'motion/react'
-import { memo, useMemo, useRef } from 'react'
+import { memo, useDeferredValue, useMemo } from 'react'
 import { EmptyBox } from '../../components/EmptyBox'
 import { ViewIcon } from '../../components/ViewIcon'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
-import { useNormalizedSearch } from '../hooks'
 import { METADATA_SEARCH_PREFIX } from '../metadata-search'
 import { useSearchContext } from '../SearchContext'
-import { createViewSearch, focusColumn, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
+import { createViewSearch, viewTitleWithFolder } from './utils'
 import * as styles from './ViewsColumn.css'
+import { VirtualResultList } from './VirtualResultList'
 
 export const NothingFound = () => (
   <EmptyBox fullsize as={m.div}>
@@ -40,9 +36,9 @@ export const NothingFound = () => (
 )
 
 const useFoundViews = () => {
-  const { currentViewId } = useSearchContext()
+  const { currentViewId, normalizedSearch, navigateTo } = useSearchContext()
   const likec4model = useLikeC4Model()
-  const search = useNormalizedSearch()
+  const search = useDeferredValue(normalizedSearch, normalizedSearch)
   const allViews = useMemo(() => [...likec4model.views()], [likec4model])
   const fuzzy = useMemo(() => createViewSearch(allViews), [allViews])
   return useMemo(() => {
@@ -57,82 +53,61 @@ const useFoundViews = () => {
         views = fuzzy(search)
       }
     }
-    return [views, search, currentViewId] as const
-  }, [allViews, fuzzy, search, currentViewId])
+    return [views, { navigateTo, search, currentViewId }] as const
+  }, [allViews, fuzzy, search, currentViewId, navigateTo])
 }
 
-export const ViewsColumn = memo(() => {
-  const ref = useRef<HTMLDivElement>(null)
-  const [views, search, currentViewId] = useFoundViews()
+const getViewKey = (view: LikeC4Model.View) => view.id
+
+export const ViewsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivElement | null }) => {
+  const [views, { navigateTo, search, currentViewId }] = useFoundViews()
 
   if (views.length === 0) {
     return <NothingFound key="nothing-found" />
   }
 
   return (
-    <m.div
-      key="views-column"
-      ref={ref}
-      layout
-      className={vstack({ gap: '2' })}
-      data-likec4-search-views
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          const target = e.target as HTMLElement
-          const columns = e.key === 'ArrowLeft' ? ['relationships', 'elements'] as const : ['elements'] as const
-          if (focusColumn(target, target.getBoundingClientRect().y, columns)) {
-            e.stopPropagation()
-          }
-          return
-        }
-      }}>
-      {views.length > 0 && (
-        <VisuallyHidden>
-          <UnstyledButton
-            data-likec4-view
-            tabIndex={-1}
-            onFocus={e => {
-              e.stopPropagation()
-              moveFocusToSearchInput(ref.current)
-            }} />
-        </VisuallyHidden>
-      )}
-      {views.map((view, i) => (
-        <m.div layout="position" key={`@view${view.id}`}>
+    <div key="views-column">
+      <VirtualResultList
+        column="views"
+        items={views}
+        scrollElement={scrollElement}
+        getKey={getViewKey}
+        estimateSize={73}
+        arrowLeft={['relationships', 'elements']}
+        arrowRight={['elements']}
+        renderRow={(view, tabIndex) => (
           <ViewButton
             view={view}
             currentViewId={currentViewId ?? ''}
             search={search}
-            tabIndex={i === 0 ? 0 : -1}
+            tabIndex={tabIndex}
+            navigateTo={navigateTo}
           />
-        </m.div>
-      ))}
-    </m.div>
+        )}
+      />
+    </div>
   )
 })
 
 const btn = searchOverlay()
 
 export function ViewButton(
-  { className, view, loop = false, search, focusOnElement, currentViewId, ...props }:
+  { className, view, loop = false, search, focusOnElement, currentViewId, navigateTo, ...props }:
     & {
       view: LikeC4Model.View
       currentViewId: string
       search: string
       loop?: boolean
       focusOnElement?: Fqn
+      navigateTo: (viewId: ViewId, focusOnElement?: Fqn) => void
     }
     & UnstyledButtonProps
     & ElementProps<'button'>,
 ) {
-  const ctx = useSearchContext()
   const nextViewId = view.id
   const isCurrentView = nextViewId === currentViewId
   const label = viewTitleWithFolder(view)
-
-  const navigate = () => {
-    ctx.navigateTo(nextViewId, focusOnElement)
-  }
 
   return (
     <UnstyledButton
@@ -142,7 +117,7 @@ export function ViewButton(
       {...(isCurrentView && !focusOnElement) && { 'data-disabled': true }}
       onClick={(e) => {
         e.stopPropagation()
-        navigate()
+        navigateTo(nextViewId, focusOnElement)
       }}
       onKeyDown={createScopedKeydownHandler({
         siblingSelector: '[data-likec4-view]',
@@ -153,20 +128,20 @@ export function ViewButton(
         onKeyDown: (e) => {
           if (e.nativeEvent.code === 'Space') {
             e.stopPropagation()
-            navigate()
+            navigateTo(nextViewId, focusOnElement)
           }
         },
       })}>
-      <ThemeIcon variant="transparent" className={btn.buttonIcon!}>
-        <ViewIcon view={view} size={16} />
-      </ThemeIcon>
+      <div className={btn.buttonIcon!} data-icon-size="md">
+        <ViewIcon view={view} />
+      </div>
       <Box style={{ flexGrow: 1 }}>
-        <Group gap={'xs'} wrap="nowrap" align="center">
+        <HStack gap={'xs'} flexWrap="nowrap">
           <Highlight component="div" highlight={search} className={btn.buttonTitle!} lineClamp={2} title={label}>
             {label}
           </Highlight>
           {isCurrentView && <Badge size="xs" fz={9} radius={'sm'}>current</Badge>}
-        </Group>
+        </HStack>
         <Highlight
           highlight={view.description.nonEmpty ? search : ''}
           component="div"

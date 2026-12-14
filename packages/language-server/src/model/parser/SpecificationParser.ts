@@ -125,7 +125,9 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
       specAst: ast.SpecificationDeploymentNodeKind,
     ): { [key: c4.DeploymentKind]: c4.ElementSpecification & WithDescriptionFile }
     parseElementSpecificationNode(specAst: ast.SpecificationDeploymentNodeKind | ast.SpecificationElementKind) {
-      const { kind, props } = specAst
+      const kind = specAst.kind
+      // Deployment node kinds take a subset of these properties
+      const props: ast.SpecificationElementKind['props'] = specAst.props
       const kindName = kind.name
       if (!isTruthy(kindName)) {
         throw new Error('DeploymentNodeKind name is not resolved')
@@ -133,6 +135,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
       const tags = this.parseTags(specAst)
       const style = this.parseElementStyle(props.find(ast.isElementStyleProperty))
       const links = this.parseLinks(specAst)
+      const metadata = this.getMetadata(props.find(ast.isMetadataProperty))
       const bodyProps = pipe(
         props.filter(ast.isSpecificationElementStringProperty) ?? [],
         filter(p => this.isValid(p)),
@@ -150,6 +153,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           ...this.parseDescriptionFile(specAst),
           tags: tags ?? undefined,
           ...(links && c4.isNonEmptyArray(links) && { links }),
+          ...(metadata && { metadata }),
           style,
         }) satisfies c4.ElementSpecification & WithDescriptionFile,
       }

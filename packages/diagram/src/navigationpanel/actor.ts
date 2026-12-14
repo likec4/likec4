@@ -9,6 +9,7 @@ import {
   type SnapshotFrom,
   type StateMachine,
   type StateValueFrom,
+  assign,
   raise,
 } from 'xstate'
 import {
@@ -60,6 +61,13 @@ const _actorLogic = actor.createMachine({
           target: 'pending',
           actions: updateActivatedBy(),
         },
+        'breadcrumbs.click.folder': {
+          target: 'active',
+          actions: [
+            updateSelectedFolder(),
+            updateActivatedBy(),
+          ],
+        },
         'breadcrumbs.click.*': {
           target: 'active',
           actions: updateActivatedBy(),
@@ -69,11 +77,21 @@ const _actorLogic = actor.createMachine({
     // Breadcrumbs are hovered, but dropdown is not opened yet
     pending: {
       on: {
+        'dropdown.dismiss': {
+          target: '#idle',
+        },
         'breadcrumbs.mouseEnter.*': {
           actions: updateActivatedBy(),
         },
-        'breadcrumbs.mouseLeave.*': {
+        'breadcrumbs.mouseLeave': {
           target: 'idle',
+        },
+        'breadcrumbs.click.folder': {
+          target: 'active',
+          actions: [
+            updateSelectedFolder(),
+            updateActivatedBy(),
+          ],
         },
         'breadcrumbs.click.*': {
           target: 'active',
@@ -89,6 +107,11 @@ const _actorLogic = actor.createMachine({
     active: {
       tags: ['active'],
       initial: 'decide',
+      exit: [
+        assign({
+          lastEvent: null,
+        }),
+      ],
       on: {
         'dropdown.dismiss': {
           target: '#idle',
@@ -128,9 +151,15 @@ const _actorLogic = actor.createMachine({
             'breadcrumbs.click.viewtitle': {
               actions: resetSelectedFolder(),
             },
-            'breadcrumbs.click.*': {
-              actions: updateSelectedFolder(),
-            },
+            'breadcrumbs.click.*': [
+              {
+                guard: 'toggle by folder click',
+                target: '#idle',
+              },
+              {
+                actions: updateSelectedFolder(),
+              },
+            ],
             'select.folder': {
               actions: [
                 keepDropdownOpen(),
@@ -152,15 +181,21 @@ const _actorLogic = actor.createMachine({
                 resetSearchQuery(),
                 resetSelectedFolder(),
               ],
-              target: 'opened',
+              target: 'decide',
             },
-            'breadcrumbs.click.*': {
-              actions: [
-                resetSearchQuery(),
-                updateSelectedFolder(),
-              ],
-              target: 'opened',
-            },
+            'breadcrumbs.click.*': [
+              {
+                guard: 'toggle by folder click',
+                target: '#idle',
+              },
+              {
+                actions: [
+                  resetSearchQuery(),
+                  updateSelectedFolder(),
+                ],
+                target: 'opened',
+              },
+            ],
             'select.view': {
               actions: [
                 updateSelectedFolder(),

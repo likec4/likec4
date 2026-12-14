@@ -62,7 +62,8 @@ SpecificationElementKind:
       SpecificationElementStringProperty |
       LinkProperty |
       DescriptionFileProperty |
-      ElementStyleProperty
+      ElementStyleProperty |
+      MetadataProperty
     )*
   '}')?;
 
@@ -196,7 +197,9 @@ ExtendElementBody:
 '}'
 ;
 
+// Validation limits the string properties to the ones extend can set (see extend-single-values.ts)
 ExtendElementProperty:
+  ElementStringProperty |
   LinkProperty |
   MetadataProperty;
 
@@ -208,6 +211,7 @@ ExtendRelationBody:
 ;
 
 ExtendRelationProperty:
+  RelationStringProperty |
   LinkProperty |
   MetadataProperty;
 

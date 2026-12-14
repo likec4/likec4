@@ -75,8 +75,11 @@ export const edgeLabel = defineRecipe({
     },
     technology: {
       textAlign: 'center',
-      whiteSpaceCollapse: 'preserve-breaks',
-      overflowWrap: 'anywhere',
+      // Single line, layouts reserve at most maxTextWidth for it
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      maxWidth: px(M.maxTextWidth),
       fontSize: px(M.technology.fontSize),
       lineHeight: String(M.technology.lineHeight),
       opacity: 0.75,

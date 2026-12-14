@@ -49,6 +49,30 @@ specification {
 }
 ```
 
+An element kind can also define metadata. Every element of the kind gets it, and the element's own metadata wins key by key:
+
+```likec4 copy
+specification {
+  element queue {
+    metadata {
+      module 'terraform-aws-sqs'
+      tier 'standard'
+    }
+  }
+}
+
+model {
+  // orders gets module 'terraform-aws-sqs' and tier 'critical'
+  orders = queue {
+    metadata {
+      tier 'critical'
+    }
+  }
+}
+```
+
+An `extend` of the element in the `model` block merges its metadata with the inherited values, the same way it does with the element's own metadata, so a key set on both keeps both values (see [metadata merging](/dsl/extend/#metadata-merging)). An `extend` inside a [diff](/dsl/diff/) replaces the inherited value instead.
+
 ## Relationship
 
 Relationship kinds may define tags, properties (`title`, `description`, `technology`, `notation`, links) and visual styles:

@@ -55,9 +55,12 @@ function register<
   type OriginalProps = ComponentProps<typeof original>
   type OriginalFC = FC<OriginalProps>
 
-  const ref = {
-    Original: original as OriginalFC,
-    HMRBoundary: ((props: OriginalProps) => {
+  const ref: {
+    Original: OriginalFC
+    HMRBoundary: OriginalFC
+  } = {
+    Original: original,
+    HMRBoundary: function HMRBoundary(props: OriginalProps) {
       const Cmp = useCustomization(name)
       if (!Cmp) {
         return <ref.Original {...props} />
@@ -66,7 +69,7 @@ function register<
         return <>{Cmp({ Original: ref.Original, ...props })}</>
       }
       return <>{Cmp(props)}</>
-    }) as OriginalFC,
+    } as OriginalFC,
   }
   ref.HMRBoundary.displayName = displayName
 

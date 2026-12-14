@@ -21,8 +21,9 @@ export interface FromWorkspaceOptions {
   /**
    * Whether to start MCP server
    * @default 'stdio' (use stdio transport), set to { port: number } to use streamable http transport
+   * (`allowedOrigins`: origins allowed to call it from a browser, any by default)
    */
-  mcp?: 'stdio' | { port: number }
+  mcp?: 'stdio' | { port: number; allowedOrigins?: ReadonlyArray<string> | undefined }
   /**
    * Whether to configure the logger. Set this to false if you want to configure the logger yourself before calling `fromWorkspace`.
    * @default true
@@ -54,6 +55,13 @@ export interface FromWorkspaceOptions {
    * @default false
    */
   throwIfInvalid?: boolean
+
+  /**
+   * Do not register the tools and prompts that write to the workspace (`apply-semantic-layout`),
+   * e.g. when the server is shared over http.
+   * @default false
+   */
+  readOnly?: boolean
 }
 
 /**
@@ -76,6 +84,7 @@ export async function initLikeC4MCP(
       watch: true,
       throwIfInvalid: false,
       configureLogger: true,
+      readOnly: false,
     } satisfies FromWorkspaceOptions,
   )
 
@@ -110,8 +119,11 @@ export async function initLikeC4MCP(
   const services = setLanguageServicesCtx(likec4.languageServices)
 
   let server = opts.mcp === 'stdio'
-    ? new StdioLikeC4MCPServer(services, opts.stdio)
-    : new StreamableLikeC4MCPServer(services, opts.mcp.port)
+    ? new StdioLikeC4MCPServer(services, { ...opts.stdio, readOnly: opts.readOnly })
+    : new StreamableLikeC4MCPServer(services, opts.mcp.port, {
+      allowedOrigins: opts.mcp.allowedOrigins,
+      readOnly: opts.readOnly,
+    })
 
   return {
     server,

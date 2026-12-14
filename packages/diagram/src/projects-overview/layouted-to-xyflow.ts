@@ -1,6 +1,7 @@
 import type {
   LayoutedProjectEdge,
   LayoutedProjectNode,
+  LayoutedProjectsNode,
   LayoutedProjectsView,
 } from '@likec4/core/compute-view'
 import type { ProjectsOverviewTypes } from './_types'
@@ -14,9 +15,13 @@ export function layoutedProjectsViewToXYFlow(
   xyedges: ProjectsOverviewTypes.Edge[]
 } {
   return {
-    xynodes: map(view.nodes, projectNodeToXY),
+    xynodes: map(view.nodes.filter(isProjectNode), projectNodeToXY),
     xyedges: map(view.edges, projectEdgeToXY),
   }
+}
+
+function isProjectNode(node: LayoutedProjectsNode): node is LayoutedProjectNode {
+  return node.kind === '@project'
 }
 
 function projectNodeToXY(

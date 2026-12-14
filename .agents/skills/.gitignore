@@ -1,6 +1,9 @@
 # pnpm
 /ai-core
 /migrate-from-react-router
+/panda-css
+/panda-css-theming
 /react-router
 /router-query
+/tsdown
 # pnpm end

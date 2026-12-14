@@ -211,6 +211,9 @@ export class MergedSpecification {
       description ??= __kind.description
       summary ??= __kind.summary
       links ??= __kind.links
+      if (__kind.metadata) {
+        metadata = { ...__kind.metadata, ...metadata }
+      }
 
       if (isEmptyish(title)) {
         title = __kind.title || nameFromFqn(id)

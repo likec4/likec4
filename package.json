@@ -67,8 +67,8 @@
     "typescript": "catalog:",
     "vitest": "catalog:vitest"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.23.3"
+    "node": ">=22.24.0"
   }
 }

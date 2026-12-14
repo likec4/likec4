@@ -59,6 +59,17 @@ function normalizeElementStyles(element: ElementData, specs: Record<string, Elem
         delete draft[key]
       }
     }
+    // Remove metadata keys with the same value as the specification
+    if (spec.metadata && element.metadata && draft.metadata) {
+      for (const [key, value] of entries(spec.metadata)) {
+        if (isDeepEqual(element.metadata[key], value)) {
+          delete draft.metadata[key]
+        }
+      }
+      if (isEmptyish(draft.metadata)) {
+        delete draft.metadata
+      }
+    }
     const elementStyle = element.style
     if (!elementStyle) {
       return

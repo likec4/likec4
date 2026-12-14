@@ -15,11 +15,19 @@ import type {
   WhereOperator,
 } from '@likec4/core/types'
 import type { ReactFlowProps } from '@xyflow/react'
-import type { MouseEvent as ReactMouseEvent, ReactNode } from 'react'
+import type { MouseEvent as ReactMouseEvent, PropsWithChildren, ReactNode } from 'react'
 import type { CamelCasedProperties, SetRequired } from 'type-fest'
 import type { DiagramApi } from './hooks/useDiagram'
 import type { XYFlowInstance } from './hooks/useXYFlow'
 import type { Types } from './likec4diagram/types'
+import { useCustomCompareMemo } from '@react-hookz/web'
+import { deepEqual } from 'fast-equals'
+import { isEmptyish, isPlainObject, mapValues } from 'remeda'
+import { FitViewPaddings, MaxZoom, MinZoom } from './base/const'
+import { useOptionalLikeC4Editor } from './editor'
+import { useId } from './hooks/useId'
+import { useOptionalLikeC4Model } from './hooks/useLikeC4Model'
+import { pickViewBounds } from './utils/view-bounds'
 
 type Any = t.Any
 type Unknown = t.UnknownLayouted
@@ -405,4 +413,186 @@ export interface LikeC4DiagramEventHandlers<A extends Any = Unknown> {
   onLayoutTypeChange?: OnLayoutTypeChange | null | undefined
 
   onRelationshipBrowserScopeChange?: OnRelationshipBrowserScopeChange | null | undefined
+}
+
+export type LikeC4DiagramProps<A extends t.Any = t.Any> = PropsWithChildren<
+  & LikeC4DiagramProperties<A>
+  & LikeC4DiagramEventHandlers<A>
+>
+
+/**
+ * Normalizes diagram props by providing default values and reading current context
+ */
+export function useNormalizedDiagramProps(
+  props: LikeC4DiagramProps<t.Any>,
+) {
+  let {
+    onCanvasClick = null,
+    onCanvasContextMenu = null,
+    onCanvasDblClick = null,
+    onEdgeClick = null,
+    onEdgeContextMenu = null,
+    onNavigateTo = null,
+    onNodeClick = null,
+    onNodeContextMenu = null,
+    onOpenSource = null,
+    onLogoClick = null,
+    onLayoutTypeChange = null,
+    onRelationshipBrowserScopeChange = null,
+    onInitialized = null,
+    view,
+    projectId,
+    className,
+    controls = true,
+    fitView = true,
+    initialZoom,
+    fitViewPadding: _fitViewPadding = controls ? FitViewPaddings.withControls : FitViewPaddings.default,
+    pannable = true,
+    zoomable = true,
+    background = 'dots',
+    enableElementTags = false,
+    enableFocusMode = false,
+    enableElementDetails = false,
+    enableRelationshipDetails = false,
+    enableRelationshipBrowser = false,
+    relationshipBrowserScope = 'view',
+    enableCompareWithLatest = !!onLayoutTypeChange,
+    nodesSelectable,
+    enableNotations = false,
+    showNavigationButtons = !!onNavigateTo,
+    enableDynamicViewWalkthrough = false,
+    dynamicViewVariant,
+    enableSearch = false,
+    enableNotes = true,
+    initialWidth,
+    initialHeight,
+    reduceGraphics = 'auto',
+    renderIcon = null,
+    where = null,
+    reactFlowProps,
+    renderNodes,
+    minZoom = MinZoom,
+    maxZoom = MaxZoom,
+  } = props
+  const id = useId()
+
+  // Enable compare with latest if there are manual layouts
+  const optionalLikeC4Model = useOptionalLikeC4Model()
+  const hasLikeC4Model = !!optionalLikeC4Model
+
+  enableCompareWithLatest = enableCompareWithLatest &&
+    !!onLayoutTypeChange &&
+    hasLikeC4Model &&
+    !isEmptyish(optionalLikeC4Model.$data.manualLayouts)
+
+  projectId ??= optionalLikeC4Model?.projectId ?? 'default' as t.ProjectId
+
+  const editor = useOptionalLikeC4Editor()
+  const hasEditor = !!editor && hasLikeC4Model
+
+  // If there is no editor, assume it is readonly
+  const readonly = hasEditor === false
+
+  nodesSelectable ??= hasEditor || enableFocusMode || !!onNavigateTo || !!onNodeClick
+
+  const bounds = pickViewBounds(view, dynamicViewVariant)
+  const fitViewPadding = useNormalizedViewPadding(_fitViewPadding)
+  const initialFitView = initialZoom === undefined && fitView
+
+  const isReducedGraphicsMode = reduceGraphics === 'auto'
+    // If view has more then 4000 * 4000 pixels - assume it is a big diagram
+    // Enable reduced graphics mode if diagram is "big" and pannable, and has compounds
+    ? pannable && ((view.bounds.width * view.bounds.height) > 16_000_000) &&
+      view.nodes.some(n => n.children?.length > 0)
+    : reduceGraphics
+
+  return {
+    handlers: {
+      onCanvasClick,
+      onCanvasContextMenu,
+      onCanvasDblClick,
+      onEdgeClick,
+      onEdgeContextMenu,
+      onNavigateTo,
+      onNodeClick,
+      onNodeContextMenu,
+      onOpenSource,
+      onLogoClick,
+      onLayoutTypeChange,
+      onRelationshipBrowserScopeChange,
+      onInitialized,
+    },
+    features: {
+      enableFitView: fitView,
+      enableEditor: hasEditor,
+      enableAISemanticLayout: hasEditor && !!editor.applySemanticLayout,
+      enableReadOnly: readonly,
+      enableFocusMode,
+      enableNavigateTo: !!onNavigateTo,
+      enableElementDetails: enableElementDetails && hasLikeC4Model,
+      enableRelationshipDetails: enableRelationshipDetails && hasLikeC4Model,
+      enableRelationshipBrowser: enableRelationshipBrowser && hasLikeC4Model,
+      enableSearch: enableSearch && hasLikeC4Model,
+      enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
+      enableDynamicViewWalkthrough: enableDynamicViewWalkthrough && hasLikeC4Model,
+      enableNotations,
+      enableVscode: !!onOpenSource,
+      enableControls: controls,
+      enableElementTags: enableElementTags && hasLikeC4Model,
+      enableCompareWithLatest,
+      enableNotes,
+    },
+    dynamicViewVariant,
+    relationshipBrowserScope,
+    nodesSelectable,
+    isReducedGraphicsMode,
+    bounds,
+    fitView,
+    fitViewPadding,
+    initialFitView,
+    initialZoom,
+    initialWidth,
+    initialHeight,
+    projectId,
+    className,
+    renderIcon,
+    where,
+    reactFlowProps,
+    renderNodes,
+    minZoom,
+    maxZoom,
+    zoomable,
+    pannable,
+    background,
+    view,
+    id,
+  }
+}
+export type LikeC4DiagramPropsNormalized = ReturnType<typeof useNormalizedDiagramProps>
+
+const toLiteralPaddingWithUnit = (value: PaddingWithUnit): PaddingWithUnit & string => {
+  if (typeof value === 'number') {
+    return `${value}px`
+  }
+  return value
+}
+
+/**
+ * Converts number values to px and keep referential integrity
+ */
+function useNormalizedViewPadding(raw: ViewPadding): ViewPaddings {
+  return useCustomCompareMemo(
+    () => {
+      if (isPlainObject(raw)) {
+        return mapValues(raw, toLiteralPaddingWithUnit)
+      }
+      const v = toLiteralPaddingWithUnit(raw)
+      return {
+        x: v,
+        y: v,
+      }
+    },
+    [raw],
+    deepEqual,
+  )
 }

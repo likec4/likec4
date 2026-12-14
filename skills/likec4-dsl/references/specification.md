@@ -23,12 +23,13 @@ specification {
     technology "default tech for this kind"
     description "default description for this kind"
     notation "legend title for this kind"
+    metadata { key "value" } // inherited by elements of this kind, an element overrides it key by key
     style { ... }          // see references/style-tokens-colors.md
   }
 
   // Define deployment node kind for use in deployment block
   deploymentNode IDENTIFIER {
-    // same properties and styles as element kind
+    // same properties and styles as element kind, except metadata
   }
 
   // Define relationship kind with default properties and styles

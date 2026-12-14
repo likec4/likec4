@@ -20,9 +20,9 @@ import {
 } from 'xstate'
 import { roundDpr } from '../../utils'
 import { calcEdgeBounds } from '../../utils/view-bounds'
-import { type Context, isActiveSequenceWalkthrough, machine } from './machine.setup'
+import { type Context, isActiveWalkthrough, machine } from './machine.setup'
 import {
-  activeSequenceBounds,
+  activeStepBounds,
   focusedBounds,
   getEdgeBounds,
   viewBounds,
@@ -30,7 +30,7 @@ import {
 
 const calcMaxZoom = (context: Context, transform: [number, number, number] = [0, 0, 1]) => {
   const [, , zoom] = transform
-  if (isActiveSequenceWalkthrough(context)) {
+  if (isActiveWalkthrough(context) && context.dynamicViewVariant === 'sequence') {
     return Math.max(zoom, 1.4)
   }
   return Math.max(zoom, 1)
@@ -123,8 +123,10 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   let { width, height, panZoom, transform } = nonNullable(context.xystore).getState()
   let left = undefined
 
-  if (isActiveSequenceWalkthrough(context)) {
-    // The canvas may have shrunk since the panel was resized, its CSS `maxWidth` covers the same share
+  // Keep the active step clear of the step outline.
+  // The outline is capped at 85% of the canvas (maxWidth in SequenceOutlinePanel),
+  // so the stored width may be wider than the panel after the canvas shrinks.
+  if (isActiveWalkthrough(context)) {
     left = Math.min(context.activeWalkthrough.outlinePanelWidth, roundDpr(width * 0.85))
     width -= left
   }
@@ -173,7 +175,7 @@ export const fitFocusedBounds = (params?: { duration?: number }) =>
   machine.createAction(({ context }) => {
     const isActiveWalkthrough = !!context.activeWalkthrough
     let { bounds, duration = 450 } = isActiveWalkthrough
-      ? activeSequenceBounds({ context })
+      ? activeStepBounds({ context })
       : focusedBounds({ context })
 
     // Priority from params

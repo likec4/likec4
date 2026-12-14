@@ -31,6 +31,15 @@ const mcpCmd = <T>(yargs: Argv<T>) => {
             description: 'enables http transport and sets the port',
             conflicts: 'stdio',
           })
+          .option('allowed-origins', {
+            string: true,
+            description: 'comma-separated origins allowed to call the http server from a browser (default: any)',
+            conflicts: 'stdio',
+          })
+          .option('read-only', {
+            boolean: true,
+            description: 'do not register the tools that write to the workspace (apply-semantic-layout)',
+          })
           .option('use-dot', useDotBin)
           .option('log-level', logLevel)
           .option('verbose', verbose)
@@ -49,26 +58,34 @@ ${k.green('$0 mcp -p 1234')}
             colors: k.isColorSupported,
             logLevel: args.verbose ? verboseLogLevel : args.logLevel,
           })
-          await startHttpMcp(args.path, args.useDot, args.port)
+          const allowedOrigins = args.allowedOrigins?.split(',').map(o => o.trim()).filter(Boolean)
+          await startHttpMcp(args.path, args.useDot, args.port, allowedOrigins, args.readOnly)
         } else {
           configureLanguageServerLogger({
             useStdErr: true,
             colors: false,
             logLevel: args.verbose ? verboseLogLevel : args.logLevel,
           })
-          await startStdioMcp(args.path, args.useDot)
+          await startStdioMcp(args.path, args.useDot, args.readOnly)
         }
       },
     })
 }
 
-async function startHttpMcp(path: string, useDotBin: boolean, port = 33335) {
+async function startHttpMcp(
+  path: string,
+  useDotBin: boolean,
+  port = 33335,
+  allowedOrigins?: string[],
+  readOnly = false,
+) {
   await startLikeC4MCP({
     workspacePath: path,
-    mcp: { port },
+    mcp: { port, allowedOrigins },
     watch: true,
     configureLogger: false,
     graphviz: useDotBin ? 'binary' : 'wasm',
+    readOnly,
   })
   boxen(
     [
@@ -89,13 +106,14 @@ ${k.underline('https://likec4.dev/tooling/mcp/#using-extension')}
   )
 }
 
-async function startStdioMcp(path: string, useDotBin: boolean) {
+async function startStdioMcp(path: string, useDotBin: boolean, readOnly = false) {
   await startLikeC4MCP({
     workspacePath: path,
     mcp: 'stdio',
     watch: true,
     configureLogger: false,
     graphviz: useDotBin ? 'binary' : 'wasm',
+    readOnly,
   })
 }
 

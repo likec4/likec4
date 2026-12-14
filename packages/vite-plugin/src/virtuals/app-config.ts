@@ -30,7 +30,9 @@ export let isDevelopment = import.meta.env.DEV
 export let defaultTheme = ${JSON.stringify(theme ?? 'auto')}
 
 export let krokiD2SvgUrl = import.meta.env.VITE_KROKI_D2_SVG_URL || 'https://kroki.io/d2/svg'
-export let krokiPumlSvgUrl = import.meta.env.VITE_KROKI_D2_SVG_URL || 'https://kroki.io/plantuml/svg'
+export let krokiPumlSvgUrl = import.meta.env.VITE_KROKI_PUML_SVG_URL
+  || import.meta.env.VITE_KROKI_D2_SVG_URL?.replace('/d2/svg', '/plantuml/svg')
+  || 'https://kroki.io/plantuml/svg'
 
 `
       return {

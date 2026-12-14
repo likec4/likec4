@@ -129,6 +129,9 @@ export interface ParsedAstExtend {
   tags?: c4.NonEmptyArray<c4.Tag> | null
   links?: c4.NonEmptyArray<c4.Link> | null
   metadata?: { [key: string]: string | string[] }
+  summary?: c4.MarkdownOrString
+  description?: c4.MarkdownOrString
+  technology?: string
 }
 
 export interface ParsedAstExtendRelation {
@@ -138,6 +141,8 @@ export interface ParsedAstExtendRelation {
   tags?: c4.NonEmptyArray<c4.Tag> | null
   links?: c4.NonEmptyArray<c4.Link> | null
   metadata?: { [key: string]: string | string[] }
+  description?: c4.MarkdownOrString
+  technology?: string
 }
 
 export interface ParsedAstRelation {
