@@ -2,7 +2,7 @@ import type { IteratorLike } from '../../types'
 import { isFunction } from 'remeda'
 import { invariant } from '../../utils/invariant'
 
-type FlatMapFunction<T, S> = (item: T) => Iterable<S>
+type FlatMapFunction<T, S> = (item: T) => Iterable<S> | undefined
 
 /**
  * Maps an iterable using a mapper function and flattens the result by one level.
@@ -29,12 +29,14 @@ export function iflatMap(
   function* _flatMap(iter: Iterable<unknown>): IteratorLike<unknown> {
     for (const value of iter) {
       const mapped = mapper(value)
-      yield* mapped
+      if (mapped !== undefined) {
+        yield* mapped
+      }
     }
     return
   }
 
-  if (!arg2) {
+  if (arg2 === undefined) {
     return _flatMap
   }
   return _flatMap(arg1 as Iterable<unknown>)

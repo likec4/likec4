@@ -33,7 +33,7 @@ export function imap(
     return
   }
 
-  if (!arg2) {
+  if (arg2 === undefined) {
     return _map
   }
   return _map(arg1 as Iterable<unknown>)
