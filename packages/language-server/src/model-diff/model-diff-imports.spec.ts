@@ -167,3 +167,165 @@ describe('ModelDiffs cross-project imports', () => {
     expect(updated['model.c4']).toContain(`provider.api -> orders.worker 'pushes'`)
   })
 })
+
+describe('ModelDiffs import regressions', () => {
+  it('keeps the import used by a diff item merged into a model block in the same file', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({
+      shared: {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            provider = system 'Provider'
+          }
+        `,
+      },
+      orders: {
+        'diff.c4': `
+          import { provider } from 'shared'
+
+          specification {
+            element system
+          }
+          model {
+            orders = system 'Orders'
+          }
+
+          diff linkProvider {
+            add {
+              orders -> provider 'calls'
+            }
+          }
+        `,
+      },
+    })
+
+    const { errors } = await t.validateAll()
+    expect(errors).toEqual([])
+
+    const projectId = 'orders' as ProjectId
+    const edits = new DocumentEdits()
+    await t.services.likec4.ModelDiffs.addEdits(edits, 'linkProvider' as DiffId, 'apply', projectId)
+    const workspaceEdit = edits.toWorkspaceEdit()
+
+    const [doc] = t.services.shared.workspace.LangiumDocuments.projectDocuments(projectId).toArray()
+    const updated = TextDocument.applyEdits(doc!.textDocument, workspaceEdit.changes?.[doc!.uri.toString()] ?? [])
+
+    expect(updated).toContain(`import { provider } from 'shared'`)
+    expect(updated).toContain(`orders -> provider 'calls'`)
+  })
+
+  it('refuses to apply when an imported name would shadow a root element of the project', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({
+      shared: {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            provider = system 'Shared Provider'
+          }
+        `,
+      },
+      orders: {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            orders = system 'Orders'
+            provider = system 'Local Provider'
+          }
+        `,
+        'diff.c4': `
+          import { provider } from 'shared'
+
+          diff linkProvider {
+            add {
+              orders -> provider 'calls'
+            }
+          }
+        `,
+      },
+    })
+
+    const projectId = 'orders' as ProjectId
+    const applyErrors: string[] = []
+    await t.services.likec4.ModelDiffs.addEdits(
+      new DocumentEdits(),
+      'linkProvider' as DiffId,
+      'apply',
+      projectId,
+      applyErrors,
+    )
+
+    expect(applyErrors).toEqual([expect.stringContaining('"provider"')])
+  })
+
+  it('writes project names with quotes as valid import statements', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({
+      'shared\'lib': {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            provider = system 'Provider'
+          }
+        `,
+      },
+      orders: {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            orders = system 'Orders'
+          }
+        `,
+        'diff.c4': `
+          import { provider } from 'shared\\'lib'
+
+          diff linkProvider {
+            add {
+              orders -> provider 'calls'
+            }
+          }
+        `,
+      },
+    })
+
+    const { errors } = await t.validateAll()
+    expect(errors).toEqual([])
+
+    const projectId = 'orders' as ProjectId
+    const edits = new DocumentEdits()
+    await t.services.likec4.ModelDiffs.addEdits(edits, 'linkProvider' as DiffId, 'apply', projectId)
+    const workspaceEdit = edits.toWorkspaceEdit()
+
+    const docs = t.services.shared.workspace.LangiumDocuments.projectDocuments(projectId).toArray()
+    const updated = Object.fromEntries(
+      docs.map(doc => [
+        doc.uri.path.split('/').at(-1)!,
+        TextDocument.applyEdits(doc.textDocument, workspaceEdit.changes?.[doc.uri.toString()] ?? []),
+      ]),
+    )
+
+    await using after = await createMultiProjectTestServices({
+      'shared\'lib': {
+        'model.c4': `
+          specification {
+            element system
+          }
+          model {
+            provider = system 'Provider'
+          }
+        `,
+      },
+      orders: updated,
+    })
+    const afterValidation = await after.validateAll()
+    expect(afterValidation.errors).toEqual([])
+  })
+})

@@ -263,10 +263,61 @@ function collectImportedRefs(node: AstNode, target: Map<string, Set<string>>): v
   }
 }
 
+/**
+ * Quotes a project name for an import statement.
+ * Escapes the quote character and backslashes, as the `String` terminal reads them.
+ */
+function importProjectLiteral(project: string): string {
+  return `'${project.replaceAll('\\', '\\\\').replaceAll('\'', '\\\'')}'`
+}
+
+interface ImportContext {
+  localRoots: ReadonlySet<string>
+  relativePath: (doc: LangiumDocument) => string
+  errors: string[] | undefined
+}
+
+function importContextOf(
+  documents: ReadonlyArray<LikeC4LangiumDocument>,
+  options?: MergeApplyOptions,
+): ImportContext {
+  const localRoots = new Set(
+    documents.flatMap(doc =>
+      doc.parseResult.value.models.flatMap(model => model.elements.filter(ast.isElement).map(el => el.name))
+    ),
+  )
+  return {
+    localRoots,
+    relativePath: options?.relativePath ?? defaultRelativePath,
+    errors: options?.errors,
+  }
+}
+
+/**
+ * An imported name must not hide a root element of the project, so the apply is refused instead.
+ */
+function isShadowing(
+  name: string,
+  targetDoc: LikeC4LangiumDocument,
+  project: string,
+  context: ImportContext,
+): boolean {
+  if (!context.localRoots.has(name)) {
+    return false
+  }
+  context.errors?.push(
+    `Cannot import "${name}" from "${project}" into "${
+      context.relativePath(targetDoc)
+    }": the project already defines a root element with this name`,
+  )
+  return true
+}
+
 function ensureDocumentImports(
   edits: DocumentEdits,
   targetDoc: LikeC4LangiumDocument,
   needed: ReadonlyMap<string, ReadonlySet<string>>,
+  context: ImportContext,
 ): void {
   if (needed.size === 0) {
     return
@@ -289,6 +340,7 @@ function ensureDocumentImports(
   for (const [project, names] of needed) {
     const already = existingByProject.get(project)
     const missing = [...names].filter(name => !already?.has(name))
+      .filter(name => !isShadowing(name, targetDoc, project, context))
     if (missing.length === 0) {
       continue
     }
@@ -296,7 +348,7 @@ function ensureDocumentImports(
     if (stmt?.imports?.$cstNode) {
       insert.at(stmt.imports.$cstNode.end, `, ${missing.join(', ')}`)
     } else {
-      newLines.push(`import { ${missing.join(', ')} } from '${project}'`)
+      newLines.push(`import { ${missing.join(', ')} } from ${importProjectLiteral(project)}`)
     }
   }
 
@@ -452,23 +504,33 @@ function appendToModel(edits: DocumentEdits, model: ast.Model, item: AstNode): v
 }
 
 /**
+ * Items of a merge that stay in the diff document, with the text that replaces the diff.
+ */
+export interface MergeResult {
+  /** Items with no destination block. They are written as text in place of the diff. */
+  unmerged: AstNode[]
+  /** Merged items whose destination is the diff document. Their imports must stay in that document. */
+  mergedIntoDiff: AstNode[]
+}
+
+/**
  * Adds edits that merge the `add` blocks of the diff into the model:
  * - `extend` of an existing element: into the element definition
  * - relations: into the model block that defines the root of the source
  * - other items (new root elements, `extend` of relations or of elements added by diffs): into the main model block
- *
- * Returns the items that are not merged (there is no model block to put them).
  */
 export function mergeDiffAdds(
   edits: DocumentEdits,
   diff: ast.ModelDiff,
   documents: ReadonlyArray<LikeC4LangiumDocument>,
   options?: MergeApplyOptions,
-): AstNode[] {
+): MergeResult {
   const projectDocs = new Set<LangiumDocument>(documents)
+  const diffDoc = AstUtils.getDocument(diff)
   const isProtected = options?.isProtected ?? (() => false)
   const relPath = options?.relativePath ?? defaultRelativePath
   const errors = options?.errors
+  const importContext = importContextOf(documents, options)
 
   let resolvedMainBlock: ast.Model | undefined | null = null
   const getMainBlock = (): ast.Model | undefined => {
@@ -478,7 +540,7 @@ export function mergeDiffAdds(
     return resolvedMainBlock
   }
 
-  const unmerged: AstNode[] = []
+  const result: MergeResult = { unmerged: [], mergedIntoDiff: [] }
   const importsByDoc = new Map<LikeC4LangiumDocument, Map<string, Set<string>>>()
   const recordImports = (targetNode: AstNode, item: AstNode) => {
     const doc = AstUtils.getDocument(targetNode) as LikeC4LangiumDocument
@@ -488,13 +550,16 @@ export function mergeDiffAdds(
       importsByDoc.set(doc, map)
     }
     collectImportedRefs(item, map)
+    if (doc === diffDoc) {
+      result.mergedIntoDiff.push(item)
+    }
   }
   const toModel = (model: ast.Model | undefined, item: AstNode) => {
     if (model) {
       appendToModel(edits, model, item)
       recordImports(model, item)
     } else {
-      unmerged.push(item)
+      result.unmerged.push(item)
     }
   }
   for (const item of diff.adds.flatMap(add => add.elements)) {
@@ -527,9 +592,9 @@ export function mergeDiffAdds(
     }
   }
   for (const [doc, needed] of importsByDoc) {
-    ensureDocumentImports(edits, doc, needed)
+    ensureDocumentImports(edits, doc, needed, importContext)
   }
-  return unmerged
+  return result
 }
 
 /**
@@ -613,33 +678,36 @@ function appendToViews(edits: DocumentEdits, block: ast.ModelViews, view: AstNod
 
 /**
  * Adds edits that move the dynamic views of the diff into a `views` block.
- * Returns the views that are not merged (there is no unfoldered views block to put them).
  */
 export function mergeDiffViews(
   edits: DocumentEdits,
   diff: ast.ModelDiff,
   documents: ReadonlyArray<LikeC4LangiumDocument>,
   options?: MergeApplyOptions,
-): AstNode[] {
+): MergeResult {
   const views = diff.viewBlocks.flatMap(block => block.views)
+  const result: MergeResult = { unmerged: [], mergedIntoDiff: [] }
   if (views.length === 0) {
-    return []
+    return result
   }
   const block = resolveMainViewsBlock(documents, options)
-  const unmerged: AstNode[] = []
+  if (!block) {
+    result.unmerged.push(...views)
+    return result
+  }
+  const blockDoc = AstUtils.getDocument(block) as LikeC4LangiumDocument
   const needed = new Map<string, Set<string>>()
   for (const view of views) {
-    if (block) {
-      appendToViews(edits, block, view)
-      collectImportedRefs(view, needed)
-    } else {
-      unmerged.push(view)
+    appendToViews(edits, block, view)
+    collectImportedRefs(view, needed)
+    if (blockDoc === AstUtils.getDocument(diff)) {
+      result.mergedIntoDiff.push(view)
     }
   }
-  if (block && needed.size > 0) {
-    ensureDocumentImports(edits, AstUtils.getDocument(block) as LikeC4LangiumDocument, needed)
+  if (needed.size > 0) {
+    ensureDocumentImports(edits, blockDoc, needed, importContextOf(documents, options))
   }
-  return unmerged
+  return result
 }
 
 /**

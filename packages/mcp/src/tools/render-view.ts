@@ -73,6 +73,14 @@ export function renderViewTool(mcpServer: McpServer): McpServer {
       const projectId = languageServices.projectsManager.ensureProjectId(args.project)
 
       if (args.diffId) {
+        const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+        if (!model.findView(args.viewId)) {
+          return toolError(
+            `View '${args.viewId}' not found for diff '${args.diffId}' in ${
+              args.mode ?? 'to-be'
+            } mode of project ${projectId}`,
+          )
+        }
         const diagram = await languageServices.modelDiffs.layoutCompareView({
           viewId: args.viewId as ViewId,
           diffId: args.diffId as DiffId,
@@ -82,7 +90,6 @@ export function renderViewTool(mcpServer: McpServer): McpServer {
           return toolError(`View '${args.viewId}' not found for diff '${args.diffId}' in project ${projectId}`)
         }
         const layoutedView = filterCompareView(diagram, args.mode ?? 'to-be')
-        const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
         const title = layoutedView.title ?? layoutedView.id
         return {
           content: [{

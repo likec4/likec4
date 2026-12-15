@@ -23,9 +23,9 @@ import {
   filterCompareView,
 } from '@likec4/core/compute-view'
 import { LikeC4Model as LikeC4ModelClass } from '@likec4/core/model'
-import { _stage } from '@likec4/core/types'
+import { _stage, isScopedElementView } from '@likec4/core/types'
 import { getOrCreate } from '@likec4/core/utils'
-import { AstUtils } from 'langium'
+import { AstUtils, URI } from 'langium'
 import { relative } from 'pathe'
 import picomatch from 'picomatch'
 import { keys, unique, values } from 'remeda'
@@ -33,6 +33,7 @@ import { type Position, type Range, DiagnosticSeverity } from 'vscode-languagese
 import { relationFingerprint } from '../model/relationFingerprint'
 import {
   type MergeApplyOptions,
+  type MergeResult,
   diffRange,
   mergeDiffAdds,
   mergeDiffViews,
@@ -45,14 +46,45 @@ import { DocumentEdits } from './text-edits'
 
 export type DiffAction = 'apply' | 'discard'
 
+const NO_MERGE: MergeResult = { unmerged: [], mergedIntoDiff: [] }
+
+interface ProjectProtection {
+  isProtected: (doc: LangiumDocument) => boolean
+  relativePath: (doc: LangiumDocument) => string
+}
+
 function isWithin(inner: Range, outer: Range): boolean {
   const notAfter = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.character <= b.character)
   return notAfter(outer.start, inner.start) && notAfter(inner.end, outer.end)
 }
 
+type CompareModelData = CompareModels['before']['$data']
+
 interface CompareEntry {
   models: CompareModels
   views: CompareViewResult[]
+}
+
+/**
+ * Elements and relations to look up in the given mode.
+ * `changes` needs both states, so removed items stay readable. Items of the after state win.
+ */
+function lookupDataOf(models: CompareModels, mode: CompareViewMode): CompareModelData {
+  switch (true) {
+    case mode === 'as-is':
+      return models.before.$data
+    case mode === 'to-be':
+      return models.after.$data
+    default: {
+      const before = models.before.$data
+      const after = models.after.$data
+      return {
+        ...after,
+        elements: { ...before.elements, ...after.elements },
+        relations: { ...before.relations, ...after.relations },
+      }
+    }
+  }
 }
 
 /**
@@ -175,10 +207,13 @@ export class LikeC4ModelDiffs {
     if (!entry) {
       return null
     }
-    const baseData = mode === 'as-is' ? entry.models.before.$data : entry.models.after.$data
+    const baseData = lookupDataOf(entry.models, mode)
     const views = {} as Record<ViewId, ComputedView>
     for (const result of entry.views) {
       if (mode === 'as-is' && !(result.view.id in data.views)) {
+        continue
+      }
+      if (isScopedElementView(result.view) && !(result.view.viewOf in baseData.elements)) {
         continue
       }
       views[result.view.id] = filterCompareView(result.view, mode)
@@ -267,20 +302,26 @@ export class LikeC4ModelDiffs {
     }
   }
 
-  private mergeOptions(projectId: ProjectId, errors?: string[]): MergeApplyOptions {
+  /**
+   * Protection rules of a project: `excludeFromApply` matched against paths relative to the project folder.
+   */
+  private protectionOf(projectId: ProjectId): ProjectProtection {
     const project = this.services.shared.workspace.ProjectsManager.getProject(projectId)
-    const config = project.config.modelDiffs
     const folderPath = project.folderUri.path
     const relativePath = (doc: LangiumDocument): string => {
       const rel = relative(folderPath, doc.uri.path)
       return rel.startsWith('..') ? (doc.uri.path.split('/').at(-1) ?? doc.uri.path) : rel
     }
-    const patterns = config?.excludeFromApply ?? []
+    const patterns = project.config.modelDiffs?.excludeFromApply ?? []
     const matcher = patterns.length > 0 ? picomatch(patterns, { dot: true }) : null
     const isProtected = (doc: LangiumDocument): boolean => matcher ? matcher(relativePath(doc)) : false
+    return { isProtected, relativePath }
+  }
+
+  private mergeOptions(projectId: ProjectId, errors?: string[]): MergeApplyOptions {
+    const config = this.services.shared.workspace.ProjectsManager.getProject(projectId).config.modelDiffs
     return {
-      isProtected,
-      relativePath,
+      ...this.protectionOf(projectId),
       defaultModelFile: config?.defaultModelFile,
       defaultViewsFile: config?.defaultViewsFile,
       errors,
@@ -346,11 +387,11 @@ export class LikeC4ModelDiffs {
       if (!range) {
         continue
       }
-      const unmerged = action === 'apply' ? mergeDiffAdds(edits, node, documents, options) : []
-      const unmergedViews = action === 'apply' ? mergeDiffViews(edits, node, documents, options) : []
+      const adds = action === 'apply' ? mergeDiffAdds(edits, node, documents, options) : NO_MERGE
+      const views = action === 'apply' ? mergeDiffViews(edits, node, documents, options) : NO_MERGE
       const replacement = [
-        unmerged.length > 0 ? modelBlockWith(unmerged) : '',
-        unmergedViews.length > 0 ? viewsBlockWith(unmergedViews) : '',
+        adds.unmerged.length > 0 ? modelBlockWith(adds.unmerged) : '',
+        views.unmerged.length > 0 ? viewsBlockWith(views.unmerged) : '',
       ].filter(text => text !== '').join('\n')
       const doc = AstUtils.getDocument(node) as typeof documents[number]
       edits.add(doc, {
@@ -364,24 +405,45 @@ export class LikeC4ModelDiffs {
         removedByDoc.set(docKey, entry)
       }
       entry.diffs.add(node)
-      entry.kept.push(...unmerged, ...unmergedViews)
+      entry.kept.push(...adds.unmerged, ...adds.mergedIntoDiff, ...views.unmerged, ...views.mergedIntoDiff)
     }
     for (const { doc, diffs, kept } of removedByDoc.values()) {
       pruneUnusedDiffImports(edits, doc, diffs, kept)
     }
     if (action === 'apply' && errors) {
-      const docsByUri = new Map(documents.map(d => [d.uri.toString(), d]))
-      for (const change of edits.preview()) {
-        const doc = docsByUri.get(change.uri)
-        if (doc && options.isProtected?.(doc)) {
-          const rel = options.relativePath?.(doc) ?? change.uri
-          const msg = `Cannot modify protected file "${rel}" (matched by modelDiffs.excludeFromApply)`
-          if (!errors.includes(msg)) {
-            errors.push(msg)
-          }
+      this.protectedChangeErrors(edits.preview(), modelProjectId, errors)
+    }
+    return true
+  }
+
+  /**
+   * Adds an error for each changed document that a `excludeFromApply` rule protects.
+   * Checks the rules of the applying project and of the project that owns the document.
+   */
+  private protectedChangeErrors(
+    changes: ReadonlyArray<{ uri: string }>,
+    applyingProjectId: ProjectId,
+    errors: string[],
+  ): void {
+    const { LangiumDocuments, ProjectsManager } = this.services.shared.workspace
+    const rulesByProject = new Map<ProjectId, ProjectProtection>()
+    const rulesOf = (projectId: ProjectId) => getOrCreate(rulesByProject, projectId, () => this.protectionOf(projectId))
+    for (const change of changes) {
+      const doc = LangiumDocuments.getDocument(URI.parse(change.uri))
+      if (!doc) {
+        errors.push(`Cannot verify protection of "${change.uri}": document not found`)
+        continue
+      }
+      const rules = unique([applyingProjectId, ProjectsManager.ownerProjectId(doc)]).map(rulesOf)
+      const protecting = rules.find(rule => rule.isProtected(doc))
+      if (protecting) {
+        const msg = `Cannot modify protected file "${
+          protecting.relativePath(doc)
+        }" (matched by modelDiffs.excludeFromApply)`
+        if (!errors.includes(msg)) {
+          errors.push(msg)
         }
       }
     }
-    return true
   }
 }
