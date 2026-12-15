@@ -338,7 +338,7 @@ export class LikeC4ModelDiffs {
     }
     const documents = this.services.shared.workspace.LangiumDocuments.projectDocuments(modelProjectId).toArray()
     const removedByDoc = new Map<
-      ast.LikeC4Document,
+      string,
       { doc: typeof documents[number]; diffs: Set<ast.ModelDiff>; kept: AstNode[] }
     >()
     for (const node of diffNodes) {
@@ -357,10 +357,11 @@ export class LikeC4ModelDiffs {
         range,
         newText: replacement,
       })
-      let entry = removedByDoc.get(doc.parseResult.value)
+      const docKey = doc.uri.toString()
+      let entry = removedByDoc.get(docKey)
       if (!entry) {
         entry = { doc, diffs: new Set(), kept: [] }
-        removedByDoc.set(doc.parseResult.value, entry)
+        removedByDoc.set(docKey, entry)
       }
       entry.diffs.add(node)
       entry.kept.push(...unmerged, ...unmergedViews)
