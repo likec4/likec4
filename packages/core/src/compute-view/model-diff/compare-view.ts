@@ -84,8 +84,7 @@ function computeViewInState<A extends AnyAux>(
   source: ParsedView<A>,
   model: LikeC4Model<A>,
 ): ComputedView<A> | null {
-  const elements = model.$data.elements
-  const sanitized = sanitizeParsedView(source, fqn => !(fqn in elements))
+  const sanitized = sanitizeParsedView(source, fqn => !model.findElement(fqn))
   if (!sanitized) {
     return null
   }

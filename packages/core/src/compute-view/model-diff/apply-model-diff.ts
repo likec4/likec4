@@ -109,7 +109,7 @@ export function applyModelDiff<A extends AnyAux>(
       elements: deploymentElements,
       relations: deploymentRelations,
     },
-    globals: sanitizeGlobals(data.globals, fqn => !(fqn in elements)),
+    globals: sanitizeGlobals(data.globals, fqn => !(fqn in elements || isGlobalFqn(fqn))),
   }
 }
 

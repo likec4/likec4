@@ -39,7 +39,7 @@ function isEndpointMissing<A extends AnyAux>(
   endpoint: ModelRelationExpr.Endpoint<A>,
   isMissing: IsMissingElement,
 ): boolean {
-  return 'ref' in endpoint && FqnRef.isElementRef(endpoint.ref) && isMissing(endpoint.ref.model)
+  return 'ref' in endpoint && FqnRef.isModelRef(endpoint.ref) && isMissing(FqnRef.flatten(endpoint.ref))
 }
 
 function isRelationMissing<A extends AnyAux>(relation: ModelRelationExpr<A>, isMissing: IsMissingElement): boolean {
