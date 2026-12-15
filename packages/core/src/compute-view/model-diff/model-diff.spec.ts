@@ -476,6 +476,51 @@ describe('computeCompareViews', () => {
     expect(result?.view.edges.every(edge => edge.diffStatus === 'added')).toBe(true)
     expect(applyModelDiff(withView, withView.diffs![DiffId('rfc1')]!).views[ViewId('pays')]?.id).toBe('pays')
   })
+
+  it('keeps imported participants in dynamic compare views', () => {
+    const data = modelData()
+    const diff = data.diffs![DiffId('rfc1')]!
+    const importedId = '@shared.provider'
+    const withImported = {
+      ...data,
+      imports: {
+        shared: [
+          {
+            id: 'provider',
+            kind: 'system',
+            title: 'Provider',
+            tags: [],
+            links: null,
+            style: {},
+          },
+        ],
+      },
+      diffs: {
+        [diff.id]: {
+          ...diff,
+          views: {
+            [ViewId('providerFlow')]: {
+              [_type]: 'dynamic',
+              [_stage]: 'parsed',
+              id: ViewId('providerFlow'),
+              title: 'Provider Flow',
+              description: null,
+              variant: 'sequence',
+              rules: [],
+              steps: [
+                { source: 'cloud.payments', target: importedId, astPath: '/s1', title: 'calls provider' },
+              ],
+            },
+          },
+        },
+      },
+    } as unknown as ParsedLikeC4ModelData
+    const models = createCompareModels(withImported, DiffId('rfc1'))!
+    const result = computeCompareViews(withImported, models).find(item => item.view.id === 'providerFlow')
+    expect(result?.isAffected).toBe(true)
+    expect(result?.view.nodes.map(n => n.id)).toEqual(expect.arrayContaining(['cloud.payments', importedId]))
+    expect(result?.view.edges).toHaveLength(1)
+  })
 })
 
 describe('computeRemovalImpact', () => {
