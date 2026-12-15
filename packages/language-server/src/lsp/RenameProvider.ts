@@ -1,44 +1,95 @@
-import type { LangiumDocument, MaybePromise } from 'langium'
-import type { CancellationToken, RenameParams } from 'vscode-languageserver'
-import type { WorkspaceEdit } from 'vscode-languageserver-types'
 import type { LikeC4Services } from '../module'
+import { type LangiumDocument, CstUtils } from 'langium'
 import { DefaultRenameProvider } from 'langium/lsp'
+import type { CancellationToken, RenameParams } from 'vscode-languageserver'
+import { type TextEdit, type WorkspaceEdit, TextEdit as TextEditFactory } from 'vscode-languageserver-types'
+import { ast } from '../ast'
+import { projectIdFrom } from '../utils'
 
 export class LikeC4RenameProvider extends DefaultRenameProvider {
+  protected readonly likec4Services: LikeC4Services
+
   constructor(services: LikeC4Services) {
     super(services)
+    this.likec4Services = services
   }
 
   /**
-   * A tag declared inline is both a declaration and a reference to itself, so the
-   * default provider would emit two edits for the same range. Drop duplicate edits.
+   * An inline-declared tag is both a declaration and a reference, and when the same
+   * inline tag appears across multiple documents each document's first use is exported
+   * (with other documents prioritized in scope). Collect references across all
+   * project-level inline declarations for that tag and deduplicate overlapping ranges.
+   * Non-tag symbols delegate directly to {@link DefaultRenameProvider.rename}.
    */
   override async rename(
     document: LangiumDocument,
     params: RenameParams,
     cancelToken?: CancellationToken,
   ): Promise<WorkspaceEdit | undefined> {
-    const edit: MaybePromise<WorkspaceEdit | undefined> = super.rename(document, params, cancelToken)
-    const resolved = await edit
-    if (!resolved?.changes) {
-      return resolved
+    const rootNode = document.parseResult.value.$cstNode
+    const offset = document.textDocument.offsetAt(params.position)
+    const leafNode = rootNode ? CstUtils.findLeafNodeAtOffset(rootNode, offset) : undefined
+    if (!leafNode) {
+      return super.rename(document, params, cancelToken)
     }
-    for (const uri of Object.keys(resolved.changes)) {
-      const edits = resolved.changes[uri]
-      if (!edits) {
+
+    const targets = this.references.findDeclarations(leafNode)
+    const inlineTagTarget = targets.find(ast.isTagRef)
+    if (!inlineTagTarget) {
+      return super.rename(document, params, cancelToken)
+    }
+
+    const tagName = this.nameProvider.getName(inlineTagTarget)
+    if (!tagName) {
+      return super.rename(document, params, cancelToken)
+    }
+
+    const projectId = projectIdFrom(inlineTagTarget)
+    const indexManager = this.likec4Services.shared.workspace.IndexManager
+    const documents = this.likec4Services.shared.workspace.LangiumDocuments
+    const astNodeLocator = this.likec4Services.workspace.AstNodeLocator
+
+    const declNodes = new Set<ast.TagRef>([inlineTagTarget])
+    for (const desc of indexManager.projectElements(projectId, ast.TagRef.$type)) {
+      if (desc.name !== tagName) {
         continue
       }
-      const seen = new Set<string>()
-      resolved.changes[uri] = edits.filter(textEdit => {
-        const { start, end } = textEdit.range
-        const key = `${start.line}:${start.character}-${end.line}:${end.character}`
-        if (seen.has(key)) {
-          return false
-        }
-        seen.add(key)
-        return true
-      })
+      if (desc.node && ast.isTagRef(desc.node)) {
+        declNodes.add(desc.node)
+        continue
+      }
+      const targetDoc = documents.getDocument(desc.documentUri)
+      const located = targetDoc ? astNodeLocator.getAstNode(targetDoc.parseResult.value, desc.path) : undefined
+      if (located && ast.isTagRef(located)) {
+        declNodes.add(located)
+      }
     }
-    return resolved
+
+    const changes: Record<string, TextEdit[]> = {}
+    const seenByUri = new Map<string, Set<string>>()
+
+    const addEdit = (uri: string, edit: TextEdit) => {
+      let seen = seenByUri.get(uri)
+      if (!seen) {
+        seen = new Set()
+        seenByUri.set(uri, seen)
+      }
+      const { start, end } = edit.range
+      const key = `${start.line}:${start.character}-${end.line}:${end.character}`
+      if (seen.has(key)) {
+        return
+      }
+      seen.add(key)
+      ;(changes[uri] ??= []).push(edit)
+    }
+
+    for (const decl of declNodes) {
+      const refs = this.references.findReferences(decl, { includeDeclaration: true })
+      for (const ref of refs) {
+        addEdit(ref.sourceUri.toString(), TextEditFactory.replace(ref.segment.range, params.newName))
+      }
+    }
+
+    return Object.keys(changes).length > 0 ? { changes } : undefined
   }
 }

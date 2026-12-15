@@ -389,23 +389,57 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
   /**
    * Scope for a tag reference (`#tag`).
    *
-   * A tag declared in specification wins over the same tag declared inline, so
-   * references resolve to the specification (with its color) when there is one,
-   * and to the first inline use otherwise. Inline declarations shadowed by a
-   * specification tag are excluded, which also keeps completion free of duplicates.
-   * Cached per project, like {@link projectScope}.
+   * Resolution priority:
+   * 1. Tags from specification (`ast.Tag`)
+   * 2. Inline tags from other documents (`ast.TagRef`)
+   * 3. Local inline tags from the current document (`ast.TagRef`)
+   *
+   * Prioritizing tags from other documents keeps cross-document references linked
+   * without custom `IndexManager` tracking, and deduplicating by name keeps
+   * completion free of duplicates. Cached per project and document URI.
    */
   protected scopeForTagRef(container: ast.TagRef): Scope {
     const projectId = projectIdFrom(container)
+    const currentDocUri = getDocument(container).uri.toString()
     return this.globalScopeCache.get(
-      `${projectId}::TagScope`,
+      `${projectId}::TagScope::${currentDocUri}`,
       () => {
-        const specTags = this.indexManager.projectElements(projectId, ast.Tag.$type).toArray()
-        const specNames = new Set(specTags.map(desc => desc.name))
-        const inlineTags = this.indexManager.projectElements(projectId, ast.TagRef.$type)
-          .filter(desc => !specNames.has(desc.name))
-          .toArray()
-        return new StreamScope(stream([...specTags, ...inlineTags]))
+        const result: AstNodeDescription[] = []
+        const seen = new Set<string>()
+
+        // 1. Tags from specs
+        for (const specTag of this.indexManager.projectElements(projectId, ast.Tag.$type)) {
+          if (seen.has(specTag.name)) {
+            continue
+          }
+          result.push(specTag)
+          seen.add(specTag.name)
+        }
+
+        // 2. Inline tags from other documents (defer local tags)
+        const localTags: AstNodeDescription[] = []
+        for (const inlineTag of this.indexManager.projectElements(projectId, ast.TagRef.$type)) {
+          if (inlineTag.documentUri.toString() === currentDocUri) {
+            localTags.push(inlineTag)
+            continue
+          }
+          if (seen.has(inlineTag.name)) {
+            continue
+          }
+          result.push(inlineTag)
+          seen.add(inlineTag.name)
+        }
+
+        // 3. Local inline tags
+        for (const localTag of localTags) {
+          if (seen.has(localTag.name)) {
+            continue
+          }
+          result.push(localTag)
+          seen.add(localTag.name)
+        }
+
+        return new StreamScope(stream(result))
       },
     )
   }

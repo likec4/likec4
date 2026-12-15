@@ -5,12 +5,11 @@ import {
   type AstNode,
   type AstNodeDescription,
   type LocalSymbols,
-  AstUtils,
   DefaultScopeComputation,
   MultiMap,
 } from 'langium'
-import { entries, filter, flatMap, forEachObj, groupBy, isNullish, isTruthy, pipe } from 'remeda'
-import { type LikeC4LangiumDocument, ast } from '../ast'
+import { filter, forEachObj, groupBy, isNullish, isTruthy, pipe } from 'remeda'
+import { type LikeC4LangiumDocument, ast, streamInlineTags } from '../ast'
 import { iconRegistry, isBundledIconGroup } from '../generated/icons'
 import { logWarnError } from '../logger'
 import { uniqueSingles } from '../utils'
@@ -80,10 +79,7 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
   ) {
     try {
       const seen = new Set<string>()
-      for (const node of AstUtils.streamAllContents(document.parseResult.value)) {
-        if (!ast.isTagRef(node)) {
-          continue
-        }
+      for (const node of streamInlineTags(document.parseResult.value)) {
         const name = node.tag.$refText
         // A bare `#` is a tag being typed, not a declaration
         if (!name || name.length < 2 || seen.has(name)) {

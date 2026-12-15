@@ -124,7 +124,7 @@ describe('issue #1675: inline tag declaration', () => {
     expect(model.specification.tags['shared']).toEqual({ color: 'gray' })
   })
 
-  it('declares a tag used only in a where predicate, and filters by it', async ({ expect, t }) => {
+  it('allows filtering by an inline-declared tag in where, and rejects an undeclared tag used only in an expression', async ({ expect, t }) => {
     const { diagnostics } = await t.validate(`
     specification {
       element component
@@ -144,11 +144,13 @@ describe('issue #1675: inline tag declaration', () => {
       }
     }
     `)
-    expect(diagnostics).to.be.empty
+    expect(diagnostics.map(d => d.message)).toEqual([
+      `Could not resolve reference to TagLike named '#absent'.`,
+    ])
 
     const model = await t.buildModel()
     expect(model.elements['a']?.tags).toEqual(['probe'])
-    expect(keys(model.specification.tags).sort()).toEqual(['absent', 'probe'])
+    expect(keys(model.specification.tags)).toEqual(['probe'])
   })
 
   it('registers inline tags named like Object.prototype members', async ({ expect, t }) => {

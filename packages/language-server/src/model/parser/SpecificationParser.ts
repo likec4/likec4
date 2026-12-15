@@ -1,12 +1,12 @@
 import * as c4 from '@likec4/core'
 import { exact } from '@likec4/core'
 import { nonNullable } from '@likec4/core/utils'
-import { AstUtils } from 'langium'
 import { filter, isTruthy, mapToObj, pipe } from 'remeda'
 import {
   type WithDescriptionFile,
   ast,
   parseMarkdownAsString,
+  streamInlineTags,
   tagNameOfTagRef,
   toColor,
   toRelationshipStyle,
@@ -111,10 +111,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
 
       // Tags used without a specification declaration are declared by their first use:
       // register them in the specification, as if declared with `tag <name>` there.
-      for (const node of AstUtils.streamAllContents(this.doc.parseResult.value)) {
-        if (!ast.isTagRef(node)) {
-          continue
-        }
+      for (const node of streamInlineTags(this.doc.parseResult.value)) {
         try {
           const tag = tagNameOfTagRef(node)
           if (!tag || Object.hasOwn(c4Specification.tags, tag)) {
