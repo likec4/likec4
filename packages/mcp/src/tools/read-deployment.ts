@@ -9,12 +9,15 @@ import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
 import {
+  diffIdSchema,
+  diffModeSchema,
   includedInViews,
   includedInViewsSchema,
   linksSchema,
   locationSchema,
   mkLocate,
   projectIdSchema,
+  resolveModel,
   serializeLinks,
 } from './_common'
 
@@ -30,6 +33,8 @@ export const readDeployment = likec4Tool({
   inputSchema: {
     id: z.string().describe('Deployment id (FQN)'),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     type: z.enum(['deployment-node', 'deployed-instance']),
@@ -56,7 +61,7 @@ export const readDeployment = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
   const element = model.deployment.findElement(args.id)
   invariant(element, `Deployment entity "${args.id}" not found in project "${projectId}"`)
 

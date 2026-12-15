@@ -1,13 +1,29 @@
-import type { DiagramView, DiffId, DiffSummary, ParsedLikeC4ModelData, ProjectId, ViewId } from '@likec4/core'
+import type {
+  ComputedLikeC4ModelData,
+  ComputedView,
+  DiagramView,
+  DiffId,
+  DiffSummary,
+  ModelDiff,
+  ParsedLikeC4ModelData,
+  ProjectId,
+  ViewId,
+} from '@likec4/core'
+import type { LikeC4Model } from '@likec4/core/model'
+import type { UnknownComputed } from '@likec4/core/types'
 import type { AstNode, LangiumDocument } from 'langium'
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
 import {
   type CompareModels,
+  type CompareViewMode,
   type CompareViewResult,
   computeCompareViews,
   createCompareModels,
+  filterCompareView,
 } from '@likec4/core/compute-view'
+import { LikeC4Model as LikeC4ModelClass } from '@likec4/core/model'
+import { _stage } from '@likec4/core/types'
 import { getOrCreate } from '@likec4/core/utils'
 import { AstUtils } from 'langium'
 import { relative } from 'pathe'
@@ -95,6 +111,84 @@ export class LikeC4ModelDiffs {
           })),
       }]
     })
+  }
+
+  /**
+   * Returns full details for a single diff, or `null` if not found.
+   */
+  async getDiff(
+    diffId: DiffId,
+    projectId?: ProjectId,
+  ): Promise<{ diff: ModelDiff; summary: DiffSummary; views: CompareViewResult[] } | null> {
+    const model = await this.services.likec4.ModelBuilder.parseModel(projectId)
+    if (!model) {
+      return null
+    }
+    const data = model.$data
+    const entry = this.compare(data, diffId)
+    if (!entry) {
+      return null
+    }
+    const { diff } = entry.models
+    const summary: DiffSummary = {
+      id: diff.id,
+      title: diff.title,
+      description: diff.description ?? null,
+      added: {
+        elements: keys(diff.add.elements).length,
+        relations: keys(diff.add.relations).length,
+      },
+      removed: {
+        elements: diff.remove.elements.length,
+        relations: diff.remove.relations.length,
+      },
+      modified: {
+        elements: keys(diff.modify.elements).length,
+      },
+      views: entry.views
+        .filter(result => result.isAffected)
+        .map(result => ({
+          id: result.view.id,
+          title: result.view.title,
+          nodes: result.nodes,
+          edges: result.edges,
+        })),
+    }
+    return { diff, summary, views: entry.views }
+  }
+
+  /**
+   * Returns a computed LikeC4Model for the given diff in the requested mode (`as-is`, `to-be`, or `changes`).
+   * Returns `null` if the project or diff does not exist.
+   */
+  async computedModel(
+    diffId: DiffId,
+    mode: CompareViewMode = 'to-be',
+    projectId?: ProjectId,
+  ): Promise<LikeC4Model<UnknownComputed> | null> {
+    const model = await this.services.likec4.ModelBuilder.parseModel(projectId)
+    if (!model) {
+      return null
+    }
+    const data = model.$data
+    const entry = this.compare(data, diffId)
+    if (!entry) {
+      return null
+    }
+    const baseData = mode === 'as-is' ? entry.models.before.$data : entry.models.after.$data
+    const views = {} as Record<ViewId, ComputedView>
+    for (const result of entry.views) {
+      if (mode === 'as-is' && !(result.view.id in data.views)) {
+        continue
+      }
+      views[result.view.id] = filterCompareView(result.view, mode)
+    }
+    const computed: ComputedLikeC4ModelData = {
+      ...baseData,
+      [_stage]: 'computed',
+      views,
+    }
+    return LikeC4ModelClass.create(computed)
   }
 
   /**

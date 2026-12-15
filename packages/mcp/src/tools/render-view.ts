@@ -5,13 +5,15 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { DiffId, ViewId } from '@likec4/core'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types'
+import { filterCompareView } from '@likec4/core/compute-view'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
 import * as z from 'zod/v4'
 import { useLanguageServices } from '../ctx'
 import { mcpToolSchema } from '../utils'
-import { buildRenderPayload, projectIdSchema, toolError } from './_common'
+import { buildRenderPayload, diffIdSchema, diffModeSchema, projectIdSchema, resolveModel, toolError } from './_common'
 
 export const renderViewResourceUri = 'ui://likec4/render-view.html'
 
@@ -37,6 +39,8 @@ export function renderViewTool(mcpServer: McpServer): McpServer {
       inputSchema: mcpToolSchema({
         viewId: z.string().describe('View id (name)'),
         project: projectIdSchema,
+        diffId: diffIdSchema,
+        mode: diffModeSchema,
         fullModel: z.boolean().default(false)
           .describe('Include the complete model instead of data scoped to this view'),
         render: renderOptionsSchema,
@@ -67,6 +71,38 @@ export function renderViewTool(mcpServer: McpServer): McpServer {
     async (args): Promise<CallToolResult> => {
       const languageServices = useLanguageServices()
       const projectId = languageServices.projectsManager.ensureProjectId(args.project)
+
+      if (args.diffId) {
+        const diagram = await languageServices.modelDiffs.layoutCompareView({
+          viewId: args.viewId as ViewId,
+          diffId: args.diffId as DiffId,
+          projectId,
+        })
+        if (!diagram) {
+          return toolError(`View '${args.viewId}' not found for diff '${args.diffId}' in project ${projectId}`)
+        }
+        const layoutedView = filterCompareView(diagram, args.mode ?? 'to-be')
+        const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+        const title = layoutedView.title ?? layoutedView.id
+        return {
+          content: [{
+            type: 'text',
+            text: `Rendered view "${title}"`,
+          }],
+          structuredContent: {
+            ...buildRenderPayload({
+              projectId,
+              viewId: layoutedView.id,
+              title,
+              layoutedView,
+              model,
+              fullModel: args.fullModel,
+            }),
+            render: args.render,
+          },
+        }
+      }
+
       const model = await languageServices.layoutedModel(projectId)
       const viewModel = model.findView(args.viewId)
 
