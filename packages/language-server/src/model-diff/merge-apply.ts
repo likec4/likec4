@@ -3,6 +3,8 @@ import type { Range } from 'vscode-languageserver-types'
 import type { DocumentEdits } from './text-edits'
 import { AstUtils } from 'langium'
 import { type LikeC4LangiumDocument, ast } from '../ast'
+import { streamImports } from '../model/parser/ImportsParser'
+import { importsRef } from '../utils/fqnRef'
 
 const Indent = '  '
 
@@ -219,20 +221,139 @@ function mergeMetadata(
 
 /**
  * Model block that defines the node (for elements added by a diff: the block of the extended element).
+ * Only returns a model block belonging to one of the given project documents.
  */
-function modelBlockOf(node: AstNode | undefined): ast.Model | undefined {
+function modelBlockOf(
+  node: AstNode | undefined,
+  projectDocs: ReadonlySet<LangiumDocument>,
+): ast.Model | undefined {
   for (let current = node; current; current = current.$container) {
     if (ast.isModel(current)) {
-      return current
+      return projectDocs.has(AstUtils.getDocument(current)) ? current : undefined
     }
     if (ast.isExtendElement(current)) {
-      return modelBlockOf(current.element.el.ref)
+      return modelBlockOf(current.element.el.ref, projectDocs)
     }
     if (ast.isModelDiff(current)) {
       return undefined
     }
   }
   return undefined
+}
+
+function collectImportedRefs(node: AstNode, target: Map<string, Set<string>>): void {
+  for (const child of AstUtils.streamAllContents(node)) {
+    if (!ast.isFqnRef(child)) {
+      continue
+    }
+    const imported = importsRef(child)
+    if (!imported) {
+      continue
+    }
+    const container = AstUtils.getContainerOfType(imported, ast.isImportsFromPoject)
+    if (!container) {
+      continue
+    }
+    let names = target.get(container.project)
+    if (!names) {
+      names = new Set()
+      target.set(container.project, names)
+    }
+    names.add(imported.imported.$refText)
+  }
+}
+
+function ensureDocumentImports(
+  edits: DocumentEdits,
+  targetDoc: LikeC4LangiumDocument,
+  needed: ReadonlyMap<string, ReadonlySet<string>>,
+): void {
+  if (needed.size === 0) {
+    return
+  }
+  const existingByProject = new Map<string, Set<string>>()
+  for (const [project, imported] of streamImports(targetDoc)) {
+    let set = existingByProject.get(project)
+    if (!set) {
+      set = new Set()
+      existingByProject.set(project, set)
+    }
+    set.add(imported.imported.$refText)
+  }
+
+  const existingStatements = targetDoc.parseResult.value.imports ?? []
+  const newLines: string[] = []
+  const source: Source = { document: targetDoc, text: targetDoc.textDocument.getText() }
+  const insert = new Inserter(edits, source)
+
+  for (const [project, names] of needed) {
+    const already = existingByProject.get(project)
+    const missing = [...names].filter(name => !already?.has(name))
+    if (missing.length === 0) {
+      continue
+    }
+    const stmt = existingStatements.find(s => s.project === project)
+    if (stmt?.imports?.$cstNode) {
+      insert.at(stmt.imports.$cstNode.end, `, ${missing.join(', ')}`)
+    } else {
+      newLines.push(`import { ${missing.join(', ')} } from '${project}'`)
+    }
+  }
+
+  if (newLines.length > 0) {
+    const lastImport = existingStatements.at(-1)?.$cstNode
+    if (lastImport) {
+      insert.linesAfter(lastImport.end, newLines)
+    } else {
+      insert.at(0, newLines.join('\n') + '\n')
+    }
+  }
+}
+
+/**
+ * Deletes `import { ... } from '...'` statements in `diffDoc` that were only used by the removed diffs.
+ */
+export function pruneUnusedDiffImports(
+  edits: DocumentEdits,
+  diffDoc: LikeC4LangiumDocument,
+  removedDiffs: ReadonlySet<ast.ModelDiff>,
+  keptNodes: ReadonlyArray<AstNode>,
+): void {
+  const statements = diffDoc.parseResult.value.imports ?? []
+  if (statements.length === 0) {
+    return
+  }
+  const usedOutside = new Set<ast.ImportsFromPoject>()
+  const markUsed = (root: AstNode) => {
+    for (const child of AstUtils.streamAllContents(root)) {
+      if (!ast.isFqnRef(child)) {
+        continue
+      }
+      const imported = importsRef(child)
+      const container = imported && AstUtils.getContainerOfType(imported, ast.isImportsFromPoject)
+      if (container && AstUtils.getDocument(container) === diffDoc) {
+        usedOutside.add(container)
+      }
+    }
+  }
+  for (const kept of keptNodes) {
+    markUsed(kept)
+  }
+  const root = diffDoc.parseResult.value
+  for (const child of AstUtils.streamContents(root)) {
+    if (ast.isModelDiff(child) && removedDiffs.has(child)) {
+      continue
+    }
+    if (ast.isImportsFromPoject(child)) {
+      continue
+    }
+    markUsed(child)
+  }
+  for (const stmt of statements) {
+    if (!usedOutside.has(stmt)) {
+      edits.deleteNode(stmt)
+    }
+  }
 }
 
 /**
@@ -277,11 +398,23 @@ export function mergeDiffAdds(
   diff: ast.ModelDiff,
   documents: ReadonlyArray<LikeC4LangiumDocument>,
 ): AstNode[] {
+  const projectDocs = new Set<LangiumDocument>(documents)
   const mainBlock = mainModelBlock(documents)
   const unmerged: AstNode[] = []
+  const importsByDoc = new Map<LikeC4LangiumDocument, Map<string, Set<string>>>()
+  const recordImports = (targetNode: AstNode, item: AstNode) => {
+    const doc = AstUtils.getDocument(targetNode) as LikeC4LangiumDocument
+    let map = importsByDoc.get(doc)
+    if (!map) {
+      map = new Map()
+      importsByDoc.set(doc, map)
+    }
+    collectImportedRefs(item, map)
+  }
   const toModel = (model: ast.Model | undefined, item: AstNode) => {
     if (model) {
       appendToModel(edits, model, item)
+      recordImports(model, item)
     } else {
       unmerged.push(item)
     }
@@ -290,15 +423,20 @@ export function mergeDiffAdds(
     const extended = ast.isExtendElement(item) ? item.element.el.ref : undefined
     switch (true) {
       case ast.isExtendElement(item) && ast.isElement(extended)
+        && projectDocs.has(AstUtils.getDocument(extended))
         && !AstUtils.hasContainerOfType(extended, ast.isModelDiff):
         mergeIntoElement(edits, extended, item)
+        recordImports(extended, item)
         break
       case ast.isRelation(item):
-        toModel(modelBlockOf(item.source?.value.ref) ?? mainBlock, item)
+        toModel(modelBlockOf(item.source?.value.ref, projectDocs) ?? mainBlock, item)
         break
       default:
         toModel(mainBlock, item)
     }
+  }
+  for (const [doc, needed] of importsByDoc) {
+    ensureDocumentImports(edits, doc, needed)
   }
   return unmerged
 }
@@ -345,12 +483,17 @@ export function mergeDiffViews(
   const views = diff.viewBlocks.flatMap(block => block.views)
   const block = mainViewsBlock(documents)
   const unmerged: AstNode[] = []
+  const needed = new Map<string, Set<string>>()
   for (const view of views) {
     if (block) {
       appendToViews(edits, block, view)
+      collectImportedRefs(view, needed)
     } else {
       unmerged.push(view)
     }
+  }
+  if (block && needed.size > 0) {
+    ensureDocumentImports(edits, AstUtils.getDocument(block) as LikeC4LangiumDocument, needed)
   }
   return unmerged
 }

@@ -1,4 +1,5 @@
 import type { DiagramView, DiffId, DiffSummary, ParsedLikeC4ModelData, ProjectId, ViewId } from '@likec4/core'
+import type { AstNode } from 'langium'
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
 import type { DocumentEdits } from './text-edits'
@@ -13,7 +14,14 @@ import { AstUtils } from 'langium'
 import { keys, values } from 'remeda'
 import { type Position, type Range, DiagnosticSeverity } from 'vscode-languageserver-types'
 import { relationFingerprint } from '../model/relationFingerprint'
-import { diffRange, mergeDiffAdds, mergeDiffViews, modelBlockWith, viewsBlockWith } from './merge-apply'
+import {
+  diffRange,
+  mergeDiffAdds,
+  mergeDiffViews,
+  modelBlockWith,
+  pruneUnusedDiffImports,
+  viewsBlockWith,
+} from './merge-apply'
 import { findDiffOverlaps, overlapsOf } from './overlaps'
 
 export type DiffAction = 'apply' | 'discard'
@@ -191,6 +199,10 @@ export class LikeC4ModelDiffs {
       this.addRelationRemovals(edits, modelProjectId, diff.remove.relations)
     }
     const documents = this.services.shared.workspace.LangiumDocuments.projectDocuments(modelProjectId).toArray()
+    const removedByDoc = new Map<
+      ast.LikeC4Document,
+      { doc: typeof documents[number]; diffs: Set<ast.ModelDiff>; kept: AstNode[] }
+    >()
     for (const node of diffNodes) {
       const range = diffRange(node)
       if (!range) {
@@ -202,10 +214,21 @@ export class LikeC4ModelDiffs {
         unmerged.length > 0 ? modelBlockWith(unmerged) : '',
         unmergedViews.length > 0 ? viewsBlockWith(unmergedViews) : '',
       ].filter(text => text !== '').join('\n')
-      edits.add(AstUtils.getDocument(node), {
+      const doc = AstUtils.getDocument(node) as typeof documents[number]
+      edits.add(doc, {
         range,
         newText: replacement,
       })
+      let entry = removedByDoc.get(doc.parseResult.value)
+      if (!entry) {
+        entry = { doc, diffs: new Set(), kept: [] }
+        removedByDoc.set(doc.parseResult.value, entry)
+      }
+      entry.diffs.add(node)
+      entry.kept.push(...unmerged, ...unmergedViews)
+    }
+    for (const { doc, diffs, kept } of removedByDoc.values()) {
+      pruneUnusedDiffImports(edits, doc, diffs, kept)
     }
     return true
   }

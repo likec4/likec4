@@ -98,4 +98,72 @@ describe('ModelDiffs cross-project imports', () => {
     const afterValidation = await after.validateAll()
     expect(afterValidation.errors).toEqual([])
   })
+
+  it('appends missing symbols to an existing import statement and does not write into imported project files', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({
+      shared: {
+        'model.c4': `
+          specification {
+            element system
+            element component
+          }
+          model {
+            auth = system 'Auth'
+            provider = system 'Provider' {
+              api = component 'API'
+            }
+          }
+        `,
+      },
+      orders: {
+        'model.c4': `
+          import { auth } from 'shared'
+          specification {
+            element system
+            element component
+          }
+          model {
+            orders = system 'Orders' {
+              worker = component 'Worker'
+            }
+            orders.worker -> auth 'authenticates'
+          }
+        `,
+        'diff.c4': `
+          import { provider } from 'shared'
+          diff addProviderApi {
+            add {
+              provider.api -> orders.worker 'pushes'
+            }
+          }
+        `,
+      },
+    })
+
+    const { errors } = await t.validateAll()
+    expect(errors).toEqual([])
+
+    const projectId = 'orders' as ProjectId
+    const edits = new DocumentEdits()
+    await t.services.likec4.ModelDiffs.addEdits(edits, 'addProviderApi' as DiffId, 'apply', projectId)
+    const workspaceEdit = edits.toWorkspaceEdit()
+
+    // Ensure shared project's document was not modified
+    const sharedDocs = t.services.shared.workspace.LangiumDocuments.projectDocuments('shared' as ProjectId).toArray()
+    for (const doc of sharedDocs) {
+      expect(workspaceEdit.changes?.[doc.uri.toString()] ?? []).toEqual([])
+    }
+
+    const docs = t.services.shared.workspace.LangiumDocuments.projectDocuments(projectId).toArray()
+    const updated = Object.fromEntries(
+      docs.map(doc => {
+        const name = doc.uri.path.split('/').at(-1)!
+        const text = TextDocument.applyEdits(doc.textDocument, workspaceEdit.changes?.[doc.uri.toString()] ?? [])
+        return [name, text]
+      }),
+    )
+
+    expect(updated['model.c4']).toContain(`import { auth, provider } from 'shared'`)
+    expect(updated['model.c4']).toContain(`provider.api -> orders.worker 'pushes'`)
+  })
 })
