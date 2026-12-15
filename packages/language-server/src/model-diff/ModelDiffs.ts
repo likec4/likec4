@@ -1,8 +1,7 @@
 import type { DiagramView, DiffId, DiffSummary, ParsedLikeC4ModelData, ProjectId, ViewId } from '@likec4/core'
-import type { AstNode } from 'langium'
+import type { AstNode, LangiumDocument } from 'langium'
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
-import type { DocumentEdits } from './text-edits'
 import {
   type CompareModels,
   type CompareViewResult,
@@ -11,10 +10,13 @@ import {
 } from '@likec4/core/compute-view'
 import { getOrCreate } from '@likec4/core/utils'
 import { AstUtils } from 'langium'
-import { keys, values } from 'remeda'
+import { relative } from 'pathe'
+import picomatch from 'picomatch'
+import { keys, unique, values } from 'remeda'
 import { type Position, type Range, DiagnosticSeverity } from 'vscode-languageserver-types'
 import { relationFingerprint } from '../model/relationFingerprint'
 import {
+  type MergeApplyOptions,
   diffRange,
   mergeDiffAdds,
   mergeDiffViews,
@@ -23,6 +25,7 @@ import {
   viewsBlockWith,
 } from './merge-apply'
 import { findDiffOverlaps, overlapsOf } from './overlaps'
+import { DocumentEdits } from './text-edits'
 
 export type DiffAction = 'apply' | 'discard'
 
@@ -170,6 +173,40 @@ export class LikeC4ModelDiffs {
     }
   }
 
+  private mergeOptions(projectId: ProjectId, errors?: string[]): MergeApplyOptions {
+    const project = this.services.shared.workspace.ProjectsManager.getProject(projectId)
+    const config = project.config.modelDiffs
+    const folderPath = project.folderUri.path
+    const relativePath = (doc: LangiumDocument): string => {
+      const rel = relative(folderPath, doc.uri.path)
+      return rel.startsWith('..') ? (doc.uri.path.split('/').at(-1) ?? doc.uri.path) : rel
+    }
+    const patterns = config?.excludeFromApply ?? []
+    const matcher = patterns.length > 0 ? picomatch(patterns, { dot: true }) : null
+    const isProtected = (doc: LangiumDocument): boolean => matcher ? matcher(relativePath(doc)) : false
+    return {
+      isProtected,
+      relativePath,
+      defaultModelFile: config?.defaultModelFile,
+      defaultViewsFile: config?.defaultViewsFile,
+      errors,
+    }
+  }
+
+  /**
+   * Validates whether the diff can be applied cleanly:
+   * diagnostics inside the diff, overlaps with other diffs, and destination / protected-file conflicts.
+   */
+  async validateApply(
+    diffId: DiffId,
+    projectId?: ProjectId,
+  ): Promise<{ found: boolean; errors: string[]; overlaps: string[]; applyErrors: string[] }> {
+    const { errors, overlaps } = this.checkBeforeApply(diffId, projectId)
+    const applyErrors: string[] = []
+    const found = await this.addEdits(new DocumentEdits(), diffId, 'apply', projectId, applyErrors)
+    return { found, errors, overlaps, applyErrors: unique(applyErrors) }
+  }
+
   /**
    * Computes edits that apply the diff to the model or discard it.
    *
@@ -178,7 +215,13 @@ export class LikeC4ModelDiffs {
    * Discard: deletes the diff.
    * The comment lines right above the diff are deleted with it.
    */
-  async addEdits(edits: DocumentEdits, diffId: DiffId, action: DiffAction, projectId?: ProjectId): Promise<boolean> {
+  async addEdits(
+    edits: DocumentEdits,
+    diffId: DiffId,
+    action: DiffAction,
+    projectId?: ProjectId,
+    errors?: string[],
+  ): Promise<boolean> {
     const model = await this.services.likec4.ModelBuilder.parseModel(projectId)
     if (!model) {
       return false
@@ -189,6 +232,7 @@ export class LikeC4ModelDiffs {
       return false
     }
     const diff = model.$data.diffs?.[diffId]
+    const options = this.mergeOptions(modelProjectId, errors)
     if (action === 'apply' && diff) {
       if (diff.remove.elements.length > 0) {
         await this.services.likec4.RemovalImpact.addEdits(edits, diff.remove.elements, modelProjectId, {
@@ -208,8 +252,8 @@ export class LikeC4ModelDiffs {
       if (!range) {
         continue
       }
-      const unmerged = action === 'apply' ? mergeDiffAdds(edits, node, documents) : []
-      const unmergedViews = action === 'apply' ? mergeDiffViews(edits, node, documents) : []
+      const unmerged = action === 'apply' ? mergeDiffAdds(edits, node, documents, options) : []
+      const unmergedViews = action === 'apply' ? mergeDiffViews(edits, node, documents, options) : []
       const replacement = [
         unmerged.length > 0 ? modelBlockWith(unmerged) : '',
         unmergedViews.length > 0 ? viewsBlockWith(unmergedViews) : '',
@@ -229,6 +273,19 @@ export class LikeC4ModelDiffs {
     }
     for (const { doc, diffs, kept } of removedByDoc.values()) {
       pruneUnusedDiffImports(edits, doc, diffs, kept)
+    }
+    if (action === 'apply' && errors) {
+      const docsByUri = new Map(documents.map(d => [d.uri.toString(), d]))
+      for (const change of edits.preview()) {
+        const doc = docsByUri.get(change.uri)
+        if (doc && options.isProtected?.(doc)) {
+          const rel = options.relativePath?.(doc) ?? change.uri
+          const msg = `Cannot modify protected file "${rel}" (matched by modelDiffs.excludeFromApply)`
+          if (!errors.includes(msg)) {
+            errors.push(msg)
+          }
+        }
+      }
     }
     return true
   }

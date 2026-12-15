@@ -356,11 +356,77 @@ export function pruneUnusedDiffImports(
   }
 }
 
+export interface MergeApplyOptions {
+  isProtected?: (doc: LangiumDocument) => boolean
+  relativePath?: (doc: LangiumDocument) => string
+  defaultModelFile?: string | undefined
+  defaultViewsFile?: string | undefined
+  errors?: string[] | undefined
+}
+
+function normalizeRelativePath(value: string): string {
+  return value.replaceAll('\\', '/').replace(/^\.\//, '').replace(/^\/+/, '')
+}
+
+function defaultRelativePath(doc: LangiumDocument): string {
+  return doc.uri.path.split('/').at(-1) ?? doc.uri.path
+}
+
 /**
- * Model block that gets new root elements: the block with most root elements.
+ * Resolves the destination model block for items that do not merge into an existing element.
+ * Fails safely if multiple non-protected files contain model blocks and `defaultModelFile` is not set.
  */
-function mainModelBlock(documents: ReadonlyArray<LikeC4LangiumDocument>): ast.Model | undefined {
-  const blocks = documents.flatMap(document => document.parseResult.value.models)
+function resolveMainModelBlock(
+  documents: ReadonlyArray<LikeC4LangiumDocument>,
+  options?: MergeApplyOptions,
+): ast.Model | undefined {
+  const isProtected = options?.isProtected ?? (() => false)
+  const relPath = options?.relativePath ?? defaultRelativePath
+  const errors = options?.errors
+
+  if (options?.defaultModelFile) {
+    const target = normalizeRelativePath(options.defaultModelFile)
+    const doc = documents.find(d => normalizeRelativePath(relPath(d)) === target)
+    if (!doc) {
+      errors?.push(`Configured modelDiffs.defaultModelFile "${options.defaultModelFile}" was not found in project`)
+      return undefined
+    }
+    if (isProtected(doc)) {
+      errors?.push(
+        `Configured modelDiffs.defaultModelFile "${options.defaultModelFile}" is protected by modelDiffs.excludeFromApply`,
+      )
+      return undefined
+    }
+    const blocks = doc.parseResult.value.models
+    if (blocks.length === 0) {
+      errors?.push(`Configured modelDiffs.defaultModelFile "${options.defaultModelFile}" has no model block`)
+      return undefined
+    }
+    const rootElements = (block: ast.Model) => block.elements.filter(ast.isElement).length
+    return blocks.reduce<ast.Model | undefined>(
+      (best, block) => (!best || rootElements(block) > rootElements(best) ? block : best),
+      undefined,
+    )
+  }
+
+  const docsWithModel = documents.filter(doc => doc.parseResult.value.models.length > 0)
+  const eligible = docsWithModel.filter(doc => !isProtected(doc))
+  if (eligible.length === 0) {
+    if (docsWithModel.length > 0) {
+      errors?.push(
+        'All candidate model files are protected by modelDiffs.excludeFromApply. Configure modelDiffs.defaultModelFile.',
+      )
+    }
+    return undefined
+  }
+  if (eligible.length > 1) {
+    const candidates = eligible.map(relPath).sort().join(', ')
+    errors?.push(
+      `Ambiguous model destination: multiple files contain model blocks (${candidates}). Configure modelDiffs.defaultModelFile.`,
+    )
+    return undefined
+  }
+  const blocks = eligible[0]!.parseResult.value.models
   const rootElements = (block: ast.Model) => block.elements.filter(ast.isElement).length
   return blocks.reduce<ast.Model | undefined>(
     (best, block) => (!best || rootElements(block) > rootElements(best) ? block : best),
@@ -397,9 +463,21 @@ export function mergeDiffAdds(
   edits: DocumentEdits,
   diff: ast.ModelDiff,
   documents: ReadonlyArray<LikeC4LangiumDocument>,
+  options?: MergeApplyOptions,
 ): AstNode[] {
   const projectDocs = new Set<LangiumDocument>(documents)
-  const mainBlock = mainModelBlock(documents)
+  const isProtected = options?.isProtected ?? (() => false)
+  const relPath = options?.relativePath ?? defaultRelativePath
+  const errors = options?.errors
+
+  let resolvedMainBlock: ast.Model | undefined | null = null
+  const getMainBlock = (): ast.Model | undefined => {
+    if (resolvedMainBlock === null) {
+      resolvedMainBlock = resolveMainModelBlock(documents, options)
+    }
+    return resolvedMainBlock
+  }
+
   const unmerged: AstNode[] = []
   const importsByDoc = new Map<LikeC4LangiumDocument, Map<string, Set<string>>>()
   const recordImports = (targetNode: AstNode, item: AstNode) => {
@@ -424,15 +502,28 @@ export function mergeDiffAdds(
     switch (true) {
       case ast.isExtendElement(item) && ast.isElement(extended)
         && projectDocs.has(AstUtils.getDocument(extended))
-        && !AstUtils.hasContainerOfType(extended, ast.isModelDiff):
+        && !AstUtils.hasContainerOfType(extended, ast.isModelDiff): {
+        const targetDoc = AstUtils.getDocument(extended)
+        if (isProtected(targetDoc)) {
+          errors?.push(
+            `Cannot modify protected file "${relPath(targetDoc)}" (matched by modelDiffs.excludeFromApply)`,
+          )
+          break
+        }
         mergeIntoElement(edits, extended, item)
         recordImports(extended, item)
         break
-      case ast.isRelation(item):
-        toModel(modelBlockOf(item.source?.value.ref, projectDocs) ?? mainBlock, item)
+      }
+      case ast.isRelation(item): {
+        const sourceBlock = modelBlockOf(item.source?.value.ref, projectDocs)
+        const eligibleSourceBlock = sourceBlock && !isProtected(AstUtils.getDocument(sourceBlock))
+          ? sourceBlock
+          : undefined
+        toModel(eligibleSourceBlock ?? getMainBlock(), item)
         break
+      }
       default:
-        toModel(mainBlock, item)
+        toModel(getMainBlock(), item)
     }
   }
   for (const [doc, needed] of importsByDoc) {
@@ -442,12 +533,61 @@ export function mergeDiffAdds(
 }
 
 /**
- * Unfoldered views block with the most views. A folder prefixes the view title on parse.
+ * Resolves the destination unfoldered views block.
+ * Fails safely if multiple non-protected files contain unfoldered views blocks and `defaultViewsFile` is not set.
  */
-function mainViewsBlock(documents: ReadonlyArray<LikeC4LangiumDocument>): ast.ModelViews | undefined {
-  const blocks = documents
-    .flatMap(document => document.parseResult.value.views)
-    .filter(block => !block.folder?.trim())
+function resolveMainViewsBlock(
+  documents: ReadonlyArray<LikeC4LangiumDocument>,
+  options?: MergeApplyOptions,
+): ast.ModelViews | undefined {
+  const isProtected = options?.isProtected ?? (() => false)
+  const relPath = options?.relativePath ?? defaultRelativePath
+  const errors = options?.errors
+
+  if (options?.defaultViewsFile) {
+    const target = normalizeRelativePath(options.defaultViewsFile)
+    const doc = documents.find(d => normalizeRelativePath(relPath(d)) === target)
+    if (!doc) {
+      errors?.push(`Configured modelDiffs.defaultViewsFile "${options.defaultViewsFile}" was not found in project`)
+      return undefined
+    }
+    if (isProtected(doc)) {
+      errors?.push(
+        `Configured modelDiffs.defaultViewsFile "${options.defaultViewsFile}" is protected by modelDiffs.excludeFromApply`,
+      )
+      return undefined
+    }
+    const blocks = doc.parseResult.value.views.filter(block => !block.folder?.trim())
+    if (blocks.length === 0) {
+      errors?.push(
+        `Configured modelDiffs.defaultViewsFile "${options.defaultViewsFile}" has no unfoldered views block`,
+      )
+      return undefined
+    }
+    return blocks.reduce<ast.ModelViews | undefined>(
+      (best, block) => (!best || block.views.length > best.views.length ? block : best),
+      undefined,
+    )
+  }
+
+  const docsWithViews = documents.filter(doc => doc.parseResult.value.views.some(block => !block.folder?.trim()))
+  const eligible = docsWithViews.filter(doc => !isProtected(doc))
+  if (eligible.length === 0) {
+    if (docsWithViews.length > 0) {
+      errors?.push(
+        'All candidate views files are protected by modelDiffs.excludeFromApply. Configure modelDiffs.defaultViewsFile.',
+      )
+    }
+    return undefined
+  }
+  if (eligible.length > 1) {
+    const candidates = eligible.map(relPath).sort().join(', ')
+    errors?.push(
+      `Ambiguous views destination: multiple files contain unfoldered views blocks (${candidates}). Configure modelDiffs.defaultViewsFile.`,
+    )
+    return undefined
+  }
+  const blocks = eligible[0]!.parseResult.value.views.filter(block => !block.folder?.trim())
   return blocks.reduce<ast.ModelViews | undefined>(
     (best, block) => (!best || block.views.length > best.views.length ? block : best),
     undefined,
@@ -479,9 +619,13 @@ export function mergeDiffViews(
   edits: DocumentEdits,
   diff: ast.ModelDiff,
   documents: ReadonlyArray<LikeC4LangiumDocument>,
+  options?: MergeApplyOptions,
 ): AstNode[] {
   const views = diff.viewBlocks.flatMap(block => block.views)
-  const block = mainViewsBlock(documents)
+  if (views.length === 0) {
+    return []
+  }
+  const block = resolveMainViewsBlock(documents, options)
   const unmerged: AstNode[] = []
   const needed = new Map<string, Set<string>>()
   for (const view of views) {

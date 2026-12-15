@@ -113,6 +113,37 @@ export const LandingPageSchema = z
       'Configure the landing page. Use redirect to go to the index view, or include/exclude to filter the view grid.',
   })
 
+export const ModelDiffsConfigSchema = z
+  .strictObject({
+    excludeFromApply: z.array(z.string().nonempty())
+      .optional()
+      .meta({
+        description: [
+          'Glob patterns (relative to the project folder) for files that must not be modified when applying model diffs.',
+          'Defaults to an empty list (no files protected).',
+        ].join('\n'),
+      }),
+    defaultModelFile: z.string()
+      .nonempty('defaultModelFile cannot be empty')
+      .optional()
+      .meta({
+        description:
+          'Relative path to the default destination file for new model elements and relations when applying model diffs.',
+      }),
+    defaultViewsFile: z.string()
+      .nonempty('defaultViewsFile cannot be empty')
+      .optional()
+      .meta({
+        description: 'Relative path to the default destination file for views introduced by model diffs.',
+      }),
+  })
+  .meta({
+    id: 'ModelDiffsConfig',
+    description: 'Configuration for model diff application destinations and protected files',
+  })
+
+export type ModelDiffsConfig = z.infer<typeof ModelDiffsConfigSchema>
+
 export const LikeC4ProjectJsonConfigSchema = z.object({
   name: z.string()
     .nonempty('Project name cannot be empty')
@@ -167,6 +198,7 @@ export const LikeC4ProjectJsonConfigSchema = z.object({
     }),
   landingPage: LandingPageSchema.optional(),
   webapp: WebappConfigSchema.optional(),
+  modelDiffs: ModelDiffsConfigSchema.optional(),
 })
   .meta({
     id: 'LikeC4ProjectConfig',

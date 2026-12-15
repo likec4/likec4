@@ -81,9 +81,13 @@ export class LikeC4ModelEdits {
       if (errors.length > 0) {
         return { error: `Diff ${request.diffId} has errors, fix them before applying: ${errors.join('; ')}` }
       }
-      const found = await diffs.addEdits(edits, request.diffId, request.action, projectId)
+      const applyErrors: string[] = []
+      const found = await diffs.addEdits(edits, request.diffId, request.action, projectId, applyErrors)
       if (!found) {
         return { error: `Diff not found: ${request.diffId}` }
+      }
+      if (applyErrors.length > 0) {
+        return { error: applyErrors.join('; ') }
       }
       return { label: `${request.action === 'apply' ? 'Apply' : 'Discard'} diff ${request.diffId}`, edits, overlaps }
     }
