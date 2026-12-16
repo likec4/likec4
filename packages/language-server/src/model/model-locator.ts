@@ -350,7 +350,7 @@ export class LikeC4ModelLocator {
               name = tagRef.tag.$refText as c4.Tag
               $cstNode = tagRef.tag.$refNode
             }
-            const specification = tagSpecs[name]
+            const specification = tagSpecs[name.startsWith('#') ? name.slice(1) as c4.Tag : name]
             invariant(specification, `Tag ${name} not found in merged specification`)
             invariant($cstNode, `Tag ${name} does not have a $cstNode`)
             return {

@@ -88,7 +88,7 @@ describe('LikeC4ScopeProvider', () => {
     expect(resolvedFqns(doc2)).toEqual(['x'])
   })
 
-  it('should not keep stale project scope when another document changes', async ({ t, expect }) => {
+  it('should declare tags inline and prefer specification tag from another document', async ({ t, expect }) => {
     const doc1 = await t.addDocument(`
       specification {
         element element
@@ -104,12 +104,19 @@ describe('LikeC4ScopeProvider', () => {
         tag other
       }
     `)
-    const unresolved = [`Could not resolve reference to Tag named '#late'.`]
+    const resolvedTagTypes = () =>
+      AstUtils.streamAllContents(doc1.parseResult.value)
+        .filter(ast.isTagRef)
+        .filter(ref => ref.tag.$refText === '#late')
+        .map(ref => ref.tag.ref?.$type)
+        .toArray()
 
+    // No specification tag yet: the use itself declares the tag inline
     await t.validateAll()
-    expect(errorsOf(doc1)).toEqual(unresolved)
+    expect(errorsOf(doc1)).toEqual([])
+    expect(resolvedTagTypes()).toEqual(['TagRef'])
 
-    // Tag appears in another document
+    // Tag appears in another document: the specification declaration wins
     await t.edit(
       doc2,
       `
@@ -119,8 +126,9 @@ describe('LikeC4ScopeProvider', () => {
     `,
     )
     expect(errorsOf(doc1)).toEqual([])
+    expect(resolvedTagTypes()).toEqual(['Tag'])
 
-    // ...is renamed
+    // ...is renamed: back to the inline declaration
     await t.edit(
       doc2,
       `
@@ -129,7 +137,8 @@ describe('LikeC4ScopeProvider', () => {
       }
     `,
     )
-    expect(errorsOf(doc1)).toEqual(unresolved)
+    expect(errorsOf(doc1)).toEqual([])
+    expect(resolvedTagTypes()).toEqual(['TagRef'])
 
     // ...is back, and then the document is deleted
     await t.edit(
@@ -141,8 +150,10 @@ describe('LikeC4ScopeProvider', () => {
     `,
     )
     expect(errorsOf(doc1)).toEqual([])
+    expect(resolvedTagTypes()).toEqual(['Tag'])
     await t.removeDocument(doc2)
-    expect(errorsOf(doc1)).toEqual(unresolved)
+    expect(errorsOf(doc1)).toEqual([])
+    expect(resolvedTagTypes()).toEqual(['TagRef'])
   })
 
   describe('imports', () => {

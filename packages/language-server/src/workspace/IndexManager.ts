@@ -1,7 +1,16 @@
 import type { ProjectId } from '@likec4/core'
 import type { CancellationToken } from 'vscode-languageserver'
 import type { LikeC4SharedServices } from '../module'
-import { type AstNodeDescription, type LangiumDocument, type Stream, DefaultIndexManager, stream } from 'langium'
+import {
+  type AstNodeDescription,
+  type LangiumDocument,
+  type Stream,
+  AstUtils,
+  DefaultIndexManager,
+  isReference,
+  stream,
+} from 'langium'
+import { ast } from '../ast'
 
 export class IndexManager extends DefaultIndexManager {
   constructor(protected services: LikeC4SharedServices) {
@@ -26,7 +35,14 @@ export class IndexManager extends DefaultIndexManager {
     if (super.isAffected(document, changedUris)) {
       return true
     }
-    if (changedUris.size === 0 || !document.textDocument.getText().includes('[[')) {
+    if (changedUris.size === 0) {
+      return false
+    }
+    const needsProjectCheck = document.textDocument.getText().includes('[[') ||
+      document.references.some(
+        ref => isReference(ref) && ref.ref && ast.isTagRef(ref.ref) && AstUtils.getDocument(ref.ref) === document,
+      )
+    if (!needsProjectCheck) {
       return false
     }
     const projects = this.services.workspace.ProjectsManager

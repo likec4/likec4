@@ -81,6 +81,10 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
         return scope(this.fqnIndex.rootElements(projectId))
       }
 
+      if (ast.isTagRef(container)) {
+        return this.scopeForTagRef(container)
+      }
+
       if (ast.isViewRef(container) || ast.isDynamicViewRef(container)) {
         const diff = AstUtils.getContainerOfType(container, ast.isModelDiff)
         if (diff) {
@@ -380,6 +384,64 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
 
       container = container.$container
     }
+  }
+
+  /**
+   * Scope for a tag reference (`#tag`).
+   *
+   * Resolution priority:
+   * 1. Tags from specification (`ast.Tag`)
+   * 2. Inline tags from other documents (`ast.TagRef`)
+   * 3. Local inline tags from the current document (`ast.TagRef`)
+   *
+   * Prioritizing tags from other documents keeps cross-document references linked
+   * without custom `IndexManager` tracking, and deduplicating by name keeps
+   * completion free of duplicates. Cached per project and document URI.
+   */
+  protected scopeForTagRef(container: ast.TagRef): Scope {
+    const projectId = projectIdFrom(container)
+    const currentDocUri = getDocument(container).uri.toString()
+    return this.globalScopeCache.get(
+      `${projectId}::TagScope::${currentDocUri}`,
+      () => {
+        const result: AstNodeDescription[] = []
+        const seen = new Set<string>()
+
+        // 1. Tags from specs
+        for (const specTag of this.indexManager.projectElements(projectId, ast.Tag.$type)) {
+          if (seen.has(specTag.name)) {
+            continue
+          }
+          result.push(specTag)
+          seen.add(specTag.name)
+        }
+
+        // 2. Inline tags from other documents (defer local tags)
+        const localTags: AstNodeDescription[] = []
+        for (const inlineTag of this.indexManager.projectElements(projectId, ast.TagRef.$type)) {
+          if (inlineTag.documentUri.toString() === currentDocUri) {
+            localTags.push(inlineTag)
+            continue
+          }
+          if (seen.has(inlineTag.name)) {
+            continue
+          }
+          result.push(inlineTag)
+          seen.add(inlineTag.name)
+        }
+
+        // 3. Local inline tags
+        for (const localTag of localTags) {
+          if (seen.has(localTag.name)) {
+            continue
+          }
+          result.push(localTag)
+          seen.add(localTag.name)
+        }
+
+        return new StreamScope(stream(result))
+      },
+    )
   }
 
   /**
