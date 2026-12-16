@@ -624,7 +624,12 @@ export class ProjectsManager extends ADisposable {
       }
     }
     const project = this.#projectById.get(projectId)
-    return includes(project, uri)
+    if (!includes(project, uri)) {
+      return false
+    }
+    // A document of a nested project belongs to that project only, unless this project includes it explicitly
+    const owner = this.#ownerOf.get(uri)
+    return !owner || owner.id === project.id || !!project.includePaths?.some(isParentFolderFor(uri))
   }
 
   /**

@@ -384,6 +384,55 @@ describe('ProjectsManager', () => {
     )
   })
 
+  describe('nested projects', () => {
+    const source = `
+      specification {
+        element component
+      }
+      model {
+        component c1
+      }
+      views {
+        view index {
+          include *
+        }
+      }
+    `
+
+    it('keeps documents of a nested project out of the parent project', async ({ expect }) => {
+      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+
+      const parent = await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      const child = await projectsManager.registerProject({
+        config: { name: 'child' },
+        ...folderAt('parent/child'),
+      })
+
+      const parentDoc = await addDocument('parent/model.c4', source)
+      const childDoc = await addDocument('parent/child/model.c4', source)
+
+      expect(projectsManager.ownerProjectId(parentDoc)).toBe('parent')
+      expect(projectsManager.ownerProjectId(childDoc)).toBe('child')
+      expect(projectsManager.isIncluded(parent.id, childDoc)).toBe(false)
+      expect(projectsManager.isIncluded(child.id, childDoc)).toBe(true)
+
+      const documents = services.shared.workspace.LangiumDocuments
+      expect(documents.projectDocuments(parent.id).toArray().map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/parent/model.c4',
+      ])
+      expect(documents.projectDocuments(child.id).toArray().map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/parent/child/model.c4',
+      ])
+
+      // same names in both projects are not duplicates
+      const { errors } = await validateAll()
+      expect(errors).toHaveLength(0)
+    })
+  })
+
   describe('exclude paths', () => {
     it('should exclude paths', async ({ expect }) => {
       const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
