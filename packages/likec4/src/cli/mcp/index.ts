@@ -1,6 +1,6 @@
 import type { Argv } from 'yargs'
 import { configureLanguageServerLogger } from '@likec4/language-server'
-import { startLikeC4MCP } from '@likec4/mcp'
+import { type HttpAuthOptions, httpAuthFromArgs, startLikeC4MCP } from '@likec4/mcp'
 import k from 'tinyrainbow'
 import { boxen } from '../../logger'
 import { logLevel, path, useDotBin, verbose, verboseLogLevel } from '../options'
@@ -36,6 +36,32 @@ const mcpCmd = <T>(yargs: Argv<T>) => {
             description: 'comma-separated origins allowed to call the http server from a browser (default: any)',
             conflicts: 'stdio',
           })
+          .option('auth-issuer', {
+            string: true,
+            description: 'require an OAuth access token of this authorization server on the http server',
+            conflicts: 'stdio',
+            implies: 'auth-resource',
+          })
+          .option('auth-resource', {
+            string: true,
+            description: 'public URL of the MCP endpoint, advertised to clients (required with --auth-issuer)',
+            implies: 'auth-issuer',
+          })
+          .option('auth-audience', {
+            string: true,
+            description: 'expected audience of the access tokens (default: the resource)',
+            implies: 'auth-issuer',
+          })
+          .option('auth-client-ids', {
+            string: true,
+            description: 'comma-separated OAuth clients whose tokens are accepted (default: any)',
+            implies: 'auth-issuer',
+          })
+          .option('auth-scopes', {
+            string: true,
+            description: 'comma-separated scopes advertised to clients',
+            implies: 'auth-issuer',
+          })
           .option('read-only', {
             boolean: true,
             description: 'do not register the tools that write to the workspace (apply-semantic-layout)',
@@ -59,7 +85,14 @@ ${k.green('$0 mcp -p 1234')}
             logLevel: args.verbose ? verboseLogLevel : args.logLevel,
           })
           const allowedOrigins = args.allowedOrigins?.split(',').map(o => o.trim()).filter(Boolean)
-          await startHttpMcp(args.path, args.useDot, args.port, allowedOrigins, args.readOnly)
+          const auth = httpAuthFromArgs({
+            issuer: args.authIssuer,
+            resource: args.authResource,
+            audience: args.authAudience,
+            clientIds: args.authClientIds,
+            scopes: args.authScopes,
+          })
+          await startHttpMcp(args.path, args.useDot, args.port, allowedOrigins, args.readOnly, auth)
         } else {
           configureLanguageServerLogger({
             useStdErr: true,
@@ -78,10 +111,11 @@ async function startHttpMcp(
   port = 33335,
   allowedOrigins?: string[],
   readOnly = false,
+  auth?: HttpAuthOptions,
 ) {
   await startLikeC4MCP({
     workspacePath: path,
-    mcp: { port, allowedOrigins },
+    mcp: { port, allowedOrigins, auth },
     watch: true,
     configureLogger: false,
     graphviz: useDotBin ? 'binary' : 'wasm',
