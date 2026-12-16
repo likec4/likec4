@@ -738,17 +738,21 @@ export class ProjectsManager extends ADisposable {
     this.clearCaches()
     this.notifyListeners()
 
-    await this.rebuildProject(project.id, cancelToken).catch(error => {
-      if (isOperationCancelled(error)) {
-        return Promise.reject(error)
-      }
-      logger.warn('Failed to rebuild project {projectId} after config change', {
-        projectId: project.id,
-        error,
+    // Projects around a nested project change their documents too, so they are rebuilt as well
+    const affected = this.#projects.filter(p => p.id === project.id || project.folder.startsWith(p.folder))
+    for (const { id } of affected) {
+      await this.rebuildProject(id, cancelToken).catch(error => {
+        if (isOperationCancelled(error)) {
+          return Promise.reject(error)
+        }
+        logger.warn('Failed to rebuild project {projectId} after config change', {
+          projectId: id,
+          error,
+        })
+        // ignore error, we logged it
+        return Promise.resolve()
       })
-      // ignore error, we logged it
-      return Promise.resolve()
-    })
+    }
     return project
   }
 

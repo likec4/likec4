@@ -9,7 +9,7 @@ import type { LikeC4ProjectJsonConfig } from '@likec4/config'
 import type { ProjectId } from '@likec4/core'
 import type { LogRecord } from '@likec4/log'
 import { configureLogger, getNoopSink } from '@likec4/log'
-import { UriUtils } from 'langium'
+import { TextDocument, UriUtils } from 'langium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { URI } from 'vscode-uri'
 import { createMultiProjectTestServices, mockMethod } from '../test'
@@ -430,6 +430,34 @@ describe('ProjectsManager', () => {
       // same names in both projects are not duplicates
       const { errors } = await validateAll()
       expect(errors).toHaveLength(0)
+    })
+
+    it('revalidates the parent project when a nested project is added', async ({ expect }) => {
+      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+      // a rebuild reads the text again, and the test services have no file system
+      const addOpenDocument = async (path: string, text: string) => {
+        const doc = await addDocument(path, text)
+        services.shared.workspace.TextDocuments?.set(TextDocument.create(doc.uri.toString(), 'likec4', 1, text))
+        return doc
+      }
+
+      await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      // no references between the files, so only the project change can revalidate the parent
+      const parentDoc = await addOpenDocument('parent/model.c4', 'specification { element a } model { x = a }')
+      await addOpenDocument('parent/child/model.c4', 'specification { element b } model { x = b }')
+
+      const { errors } = await validateAll()
+      expect(errors).toContain('Duplicate element name x')
+
+      // validateAll would revalidate every document, so read what the rebuild left
+      await projectsManager.registerProject({
+        config: { name: 'child' },
+        ...folderAt('parent/child'),
+      })
+      expect(parentDoc.diagnostics?.map(d => d.message)).toEqual([])
     })
   })
 
