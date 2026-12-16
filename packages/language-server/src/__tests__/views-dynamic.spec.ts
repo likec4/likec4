@@ -1,5 +1,5 @@
-import { type TestContext, describe, it } from 'vitest'
-import { createTestServices } from '../test'
+import { type TestContext, describe } from 'vitest'
+import { type TestServices, test as it } from '../test'
 
 const model = `
   specification {
@@ -35,9 +35,9 @@ const model = `
   }
 `
 
-async function mkTestServices({ expect }: TestContext) {
+async function mkTestServices({ expect, t }: Pick<TestContext, 'expect'> & { t: TestServices }) {
   expect.hasAssertions()
-  const { validate } = createTestServices()
+  const { validate } = t
   await validate(model, 'model.c4')
 
   const validateView = (view: string) =>
@@ -67,8 +67,8 @@ async function mkTestServices({ expect }: TestContext) {
 }
 
 describe('dynamic views', () => {
-  it('valid dynamic view', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         title 'System Context'
@@ -85,8 +85,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with custom step', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with custom step', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         title 'System Context'
@@ -107,8 +107,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with step and notation', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with step and notation', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         title 'System Context'
@@ -129,8 +129,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with tags and links', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with tags and links', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         #epic-123 #next
@@ -152,8 +152,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with notes', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with notes', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         user -> system.frontend 'User uses System'
@@ -171,8 +171,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with markdown notes', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with markdown notes', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view index1 {
         user -> system.frontend 'User uses System'
@@ -193,8 +193,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with correct navigateTo', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with correct navigateTo', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view view1 {
         user -> system.frontend 'User uses System' {
@@ -209,8 +209,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with parallel steps', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with parallel steps', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view parallelSteps {
         parallel {
@@ -224,8 +224,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('valid dynamic view with empty parallel steps', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid dynamic view with empty parallel steps', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       dynamic view parallelSteps {
         parallel {
@@ -239,8 +239,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('invalid dynamic view with nested parallel steps', async ctx => {
-    const { invalid } = await mkTestServices(ctx)
+  it('invalid dynamic view with nested parallel steps', async ({ expect, t }) => {
+    const { invalid } = await mkTestServices({ expect, t })
     await invalid(`
       dynamic view parallelSteps {
         parallel {
@@ -255,8 +255,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  it('invalid views', async ctx => {
-    const { invalid } = await mkTestServices(ctx)
+  it('invalid views', async ({ expect, t }) => {
+    const { invalid } = await mkTestServices({ expect, t })
     await invalid(`
       dynamic view index2 {
         - asd - asd
@@ -264,8 +264,8 @@ describe('dynamic views', () => {
     `)
   })
 
-  //  it.skip('valid views example', async ctx => {
-  //   const { valid } = await mkTestServices(ctx)
+  //  it.skip('valid views example', async ({ expect, t }) => {
+  //   const { valid } = await mkTestServices({ expect, t })
   //   await valid(`
   //     dynamic view index1 {
   //       user

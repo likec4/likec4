@@ -5,7 +5,7 @@ import {
 } from '@likec4/core'
 import { indexBy, values } from 'remeda'
 import { describe } from 'vitest'
-import { createTestServices, testFileScope as it } from '../../test'
+import { testFileScope as it } from '../../test'
 
 describe('LikeC4ModelParser', () => {
   it('parses strings with escaped quotes', async ({ expect, validate, t }) => {
@@ -253,8 +253,8 @@ describe('LikeC4ModelParser', () => {
       })
     })
 
-    it('parses relationship kind tags', async ({ expect }) => {
-      const { validate, services } = createTestServices()
+    it('parses relationship kind tags', async ({ expect, t }) => {
+      const { validate, services } = t
       const { document } = await validate(`
         specification {
           tag tag1
@@ -520,7 +520,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('parses sourceless relation in extended', async ({ expect, validate, t }) => {
-      const { validateAll, buildModel, addDocument, removeDocument } = createTestServices()
+      const { validateAll, buildModel, addDocument, removeDocument } = t
       await addDocument(`
         specification {
           element component
@@ -605,7 +605,7 @@ describe('LikeC4ModelParser', () => {
 
   describe('relation predicate', () => {
     it('combined of "with" and "where"', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element e
@@ -649,7 +649,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('"where"', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
           specification {
             element e
@@ -694,7 +694,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('"with"', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element e
@@ -731,7 +731,7 @@ describe('LikeC4ModelParser', () => {
 
     describe('inline kind', () => {
       it('adds condition on kind', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
           specification {
             element e
@@ -767,7 +767,7 @@ describe('LikeC4ModelParser', () => {
         })
       })
       it('can be conbined with "where"', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
           specification {
             element e
@@ -808,7 +808,7 @@ describe('LikeC4ModelParser', () => {
         })
       })
       it('can be conbined with "with"', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
           specification {
             element e
@@ -854,7 +854,7 @@ describe('LikeC4ModelParser', () => {
 
   describe('deployment model', () => {
     it('parses styles of specification ', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element component
@@ -884,7 +884,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('parses styles', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element component
@@ -957,7 +957,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('parses deployment relation', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element component
@@ -1046,7 +1046,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('parses targets of deployment view rule style', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           deploymentNode node
@@ -1092,7 +1092,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('parses element view rank rules', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element block
@@ -1146,7 +1146,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('scope: prioritizes deployment nodes', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element element
@@ -1187,7 +1187,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('scope: prioritizes deployment instances', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element element
@@ -1225,7 +1225,7 @@ describe('LikeC4ModelParser', () => {
     })
 
     it('scope: resolves to model', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         specification {
           element element
@@ -1264,7 +1264,7 @@ describe('LikeC4ModelParser', () => {
 
     describe('should parse predicates', () => {
       it('relations', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
         specification {
           element element
@@ -1309,7 +1309,7 @@ describe('LikeC4ModelParser', () => {
         }])
       })
       it('relation with dot-kind', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
         specification {
           element element
@@ -1362,7 +1362,7 @@ describe('LikeC4ModelParser', () => {
         }])
       })
       it('relation with inline kind', async ({ expect, validate, t }) => {
-        const { parse, services } = createTestServices()
+        const { parse, services } = t
         const langiumDocument = await parse(`
         specification {
           element element
@@ -1419,7 +1419,7 @@ describe('LikeC4ModelParser', () => {
 
   describe('global rules', () => {
     it('parses styles', async ({ expect, validate, t }) => {
-      const { parse, services } = createTestServices()
+      const { parse, services } = t
       const langiumDocument = await parse(`
         global {
           styleGroup style_group_name {

@@ -1,9 +1,9 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 describe('LikeC4ModelBuilder - extend element', () => {
-  it('build model returns cached result', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('build model returns cached result', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
