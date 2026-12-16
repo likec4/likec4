@@ -69,6 +69,6 @@
   },
   "packageManager": "pnpm@12.29.0",
   "engines": {
-    "node": ">=22.24.0"
+    "node": ">=24.23.0"
   }
 }
