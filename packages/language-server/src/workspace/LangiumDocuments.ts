@@ -81,7 +81,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
     return stream(this.sorted)
       .filter((doc): doc is LikeC4LangiumDocument => {
         if (isLikeC4UserDocument(doc) && projects.isIncluded(projectId, doc)) {
-          doc.likec4ProjectId = projectId
+          doc.likec4ProjectId ??= projectId
           return true
         }
         return false

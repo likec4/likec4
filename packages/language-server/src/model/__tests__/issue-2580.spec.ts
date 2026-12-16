@@ -1,11 +1,11 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 // https://github.com/likec4/likec4/issues/2580
 describe('Issue 2580 - Title of specified element can not be overridden in model', () => {
   describe('parsed data', () => {
-    it('should set title from the model', async ({ expect }) => {
-      const { validate, buildModel } = createTestServices()
+    it('should set title from the model', async ({ expect, t }) => {
+      const { validate, buildModel } = t
       await validate(`
       specification {
         element system {
@@ -35,8 +35,8 @@ describe('Issue 2580 - Title of specified element can not be overridden in model
   })
 
   describe('computed model', () => {
-    it('should set title from the computed model', async ({ expect }) => {
-      const { validate, buildLikeC4Model } = createTestServices()
+    it('should set title from the computed model', async ({ expect, t }) => {
+      const { validate, buildLikeC4Model } = t
       await validate(`
       specification {
         element system {
@@ -68,8 +68,8 @@ describe('Issue 2580 - Title of specified element can not be overridden in model
     })
   })
 
-  it('should ignore empty title in specification', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('should ignore empty title in specification', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     await validate(`
       specification {
         element system {
@@ -86,8 +86,8 @@ describe('Issue 2580 - Title of specified element can not be overridden in model
     expect(elements['testsys']).toHaveProperty('title', 'testsys')
   })
 
-  it('should ignore empty title in model', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('should ignore empty title in model', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     await validate(`
       specification {
         element system {

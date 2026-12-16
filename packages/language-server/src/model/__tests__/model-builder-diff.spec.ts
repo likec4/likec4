@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 const base = `
   specification {
@@ -52,8 +52,8 @@ const rfc = `
 `
 
 describe('Model Builder - Diff', () => {
-  it('builds diffs without changing the model', async ({ expect }) => {
-    const { addDocument, validateAll, buildLikeC4Model } = createTestServices()
+  it('builds diffs without changing the model', async ({ expect, t }) => {
+    const { addDocument, validateAll, buildLikeC4Model } = t
     await addDocument(base)
     await addDocument(rfc)
     const { errors } = await validateAll()
@@ -82,8 +82,8 @@ describe('Model Builder - Diff', () => {
     expect(model.$data.elements['cloud.api' as never]).not.toHaveProperty('tags')
   })
 
-  it('merges a diff that spans several documents, in any order', async ({ expect }) => {
-    const { addDocument, validateAll, buildLikeC4Model } = createTestServices()
+  it('merges a diff that spans several documents, in any order', async ({ expect, t }) => {
+    const { addDocument, validateAll, buildLikeC4Model } = t
     await addDocument(base)
     await addDocument(rfc)
     await addDocument(`
@@ -114,8 +114,8 @@ describe('Model Builder - Diff', () => {
     expect(added['cloud.cache' as never]).toMatchObject({ title: 'Front / Back', tags: ['next'] })
   })
 
-  it('computes views that reference elements added by a diff', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('computes views that reference elements added by a diff', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(base)
     await validate(rfc)
     const model = await buildLikeC4Model()
@@ -124,8 +124,8 @@ describe('Model Builder - Diff', () => {
     expect([...view!.nodes()].map(n => n.id)).toEqual(['customer'])
   })
 
-  it('reports relations that do not match the model', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('reports relations that do not match the model', async ({ expect, t }) => {
+    const { validate } = t
     await validate(base)
     const { errors } = await validate(`
       diff stale {
@@ -139,8 +139,8 @@ describe('Model Builder - Diff', () => {
     ])
   })
 
-  it('reports removal of unknown elements', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('reports removal of unknown elements', async ({ expect, t }) => {
+    const { validate } = t
     await validate(base)
     const { errors } = await validate(`
       diff stale {
@@ -153,8 +153,8 @@ describe('Model Builder - Diff', () => {
     expect(errors[0]).toContain('unknown')
   })
 
-  it('reports removal of elements added by a diff', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('reports removal of elements added by a diff', async ({ expect, t }) => {
+    const { validate } = t
     await validate(base)
     await validate(rfc)
     const { errors } = await validate(`
@@ -167,8 +167,8 @@ describe('Model Builder - Diff', () => {
     expect(errors).toEqual(['Element is added by diff "rfc1", it cannot be removed'])
   })
 
-  it('reports relation extends inside diffs', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('reports relation extends inside diffs', async ({ expect, t }) => {
+    const { validate } = t
     await validate(base)
     const { errors } = await validate(`
       diff extendRelation {
@@ -182,8 +182,8 @@ describe('Model Builder - Diff', () => {
     expect(errors).toContain('Diff cannot extend relations. Remove the relation and add a new one instead')
   })
 
-  it('reports elements that already exist in the model', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('reports elements that already exist in the model', async ({ expect, t }) => {
+    const { validate } = t
     await validate(base)
     const { errors } = await validate(`
       diff duplicate {
@@ -197,8 +197,8 @@ describe('Model Builder - Diff', () => {
     expect(errors.some(e => e.startsWith('Duplicate element name'))).toBe(true)
   })
 
-  it('formats diffs', async ({ expect }) => {
-    const { format } = createTestServices()
+  it('formats diffs', async ({ expect, t }) => {
+    const { format } = t
     const formatted = await format(`
       specification {
         element component
@@ -239,8 +239,8 @@ describe('Model Builder - Diff', () => {
     ].join('\n'))
   })
 
-  it('accepts diff keywords as names', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('accepts diff keywords as names', async ({ expect, t }) => {
+    const { validate } = t
     const { errors } = await validate(`
       specification {
         element component

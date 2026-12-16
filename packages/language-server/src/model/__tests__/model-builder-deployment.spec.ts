@@ -1,9 +1,8 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 describe('LikeC4ModelBuilder - Deployment', () => {
-  it('builds nested deployment groups with styled boundaries and deployment references', async ({ expect }) => {
-    using t = createTestServices()
+  it('builds nested deployment groups with styled boundaries and deployment references', async ({ expect, t }) => {
     const { diagnostics } = await t.validate(`
       specification {
         element component
@@ -59,8 +58,7 @@ describe('LikeC4ModelBuilder - Deployment', () => {
     ]))
   })
 
-  it('builds rank constraints of deployment views', async ({ expect }) => {
-    using t = createTestServices()
+  it('builds rank constraints of deployment views', async ({ expect, t }) => {
     const { diagnostics } = await t.validate(`
       specification {
         element component
@@ -105,8 +103,7 @@ describe('LikeC4ModelBuilder - Deployment', () => {
     ])
   })
 
-  it('navigates from deployment nodes and instances to deployment views', async ({ expect }) => {
-    using t = createTestServices()
+  it('navigates from deployment nodes and instances to deployment views', async ({ expect, t }) => {
     const { diagnostics } = await t.validate(`
       specification {
         element component
@@ -157,8 +154,8 @@ describe('LikeC4ModelBuilder - Deployment', () => {
     expect(model.views['server_deployment']?.edges).toHaveLength(1)
   })
 
-  it('builds deployment model with description, summary and technology', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('builds deployment model with description, summary and technology', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { diagnostics } = await validate(`
       specification {
         element component

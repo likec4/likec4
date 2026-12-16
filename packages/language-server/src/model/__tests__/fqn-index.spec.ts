@@ -1,9 +1,10 @@
 import type {
   Fqn,
+  ProjectId,
 } from '@likec4/core'
 import type { LikeC4Services } from '../../module'
 import { type ExpectStatic, describe } from 'vitest'
-import { test as it } from '../../test'
+import { createMultiProjectTestServices, test as it } from '../../test'
 
 function asserts(services: LikeC4Services, expect: ExpectStatic) {
   return {
@@ -260,5 +261,99 @@ describe('Fqn Index', () => {
       'e1',
       'e2',
     ])
+  })
+
+  it('byFqn: returns declarations from all documents in document order', async ({ expect, t }) => {
+    const { parse, validateAll, removeDocument, services } = t
+    const projectId = services.shared.workspace.ProjectsManager.defaultProjectId!
+    const byFqn = (fqn: string) =>
+      services.likec4.FqnIndex.byFqn(projectId, fqn as Fqn)
+        .map(({ id, documentUri }) => `${id}@${documentUri.path.split('/').pop()}`)
+        .toArray()
+
+    await parse(
+      `
+        specification {
+          element component
+        }
+        model {
+          component c1 {
+            component c2
+          }
+        }
+      `,
+      'a.c4',
+    )
+    const docB = await parse(
+      `
+        model {
+          component c1
+          extend c1 {
+            component c2
+          }
+        }
+      `,
+      'b.c4',
+    )
+    await validateAll()
+    expect(byFqn('c1')).toEqual(['c1@a.c4', 'c1@b.c4'])
+    expect(byFqn('c1.c2')).toEqual(['c1.c2@a.c4', 'c1.c2@b.c4'])
+    expect(byFqn('c1.c3')).toEqual([])
+
+    // Cache is invalidated when a document is added
+    await parse(
+      `
+        model {
+          extend c1 {
+            component c3
+          }
+        }
+      `,
+      'c.c4',
+    )
+    await validateAll()
+    expect(byFqn('c1.c3')).toEqual(['c1.c3@c.c4'])
+
+    // Cache is invalidated when a document is removed
+    await removeDocument(docB)
+    await validateAll()
+    expect(byFqn('c1')).toEqual(['c1@a.c4'])
+    expect(byFqn('c1.c2')).toEqual(['c1.c2@a.c4'])
+  })
+
+  it('byFqn: scoped to project', async ({ expect }) => {
+    const { services, validateAll } = await createMultiProjectTestServices({
+      p1: {
+        doc: `
+          specification {
+            element component
+          }
+          model {
+            component c1
+          }
+        `,
+      },
+      p2: {
+        doc: `
+          specification {
+            element component
+          }
+          model {
+            component c1
+            component c2
+          }
+        `,
+      },
+    })
+    await validateAll()
+    const byFqn = (projectId: string, fqn: string) =>
+      services.likec4.FqnIndex.byFqn(projectId as ProjectId, fqn as Fqn)
+        .map(({ documentUri }) => documentUri.path.split('/').slice(-2).join('/'))
+        .toArray()
+
+    expect(byFqn('p1', 'c1')).toEqual(['p1/doc.c4'])
+    expect(byFqn('p2', 'c1')).toEqual(['p2/doc.c4'])
+    expect(byFqn('p1', 'c2')).toEqual([])
+    expect(byFqn('p2', 'c2')).toEqual(['p2/doc.c4'])
   })
 })
