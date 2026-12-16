@@ -1,5 +1,5 @@
 # @likec4/cli-services
 
-## 1.61.2
+## 1.62.0
 
 No changes in this release.

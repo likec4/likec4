@@ -1,6 +1,6 @@
 # @likec4/docs-astro
 
-## 1.61.2
+## 1.62.0
 
 No changes in this release.
 

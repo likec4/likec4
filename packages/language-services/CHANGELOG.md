@@ -1,6 +1,6 @@
 # @likec4/language-services
 
-## 1.61.2
+## 1.62.0
 
 ### Patch Changes
 
@@ -24,12 +24,12 @@
   
   `LikeC4.syncDocumentsFromDisk()` re-reads workspace sources from disk and returns a revision that changes when a document changes, so a long-lived process can capture what was just saved.
 - Updated dependencies [[`8e14d01`](https://github.com/likec4/likec4/commit/8e14d01f06d4323b5a0339d4223a77981c3df41c), [`cfe136a`](https://github.com/likec4/likec4/commit/cfe136a86079bd89fec98a832d87f46e00097f43), [`0ae42a3`](https://github.com/likec4/likec4/commit/0ae42a39f3734a4ad575a8547d4d7ce52a4b865d), [`2352083`](https://github.com/likec4/likec4/commit/23520837ab9846a9d33677338dcb87990caffb97), [`3e9c2fc`](https://github.com/likec4/likec4/commit/3e9c2fc4b8ba0795b526576dc38e586336d1ba86), [`5a71bd3`](https://github.com/likec4/likec4/commit/5a71bd3d1480804e8390dfbba0867167d29ae7a2), [`05efafe`](https://github.com/likec4/likec4/commit/05efafe05ff677f67186047814dcc531ca61a31a), [`afa9ee1`](https://github.com/likec4/likec4/commit/afa9ee1009297baddbf0ed37611b03c698b3c091), [`386401e`](https://github.com/likec4/likec4/commit/386401ed0f550a2c10140ddf5e85555c5ba430b3), [`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91), [`f7228e8`](https://github.com/likec4/likec4/commit/f7228e8f5114e2f995c4349bc5e38677042fb10a), [`30c84de`](https://github.com/likec4/likec4/commit/30c84de117b5516dd6855bd39d51d51e109d4681), [`b04575a`](https://github.com/likec4/likec4/commit/b04575add41fa28f54d821718e3261552902481a), [`8796956`](https://github.com/likec4/likec4/commit/8796956c1b62104b49312f7c2c3854bd5b28f9c5), [`35b0036`](https://github.com/likec4/likec4/commit/35b00369b19907a6851d311dc6a4ddf27232e026), [`90d8082`](https://github.com/likec4/likec4/commit/90d8082736935b7a35e86a0a1bfc2cb32571cf56), [`8130e0e`](https://github.com/likec4/likec4/commit/8130e0e670e03c0e57f00572d323c24c4369f66e), [`526d3f7`](https://github.com/likec4/likec4/commit/526d3f7040c30d50d6659119a4feb54905122600), [`ee06da4`](https://github.com/likec4/likec4/commit/ee06da4b95720cbf4bbe7c2b3a998a4debb25d73), [`8e4dc7d`](https://github.com/likec4/likec4/commit/8e4dc7d615944188b348d888ddcd62751d5dc874), [`0ed6ae7`](https://github.com/likec4/likec4/commit/0ed6ae7ee430dae0e884a6043db085ea8e0b2b40), [`7945a71`](https://github.com/likec4/likec4/commit/7945a713a5e7ee0c2bada3852b07c3f4ca21a9d5), [`ea47358`](https://github.com/likec4/likec4/commit/ea47358a5e4a0519db3266c87560c9d424b4abe0), [`e65ce76`](https://github.com/likec4/likec4/commit/e65ce76338a01077b24b855978bd6bc697a1efcf), [`b71e4fe`](https://github.com/likec4/likec4/commit/b71e4fed18f00e672cb85b5ec495ce7d99e59662)]:
-  - @likec4/core@1.61.2
-  - @likec4/language-server@1.61.2
-  - @likec4/layouts@1.61.2
-  - @likec4/generators@1.61.2
-  - @likec4/config@1.61.2
-  - @likec4/log@1.61.2
+  - @likec4/core@1.62.0
+  - @likec4/language-server@1.62.0
+  - @likec4/layouts@1.62.0
+  - @likec4/generators@1.62.0
+  - @likec4/config@1.62.0
+  - @likec4/log@1.62.0
 
 ## 1.61.1
 

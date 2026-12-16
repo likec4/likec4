@@ -1,6 +1,6 @@
 # @likec4/core
 
-## 1.61.2
+## 1.62.0
 
 ### Patch Changes
 

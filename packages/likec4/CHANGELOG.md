@@ -1,6 +1,6 @@
 # likec4
 
-## 1.61.2
+## 1.62.0
 
 ### Patch Changes
 
@@ -122,7 +122,7 @@
 
 - [#3695](https://github.com/likec4/likec4/pull/3695) [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a) Thanks [@davydkov](https://github.com/davydkov)! - The dynamic view walkthrough now always uses the step outline, in both the Diagram and the Sequence variant. The outline shows the steps, the notes of the current step and the nested flows. The old walkthrough controls in the top bar (Stop, Previous, step counter, Next), the separate notes panel and the orange frame for parallel steps are gone. The `likec4.walkthrough.parallelFrame` color token is removed.
 - Updated dependencies []:
-  - @likec4/log@1.61.2
+  - @likec4/log@1.62.0
 
 ## 1.61.1
 
