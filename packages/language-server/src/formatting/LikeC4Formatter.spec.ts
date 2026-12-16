@@ -333,6 +333,36 @@ describe('formating', () => {
     )
 
     it(
+      'formats relation extend',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            extend    sys1 -> sys2 'calls'   {
+          // comment
+          #tag1   ,   #tag2
+                    link   http://example.com    'extended link'
+              metadata    {
+                prop1    'some'
+              }
+                }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            extend sys1 -> sys2 'calls' {
+              // comment
+              #tag1, #tag2
+              link http://example.com 'extended link'
+              metadata {
+                prop1 'some'
+              }
+            }
+          }"
+        `),
+    )
+
+    it(
       'formats description, summary and technology in extends',
       async ({ expect, format }) =>
         expect(
