@@ -13,6 +13,7 @@ import {
   type CompositeCstNode,
   type CstNode,
   type LangiumDocument,
+  CstUtils,
   GrammarUtils,
 } from 'langium'
 import { type NodeFormatter, AbstractFormatter, Formatting, FormattingRegion } from 'langium/lsp'
@@ -249,6 +250,7 @@ export class LikeC4Formatter extends AbstractFormatter {
       || ast.isDiffAdd(node)
       || ast.isElementBody(node)
       || ast.isExtendElementBody(node)
+      || ast.isExtendRelationBody(node)
       || ast.isRelationBody(node)
       || ast.isRelationStyleProperty(node)
       || ast.isMetadataBody(node)
@@ -626,11 +628,6 @@ export class LikeC4Formatter extends AbstractFormatter {
     this.on(node, ast.isDeploymentViewRuleStyle)
       ?.keyword('style').append(FormattingOptions.oneSpace)
 
-    this.on(node, ast.isExpressions)
-      ?.keyword(',')
-      .prepend(FormattingOptions.noSpace)
-      .append(FormattingOptions.oneSpace)
-
     this.on(node, ast.isFqnExpressions)
       ?.keyword(',')
       .prepend(FormattingOptions.noSpace)
@@ -686,6 +683,12 @@ export class LikeC4Formatter extends AbstractFormatter {
       if (!node.$cstNode || !utils.isMultiline(node.$cstNode)) {
         formatter.keywords('include', 'exclude')
           .append(FormattingOptions.oneSpace)
+      } else {
+        // A comment before the first item is indented like the items
+        const comments = CstUtils.streamCst(node.$cstNode).filter(n => n.hidden && n.astNode === node).toArray()
+        if (comments.length > 0) {
+          formatter.cst(comments).prepend(FormattingOptions.indent)
+        }
       }
     }
 
@@ -694,12 +697,21 @@ export class LikeC4Formatter extends AbstractFormatter {
       const parent = this.findPredicateExpressionRoot(node)
       const isMultiline = parent?.$cstNode && utils.isMultiline(parent?.$cstNode)
 
+      const comma = formatter.keyword(',').prepend(FormattingOptions.noSpace)
       if (isMultiline) {
+        // Each item starts on its own indented line, and so does a comment between items.
+        // The comma gets no append: it would also apply to a comment after it,
+        // and a second edit on the same comment adds to the indentation.
         formatter.property('value').prepend(FormattingOptions.indent)
+        const comments = node.$cstNode
+          ? CstUtils.streamCst(node.$cstNode).filter(n => n.hidden && n.astNode === node).toArray()
+          : []
+        if (comments.length > 0) {
+          formatter.cst(comments).prepend(FormattingOptions.indent)
+        }
+      } else {
+        comma.append(FormattingOptions.oneSpace)
       }
-      formatter.keyword(',')
-        .prepend(FormattingOptions.noSpace)
-        .append(isMultiline ? FormattingOptions.newLine : FormattingOptions.oneSpace)
     }
   }
 
