@@ -375,8 +375,8 @@ export class ProjectsManager extends ADisposable {
     }
     // if the document is excluded by the owner project
     if (excludes(owner, docuri)) {
-      // and not included by another project
-      return !this.#projects.some(includes(docuri))
+      // and not included explicitly by another project (projects around the owner do not own its files)
+      return !this.#projects.some(p => includes(p, docuri) && !!p.includePaths?.some(isParentFolderFor(docuri)))
     }
     return false
   })

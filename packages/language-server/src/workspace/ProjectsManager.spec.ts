@@ -432,6 +432,24 @@ describe('ProjectsManager', () => {
       expect(errors).toHaveLength(0)
     })
 
+    it('keeps a file excluded by a nested project out of the parent project', async ({ expect }) => {
+      const { projectsManager, addDocument } = await createMultiProjectTestServices({})
+
+      const parent = await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      const child = await projectsManager.registerProject({
+        config: { name: 'child', exclude: ['excluded/'] },
+        ...folderAt('parent/child'),
+      })
+      const excludedDoc = await addDocument('parent/child/excluded/model.c4', 'model { }')
+
+      expect(projectsManager.isIncluded(parent.id, excludedDoc)).toBe(false)
+      expect(projectsManager.isIncluded(child.id, excludedDoc)).toBe(false)
+      expect(projectsManager.isExcluded(excludedDoc)).toBe(true)
+    })
+
     it('revalidates the parent project when a nested project is added', async ({ expect }) => {
       const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
       // a rebuild reads the text again, and the test services have no file system
