@@ -214,8 +214,8 @@ catalogs:
       specifier: ^8.18.2
       version: 8.18.2
     ws:
-      specifier: ^8.23.2
-      version: 8.23.2
+      specifier: ^8.23.3
+      version: 8.23.3
   astro:
     '@astrojs/check':
       specifier: 0.9.10
@@ -2335,8 +2335,8 @@ importers:
         specifier: catalog:utils
         version: 2.62.4
       semver:
-        specifier: ^7.8.5
-        version: 7.8.5
+        specifier: ^7.8.6
+        version: 7.8.6
       strip-indent:
         specifier: catalog:utils
         version: 4.1.1
@@ -3111,7 +3111,7 @@ importers:
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       ws:
         specifier: catalog:ai
-        version: 8.23.2
+        version: 8.23.3
       zod:
         specifier: catalog:externals
         version: 4.6.7
@@ -3136,7 +3136,7 @@ importers:
         version: 0.22.0(@tanstack/ai@0.69.0(zod@4.6.7))(zod@4.6.7)
       '@tanstack/ai-openai':
         specifier: catalog:ai
-        version: 0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+        version: 0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -9844,11 +9844,6 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -10896,8 +10891,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.2:
-    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+  ws@8.23.3:
+    resolution: {integrity: sha512-ezVYJPCegmCKBHT601xMRCmEkPIfkpOPwDjbAtrqG2JTYl5BlJgC5EUDoHRCq81oSMoqA0Tr0S4pns1xtL+PSg==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -11510,7 +11505,7 @@ snapshots:
       '@changesets/types': 7.0.0
       import-meta-resolve: 4.2.0
       jsonc-parser: 3.3.1
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/assemble-release-plan@7.0.0':
     dependencies:
@@ -11518,7 +11513,7 @@ snapshots:
       '@changesets/get-dependents-graph': 3.0.0
       '@changesets/should-skip-package': 1.0.0
       '@changesets/types': 7.0.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/changelog-git@1.0.0':
     dependencies:
@@ -11550,7 +11545,7 @@ snapshots:
       import-meta-resolve: 4.2.0
       launch-editor: 2.14.2
       package-manager-detector: 1.10.0
-      semver: 7.8.5
+      semver: 7.8.6
       tinyexec: 1.5.1
 
   '@changesets/config@4.0.1':
@@ -11571,7 +11566,7 @@ snapshots:
   '@changesets/get-dependents-graph@3.0.0':
     dependencies:
       '@changesets/types': 7.0.0
-      semver: 7.8.5
+      semver: 7.8.6
 
   '@changesets/get-github-info@1.0.1':
     dependencies:
@@ -12207,7 +12202,7 @@ snapshots:
       google-auth-library: 10.6.2(supports-color@10.1.0)
       p-retry: 4.6.2
       protobufjs: 7.6.6
-      ws: 8.23.2
+      ws: 8.23.3
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.1.0)(zod@4.6.7)
     transitivePeerDependencies:
@@ -13639,11 +13634,11 @@ snapshots:
   '@statelyai/inspect@0.7.2(xstate@5.33.4)':
     dependencies:
       fast-safe-stringify: 2.1.1
-      isomorphic-ws: 5.0.0(ws@8.23.2)
+      isomorphic-ws: 5.0.0(ws@8.23.3)
       partysocket: 0.0.25
       safe-stable-stringify: 2.5.0
       superjson: 1.13.3
-      ws: 8.23.2
+      ws: 8.23.3
       xstate: 5.33.4
     transitivePeerDependencies:
       - bufferutil
@@ -13781,12 +13776,12 @@ snapshots:
       - ws
       - zod
 
-  '@tanstack/ai-openai@0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)':
+  '@tanstack/ai-openai@0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)':
     dependencies:
       '@tanstack/ai': 0.69.0(zod@4.6.7)
       '@tanstack/ai-utils': 0.4.2
-      '@tanstack/openai-base': 0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
-      openai: 7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+      '@tanstack/openai-base': 0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)
+      openai: 7.34.0(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -13862,11 +13857,11 @@ snapshots:
       - ws
       - zod
 
-  '@tanstack/openai-base@0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)':
+  '@tanstack/openai-base@0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)':
     dependencies:
       '@tanstack/ai': 0.69.0(zod@4.6.7)
       '@tanstack/ai-utils': 0.4.2
-      openai: 7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+      openai: 7.34.0(undici@8.10.2)(ws@8.23.3)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -14919,7 +14914,7 @@ snapshots:
       dot-prop: 10.2.0
       env-paths: 4.0.0
       json-schema-typed: 8.0.2
-      semver: 7.8.5
+      semver: 7.8.6
       uint8array-extras: 1.5.0
 
   confbox@0.1.8: {}
@@ -15911,9 +15906,9 @@ snapshots:
 
   isexe@4.0.0: {}
 
-  isomorphic-ws@5.0.0(ws@8.23.2):
+  isomorphic-ws@5.0.0(ws@8.23.3):
     dependencies:
-      ws: 8.23.2
+      ws: 8.23.3
 
   javascript-stringify@2.1.0: {}
 
@@ -16812,10 +16807,10 @@ snapshots:
       ws: 8.22.0
       zod: 4.6.7
 
-  openai@7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7):
+  openai@7.34.0(undici@8.10.2)(ws@8.23.3)(zod@4.6.7):
     optionalDependencies:
       undici: 8.10.2
-      ws: 8.23.2
+      ws: 8.23.3
       zod: 4.6.7
 
   oxc-transform-react@0.158.0:
@@ -17567,8 +17562,6 @@ snapshots:
 
   semver@7.7.4: {}
 
-  semver@7.8.5: {}
-
   semver@7.8.6: {}
 
   send@1.2.1(supports-color@10.1.0):
@@ -17622,7 +17615,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.2
       '@img/sharp-darwin-x64': 0.35.2
@@ -17654,7 +17647,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.5
       '@img/sharp-darwin-x64': 0.35.5
@@ -17687,7 +17680,7 @@ snapshots:
     dependencies:
       '@img/colour': 1.1.0
       detect-libc: 2.1.2
-      semver: 7.8.5
+      semver: 7.8.6
     optionalDependencies:
       '@img/sharp-darwin-arm64': 0.35.5
       '@img/sharp-darwin-x64': 0.35.5
@@ -18116,7 +18109,7 @@ snapshots:
 
   typescript-auto-import-cache@0.3.5:
     dependencies:
-      semver: 7.8.5
+      semver: 7.8.6
 
   typescript@5.9.3: {}
 
@@ -18529,7 +18522,7 @@ snapshots:
   volar-service-typescript@0.0.70(@volar/language-service@2.4.28(typescript@6.0.3))(typescript@6.0.3):
     dependencies:
       path-browserify: 1.0.1
-      semver: 7.8.5
+      semver: 7.8.6
       typescript-auto-import-cache: 0.3.5
       vscode-languageserver-textdocument: 1.0.15
       vscode-nls: 5.2.0
@@ -18577,7 +18570,7 @@ snapshots:
   vscode-languageclient@10.1.2:
     dependencies:
       minimatch: 10.2.6
-      semver: 7.8.5
+      semver: 7.8.6
       vscode-languageserver-protocol: 3.18.4
       vscode-languageserver-textdocument: 1.0.15
 
@@ -18768,7 +18761,7 @@ snapshots:
 
   ws@8.22.0: {}
 
-  ws@8.23.2: {}
+  ws@8.23.3: {}
 
   xstate@5.33.4: {}
 
