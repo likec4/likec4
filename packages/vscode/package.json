@@ -192,7 +192,7 @@
         "likec4.node.path": {
           "type": "string",
           "default": "",
-          "markdownDescription": "Path to the Node.js executable used to run the language server. If empty, uses `node` from PATH."
+          "markdownDescription": "Path to the Node.js executable used to run the language server. If empty, uses Node.js bundled with the IDE, or `node` from PATH if the bundled one is older than 24."
         },
         "likec4.cli.path": {
           "type": "string",
@@ -444,7 +444,7 @@
     "zx": "catalog:"
   },
   "engines": {
-    "vscode": "^1.100.0"
+    "vscode": "^1.107.0"
   },
   "icon": "data/logo256.png",
   "galleryBanner": {

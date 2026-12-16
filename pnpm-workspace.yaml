@@ -231,8 +231,9 @@ catalogs:
     "@vitest/ui": 4.1.12
     vitest: 4.1.12
   vscode:
-    "@types/vscode": ^1.115.0
-    vscode: npm:@types/vscode@1.115.0
+    # Must not be newer than `engines.vscode` in packages/vscode
+    "@types/vscode": 1.107.0
+    vscode: npm:@types/vscode@1.107.0
     vscode-jsonrpc: 9.0.3
     vscode-languageclient: 10.1.2
     vscode-languageserver: 10.1.2

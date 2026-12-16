@@ -654,8 +654,8 @@ catalogs:
       version: 4.1.12
   vscode:
     '@types/vscode':
-      specifier: ^1.115.0
-      version: 1.118.0
+      specifier: 1.107.0
+      version: 1.107.0
     vscode-messenger:
       specifier: 0.7.0
       version: 0.7.0
@@ -1831,7 +1831,7 @@ importers:
         version: 4.0.3
       '@types/vscode':
         specifier: catalog:vscode
-        version: 1.118.0
+        version: 1.107.0
       '@types/which':
         specifier: ^3.0.4
         version: 3.0.4
@@ -3239,7 +3239,7 @@ importers:
         version: 22.20.8
       '@types/vscode':
         specifier: catalog:vscode
-        version: 1.118.0
+        version: 1.107.0
       '@types/which':
         specifier: ^3.0.4
         version: 3.0.4
@@ -3278,7 +3278,7 @@ importers:
         version: 9.3.1
       reactive-vscode:
         specifier: ^1.0.2
-        version: 1.0.2(@types/vscode@1.118.0)
+        version: 1.0.2(@types/vscode@1.107.0)
       remeda:
         specifier: catalog:utils
         version: 2.62.4
@@ -3389,7 +3389,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       '@types/vscode':
         specifier: catalog:vscode
-        version: 1.118.0
+        version: 1.107.0
       '@types/vscode-webview':
         specifier: ^1.57.5
         version: 1.57.5
@@ -6995,8 +6995,8 @@ packages:
   '@types/vscode-webview@1.57.5':
     resolution: {integrity: sha512-iBAUYNYkz+uk1kdsq05fEcoh8gJmwT3lqqFPN7MGyjQ3HVloViMdo7ZJ8DFIP8WOK74PjOEilosqAyxV2iUFUw==}
 
-  '@types/vscode@1.118.0':
-    resolution: {integrity: sha512-Ah6eTlqDcwIMELEVwQMO++rJAFBRz/oLluLD/vWdYrH1KuI9kfpaM+7pg0OvvascgcJy+ghLCERAYouM4QbzGw==}
+  '@types/vscode@1.107.0':
+    resolution: {integrity: sha512-XS8YE1jlyTIowP64+HoN30OlC1H9xqSlq1eoLZUgFEC8oUTO6euYZxti1xRiLSfZocs4qytTzR6xCBYtioQTCg==}
 
   '@types/which@3.0.4':
     resolution: {integrity: sha512-liyfuo/106JdlgSchJzXEQCVArk0CvevqPote8F8HgWgJ3dRCcTHgJIsLDuee0kxk/mhbInzIZk3QWSZJ8R+2w==}
@@ -14227,7 +14227,7 @@ snapshots:
 
   '@types/vscode-webview@1.57.5': {}
 
-  '@types/vscode@1.118.0': {}
+  '@types/vscode@1.107.0': {}
 
   '@types/which@3.0.4': {}
 
@@ -17206,10 +17206,10 @@ snapshots:
 
   react@19.3.1: {}
 
-  reactive-vscode@1.0.2(@types/vscode@1.118.0):
+  reactive-vscode@1.0.2(@types/vscode@1.107.0):
     dependencies:
       '@reactive-vscode/reactivity': 1.0.2
-      '@types/vscode': 1.118.0
+      '@types/vscode': 1.107.0
 
   read-cache@1.0.2: {}
 
