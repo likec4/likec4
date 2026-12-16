@@ -47,6 +47,10 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
   protected langiumDocuments: LangiumDocuments
   protected documentCache: SimpleCache<string, DocumentFqnIndex>
   protected workspaceCache: ContextCache<ProjectId, string, AstNodeDescriptionWithFqn[]>
+  /**
+   * All elements of the project by FQN, cleared together with {@link workspaceCache}
+   */
+  protected projectByFqnCache: SimpleCache<ProjectId, Map<Fqn, AstNodeDescriptionWithFqn[]>>
 
   protected logger = logger.getChild('fqn-index')
 
@@ -60,6 +64,7 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
     this.onDispose(
       this.documentCache = new SimpleCache(),
       this.workspaceCache = new ContextCache(),
+      this.projectByFqnCache = new SimpleCache(),
       services.shared.workspace.DocumentBuilder.onDocumentResetBelow(
         DocumentState.IndexedContent,
         ({ doc }) => {
@@ -78,7 +83,7 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
 
             // Clear workspace cache for this document's project
             if (doc.likec4ProjectId) {
-              this.workspaceCache.clear(doc.likec4ProjectId)
+              this.clearWorkspaceCache(doc.likec4ProjectId)
             }
           }
         },
@@ -87,9 +92,19 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
         if (deleted.length > 0) { // react only on deleted documents
           forEach(deleted, uri => this.documentCache.delete(uri.toString()))
         }
-        this.workspaceCache.clear()
+        this.clearWorkspaceCache()
       }),
     )
+  }
+
+  protected clearWorkspaceCache(projectId?: ProjectId): void {
+    if (projectId) {
+      this.workspaceCache.clear(projectId)
+      this.projectByFqnCache.delete(projectId)
+    } else {
+      this.workspaceCache.clear()
+      this.projectByFqnCache.clear()
+    }
   }
 
   private documents(projectId: ProjectId) {
@@ -111,7 +126,7 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
     }
     return this.documentCache.get(document.textDocument.uri, () => {
       const index = this.createDocumentIndex(document)
-      this.workspaceCache.clear(index.projectId)
+      this.clearWorkspaceCache(index.projectId)
       return index
     })
   }
@@ -150,12 +165,21 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
   }
 
   public byFqn(projectId: ProjectId, fqn: Fqn): Stream<AstNodeDescriptionWithFqn> {
-    return stream(this.workspaceCache.get(projectId, `fqn:${fqn}`, () => {
-      return this
-        .documents(projectId)
-        .flatMap(doc => this.get(doc).byFqn(fqn))
-        .toArray()
-    }))
+    const byFqn = this.projectByFqnCache.get(projectId, () => {
+      const map = new Map<Fqn, AstNodeDescriptionWithFqn[]>()
+      for (const doc of this.documents(projectId)) {
+        for (const el of this.get(doc).elements()) {
+          const existing = map.get(el.id)
+          if (existing) {
+            existing.push(el)
+          } else {
+            map.set(el.id, [el])
+          }
+        }
+      }
+      return map
+    })
+    return stream(byFqn.get(fqn) ?? [])
   }
 
   /**
@@ -251,7 +275,7 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
     this.documentCache.set(doc.textDocument.uri, index)
 
     // Clear workspace cache for this document's project
-    this.workspaceCache.clear(index.projectId)
+    this.clearWorkspaceCache(index.projectId)
 
     if (doc.state < DocumentState.IndexedContent) {
       this.logger.warn(
