@@ -3,10 +3,10 @@ import type { ProjectsOverviewExports } from 'likec4:projects-overview'
 import type { OverviewBundle, OverviewFilter } from '../derive'
 import type { ProjectsMapExportFormat } from '../exports'
 import type { ProjectsMapTypes } from '../types'
+import { useReactFlowStoreApi } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
-import { useStoreApi } from '@xyflow/react'
 import { useEffect, useState } from 'react'
 import { visibleContentBounds } from '../derive'
 import { useMapDispatch } from '../MapContext'
@@ -47,7 +47,7 @@ export function ProjectsMapControls({ exports, legend, filter, bundles, nodes, e
   edges: ReadonlyArray<ProjectsMapTypes.Edge>
 }) {
   const dispatch = useMapDispatch()
-  const xystore = useStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
+  const xystore = useReactFlowStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
 
   const focusedFrame = filter.focusFrame === null
     ? null
