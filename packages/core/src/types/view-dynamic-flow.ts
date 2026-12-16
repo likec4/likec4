@@ -322,7 +322,7 @@ export const flowHelpers = {
         if (isStepPath(s)) {
           return s
         }
-        const step = flowHelpers.firstStep(s)
+        const step = flowHelpers.firstStep(s.flow)
         if (step) {
           return step
         }

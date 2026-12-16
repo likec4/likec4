@@ -1,6 +1,6 @@
 import { values } from 'remeda'
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 // NOTE: These unit tests verify the extend relation matching logic and edge cases.
 // For comprehensive end-to-end testing including metadata merging, tag deduplication,
@@ -9,8 +9,8 @@ import { createTestServices } from '../../test'
 // - examples/multi-relation-extend/
 
 describe('Model Builder - Extend Relation', () => {
-  it('does not extend relation when title does not match', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('does not extend relation when title does not match', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -40,8 +40,8 @@ describe('Model Builder - Extend Relation', () => {
     expect(relation?.metadata).toBeUndefined()
   })
 
-  it('does not extend relation when kind does not match', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('does not extend relation when kind does not match', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -74,8 +74,8 @@ describe('Model Builder - Extend Relation', () => {
     expect(relation?.metadata).toBeUndefined()
   })
 
-  it('extends bidirectional relation from either endpoint order', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('extends bidirectional relation from either endpoint order', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -106,8 +106,8 @@ describe('Model Builder - Extend Relation', () => {
     })
   })
 
-  it('extends kinded bidirectional relation from either endpoint order', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('extends kinded bidirectional relation from either endpoint order', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -140,8 +140,8 @@ describe('Model Builder - Extend Relation', () => {
     })
   })
 
-  it('does not extend directed relation with bidirectional matcher', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('does not extend directed relation with bidirectional matcher', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -170,8 +170,8 @@ describe('Model Builder - Extend Relation', () => {
     expect(relation?.metadata).toBeUndefined()
   })
 
-  it('does not extend bidirectional relation with directed matcher', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('does not extend bidirectional relation with directed matcher', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -200,8 +200,8 @@ describe('Model Builder - Extend Relation', () => {
     expect(relation?.metadata).toBeUndefined()
   })
 
-  it('deduplicates links with same URL and title from multiple extends', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('deduplicates links with same URL and title from multiple extends', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -246,8 +246,8 @@ describe('Model Builder - Extend Relation', () => {
     expect(apiDocsCount).toBe(1)
   })
 
-  it('merges and deduplicates tags from multiple extends', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges and deduplicates tags from multiple extends', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component

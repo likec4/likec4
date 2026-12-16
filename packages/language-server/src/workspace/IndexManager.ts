@@ -1,11 +1,22 @@
 import type { ProjectId } from '@likec4/core'
 import type { CancellationToken } from 'vscode-languageserver'
 import type { LikeC4SharedServices } from '../module'
-import { type AstNodeDescription, type LangiumDocument, type Stream, DefaultIndexManager, stream } from 'langium'
+import type { LangiumDocuments } from './LangiumDocuments'
+import {
+  type AstNodeDescription,
+  type LangiumDocument,
+  type Stream,
+  DefaultIndexManager,
+  EMPTY_STREAM,
+} from 'langium'
 
 export class IndexManager extends DefaultIndexManager {
+
+  protected override readonly documents: LangiumDocuments
+
   constructor(protected services: LikeC4SharedServices) {
     super(services)
+    this.documents = services.workspace.LangiumDocuments
   }
 
   override async updateContent(document: LangiumDocument, cancelToken?: CancellationToken): Promise<void> {
@@ -40,15 +51,21 @@ export class IndexManager extends DefaultIndexManager {
   }
 
   projectElements(projectId: ProjectId, nodeType?: string, uris?: Set<string>): Stream<AstNodeDescription> {
-    const projects = this.services.workspace.ProjectsManager
-    let documentUris = stream(this.symbolIndex.keys())
-    return documentUris
-      .filter(uri => {
+    if ((uris && uris.size === 0) || this.symbolIndex.size === 0) {
+      return EMPTY_STREAM
+    }
+    // Get all documents in the project
+    // (sorted by URI for consistent results)
+    return this.documents.projectDocuments(projectId)
+      .flatMap(doc => {
+        const uri = doc.uri.toString()
         if (uris && !uris.has(uri)) {
-          return false
+          return []
         }
-        return projects.isIncluded(projectId, uri)
+        if (!this.symbolIndex.has(uri)) {
+          return []
+        }
+        return this.getFileDescriptions(uri, nodeType)
       })
-      .flatMap(uri => this.getFileDescriptions(uri, nodeType))
   }
 }

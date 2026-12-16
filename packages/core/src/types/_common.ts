@@ -1,7 +1,6 @@
 import type {
   IsAny,
   IsNever,
-  KeysOfUnion,
   Or,
   Simplify,
   UnionToIntersection,
@@ -93,3 +92,5 @@ export type OrString = string & Record<never, never>
 export type Coalesce<V extends string, OrIfAny = string> = IsAny<V> extends true ? OrIfAny : V
 
 export type IsAnyOrNever<T> = Or<IsAny<T>, IsNever<T>>
+
+export type IsAnyOrUnknown<T> = unknown extends T ? true : false

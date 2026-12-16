@@ -1,9 +1,9 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 describe('LikeC4ModelBuilder - extend element with metadata', () => {
-  it('extends element with simple metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('extends element with simple metadata', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -34,8 +34,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('merges duplicate metadata keys from extend', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges duplicate metadata keys from extend', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -65,8 +65,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('merges array metadata from extend', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges array metadata from extend', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -96,8 +96,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('merges string and array metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges string and array metadata', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -127,8 +127,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('deduplicates duplicate values in merged metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('deduplicates duplicate values in merged metadata', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -158,8 +158,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('converts single-value array to string after deduplication', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('converts single-value array to string after deduplication', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -189,8 +189,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('merges metadata from multiple extends', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('merges metadata from multiple extends', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -235,8 +235,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('handles complex metadata merging with mixed types', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('handles complex metadata merging with mixed types', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -276,8 +276,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('extends nested element with metadata', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('extends nested element with metadata', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -310,8 +310,8 @@ describe('LikeC4ModelBuilder - extend element with metadata', () => {
     })
   })
 
-  it('merges metadata across multiple documents', async ({ expect }) => {
-    const { addDocument, buildLikeC4Model, validateAll } = createTestServices()
+  it('merges metadata across multiple documents', async ({ expect, t }) => {
+    const { addDocument, buildLikeC4Model, validateAll } = t
 
     await addDocument(`
       specification {

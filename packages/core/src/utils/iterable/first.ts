@@ -24,7 +24,7 @@ export function ifirst(
   arg2?: unknown,
 ): IteratorLike<unknown> | ((it: Iterable<unknown>) => IteratorLike<unknown>) {
   const count = (arg2 ?? arg1) as number
-  invariant(typeof count === 'number' && count >= 0, 'Count must be a non-negative number')
+  invariant(typeof count === 'number' && count > 0, 'Count must be a positive number')
 
   function* _first(iter: Iterable<unknown>): IteratorLike<unknown> {
     let taken = 0
@@ -39,8 +39,7 @@ export function ifirst(
   }
 
   if (arg2 === undefined) {
-    // Composable version: ifirst(count)(iterable)
-    return (iterable: Iterable<unknown>) => _first(iterable)
+    return _first
   }
 
   // Data-first version: ifirst(iterable, count)

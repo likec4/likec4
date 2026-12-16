@@ -1,9 +1,9 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 describe('checkIncomingRelationExpr', () => {
-  it('should not warn if view of', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should not warn if view of', async ({ expect, t }) => {
+    const { validate } = t
     const { errors } = await validate(`
       specification {
         element component
@@ -20,8 +20,8 @@ describe('checkIncomingRelationExpr', () => {
     expect(errors).toEqual([])
   })
 
-  it('should warn if -> *', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should warn if -> *', async ({ expect, t }) => {
+    const { validate } = t
     const { diagnostics } = await validate(`
       views {
         view v1 {

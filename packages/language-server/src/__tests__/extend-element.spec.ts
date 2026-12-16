@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../test'
+import { describe } from 'vitest'
+import { test as it } from '../test'
 
 describe('extend-element scope', () => {
   const document1 = `
@@ -36,8 +36,8 @@ model {
   }
 }`
 
-  it('parser smoke: ExtendsElement Scope', async ({ expect }) => {
-    const { addDocument, validateAll } = createTestServices()
+  it('parser smoke: ExtendsElement Scope', async ({ expect, t }) => {
+    const { addDocument, validateAll } = t
     await addDocument(document1)
     await addDocument(document2)
     await addDocument(document3)

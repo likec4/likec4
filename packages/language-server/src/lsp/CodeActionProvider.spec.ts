@@ -1,6 +1,6 @@
-import { describe, it } from 'vitest'
+import { describe } from 'vitest'
 import { CodeActionTriggerKind } from 'vscode-languageserver-protocol'
-import { createTestServices } from '../test'
+import { type TestServices, test as it } from '../test'
 
 describe('CodeActionProvider', () => {
   const source = `
@@ -14,8 +14,11 @@ model {
 }
 `
 
-  async function actionsAt(needle: string, triggerKind: CodeActionTriggerKind = CodeActionTriggerKind.Invoked) {
-    const { services, parse } = createTestServices()
+  async function actionsAt(
+    { services, parse }: TestServices,
+    needle: string,
+    triggerKind: CodeActionTriggerKind = CodeActionTriggerKind.Invoked,
+  ) {
     const doc = await parse(source)
     const position = doc.textDocument.positionAt(source.indexOf(needle) + 1)
     const actions = await services.lsp.CodeActionProvider!.getCodeActions(doc, {
@@ -26,8 +29,8 @@ model {
     return { actions, doc }
   }
 
-  it('offers "Convert to Markdown" on a plain string', async ({ expect }) => {
-    const { actions, doc } = await actionsAt('Hello')
+  it('offers "Convert to Markdown" on a plain string', async ({ expect, t }) => {
+    const { actions, doc } = await actionsAt(t, 'Hello')
     expect(actions).toHaveLength(1)
     const action = actions![0] as any
     expect(action.title).toBe('Convert to Markdown')
@@ -35,18 +38,18 @@ model {
     expect(edit.newText).toBe(`'''\n      Hello world\n    '''`)
   })
 
-  it('offers nothing on a top-level keyword', async ({ expect }) => {
-    const { actions } = await actionsAt('specification')
+  it('offers nothing on a top-level keyword', async ({ expect, t }) => {
+    const { actions } = await actionsAt(t, 'specification')
     expect(actions ?? []).toHaveLength(0)
   })
 
-  it('offers safe delete on an element', async ({ expect }) => {
-    const { actions } = await actionsAt('c1')
+  it('offers safe delete on an element', async ({ expect, t }) => {
+    const { actions } = await actionsAt(t, 'c1')
     expect(actions?.map(action => action.title)).toEqual(['Safe delete \'c1\''])
   })
 
-  it('offers nothing when triggered automatically', async ({ expect }) => {
-    const { actions } = await actionsAt('Hello', CodeActionTriggerKind.Automatic)
+  it('offers nothing when triggered automatically', async ({ expect, t }) => {
+    const { actions } = await actionsAt(t, 'Hello', CodeActionTriggerKind.Automatic)
     expect(actions).toBeUndefined()
   })
 })

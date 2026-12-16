@@ -14,7 +14,7 @@ import {
 import { viewsWithReadableEdges, withReadableEdges } from '@likec4/core/compute-view'
 import { keys, values } from 'remeda'
 import { describe } from 'vitest'
-import { createTestServices, test } from '../../test'
+import { test } from '../../test'
 
 const it = test
 
@@ -1081,8 +1081,8 @@ describe('LikeC4ModelBuilder', () => {
     })
   })
 
-  it('builds model with relationship spec defining tags', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('builds model with relationship spec defining tags', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { diagnostics } = await validate(`
     specification {
       element person
@@ -1388,8 +1388,8 @@ describe('LikeC4ModelBuilder', () => {
     expect(step3).toHaveProperty('label', null)
   })
 
-  it('builds relations with links', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('builds relations with links', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { diagnostics } = await validate(`
     specification {
       element component
