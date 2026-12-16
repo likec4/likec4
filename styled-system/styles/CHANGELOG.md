@@ -1,5 +1,13 @@
 # @likec4/styles
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3644](https://github.com/likec4/likec4/pull/3644) [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce) Thanks [@davydkov](https://github.com/davydkov)! - LikeC4 styles now use Panda CSS 2. If you run Panda yourself with `@likec4/style-preset`, upgrade to Panda 2 and add `@pandacss/preset-base` to `presets` — v2 no longer injects it for you.
+- Updated dependencies [[`238cd87`](https://github.com/likec4/likec4/commit/238cd877182905cc035921ce3fdb8a328093dd91), [`37aaee7`](https://github.com/likec4/likec4/commit/37aaee758216de8f6559a8dcd1240f9e149bffce), [`c05f75f`](https://github.com/likec4/likec4/commit/c05f75f3c9063793a8f593eee23d1e7641305699), [`9a784d3`](https://github.com/likec4/likec4/commit/9a784d3796e6a0fb941071e7b09e6f215ea46b7a)]:
+  - @likec4/style-preset@1.61.2
+
 ## 1.61.1
 
 ### Patch Changes

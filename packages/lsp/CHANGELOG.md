@@ -1,5 +1,11 @@
 # @likec4/lsp
 
+## 1.61.2
+
+### Patch Changes
+
+- [#3698](https://github.com/likec4/likec4/pull/3698) [`db692e0`](https://github.com/likec4/likec4/commit/db692e0f0b402cb2fb2af76ba0997d827b04f024) Thanks [@flaviomartil](https://github.com/flaviomartil)! - Document JetBrains IDE setup for the standalone language server
+
 ## 1.61.1
 
 No changes in this release.
