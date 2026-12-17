@@ -676,7 +676,10 @@ function csFirstBranch(src) {
     if (d === 'if') stack.push(false)
     else if ((d === 'elif' || d === 'else') && stack.length) stack[stack.length - 1] = true
     else if (d === 'endif') stack.pop()
-    return stack.includes(true) || d ? ' '.repeat(line.length) : line
+    // Other directives (#region, #nullable, #pragma...) are blanked too, so they don't sit between a
+    // declaration and the statement before it.
+    const directive = /^\s*#\s*[a-z]+\b/.test(line)
+    return stack.includes(true) || directive ? ' '.repeat(line.length) : line
   }).join('\n')
 }
 
@@ -851,6 +854,14 @@ function csStartsStatement(bare, keyword) {
   return !lead || /[;{}\]]$/.test(lead)
 }
 
+/** The modifiers before the type keyword at `keyword`: the text since the previous `;`, `{`, `}` or `]`. */
+function csModifiersBefore(bare, keyword) {
+  const lead = bare.slice(Math.max(0, keyword - 300), keyword)
+  return lead.slice(
+    Math.max(lead.lastIndexOf(';'), lead.lastIndexOf('{'), lead.lastIndexOf('}'), lead.lastIndexOf(']')) + 1,
+  )
+}
+
 /** Index of the `{` or `;` that ends a type header starting at `index`, skipping primary constructor parameters. */
 function csHeaderEnd(bare, index) {
   let end = index
@@ -863,14 +874,17 @@ function csHeaderEnd(bare, index) {
 }
 
 /** Base type names (last dotted part) after the `:` of a type header. */
-function csBaseTypes(header) {
+function csQualifiedBaseTypes(header) {
   for (let prev = ''; prev !== header;) {
     prev = header
     header = header.replace(/<[^<>]*>/g, '').replace(/\([^()]*\)/g, ' ')
   }
   const bases = (/:\s*([\w.,\s]+?)\s*$/.exec(header.split(/\bwhere\b/)[0]) || [])[1] ?? ''
-  return bases.split(',').map((s) => s.trim().split('.').pop()).filter(Boolean)
+  return bases.split(',').map((s) => s.replace(/\s+/g, '').replace(/^global::/, '')).filter(Boolean)
 }
+
+/** Base type names without their namespace: `: Api.V1.OrdersController` → `OrdersController`. */
+const csBaseTypes = (header) => csQualifiedBaseTypes(header).map((b) => b.split('.').pop())
 
 /** Top-level types of each namespace (nested types belong to their outer type). */
 function csTypes(cs, namespaces) {
@@ -897,9 +911,12 @@ function csTypes(cs, namespaces) {
       index,
       brace,
       close,
-      prefix: null,
+      prefixes: [],
       actions: new Map(),
       extends: csBaseTypes(bare.slice(index + m[2].length, end)),
+      bases: csQualifiedBaseTypes(bare.slice(index + m[2].length, end)),
+      abstract: /\babstract\b/.test(csModifiersBefore(bare, keyword)),
+      generic: /^\s*</.test(bare.slice(index + m[2].length)),
     })
   }
   return types
@@ -936,10 +953,10 @@ function csAttributeOwner(cs, types, index) {
   )
 }
 
-/** Applies one routing attribute: a class `[Route]` sets the prefix, a method one adds to that action. */
+/** Applies one routing attribute: a class `[Route]` adds a prefix, a method one adds to that action. */
 function csApplyRouteAttribute(cs, owner, sectionIndex, a, args, bareArgs) {
   if (sectionIndex < owner.index) {
-    if (a[1] === 'Route' && owner.prefix === null) owner.prefix = csTemplate(args, bareArgs) ?? ''
+    if (a[1] === 'Route') owner.prefixes.push(csTemplate(args, bareArgs) ?? '')
     return
   }
   const method = csMethodNameAfter(cs.bare, sectionIndex)
@@ -988,28 +1005,36 @@ function csRouteAttributes(cs, types) {
   }
 }
 
-/** Every public method of a controller is an action, also without routing attributes (conventional routing). */
+/**
+ * Every public method of a controller is an action, also without routing attributes (conventional routing).
+ * Static, overriding (they keep the base method's routing) and generic methods are not.
+ */
 function csConventionalActions(cs, types) {
   const { bare, depth, at } = cs
   for (const t of types) {
     if (!t.name.endsWith('Controller') || t.brace === -1) continue
     const methodRe =
-      /(?:^|[;{}\]])\s*((?:\[[^\]]*\]\s*)*)public\s+((?:[A-Za-z_]\w*\s+)*)[^;{}()=]*?\b([A-Za-z_]\w*)\s*(?:<[^<>()]*>)?\s*\(/g
+      /(?:^|[;{}\]])\s*((?:\[[^\]]*\]\s*)*)public\s+((?:[A-Za-z_]\w*\s+)*)[^;{}()=]*?\b([A-Za-z_]\w*)\s*(<[^<>()]*>)?\s*\(/g
     const body = bare.slice(t.brace + 1, t.close)
     for (const mm of body.matchAll(methodRe)) {
       const index = t.brace + 1 + mm.index + mm[0].length - 1
       if (depth[index] !== depth[t.index] + 1 || t.actions.has(index)) continue
-      if (/\b(?:static|override)\b/.test(mm[2]) || mm[3] === t.name || /\bNonAction\b/.test(mm[1])) continue
+      if (/\b(?:static|override)\b/.test(mm[2]) || mm[4] || mm[3] === t.name || /\bNonAction\b/.test(mm[1])) continue
       t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true })
     }
   }
 }
 
+/** Types with routing attributes or actions, and types named like controllers, which may inherit both. */
 function csControllers(types) {
-  return types.filter((t) => t.prefix !== null || t.actions.size).map((t) => ({
+  return types.filter((t) => t.prefixes.length || t.actions.size || t.name.endsWith('Controller')).map((t) => ({
     name: t.name,
+    ns: t.ns,
+    line: t.line,
+    abstract: t.abstract,
+    generic: t.generic,
     extends: t.extends,
-    prefix: t.prefix,
+    prefixes: t.prefixes,
     actions: [...t.actions.entries()].sort((a, b) => a[0] - b[0]).map(([, act]) => act),
   }))
 }
@@ -1105,7 +1130,7 @@ function extractCs(src) {
   return {
     namespaces: namespaces.names,
     usings: csUsings(cs.bare),
-    types: types.map((t) => ({ name: t.name, ns: t.ns })),
+    types: types.map((t) => ({ name: t.name, ns: t.ns, bases: t.bases })),
     symbols: types.map((t) => ({ name: t.name, kind: 'class', line: t.line, extends: t.extends })),
     controllers: csControllers(types),
     minimalRoutes: csMinimalRoutes(cs),
@@ -1114,59 +1139,170 @@ function extractCs(src) {
   }
 }
 
+/** A C# type's key: its full name within its project, so that two services can reuse a namespace. */
+const csTypeKey = (project, ns, name) => `${project ?? ''}:${ns ? `${ns}.${name}` : name}`
+
 /**
- * Turn the controllers of all C# files into route symbols (per file, keyed by file path). A controller
- * without its own `[Route]` inherits one from a base class (`[Route]` is inherited); with none at all,
- * it is conventionally routed as `{controller}/{action}`. ASP.NET Core drops the `Async` suffix of action names.
+ * Index the controllers of all C# files by project and full name, joining partial declarations: their
+ * `[Route]`s, actions and base lists add up. Each action remembers the file it is declared in. Also index
+ * every type's base names, to walk inheritance through plain classes, and its keys by full name.
  */
-function csControllerRoutes(parsed) {
-  const prefixOf = new Map()
-  const basesOf = new Map()
+function csControllerIndex(parsed) {
+  const controllers = new Map()
   for (const p of parsed) {
     for (const c of p.controllers) {
-      if (c.prefix !== null && !prefixOf.has(c.name)) prefixOf.set(c.name, c.prefix)
-    }
-    for (const t of p.symbols) if (!basesOf.has(t.name)) basesOf.set(t.name, t.extends ?? [])
-  }
-  const inherited = (name, seen = new Set()) => {
-    if (prefixOf.has(name)) return prefixOf.get(name)
-    if (seen.has(name)) return null
-    seen.add(name)
-    for (const b of basesOf.get(name) ?? []) {
-      const hit = inherited(b, seen)
-      if (hit !== null) return hit
-    }
-    return null
-  }
-  const out = new Map()
-  for (const p of parsed) {
-    const routes = []
-    for (const c of p.controllers) {
-      const prefix = inherited(c.name)
-      const controller = c.name.replace(/Controller$/, '')
-      for (const act of c.actions) {
-        // Attribute-routed controllers only reach actions that carry a route attribute.
-        if (act.plain && prefix !== null) continue
-        const action = act.name.replace(/(.)Async$/, '$1')
-        const expand = (t) => t.replace(/\[controller\]/gi, controller).replace(/\[action\]/gi, action)
-        // HTTP attributes without a template only restrict the verbs of the [Route] templates.
-        const bareVerbs = [...new Set(act.attrs.filter((x) => x.template === null).flatMap((x) => x.verbs))]
-        const templated = act.attrs.filter((x) => x.template !== null)
-        const entries = templated.length
-          ? templated.map((x) => ({ verbs: x.verbs.length ? x.verbs : bareVerbs, template: x.template }))
-          : [{ verbs: bareVerbs, template: '' }]
-        // No [Route] on the controller or the action: conventional routing, `{controller}/{action}` by default.
-        const conventional = prefix === null && !templated.length
-        for (const e of entries) {
-          const verb = e.verbs.join(',') || 'ALL'
-          const path = conventional ? `${controller}/${action}` : csJoinRoute(prefix ?? '', e.template)
-          routes.push({ name: act.name, kind: 'route', line: act.line, route: `${verb} /${expand(path)}`, verb })
-        }
+      const key = csTypeKey(p.project, c.ns, c.name)
+      const actions = c.actions.map((act) => ({ ...act, file: p.rel }))
+      const known = controllers.get(key)
+      if (!known) controllers.set(key, { ...c, key, file: p.rel, prefixes: [...c.prefixes], actions })
+      else {
+        known.prefixes.push(...c.prefixes)
+        known.actions.push(...actions)
+        known.abstract ||= c.abstract
       }
     }
-    out.set(p.rel, routes)
+  }
+  return { controllers, ...csTypeIndex(parsed) }
+}
+
+/** Every C# type by key with its namespace, project and base names; and the keys of each full name. */
+function csTypeIndex(parsed) {
+  const types = new Map()
+  const byFullName = new Map()
+  for (const p of parsed) {
+    for (const t of p.types) {
+      const key = csTypeKey(p.project, t.ns, t.name)
+      const fullName = t.ns ? `${t.ns}.${t.name}` : t.name
+      if (!types.has(key)) types.set(key, { ns: t.ns, project: p.project, fullName, bases: [] })
+      types.get(key).bases.push(...t.bases)
+      if (!byFullName.has(fullName)) byFullName.set(fullName, [])
+      if (!byFullName.get(fullName).includes(key)) byFullName.get(fullName).push(key)
+    }
+  }
+  return { types, byFullName }
+}
+
+/**
+ * The key of the type a base name (`OrdersController` or `V1.OrdersController`) refers to from the type
+ * `derived`: in its namespace or an enclosing one, in its own project first, else any scanned type whose
+ * full name ends with that name. A type never derives from itself, so `V2.OrdersController :
+ * V1.OrdersController` finds the other one.
+ */
+function csResolveBase(index, derived, name) {
+  const { ns, project } = index.types.get(derived)
+  const candidate = (key) => key !== derived && index.types.has(key)
+  for (let scope = ns;; scope = scope.slice(0, Math.max(0, scope.lastIndexOf('.')))) {
+    const fullName = scope ? `${scope}.${name}` : name
+    const found = [csTypeKey(project, scope, name), ...(index.byFullName.get(fullName) ?? [])].find(candidate)
+    if (found) return found
+    if (!scope) break
+  }
+  const endsWithName = (key) => {
+    const { fullName } = index.types.get(key)
+    return fullName === name || fullName.endsWith(`.${name}`)
+  }
+  return [...index.types.keys()].find((key) => candidate(key) && endsWithName(key)) ?? null
+}
+
+/** The base types of `key`, nearest first, as keys of scanned types. */
+function csBaseChain(index, key) {
+  const chain = []
+  for (let current = key, seen = new Set([key]);;) {
+    const bases = index.types.get(current)?.bases ?? []
+    const next = bases.map((b) => csResolveBase(index, current, b)).find((b) => b && !seen.has(b))
+    if (!next) return chain
+    chain.push(next)
+    seen.add(next)
+    current = next
+  }
+}
+
+/** A controller's own `[Route]`s, or those of its nearest base that has some (`[Route]` is inherited). */
+function csEffectivePrefixes(index, controller) {
+  if (controller.prefixes.length) return controller.prefixes
+  for (const base of csBaseChain(index, controller.key)) {
+    const prefixes = index.controllers.get(base)?.prefixes ?? []
+    if (prefixes.length) return prefixes
+  }
+  return []
+}
+
+/** The same action declared again lower in the hierarchy: same name and same routing attributes. */
+const csSameAction = (a, b) => a.name === b.name && JSON.stringify(a.attrs) === JSON.stringify(b.attrs)
+
+/**
+ * A controller's own actions, then those it inherits from its bases (overloads included) that a class
+ * closer to it doesn't declare again. Inherited actions are marked as such.
+ */
+function csEffectiveActions(index, controller) {
+  const actions = [...controller.actions]
+  for (const base of csBaseChain(index, controller.key)) {
+    const closer = [...actions]
+    for (const act of index.controllers.get(base)?.actions ?? []) {
+      if (!closer.some((a) => csSameAction(a, act))) actions.push({ ...act, inherited: true })
+    }
+  }
+  return actions
+}
+
+/**
+ * The routes of one action, under each controller `[Route]`. An action without a template of its own
+ * answers on the controller's routes; without any `[Route]`, routing is conventional, `{controller}/{action}`
+ * by default. An absolute action template (`/x` or `~/x`) gives one route whatever the prefixes.
+ */
+function csActionRoutes(controllerName, prefixes, act) {
+  const controller = controllerName.replace(/Controller$/, '')
+  const action = act.name.replace(/(.)Async$/, '$1')
+  const expand = (t) => t.replace(/\[controller\]/gi, controller).replace(/\[action\]/gi, action)
+  // HTTP attributes without a template only restrict the verbs of the [Route] templates.
+  const bareVerbs = [...new Set(act.attrs.filter((x) => x.template === null).flatMap((x) => x.verbs))]
+  const templated = act.attrs.filter((x) => x.template !== null)
+  const entries = templated.length
+    ? templated.map((x) => ({ verbs: x.verbs.length ? x.verbs : bareVerbs, template: x.template }))
+    : [{ verbs: bareVerbs, template: '' }]
+  const conventional = !prefixes.length && !templated.length
+  const pathsOf = (template) => {
+    if (conventional) return [`${controller}/${action}`]
+    return (prefixes.length ? prefixes : ['']).map((prefix) => csJoinRoute(prefix, template))
+  }
+  const routes = entries.flatMap((e) => {
+    const verb = e.verbs.join(',') || 'ALL'
+    const route = (path) => ({ name: act.name, kind: 'route', line: act.line, route: `${verb} /${expand(path)}`, verb })
+    return pathsOf(e.template).map(route)
+  })
+  // An absolute template under several prefixes is still one route.
+  return routes.filter((r, i) => routes.findIndex((o) => o.route === r.route) === i)
+}
+
+/**
+ * Turn the controllers of all C# files into route symbols (per file, keyed by file path). Abstract and generic
+ * controllers serve nothing themselves: their actions and `[Route]` are served by the concrete controllers
+ * that inherit them, with `[controller]` naming the concrete one. ASP.NET Core drops the `Async` suffix
+ * of action names.
+ */
+function csControllerRoutes(parsed) {
+  const index = csControllerIndex(parsed)
+  const out = new Map(parsed.map((p) => [p.rel, []]))
+  for (const controller of index.controllers.values()) {
+    if (!csServesRoutes(controller)) continue
+    const prefixes = csEffectivePrefixes(index, controller)
+    for (const act of csEffectiveActions(index, controller)) {
+      const { file, line } = csRouteLocation(controller, act)
+      out.get(file).push(...csActionRoutes(controller.name, prefixes, { ...act, line }))
+    }
   }
   return out
+}
+
+/** ASP.NET Core never registers abstract or open generic classes as controllers. */
+function csServesRoutes(controller) {
+  if (controller.abstract || controller.generic) return false
+  return controller.name.endsWith('Controller') || controller.actions.length > 0
+}
+
+/** Where a route is declared: its action, or for an inherited action, the controller that serves it. */
+function csRouteLocation(controller, act) {
+  return act.inherited ? { file: controller.file, line: controller.line } : { file: act.file, line: act.line }
 }
 
 /**
@@ -1188,12 +1324,15 @@ function resolveCs(parsed) {
     while (n < x.length && x[n] === y[n]) n++
     return n
   }
-  // Partial types and duplicate project copies: prefer the file itself, then the closest path.
+  // Partial types and duplicate project copies: prefer the file itself, then the closest path, then the
+  // first path in sort order, so the result doesn't depend on the order the file system lists files in.
+  const closer = (f, best, from) =>
+    shared(f, from) > shared(best, from) || (shared(f, from) === shared(best, from) && f < best)
   const pick = (fqn, from) => {
     const files = typeIndex.get(fqn)
     if (!files) return null
     if (files.includes(from)) return from
-    return files.reduce((best, f) => shared(f, from) > shared(best, from) ? f : best)
+    return files.reduce((best, f) => closer(f, best, from) ? f : best)
   }
   // `global using` applies to every file of the same project (the nearest .csproj).
   const globals = new Map()

@@ -919,8 +919,44 @@ void describe('code-to-likec4 skill', () => {
     tempRoots.push(root)
     writeFileSync(
       path.join(root, 'BaseApiController.cs'),
-      'namespace App;\n\n[ApiController]\n[Route("api/[controller]")]\npublic abstract class BaseApiController : ControllerBase { }\n',
+      [
+        'namespace App;',
+        '',
+        '[ApiController]',
+        '[Route("api/[controller]")]',
+        'public abstract class BaseApiController : ControllerBase',
+        '{',
+        '    [HttpGet("health")]',
+        '    public IActionResult Health() => Ok();',
+        '',
+        '    [HttpGet("health/{part}")]',
+        '    public IActionResult Health(string part) => Ok();',
+        '}',
+        '',
+      ].join('\n'),
     )
+    for (const version of ['V1', 'V2']) {
+      mkdirSync(path.join(root, version))
+      writeFileSync(
+        path.join(root, version, 'ItemsController.cs'),
+        [
+          `namespace App.${version};`,
+          '',
+          '#nullable enable',
+          '#region Items',
+          '[ApiController]',
+          `[Route("${version.toLowerCase()}/items")]`,
+          `[Route("api/${version.toLowerCase()}/items")]`,
+          'public class ItemsController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult List() => Ok();',
+          '}',
+          '#endregion',
+          '',
+        ].join('\n'),
+      )
+    }
     writeFileSync(
       path.join(root, 'OrdersController.cs'),
       [
@@ -938,6 +974,8 @@ void describe('code-to-likec4 skill', () => {
         '    public async Task<IActionResult> CreateAsync() => Ok();',
         '',
         '    public IActionResult Unrouted() => Ok();',
+        '',
+        '    public IActionResult Wrap<T>(T value) => Ok(value);',
         '}',
         '',
         'public class Later : Dep { }',
@@ -983,12 +1021,80 @@ void describe('code-to-likec4 skill', () => {
       ['Save', 'POST /Home/Save'],
       ['Get', 'GET /api/Orders/{id}'],
       ['CreateAsync', 'POST /api/Orders/Create'],
+      ['Unrouted', 'ALL /api/Orders'],
+      ['Health', 'GET /api/Orders/health'],
+      ['Health_get', 'GET /api/Orders/health/{part}'],
       ['GET /todos/{id}', 'GET /todos/{id}'],
+      ['List', 'GET /v2/items'],
+      ['List_get', 'GET /api/v2/items'],
+      ['List', 'GET /v1/items'],
+      ['List_get', 'GET /api/v1/items'],
     ])
+    const health = scanned.elements.find((e) => e.symbol === 'Health')
+    assert.equal(health.file, 'OrdersController.cs')
     assert.deepEqual(scanned.elements.filter((e) => e.symbolKind === 'class').map((e) => [e.symbol, e.extends]), [
       ['Later', ['Dep']],
     ])
     const orders = scanned.elements.find((e) => e.file === 'OrdersController.cs' && !e.symbol)
     assert.deepEqual(orders._rawImports, ['BaseApiController.cs', 'Dep.cs'])
+  })
+
+  void it('keeps same-named C# controllers of different projects apart and follows qualified bases', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const service of ['orders', 'payments']) {
+      mkdirSync(path.join(root, service))
+      writeFileSync(path.join(root, service, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      writeFileSync(
+        path.join(root, service, 'HealthController.cs'),
+        [
+          'namespace Api.Controllers;',
+          '',
+          `[Route("${service}/health")]`,
+          'public class HealthController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult Get() => Ok();',
+          '}',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(
+      path.join(root, 'orders', 'OrdersController.cs'),
+      [
+        'namespace Api.V1',
+        '{',
+        '    [Route("api/v1/orders")]',
+        '    public class OrdersController : ControllerBase',
+        '    {',
+        '        [HttpGet]',
+        '        public IActionResult List() => Ok();',
+        '    }',
+        '}',
+        'namespace Api.V2',
+        '{',
+        '    [Route("api/v2/orders")]',
+        '    public class OrdersController : Api.V1.OrdersController',
+        '    {',
+        '        [HttpGet("{id}")]',
+        '        public IActionResult Get(int id) => Ok();',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.file, e.route]).sort(), [
+      ['orders/HealthController.cs', 'GET /orders/health'],
+      ['orders/OrdersController.cs', 'GET /api/v1/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders/{id}'],
+      ['payments/HealthController.cs', 'GET /payments/health'],
+    ])
   })
 })
