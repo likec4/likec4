@@ -375,8 +375,8 @@ export class ProjectsManager extends ADisposable {
     }
     // if the document is excluded by the owner project
     if (excludes(owner, docuri)) {
-      // and not included by another project
-      return !this.#projects.some(includes(docuri))
+      // and not included explicitly by another project (projects around the owner do not own its files)
+      return !this.#projects.some(p => includes(p, docuri) && !!p.includePaths?.some(isParentFolderFor(docuri)))
     }
     return false
   })
@@ -624,7 +624,12 @@ export class ProjectsManager extends ADisposable {
       }
     }
     const project = this.#projectById.get(projectId)
-    return includes(project, uri)
+    if (!includes(project, uri)) {
+      return false
+    }
+    // A document of a nested project belongs to that project only, unless this project includes it explicitly
+    const owner = this.#ownerOf.get(uri)
+    return !owner || owner.id === project.id || !!project.includePaths?.some(isParentFolderFor(uri))
   }
 
   /**
@@ -733,17 +738,21 @@ export class ProjectsManager extends ADisposable {
     this.clearCaches()
     this.notifyListeners()
 
-    await this.rebuildProject(project.id, cancelToken).catch(error => {
-      if (isOperationCancelled(error)) {
-        return Promise.reject(error)
-      }
-      logger.warn('Failed to rebuild project {projectId} after config change', {
-        projectId: project.id,
-        error,
+    // Projects around a nested project change their documents too, so they are rebuilt as well
+    const affected = this.#projects.filter(p => p.id === project.id || project.folder.startsWith(p.folder))
+    for (const { id } of affected) {
+      await this.rebuildProject(id, cancelToken).catch(error => {
+        if (isOperationCancelled(error)) {
+          return Promise.reject(error)
+        }
+        logger.warn('Failed to rebuild project {projectId} after config change', {
+          projectId: id,
+          error,
+        })
+        // ignore error, we logged it
+        return Promise.resolve()
       })
-      // ignore error, we logged it
-      return Promise.resolve()
-    })
+    }
     return project
   }
 
