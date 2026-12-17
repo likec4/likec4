@@ -21,7 +21,8 @@ class/function/variable symbols) — use when the model has too many elements.
 installed (skipped with a note otherwise); template output stays canonical.`)
 }
 
-const IDENT_RE = /^[A-Za-z_][A-Za-z0-9_-]*$/
+// A letter first, or underscores then a letter: in a reference, `._0` reads as the `._` operator.
+const IDENT_RE = /^_*[A-Za-z][A-Za-z0-9_-]*$/
 export const REL_KINDS = new Set(['http', 'kafka', 's3', 'promql', 'inproc', 'calls', 'imports', 'inherits'])
 // LikeC4 DSL reserved words (verified: `order`; rest are language keywords that
 // break parsing in identifier position). Matched case-insensitively.
@@ -65,9 +66,13 @@ const RESERVED = new Set([
   'dynamic',
   'where',
 ])
-/** Convert arbitrary text into a valid LikeC4 identifier. */
+/**
+ * Convert arbitrary text into a valid LikeC4 identifier. A name that can't start one, such as the
+ * migration `0001_initial`, gets an `n` in front (`n0001_initial`).
+ */
 export const sanitize = (s) => {
-  let out = String(s).replace(/[^A-Za-z0-9_-]/g, '_').replace(/^([0-9])/, '_$1') || 'unnamed'
+  let out = String(s).replace(/[^A-Za-z0-9_-]/g, '_') || 'unnamed'
+  if (!IDENT_RE.test(out)) out = `n${out}`
   if (RESERVED.has(out.toLowerCase())) out = `${out}_`
   return out
 }
