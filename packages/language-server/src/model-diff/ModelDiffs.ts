@@ -13,6 +13,7 @@ import { AstUtils } from 'langium'
 import { keys, values } from 'remeda'
 import { type Position, type Range, DiagnosticSeverity } from 'vscode-languageserver-types'
 import { relationFingerprint } from '../model/relationFingerprint'
+import { assignNavigateTo } from '../view-utils'
 import { diffRange, mergeDiffAdds, mergeDiffViews, modelBlockWith, viewsBlockWith } from './merge-apply'
 import { findDiffOverlaps, overlapsOf } from './overlaps'
 
@@ -21,6 +22,16 @@ export type DiffAction = 'apply' | 'discard'
 function isWithin(inner: Range, outer: Range): boolean {
   const notAfter = (a: Position, b: Position) => a.line < b.line || (a.line === b.line && a.character <= b.character)
   return notAfter(outer.start, inner.start) && notAfter(inner.end, outer.end)
+}
+
+/**
+ * Compare views of all views, with nodes navigating to the scoped views of their elements,
+ * as in the views of the model.
+ */
+function navigableCompareViews(data: ParsedLikeC4ModelData, models: CompareModels): CompareViewResult[] {
+  const results = computeCompareViews(data, models)
+  assignNavigateTo(results.map(result => result.view))
+  return results
 }
 
 interface CompareEntry {
@@ -41,7 +52,7 @@ export class LikeC4ModelDiffs {
     const byDiff = getOrCreate(this.#cache, data, () => new Map<DiffId, CompareEntry | null>())
     return getOrCreate(byDiff, diffId, () => {
       const models = createCompareModels(data, diffId)
-      return models && { models, views: computeCompareViews(data, models) }
+      return models && { models, views: navigableCompareViews(data, models) }
     })
   }
 
