@@ -326,6 +326,19 @@ describe('ModelDiffs', () => {
     })
   })
 
+  it('keeps the navigation to scoped views in compare views', async ({ expect }) => {
+    const { services } = await setup(model, diffs)
+    const diagram = await services.likec4.ModelDiffs.layoutCompareView({
+      viewId: 'index' as never,
+      diffId: 'rfc1' as DiffId,
+    })
+    const navigateTo = Object.fromEntries(diagram!.nodes.map(n => [n.id, n.navigateTo ?? null]))
+    expect(navigateTo).toMatchObject({
+      cloud: 'cloud',
+      customer: null,
+    })
+  })
+
   it('moves a dynamic view from the diff into views', async ({ expect }) => {
     const source = `
 specification {
