@@ -7,6 +7,7 @@ import {
   DidChangeProjectsNotification,
   DidRequestOpenViewNotification,
   FetchComputedModel,
+  FetchLayoutedModel,
   FetchProjects,
   FetchProjectsOverview,
   FetchTelemetryMetrics,
@@ -18,14 +19,12 @@ import {
   ValidateLayout,
 } from '@likec4/language-server/protocol'
 import { defineService, useDisposable } from 'reactive-vscode'
-import { useExtensionLogger } from './useExtensionLogger'
-import { whenExtensionActive } from './useIsActivated'
 import { useLanguageClient } from './useLanguageClient'
 
-async function maxWait(ms: number, promise: Promise<any>) {
+async function maxWait(ms: number, promise: Promise<unknown>) {
   let t: ReturnType<typeof setTimeout> | undefined
   try {
-    return await Promise.race<void>([
+    await Promise.race([
       promise,
       new Promise<void>((resolve) => {
         t = setTimeout(() => resolve(), ms)
@@ -40,36 +39,13 @@ async function maxWait(ms: number, promise: Promise<any>) {
 }
 
 export const useRpc = defineService(() => {
-  const { client } = useLanguageClient()
-  const { logger } = useExtensionLogger('rpc')
-
-  let onActivation: (() => void) | undefined
-
-  let queueOp = new Promise<void>((resolve) => {
-    onActivation = () => {
-      onActivation = undefined
-      logger.debug('trigger deferred queue')
-      resolve()
-    }
-  })
-
-  // Trigger deferred queue when extension is activated
-  whenExtensionActive(() => {
-    setTimeout(() => {
-      onActivation?.()
-    }, 200)
-  })
+  const { client, waitForLanguageServer } = useLanguageClient()
+  let queueOp = Promise.resolve()
 
   function queue<T>(op: () => Promise<T>): Promise<T> {
-    const opPromise = queueOp.then(() => op())
+    const opPromise = queueOp.then(waitForLanguageServer).then(() => op())
     // ignore failures, and limit waiting time (i.e. previous operation hangs)
-    queueOp = queueOp
-      .then(() =>
-        maxWait(
-          1_000,
-          opPromise,
-        )
-      )
+    queueOp = queueOp.then(() => maxWait(1_000, opPromise))
     return opPromise
   }
 
@@ -143,6 +119,10 @@ export const useRpc = defineService(() => {
 
     async reloadProjects() {
       await queue(() => client.sendRequest(ReloadProjects.req))
+    },
+
+    async fetchLayoutedModel(projectId?: string) {
+      return await queue(() => client.sendRequest(FetchLayoutedModel.req, { projectId }))
     },
 
     async fetchProjects() {

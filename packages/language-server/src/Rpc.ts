@@ -1,3 +1,4 @@
+import type { RequestHandler, RequestHandler0, RequestType, RequestType0 } from 'vscode-jsonrpc'
 import type { LikeC4Services } from './module'
 
 import {
@@ -7,9 +8,14 @@ import {
   nonexhaustive,
 } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
-import { Disposable, interruptAndCheck, URI, UriUtils } from 'langium'
+import { Disposable, interruptAndCheck, isOperationCancelled, OperationCancelled, URI, UriUtils } from 'langium'
 import { filter, funnel, keys, map, mapValues, once, pipe, sort } from 'remeda'
-import { DiagnosticSeverity } from 'vscode-languageserver-protocol'
+import {
+  type CancellationToken,
+  DiagnosticSeverity,
+  LSPErrorCodes,
+  ResponseError,
+} from 'vscode-languageserver-protocol'
 import { logger as rootLogger } from './logger'
 import {
   ApplyModelEdit,
@@ -113,6 +119,35 @@ export class Rpc extends ADisposable {
       },
     )
 
+    // Register immediately so requests sent during startup have a handler.
+    const manager = workspace.WorkspaceManager
+    const run = async <R>(token: CancellationToken, handle: () => R): Promise<Awaited<R>> => {
+      try {
+        if (!manager.isReady && !token.isCancellationRequested) {
+          const cancelled = Promise.withResolvers<void>()
+          const listener = token.onCancellationRequested(() => cancelled.resolve())
+          try {
+            await Promise.race([manager.ready, cancelled.promise])
+          } finally {
+            listener.dispose()
+          }
+        }
+        if (token.isCancellationRequested) throw OperationCancelled
+        return await handle()
+      } catch (error) {
+        if (isOperationCancelled(error)) {
+          throw new ResponseError(LSPErrorCodes.RequestCancelled, 'The request has been cancelled.')
+        }
+        throw error
+      }
+    }
+
+    // JSON-RPC passes the cancellation token first for parameterless methods.
+    const onRequest0 = <R>(type: RequestType0<R, void>, handle: RequestHandler0<R, void>) =>
+      connection.onRequest(type, token => run(token, () => handle(token)))
+    const onRequest = <P, R>(type: RequestType<P, R, void>, handle: RequestHandler<P, R, void>) =>
+      connection.onRequest(type, (params, token) => run(token, () => handle(params, token)))
+
     let isFirstBuild = true
 
     this.onDispose(
@@ -121,11 +156,7 @@ export class Rpc extends ADisposable {
         notifyProjectsUpdate.cancel()
       }),
       // ----------
-      likec4Services.ModelBuilder.onModelParsed((projectId) => notifyModelParsed.call(projectId)),
-      // ----------
-      workspace.ProjectsManager.onProjectsUpdate(() => notifyProjectsUpdate.call(1)),
-      // ----------
-      connection.onRequest(FetchComputedModel.req, async ({ projectId, cleanCaches = false }, cancelToken) => {
+      onRequest(FetchComputedModel.req, async ({ projectId, cleanCaches = false }, cancelToken) => {
         logger.debug`received request ${'fetchComputedModel'} for project ${projectId}`
         if (cleanCaches) {
           logger.debug`cleanCaches: ${cleanCaches}`
@@ -143,7 +174,7 @@ export class Rpc extends ADisposable {
         return { model: null }
       }),
       // ----------
-      connection.onRequest(FetchLayoutedModel.req, async ({ projectId }, cancelToken) => {
+      onRequest(FetchLayoutedModel.req, async ({ projectId }, cancelToken) => {
         logger.debug`received request ${'fetchLayoutedModel'} for project ${projectId}`
         const model = await likec4Services.LanguageServices.layoutedModel(projectId as ProjectId, cancelToken)
         if (model === null) {
@@ -154,7 +185,7 @@ export class Rpc extends ADisposable {
         return { model: model.$data }
       }),
       // ----------
-      connection.onRequest(LayoutView.req, async ({
+      onRequest(LayoutView.req, async ({
         viewId,
         projectId,
         layoutType,
@@ -174,7 +205,7 @@ export class Rpc extends ADisposable {
         return { result }
       }),
       // ----------
-      connection.onRequest(ValidateLayout.req, async ({ projectId }, cancelToken) => {
+      onRequest(ValidateLayout.req, async ({ projectId }, cancelToken) => {
         logger.debug`received request ${'validateLayout'} for project ${projectId}`
         const layouts = await likec4Services.Views.layoutAllViews(projectId as ProjectId, cancelToken)
 
@@ -183,7 +214,7 @@ export class Rpc extends ADisposable {
         return { result }
       }),
       // ----------
-      connection.onRequest(FetchProjects.req, async () => {
+      onRequest0(FetchProjects.req, async () => {
         logger.debug`received request ${'FetchProjects'}`
         const docsByProject = LangiumDocuments.groupedByProject()
         return {
@@ -208,14 +239,14 @@ export class Rpc extends ADisposable {
         } satisfies FetchProjects.Res
       }),
       // ----------
-      connection.onRequest(ReloadProjects.req, async (cancelToken) => {
+      onRequest0(ReloadProjects.req, async (cancelToken) => {
         logger.debug`received request ${'ReloadProjects'}`
         workspace.ManualLayouts.clearCaches()
         await workspace.ProjectsManager.reloadProjects(cancelToken)
         return
       }),
       // ----------
-      connection.onRequest(FetchViewsFromAllProjects.req, async (cancelToken) => {
+      onRequest0(FetchViewsFromAllProjects.req, async (cancelToken) => {
         logger.debug`received request ${'FetchViewsFromAllProjects'}`
         const views: FetchViewsFromAllProjects.Res['views'] = []
         for (const projectId of workspace.ProjectsManager.all) {
@@ -246,7 +277,7 @@ export class Rpc extends ADisposable {
         return { views }
       }),
       // ----------
-      connection.onRequest(BuildDocuments.req, async ({ docs }, cancelToken) => {
+      onRequest(BuildDocuments.req, async ({ docs }, cancelToken) => {
         const changed = docs.map(d => URI.parse(d))
         const isNotChanged = (d: URI) => !changed.some(c => UriUtils.equals(c, d))
         const deleted = LangiumDocuments.userDocuments
@@ -282,7 +313,7 @@ export class Rpc extends ADisposable {
         await DocumentBuilder.update(changed, deleted, cancelToken)
       }),
       // ----------
-      connection.onRequest(Locate.req, params => {
+      onRequest(Locate.req, params => {
         logger.debug`received request ${'locate'}, ${params}`
         const projectId = params.projectId as ProjectId | undefined
         switch (true) {
@@ -305,12 +336,12 @@ export class Rpc extends ADisposable {
         }
       }),
       // ----------
-      connection.onRequest(ChangeView.req, async (request) => {
+      onRequest(ChangeView.req, async (request) => {
         logger.debug`received request ${'changeView'} of ${request.viewId} from project ${request.projectId}`
         return await likec4Services.ModelChanges.applyChange(request)
       }),
       // ----------
-      connection.onRequest(FetchTelemetryMetrics.req, async (cancelToken) => {
+      onRequest0(FetchTelemetryMetrics.req, async (cancelToken) => {
         let metrics: FetchTelemetryMetrics.Res['metrics'] = null
         for (const projectId of workspace.ProjectsManager.all) {
           try {
@@ -350,7 +381,7 @@ export class Rpc extends ADisposable {
         }
       }),
       // ----------
-      connection.onRequest(GetDocumentTags.req, async ({ documentUri }, cancelToken) => {
+      onRequest(GetDocumentTags.req, async ({ documentUri }, cancelToken) => {
         const uri = URI.parse(documentUri)
         logger.debug`received request ${'GetDocumentTags'} for document ${uri}`
         const tags = await likec4Services.ModelLocator.locateDocumentTags(uri, cancelToken)
@@ -360,7 +391,7 @@ export class Rpc extends ADisposable {
         }
       }),
       // ----------
-      connection.onRequest(FetchProjectsOverview.req, async (cancelToken) => {
+      onRequest0(FetchProjectsOverview.req, async (cancelToken) => {
         logger.debug`received request ${'FetchProjectsOverview'}`
         const projectsView = await likec4Services.LanguageServices.projectsOverview(undefined, cancelToken)
         return {
@@ -368,18 +399,18 @@ export class Rpc extends ADisposable {
         }
       }),
       // ----------
-      connection.onRequest(FetchDiffs.req, async ({ projectId }) => {
+      onRequest(FetchDiffs.req, async ({ projectId }) => {
         logger.debug`received request ${'FetchDiffs'} for project ${projectId}`
         const diffs = await likec4Services.ModelDiffs.list(projectId)
         return { diffs }
       }),
       // ----------
-      connection.onRequest(LayoutCompareView.req, async params => {
+      onRequest(LayoutCompareView.req, async params => {
         logger.debug`received request ${'LayoutCompareView'} for ${params.viewId} and diff ${params.diffId}`
         return { diagram: await likec4Services.ModelDiffs.layoutCompareView(params) }
       }),
       // ----------
-      connection.onRequest(FetchRemovalImpact.req, async ({ fqn, projectId }) => {
+      onRequest(FetchRemovalImpact.req, async ({ fqn, projectId }) => {
         logger.debug`received request ${'FetchRemovalImpact'} for ${fqn}`
         const [report, diagram] = await Promise.all([
           likec4Services.RemovalImpact.analyze([fqn], projectId),
@@ -388,22 +419,31 @@ export class Rpc extends ADisposable {
         return { report, diagram }
       }),
       // ----------
-      connection.onRequest(PreviewModelEdit.req, async ({ request, projectId }) => {
+      onRequest(PreviewModelEdit.req, async ({ request, projectId }) => {
         logger.debug`received request ${'PreviewModelEdit'} (${request.type})`
         const preview = await likec4Services.ModelEdits.preview(request, projectId)
         return 'error' in preview ? { preview: null, error: preview.error } : { preview }
       }),
       // ----------
-      connection.onRequest(ApplyModelEdit.req, async ({ request, token, projectId }) => {
+      onRequest(ApplyModelEdit.req, async ({ request, token, projectId }) => {
         logger.debug`received request ${'ApplyModelEdit'} (${request.type})`
         return await likec4Services.ModelEdits.apply(request, { projectId, token })
       }),
       // ----------
-      connection.onRequest(RollbackModelEdit.req, async ({ editId }) => {
+      onRequest(RollbackModelEdit.req, async ({ editId }) => {
         logger.debug`received request ${'RollbackModelEdit'} ${editId ?? 'latest'}`
         return await likec4Services.ModelEdits.rollback(editId)
       }),
     )
+
+    // Skip notifications emitted while the initial workspace is being built.
+    void manager.ready.then(() => {
+      if (this.isDisposed) return
+      this.onDispose(
+        likec4Services.ModelBuilder.onModelParsed((projectId) => notifyModelParsed.call(projectId)),
+        workspace.ProjectsManager.onProjectsUpdate(() => notifyProjectsUpdate.call(1)),
+      )
+    }).catch(error => logger.error('Failed to initialize workspace notifications', { error }))
 
     function reportLayoutDrift(diagrams: DiagramView[]) {
       return pipe(

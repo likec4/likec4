@@ -35,21 +35,40 @@ export const useLanguageClient = defineService(() => {
 
   const client = useEnvLanguageClient()
 
-  function startLanguageServer() {
-    if (client.isRunning()) {
-      isActivated.value = true
-      logger.error('language server is already running')
-      return
+  let startup: Promise<void> | undefined
+
+  async function start(restart: boolean) {
+    if (restart) {
+      client.outputChannel.clear()
+      if (client.isRunning()) {
+        logger.info('stopping language server')
+        await client.stop()
+      }
     }
-    logger.info('starting language server')
-    client.start()
-      .then(() => {
-        logger.info('language server started')
-        isActivated.value = true
+    if (!client.isRunning()) {
+      logger.info('starting language server')
+      await client.start()
+      logger.info('language server started')
+    }
+    isActivated.value = true
+  }
+
+  function startLanguageServer(restart = false) {
+    startup = start(restart)
+    // Observe background failures without swallowing the rejection for RPC callers.
+    void startup.catch(error => logger.error('Failed to start language server', { error }))
+    return startup
+  }
+
+  async function waitForLanguageServer() {
+    try {
+      if (!startup) throw new Error('Language server has not been started')
+      await startup
+    } catch (cause) {
+      throw new Error('LikeC4 language server failed to start. Check the LikeC4 output and reload the window.', {
+        cause,
       })
-      .catch(error => {
-        logger.error('Failed to start language server', { error })
-      })
+    }
   }
 
   const documentSelector = useDocumentSelector()
@@ -60,16 +79,8 @@ export const useLanguageClient = defineService(() => {
     }))
   }
 
-  async function restartLanguageServer() {
-    client.outputChannel.clear()
-    if (client.isRunning()) {
-      logger.info('stopping language server')
-      await client.stop()
-    }
-    logger.info('restarting language server')
-    await client.start()
-    logger.info('language server restarted')
-    isActivated.value = true
+  function restartLanguageServer() {
+    return startLanguageServer(true)
   }
 
   watch(documentSelector, async (selector) => {
@@ -94,6 +105,7 @@ export const useLanguageClient = defineService(() => {
   return {
     client,
     startLanguageServer,
+    waitForLanguageServer,
     restartLanguageServer,
   }
 })
