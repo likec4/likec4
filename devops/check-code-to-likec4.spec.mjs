@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, it } from 'node:test'
+import { pathToFileURL } from 'node:url'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const skillDir = path.join(repoRoot, 'skills/code-to-likec4')
@@ -97,6 +98,40 @@ void describe('code-to-likec4 skill', () => {
     assert.match(model, /service_2 = component 'service'/)
     assert.match(model, /demo\.src\.app -> demo\.src\.service_2/)
     assert.doesNotMatch(model, /demo\.src\.app -> demo\.src\.service\n/)
+  })
+
+  void it('gives files named with a leading digit an identifier that references can use', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    mkdirSync(path.join(root, 'pages'), { recursive: true })
+    mkdirSync(path.join(root, 'components'), { recursive: true })
+    writeFileSync(path.join(root, 'components/Layout.tsx'), 'export function Layout() { return null }\n')
+    writeFileSync(
+      path.join(root, 'pages/404.tsx'),
+      `import { Layout } from '../components/Layout'\n\nexport default function NotFound() { return Layout() }\n`,
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const labeled = path.join(root, 'ir.labeled.json')
+    const out = path.join(root, 'generated')
+
+    run('scan.mjs', ['--root', root, '--out', ir])
+    run('auto-label.mjs', ['--in', ir, '--out', labeled, '--system', 'demo'])
+    run('emit.mjs', ['--in', labeled, '--out', out, '--system', 'demo'])
+
+    const model = readFileSync(path.join(out, 'model.c4'), 'utf8')
+    // `demo.pages._404` would read as the `._` operator followed by a number
+    assert.match(model, /n404 = component '404'/)
+    assert.match(model, /demo\.pages\.n404 -> demo\.components\.Layout/)
+  })
+
+  void it('keeps two or more underscores before a digit, which references can use', async () => {
+    const { isIdent, sanitize } = await import(pathToFileURL(path.join(skillDir, 'scripts/emit.mjs')).href)
+    assert.equal(isIdent('__404'), true)
+    assert.equal(isIdent('_404'), false)
+    assert.equal(sanitize('__404'), '__404')
+    assert.equal(sanitize('_404'), 'n_404')
+    assert.equal(sanitize('404'), 'n404')
   })
 
   void it('wires Python dotted imports to their module files', () => {
