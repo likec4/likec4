@@ -366,6 +366,26 @@ Use `manualLayouts.outDir` to change the folder, relative to the project folder:
 }
 ```
 
+### Model diffs
+
+Use `modelDiffs` to protect files from being modified when applying [model diffs](/dsl/diff/) and to set default destination files in multi-file projects:
+
+```json
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "project-name",
+  "modelDiffs": {
+    "excludeFromApply": ["generated/**"],
+    "defaultModelFile": "model.c4",
+    "defaultViewsFile": "views.c4"
+  }
+}
+```
+
+- `excludeFromApply` — glob patterns (relative to the project folder) for files that diff apply must not modify. Defaults to `[]`.
+- `defaultModelFile` — relative path to the destination file for new model elements and relations when multiple files contain `model` blocks.
+- `defaultViewsFile` — relative path to the destination file for views introduced by diffs when multiple files contain unfoldered `views` blocks.
+
 ## Image aliases
 
 When using local images in your LikeC4 model, you can create aliases for the folder your images are in to make them more readable and the files more transportable.

@@ -254,4 +254,6 @@ After the removal, errors left in the changed files and new errors in other file
 and the command exits with 1.
 It also exits with 1 if the element or the diff does not exist.
 
-The [MCP server](/tooling/ai-tools/) provides the same analysis with the `removal-impact` tool, and lists diffs with `list-diffs`.
+The [MCP server](/tooling/ai-tools/) provides the same analysis, including `read-diff` and `validate-diff`.
+
+When applying a diff, cross-project `import` statements needed by moved relations or views are preserved in destination files. To protect generated files or disambiguate destination files in multi-file projects, configure [`modelDiffs`](/config/#model-diffs) in `likec4.config.json`.

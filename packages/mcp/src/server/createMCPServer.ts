@@ -29,6 +29,7 @@ import { queryGraph } from '../tools/query-graph'
 import { queryIncomersGraph } from '../tools/query-incomers-graph'
 import { queryOutgoersGraph } from '../tools/query-outgoers-graph'
 import { readDeployment } from '../tools/read-deployment'
+import { readDiff } from '../tools/read-diff'
 import { readElement } from '../tools/read-element'
 import { readProjectSummary } from '../tools/read-project-summary'
 import { readView } from '../tools/read-view'
@@ -36,6 +37,7 @@ import { removalImpact } from '../tools/removal-impact'
 import { renderViewTool } from '../tools/render-view'
 import { searchElement } from '../tools/search-element'
 import { subgraphSummary } from '../tools/subgraph-summary'
+import { validateDiff } from '../tools/validate-diff'
 
 const instructions = `LikeC4 MCP – query and navigate LikeC4 models.
 
@@ -65,6 +67,8 @@ Available tools:
 - subgraph-summary — Compact summary of all descendants of a parent element with metadata, tags, and relationship counts. Input: { elementId, maxDepth?, metadataKeys?, project? }.
 - removal-impact — What removing an element takes with it (safe delete dry run): relationships, deployed instances, affected views, orphans and source references. Input: { id, project? }.
 - list-diffs — Model diffs (planned changes) with their added/removed/modified counts and the views they change. Input: { project? }.
+- read-diff — Full details of a single model diff (added/removed/modified elements, relations, introduced views, affected views). Input: { diffId, project? }.
+- validate-diff — Validate whether a model diff can be applied cleanly (diagnostics, overlaps, protected-file and destination conflicts). Input: { diffId, project? }.
 
 Instructions:
 - Identify the project first  
@@ -138,6 +142,8 @@ export function createMCPServer(_services: LikeC4LanguageServices, options: Crea
       subgraphSummary,
       removalImpact,
       listDiffs,
+      readDiff,
+      validateDiff,
     ),
     writeTools,
     piped(
