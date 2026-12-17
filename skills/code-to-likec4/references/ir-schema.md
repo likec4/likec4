@@ -6,7 +6,7 @@ File-level + routes (for large repos): `scan --symbol-kinds route` (or `--no-sym
 
 | Field        | Type               | Required            | Notes                                                                                                                   |
 | ------------ | ------------------ | ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `fqn`        | string             | emit fills if empty | `<system>.<area>.<file>[.<symbol>]`, segments match `_*[A-Za-z][A-Za-z0-9_-]*`                                          |
+| `fqn`        | string             | emit fills if empty | `<system>.<area>.<file>[.<symbol>]`, segments match `(_*[A-Za-z]\|__+[0-9])[A-Za-z0-9_-]*`                              |
 | `kind`       | string             | emit defaults       | `person, system, container, component, database` (parents with children default to `container`)                         |
 | `title`      | string             | yes                 | human label                                                                                                             |
 | `file`       | string             | yes                 | repo-relative path                                                                                                      |

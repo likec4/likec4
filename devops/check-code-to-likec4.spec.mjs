@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, it } from 'node:test'
+import { pathToFileURL } from 'node:url'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const skillDir = path.join(repoRoot, 'skills/code-to-likec4')
@@ -122,6 +123,15 @@ void describe('code-to-likec4 skill', () => {
     // `demo.pages._404` would read as the `._` operator followed by a number
     assert.match(model, /n404 = component '404'/)
     assert.match(model, /demo\.pages\.n404 -> demo\.components\.Layout/)
+  })
+
+  void it('keeps two or more underscores before a digit, which references can use', async () => {
+    const { isIdent, sanitize } = await import(pathToFileURL(path.join(skillDir, 'scripts/emit.mjs')).href)
+    assert.equal(isIdent('__404'), true)
+    assert.equal(isIdent('_404'), false)
+    assert.equal(sanitize('__404'), '__404')
+    assert.equal(sanitize('_404'), 'n_404')
+    assert.equal(sanitize('404'), 'n404')
   })
 
   void it('wires Python dotted imports to their module files', () => {
