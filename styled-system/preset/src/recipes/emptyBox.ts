@@ -11,7 +11,7 @@ export const emptyBox = defineRecipe({
     alignItems: 'center',
     fontSize: 'sm',
     fontWeight: 'medium',
-    color: 'text.non-essential/70',
+    color: 'text.subtle/70',
     userSelect: 'none',
     paddingInline: 'md',
     paddingBlock: 'lg',

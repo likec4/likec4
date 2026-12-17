@@ -16,7 +16,7 @@ import type { DetailsSubject } from './subject'
 import { ancestorsFqn, isAncestor, nameFromFqn, nonNullable } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
 import { HStack, styled, Txt } from '@likec4/styles/jsx'
-import { hstack } from '@likec4/styles/patterns'
+import { button } from '@likec4/styles/recipes'
 import {
   ActionIcon,
   ActionIconGroup,
@@ -75,16 +75,23 @@ const Tooltip = MantineTooltip.withProps({
   withinPortal: false,
 })
 
-const diffStatusColor = {
-  added: 'green',
-  removed: 'red',
-  modified: 'orange',
-  orphan: 'gray',
+const diffStatusClass = {
+  added: css({ backgroundColor: 'status.success.light', color: 'status.success.light.text' }),
+  removed: css({ backgroundColor: 'status.danger.light', color: 'status.danger.light.text' }),
+  modified: css({ backgroundColor: 'status.warning.light', color: 'status.warning.light.text' }),
+  orphan: css({ backgroundColor: 'control', color: 'text.dimmed' }),
 } as const
+
+const diffBadge = css({
+  textStyle: 'caption',
+  fontWeight: 'medium',
+  paddingInline: '1.5',
+  borderRadius: 'sm',
+})
 
 const SmallLabel = styled('div', {
   base: {
-    textStyle: 'fieldLabel',
+    textStyle: 'caption',
     whiteSpace: 'nowrap',
     userSelect: 'none',
   },
@@ -411,7 +418,7 @@ export function ElementDetailsCard({
                     </ElementTitle>
                   </Tooltip>
                   {notation && (
-                    <Txt dimmed size={'sm'} medium lineClamp={1} mt={'xxs'}>
+                    <Txt textStyle="control" color="text.dimmed" medium lineClamp={1} mt={'xxs'}>
                       {notation}
                     </Txt>
                   )}
@@ -520,7 +527,6 @@ export function ElementDetailsCard({
                               <Button
                                 variant="default"
                                 size="compact-xs"
-                                fz="xxs"
                                 onClick={() =>
                                   diagram.openNodeDetails({ type: 'element', element: deploymentElement.element.id })}>
                                 {deploymentElement.element.title}
@@ -578,7 +584,7 @@ export function ElementDetailsCard({
             <CardFooterSection>
               <SmallLabel>kind</SmallLabel>
               <Txt
-                size={'sm'}
+                textStyle="control"
                 layerStyle={'surface.sunken'}
                 px={'2'}
                 py="0.5"
@@ -596,15 +602,9 @@ export function ElementDetailsCard({
             {nodeModel?.$node.diffStatus && (
               <CardFooterSection>
                 <SmallLabel>diff</SmallLabel>
-                <Badge
-                  radius={'sm'}
-                  size="sm"
-                  fw={600}
-                  variant="light"
-                  color={diffStatusColor[nodeModel.$node.diffStatus]}
-                >
+                <span className={cx(diffBadge, diffStatusClass[nodeModel.$node.diffStatus])}>
                   {nodeModel.$node.diffStatus}
-                </Badge>
+                </span>
               </CardFooterSection>
             )}
             {elementModel.tags.length > 0 && (
@@ -702,10 +702,6 @@ const FqnSegment = styled('button', {
       color: 'text.bright',
       backgroundColor: 'surface.sunken',
     },
-    // _focusVisible: {
-    //   outline: '[2px solid var(--mantine-primary-color-filled)]',
-    //   outlineOffset: '[-1px]',
-    // },
   },
 })
 
@@ -715,8 +711,7 @@ const fqnCopyStatus = css({
   alignSelf: 'center',
   gap: '1',
   ml: '1',
-  fontSize: 'xxs',
-  color: 'text.dimmed',
+  textStyle: 'caption',
   opacity: '0',
   transition: 'fast',
   pointerEvents: 'none',
@@ -728,7 +723,7 @@ const fqnCopyStatus = css({
   // },
   '&[data-copied="true"]': {
     opacity: '1',
-    color: '[var(--mantine-color-teal-text)]',
+    color: 'status.success.light.text',
   },
 })
 
@@ -766,7 +761,7 @@ function ElementFqn<T extends Fqn | DeploymentFqn>({ fqn }: { fqn: T }) {
         gap: '0',
         alignItems: 'baseline',
       }}>
-      <SmallLabel color={'text.non-essential'}>FQN</SmallLabel>
+      <SmallLabel color={'text.subtle'}>FQN</SmallLabel>
       {segments.map(({ name, path }, index) => (
         <Fragment key={path}>
           {index > 0 && (
@@ -823,12 +818,18 @@ function ElementSummary<T extends Pick<ElementModel, 'summary'>>(
   return (
     <>
       <UnstyledButton
-        className={hstack({
-          gap: '1',
-          fontSize: 'xs',
-          layerStyle: opened ? 'likec4.panel.action.filled' : 'likec4.panel.action',
-          paddingLeft: '1',
-        })}
+        className={cx(
+          button({ size: 'sm' }),
+          css({
+            gap: '1',
+            fontSize: 'xs',
+            paddingLeft: '1',
+            // expanded summary keeps the gray "on" fill
+            _expanded: {
+              backgroundColor: 'control',
+            },
+          }),
+        )}
         aria-expanded={opened}
         onClick={toggle}>
         <IconCaretRightFilled

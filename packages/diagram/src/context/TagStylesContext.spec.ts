@@ -7,8 +7,8 @@ describe('generateColorVars', () => {
     const spec: TagSpecification = { color: '#0066ff' }
     const css = generateColorVars(spec)
 
-    expect(css).toContain('--colors-likec4-tag-bg: #0066ff;')
-    expect(css).toContain('--colors-likec4-tag-bg-hover: color-mix(in oklab, #0066ff,')
+    expect(css).toContain('--colors-likec4-tag: #0066ff;')
+    expect(css).toContain('--colors-likec4-tag-hover: color-mix(in oklab, #0066ff,')
     // text color is derived (not raw), starts with '#'
     expect(css).toMatch(/--colors-likec4-tag-text:\s*#[0-9a-fA-F]{6};/)
   })
@@ -40,8 +40,8 @@ describe('generateColorVars', () => {
   it('references tag color tokens for a default tag color', () => {
     const css = generateColorVars({ color: 'tomato' as TagSpecification['color'] })
     expect(css).toContain('--colors-likec4-tag-border: var(--colors-likec4-tag-tomato-border);')
-    expect(css).toContain('--colors-likec4-tag-bg: var(--colors-likec4-tag-tomato-bg);')
-    expect(css).toContain('--colors-likec4-tag-bg-hover: var(--colors-likec4-tag-tomato-bg-hover);')
+    expect(css).toContain('--colors-likec4-tag: var(--colors-likec4-tag-tomato);')
+    expect(css).toContain('--colors-likec4-tag-hover: var(--colors-likec4-tag-tomato-hover);')
     expect(css).toContain('--colors-likec4-tag-text: var(--colors-likec4-tag-tomato-text);')
   })
 

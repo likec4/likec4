@@ -6,11 +6,19 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { NTuple } from '@likec4/core'
-import { ActionIcon, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { css } from '@likec4/styles/css'
+import { button } from '@likec4/styles/recipes'
+import { UnstyledButton, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { IconMoonStars, IconSun } from '@tabler/icons-react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { resolveForceColorScheme } from '../searchParams'
+
+const toggleClass = button({ size: 'md', iconOnly: true })
+
+const iconClass = css({
+  boxSize: 'icon.lg',
+})
 
 export function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme({
@@ -60,15 +68,13 @@ export function ColorSchemeToggle() {
   ) as NTuple<'block' | 'none', 2>
 
   return (
-    <ActionIcon
-      size={'md'}
-      variant="subtle"
-      color="gray"
+    <UnstyledButton
+      className={toggleClass}
       onClick={toggle}
       aria-label="Toggle color scheme"
     >
-      <IconSun stroke={1.5} style={{ display: sun }} />
-      <IconMoonStars stroke={1.5} style={{ display: moon }} />
-    </ActionIcon>
+      <IconSun stroke={1.5} className={iconClass} style={{ display: sun }} />
+      <IconMoonStars stroke={1.5} className={iconClass} style={{ display: moon }} />
+    </UnstyledButton>
   )
 }

@@ -7,15 +7,12 @@ import {
 import {
   type ActionIconProps,
   ActionIcon,
-  ThemeIcon,
   Tooltip as MantineTooltip,
 } from '@mantine/core'
 import * as m from 'motion/react-m'
 import { type ReactNode, forwardRef } from 'react'
 
 export const Tooltip = MantineTooltip.withProps({
-  color: 'dark',
-  fz: 'xs',
   openDelay: 600,
   closeDelay: 120,
   label: '',

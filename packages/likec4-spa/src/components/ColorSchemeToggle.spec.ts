@@ -18,7 +18,7 @@ let urlTheme: 'light' | 'dark' | undefined
 let onClick: (() => void) | undefined
 
 vi.mock('@mantine/core', () => ({
-  ActionIcon: (props: { onClick: () => void }) => {
+  UnstyledButton: (props: { onClick: () => void }) => {
     onClick = props.onClick
     return null
   },

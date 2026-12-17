@@ -83,9 +83,9 @@ const Chip = styled('button', {
       borderColor: 'border.default',
     },
     '&[aria-pressed="true"]': {
-      borderColor: 'primary.border',
-      backgroundColor: 'primary.body.light',
-      color: 'primary.text.light',
+      borderColor: 'accent.filled.border',
+      backgroundColor: 'accent.light',
+      color: 'accent.light.text',
     },
     '&[aria-pressed="true"] > span:last-child': {
       color: 'inherit',

@@ -21,3 +21,16 @@ export const scrollArea = css({
     '[calc(100cqh - 70px)]',
   ],
 })
+
+export const expandIcon = css({
+  color: 'text.dimmed',
+})
+
+export const scopeMissing = css({
+  color: 'text.dimmed',
+})
+
+export const warningTooltip = css({
+  backgroundColor: 'status.warning.filled',
+  color: 'status.warning.filled.text',
+})

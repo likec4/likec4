@@ -3,7 +3,7 @@ import type { MarkdownProps } from '../../base-primitives/Markdown'
 import { css, cx } from '@likec4/styles/css'
 import { Box, Txt } from '@likec4/styles/jsx'
 import { token } from '@likec4/styles/tokens'
-import { Button, Popover, PopoverDropdown, Text, usePopoverContext } from '@mantine/core'
+import { Button, Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
 import { useAtom } from '@xstate/store-react'
 import { deepEqual, shallowEqual } from 'fast-equals'
 import {
@@ -35,7 +35,9 @@ const refsStyles = css({
   '& :where([data-likec4-ref-state="link"])': {
     cursor: 'pointer',
     _focusVisible: {
-      outline: '[2px solid var(--mantine-primary-color-filled)]',
+      outlineWidth: 'strong',
+      outlineStyle: 'solid',
+      outlineColor: 'border.focus',
       outlineOffset: '[1px]',
       borderRadius: 'xs',
     },
@@ -278,7 +280,7 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
     return null
   }
   if (resolved.state === 'missing') {
-    return <Text fz="xs" c="dimmed">{resolved.message}</Text>
+    return <p className={css({ textStyle: 'caption', margin: '0' })}>{resolved.message}</p>
   }
   const { title, meta, body } = resolved.preview
   const icon = resolved.kind === 'element'
@@ -294,15 +296,16 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
       <div className={previewHeaderStyles}>
         {icon}
         <Box minW="0">
-          <Text fz="sm" fw={500} lh={1.3}>{title}</Text>
-          <Txt size="xxs" dimmed mt={'1'}>{meta}</Txt>
+          <p className={css({ textStyle: 'control', fontWeight: 'medium', lineHeight: '[1.3]', margin: '0' })}>
+            {title}
+          </p>
+          <Txt textStyle="caption" mt={'1'}>{meta}</Txt>
         </Box>
       </div>
       {body.nonEmpty && <Markdown value={body} fontSize="sm" textScale={0.8} className={previewBodyStyles} />}
       <Button
         size="compact-xs"
         variant="default"
-        fz={'xxs'}
         mt="xs"
         onClick={() => interactivity.openRef(resolved)}
       >

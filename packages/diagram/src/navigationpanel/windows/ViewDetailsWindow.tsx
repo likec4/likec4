@@ -35,7 +35,7 @@ import { PanelActionIcon } from '../_common'
 // Same field label as in element details
 const SectionHeader = styled('div', {
   base: {
-    textStyle: 'fieldLabel',
+    textStyle: 'caption',
     userSelect: 'none',
   },
 })
@@ -45,7 +45,7 @@ const dataListClassNames = {
     alignItems: 'center',
   }),
   itemLabel: css({
-    textStyle: 'fieldLabel',
+    textStyle: 'caption',
     userSelect: 'none',
   }),
 }
@@ -147,7 +147,7 @@ export function ViewDetailsWindow() {
           mb={'xs'} />
       </VStack>
       {description.isEmpty && (
-        <Txt px="1" size="sm" color={'text.non-essential'}>
+        <Txt px="1" textStyle="caption">
           No description
         </Txt>
       )}
@@ -230,8 +230,7 @@ function EditableTitle({
       classNames={{
         input: cx(
           css({
-            textStyle: 'h5',
-            color: 'text.bright',
+            textStyle: 'sectionTitle',
             padding: '1',
             border: 'default',
             borderColor: 'transparent',
@@ -247,7 +246,9 @@ function EditableTitle({
               backgroundColor: 'surface.field.hover',
             },
             _focus: {
-              outline: 'outline',
+              outlineWidth: 'strong',
+              outlineStyle: 'solid',
+              outlineColor: 'border.focus',
               backgroundColor: 'surface.field',
             },
           }),
@@ -326,7 +327,9 @@ function EditableTags({
                 backgroundColor: 'surface.field.hover',
               },
               _focus: {
-                outline: 'outline',
+                outlineWidth: 'strong',
+                outlineStyle: 'solid',
+                outlineColor: 'border.focus',
                 backgroundColor: 'surface.field',
               },
             }),
@@ -386,6 +389,24 @@ function EditableTags({
   )
 }
 
+const manualLayoutButton = {
+  root: css({
+    fontSize: 'xs',
+    gap: '4',
+  }),
+  outOfSync: css({
+    layerStyle: 'surface.warning',
+  }),
+  // a filled gray chip: the fill is already one step above hover, only the text reacts
+  inSync: css({
+    backgroundColor: 'control',
+    color: {
+      base: 'control.text',
+      _hover: 'control.text.hover',
+    },
+  }),
+}
+
 function ManualLayoutState() {
   const isMounted = useIsMounted()
   const [ctx, ops] = useDiagramCompareLayout()
@@ -433,11 +454,10 @@ function ManualLayoutState() {
         <Menu.Target>
           <Button
             size="compact-xs"
-            className={css({
-              layerStyle: ctx.isEnabled ? 'surface.warning' : 'likec4.panel.action.filled',
-              fontSize: 'xxs',
-              gap: '4',
-            })}
+            className={cx(
+              manualLayoutButton.root,
+              ctx.isEnabled ? manualLayoutButton.outOfSync : manualLayoutButton.inSync,
+            )}
             styles={{
               section: {
                 marginInlineStart: 4,
@@ -479,7 +499,6 @@ function ManualLayoutState() {
           size="compact-xs"
           variant="default"
           ml="sm"
-          fz="xxs"
           onClick={e => {
             e.stopPropagation()
             ops.toggleCompare('on')

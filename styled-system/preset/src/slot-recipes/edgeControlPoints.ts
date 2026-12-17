@@ -42,7 +42,7 @@ export const edgeControlPoints = defineSlotRecipe({
         r: '[8]',
       },
       _hover: {
-        fill: '{colors.primary.body.hover}',
+        fill: '{colors.accent.filled.hover}',
         r: '[10]',
         transitionDuration: '{durations.fastest}',
       },

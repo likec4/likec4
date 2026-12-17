@@ -1,7 +1,48 @@
 import { defineLayerStyles } from '@pandacss/dev'
 
+/**
+ * Layer styles are surfaces and interactive states: background, border, radius, shadow and color.
+ * No sizes or paddings: recipes (`button`, `listItem`) compose a layer style with a text style and add sizes.
+ */
 export const layerStyles = /* @__PURE__ */ defineLayerStyles({
   surface: {
+    canvas: {
+      description: 'Canvas level: diagram canvas and page background. No border, no shadow',
+      value: {
+        backgroundColor: 'surface.canvas',
+      },
+    },
+
+    panel: {
+      description: 'Panel level: side panels, inspector, floating panels over the canvas. ' +
+        'Hairline border and a soft shadow; the shadow is dropped when docked ([data-docked])',
+      value: {
+        backgroundColor: 'surface.default',
+        border: '1px solid {colors.border.subtle}',
+        borderRadius: 'panel',
+        boxShadow: {
+          base: 'panel',
+          _reduceGraphicsOnPan: 'none',
+        },
+        '&:is([data-docked])': {
+          boxShadow: 'none',
+        },
+      },
+    },
+
+    popover: {
+      description: 'Popover level: menus, view browser, link previews. The only shadow over a panel',
+      value: {
+        backgroundColor: 'surface.popover',
+        border: '1px solid {colors.border.subtle}',
+        borderRadius: 'popover',
+        boxShadow: {
+          base: 'popover',
+          _reduceGraphicsOnPan: 'none',
+        },
+      },
+    },
+
     sunken: {
       description: 'LikeC4 sunken surface layer',
       value: {
@@ -28,13 +69,159 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       description: 'LikeC4 warning surface layer',
       value: {
         color: {
-          base: 'likec4.panel.action.warning',
-          _hover: 'likec4.panel.action.warning.hover',
+          base: 'status.warning.light.text',
+          _hover: 'status.warning.light.text',
         },
         borderRadius: 'sm',
-        backgroundColor: 'likec4.panel.action.warning.bg',
+        backgroundColor: 'status.warning.light',
         _hover: {
-          backgroundColor: 'likec4.panel.action.warning.bg.hover',
+          backgroundColor: 'status.warning.light.hover',
+        },
+      },
+    },
+  },
+
+  button: {
+    default: {
+      description: 'Default button: no background until hover, active (pressed, current) ' +
+        'and expanded (its menu is open) get a gray fill',
+      value: {
+        color: {
+          base: 'control.text',
+          _expanded: 'text.bright',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'text.bright',
+            _disabled: 'control.text.disabled',
+          },
+          _disabled: 'control.text.disabled',
+          _notDisabled: {
+            _hover: 'control.text.hover',
+          },
+        },
+        backgroundColor: {
+          base: 'transparent',
+          _expanded: 'control',
+          _activated: 'control',
+          _notDisabled: {
+            _hover: 'control.hover',
+            _expanded: {
+              _hover: 'control',
+            },
+            _activated: {
+              _hover: 'control',
+            },
+          },
+        },
+      },
+    },
+    accent: {
+      description: 'Accent button: the main action on screen (one per screen)',
+      value: {
+        color: {
+          base: 'accent.filled.text',
+          _notDisabled: {
+            _hover: 'accent.filled.text.hover',
+          },
+          _disabled: 'text.disabled',
+        },
+        backgroundColor: {
+          base: 'accent.filled',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'accent.filled.active',
+            _disabled: 'surface.disabled',
+          },
+          _notDisabled: {
+            _hover: 'accent.filled.hover',
+            _active: 'accent.filled.active',
+          },
+          _disabled: 'surface.disabled',
+        },
+      },
+    },
+    sunken: {
+      description: 'Sunken button: recessed into the panel like a field, for a trigger that opens a search ' +
+        'or a picker. Hover lightens the fill, the label goes bright',
+      value: {
+        color: {
+          base: 'control.text',
+          _notDisabled: {
+            _hover: 'control.text.hover',
+          },
+          _disabled: 'control.text.disabled',
+        },
+        backgroundColor: {
+          base: 'surface.sunken',
+          _notDisabled: {
+            _hover: 'surface.sunken.hover',
+          },
+          _disabled: 'surface.disabled',
+        },
+        // Light: the fill is a few percent off white, only the hairline shows the button.
+        // Dark: no visible border, but it stays transparent so forced-colors mode still draws an edge
+        border: '1px solid',
+        borderColor: {
+          base: 'surface.sunken.border',
+          _dark: 'transparent',
+        },
+      },
+    },
+    light: {
+      description: 'Light accent button: secondary emphasis, active filter or toggle',
+      value: {
+        color: {
+          base: 'accent.light.text',
+          _notDisabled: {
+            _hover: 'accent.light.text.hover',
+          },
+          _disabled: 'text.disabled',
+        },
+        backgroundColor: {
+          base: 'accent.light',
+          // the activated selector is more specific than the disabled one: repeat disabled inside it
+          _activated: {
+            base: 'accent.light.active',
+            _disabled: 'surface.disabled',
+          },
+          _notDisabled: {
+            _hover: 'accent.light.hover',
+            _active: 'accent.light.active',
+          },
+          _disabled: 'surface.disabled',
+        },
+      },
+    },
+  },
+
+  listItem: {
+    description: 'List row: hover tint; expanded row (open folder, part of the path) in gray `control`; ' +
+      'selected / current row in light accent. Only one row per list should be activated. ' +
+      'Inside an activated row `text.dimmed` (and `caption`) becomes `accent.light.text.dimmed`',
+    value: {
+      '--colors-text-dimmed': {
+        _activated: '{colors.accent.light.text.dimmed}',
+      },
+      color: {
+        base: 'text.default',
+        _activated: {
+          base: 'accent.light.text',
+          _disabled: 'text.disabled',
+        },
+        _disabled: 'text.disabled',
+      },
+      backgroundColor: {
+        base: 'transparent',
+        _expanded: 'control',
+        _activated: 'accent.light',
+        _notDisabled: {
+          _hover: 'control.hover',
+          _expanded: {
+            _hover: 'control',
+          },
+          _activated: {
+            _hover: 'accent.light.hover',
+          },
         },
       },
     },
@@ -59,9 +246,9 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       description: 'LikeC4 tag layer',
       value: {
         color: 'likec4.tag.text',
-        backgroundColor: 'likec4.tag.bg',
+        backgroundColor: 'likec4.tag',
         _hover: {
-          backgroundColor: 'likec4.tag.bg.hover',
+          backgroundColor: 'likec4.tag.hover',
         },
         border: 'none',
         borderRadius: 3,
@@ -69,12 +256,12 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
     },
     panel: {
       DEFAULT: {
-        description: 'LikeC4 panel layer',
+        description: 'Deprecated: use `surface.panel`',
         value: {
           padding: '1',
           borderRadius: '0',
-          backgroundColor: 'likec4.panel.bg',
-          border: '1px solid {colors.likec4.panel.border}',
+          backgroundColor: 'surface.default',
+          border: '1px solid {colors.border.subtle}',
           '@/sm': {
             boxShadow: 'lg',
             borderRadius: 'md',
@@ -88,13 +275,13 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
       },
       action: {
         DEFAULT: {
-          description: 'LikeC4 panel action layer',
+          description: 'Deprecated: use recipe `button`',
           value: {
             color: {
-              base: 'likec4.panel.action',
-              _disabled: 'likec4.panel.action.disabled',
+              base: 'control.text',
+              _disabled: 'control.text.disabled',
               _notDisabled: {
-                _hover: 'likec4.panel.action.hover',
+                _hover: 'control.text.hover',
               },
             },
             cursor: {
@@ -107,20 +294,20 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
             borderRadius: 'sm',
             backgroundColor: {
               _notDisabled: {
-                _hover: 'likec4.panel.action.bg.hover',
+                _hover: 'control.hover',
               },
             },
           },
         },
 
         filled: {
-          description: 'LikeC4 action panel filled layer',
+          description: 'Deprecated: use recipe `button`',
           value: {
             color: {
-              base: 'likec4.panel.action',
-              _disabled: 'likec4.panel.action.disabled',
+              base: 'control.text',
+              _disabled: 'control.text.disabled',
               _notDisabled: {
-                _hover: 'likec4.panel.action.hover',
+                _hover: 'control.text.hover',
               },
             },
             cursor: {
@@ -131,24 +318,19 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
             paddingBlock: '1.5',
             border: 'transparent',
             borderRadius: 'sm',
-            backgroundColor: {
-              base: 'likec4.panel.action.bg',
-              _disabled: 'likec4.panel.action.bg',
-              _notDisabled: {
-                _hover: 'likec4.panel.action.bg.hover',
-              },
-            },
+            // the fill is already one step above hover: only the text reacts
+            backgroundColor: 'control',
           },
         },
       },
     },
     dropdown: {
-      description: 'LikeC4 dropdown layer',
+      description: 'Deprecated: use `surface.popover`',
       value: {
         zIndex: 'dropdown',
         padding: '2',
-        backgroundColor: 'likec4.dropdown.bg',
-        border: '1px solid {colors.likec4.dropdown.border}',
+        backgroundColor: 'surface.popover',
+        border: '1px solid {colors.border.subtle}',
         boxShadow: 'lg',
         borderRadius: 'md',
       },

@@ -120,7 +120,7 @@ function ElementShapeButton({
           variant="light"
           color="gray"
           size="compact-sm"
-          fz={'xxs'}
+          fz={'xs'}
           px={4}
           pl={8}
           py={2}
