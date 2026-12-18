@@ -115,10 +115,22 @@ export const globalCss = defineGlobalStyles({
     '& .react-flow': {
       '--xy-background-color': 'var(--colors-diagram-background)',
       '--xy-background-pattern-color': 'var(--colors-diagram-background-pattern)',
-      '--xy-controls-button-color': 'var(--colors-text-default)',
-      '--xy-controls-button-border-color': 'var(--colors-border-default)',
-      '--xy-controls-button-background-color': 'var(--colors-surface-default)',
+      // zoom and fit buttons (React Flow controls) on a panel, as the other panels
+      '--xy-controls-button-color': 'var(--colors-text-dimmed)',
+      '--xy-controls-button-color-hover': 'var(--colors-text-default)',
+      '--xy-controls-button-border-color': 'transparent',
+      '--xy-controls-button-background-color': 'transparent',
       '--xy-controls-button-background-color-hover': 'var(--colors-surface-hover)',
+      // xyflow's styles come in a later layer: its shadow and button sizes stay its own, set through its variables
+      '--xy-controls-box-shadow': 'var(--shadows-panel)',
+      '& .react-flow__controls': {
+        layerStyle: 'surface.panel',
+        gap: '0.5',
+        padding: '1',
+      },
+      '& .react-flow__controls-button': {
+        borderRadius: 'sm',
+      },
       '&:is(.not-initialized)': {
         opacity: 0,
       },
