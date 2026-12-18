@@ -70,7 +70,10 @@ describe('tabMachine', () => {
 
     tab.send({ type: 'fitPadding.changed', padding })
 
-    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'update.inputs', inputs: { fitViewPadding: padding } })
+    expect(send.mock.calls).toEqual([
+      [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],
+      [{ type: 'xyflow.resized' }],
+    ])
   })
 
   it('moves to another project with a new diagram, the old one stopped and its walkthrough gone', () => {
@@ -177,6 +180,16 @@ describe('tabMachine', () => {
       openBrowser(diagram, 'amazon', 'global')
       expect(browser(tab)).toBe(first)
       expect(first?.getSnapshot().context).toMatchObject({ subject: 'amazon', scope: 'global' })
+    })
+
+    it('keeps the padding of the diagram as it is while open', () => {
+      const { tab, diagram } = createTab(false)
+      openBrowser(diagram, 'cloud')
+      const send = vi.spyOn(diagram, 'send')
+
+      tab.send({ type: 'fitPadding.changed', padding: { top: '10px', right: '10px', bottom: '10px', left: '10px' } })
+
+      expect(send).not.toHaveBeenCalled()
     })
 
     it('closes on its close button, and on another view or project', () => {

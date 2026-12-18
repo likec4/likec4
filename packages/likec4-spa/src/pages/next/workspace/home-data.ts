@@ -1,13 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core'
-import type { ProjectId, ThemeColor, ViewId } from '@likec4/core/types'
+import type { ProjectId, ThemeColor } from '@likec4/core/types'
 import type { CatalogProject } from '../../../components/workspace-overview/catalog'
-import { useStore } from '@nanostores/react'
-import { useNavigate } from '@tanstack/react-router'
-import { $projects } from 'likec4:projects'
-import { atom, onMount } from 'nanostores'
-import { useCallback } from 'react'
-import { newTabId } from '../hooks'
-import { type SavedTab, SavedTabsStorage } from '../tab.state'
+import type { SavedTab } from '../tab.state'
 
 /**
  * The `colorBy` value of a project, as the projects overview colors it
@@ -166,38 +160,4 @@ export function sectionsByArea(
 export function projectTab(tabs: ReadonlyArray<SavedTab>, projectId: ProjectId): SavedTab | null {
   const ofProject = tabs.filter(t => t.projectId === projectId)
   return ofProject.find(t => t.viewId === 'index') ?? ofProject[0] ?? null
-}
-
-const $savedTabs = atom<ReadonlyArray<SavedTab>>([])
-onMount($savedTabs, () => {
-  $savedTabs.set([])
-  requestAnimationFrame(() => {
-    // tabs of projects of this workspace (another one may have been served from this origin)
-    const projectIds = new Set<string>($projects.get().map(p => p.id))
-    $savedTabs.set(SavedTabsStorage.read().filter(t => projectIds.has(t.projectId)))
-  })
-})
-
-/**
- * Opens a view in the docking shell: in the saved tab with this id, or in a new tab
- */
-
-export function useOpenInShell(): (
-  target: { projectId: ProjectId; viewId: ViewId; tabId?: string | undefined },
-) => void {
-  const navigate = useNavigate()
-  return useCallback(({ projectId, viewId, tabId }) => {
-    void navigate({
-      to: '/project/$projectId/next/$viewId/',
-      params: { projectId, viewId },
-      search: { tab: tabId ?? newTabId() },
-    })
-  }, [navigate])
-} /**
- * The tabs of the docking shell, as it saved them. Read after mount:
- * the shell saves its tabs when it unmounts, after the overview renders.
- */
-
-export function useSavedTabs(): ReadonlyArray<SavedTab> {
-  return useStore($savedTabs)
 }

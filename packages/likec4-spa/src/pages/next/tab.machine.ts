@@ -319,20 +319,14 @@ export const tabMachine = machine.createMachine({
       }),
     },
     'fitPadding.changed': {
-      actions: enqueueActions(({ context, event, enqueue, self }) => {
-        const isRelationshipsOpened = self.getSnapshot().matches({
-          relationships: 'opened',
-        })
-        // Only update fit padding if relationships are not opened
-        if (isRelationshipsOpened) {
+      actions: ({ context, event, self }) => {
+        // not while the relationships browser covers the diagram
+        if (self.getSnapshot().matches({ relationships: 'opened' })) {
           return
         }
-        enqueue.sendTo(context.diagram, {
-          type: 'update.inputs',
-          inputs: { fitViewPadding: event.padding },
-        })
-        enqueue.sendTo(context.diagram, { type: 'xyflow.resized' })
-      }),
+        context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } })
+        context.diagram.send({ type: 'xyflow.resized' })
+      },
     },
   },
   type: 'parallel',

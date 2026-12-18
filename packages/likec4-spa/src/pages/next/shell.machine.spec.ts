@@ -145,7 +145,10 @@ describe('shellMachine', () => {
     shell.send({ type: 'fitPadding.changed', padding })
 
     for (const send of sends) {
-      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'update.inputs', inputs: { fitViewPadding: padding } })
+      expect(send.mock.calls).toEqual([
+        [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],
+        [{ type: 'xyflow.resized' }],
+      ])
     }
     expect(shell.getSnapshot().context.diagramInput).toEqual({ fitViewPadding: padding })
   })

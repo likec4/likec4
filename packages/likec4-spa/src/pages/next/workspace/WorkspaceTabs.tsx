@@ -1,7 +1,7 @@
 import type { SavedTab } from '../tab.state'
 import { styled } from '@likec4/styles/jsx'
 import { TabButton, WorkspaceTab } from '../TabButton'
-import { useOpenInShell } from './home-data'
+import { useOpenInShell } from './saved-tabs'
 
 /**
  * The tab bar of the workspace overview: the workspace tab, selected, and the tabs the docking shell saved.

@@ -44,8 +44,7 @@ import {
   projectTab,
   sectionsByArea,
 } from './home-data'
-import { useOpenInShell } from './home-data'
-import { useSavedTabs } from './home-data'
+import { useOpenInShell, useSavedTabs } from './saved-tabs'
 import { WorkspaceTabs } from './WorkspaceTabs'
 
 export type WorkspaceHomeLayout = 'cards' | 'list' | 'map'
