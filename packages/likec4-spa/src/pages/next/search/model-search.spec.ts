@@ -54,11 +54,29 @@ const ids = (result: ReturnType<typeof search>, scope: string) =>
   result.groups.find(g => g.scope === scope)?.hits.map(h => h.id) ?? []
 
 describe('searchModel', () => {
-  it('browses the top of the model and every view with an empty query, no relationships', () => {
-    const result = searchModel(index, '', 'all')
-    expect(ids(result, 'elements')).toEqual(['customer', 'shop', 'billing'])
-    expect(ids(result, 'views')).toEqual(['index', 'shop'])
-    expect(result.groups.map(g => g.scope)).toEqual(['elements', 'views'])
+  it('browses every element in the order of the tree and every view with an empty query, no relationships', () => {
+    const result = searchModel(index, '', 'elements')
+    expect(ids(result, 'elements')).toEqual(['customer', 'shop', 'shop.web', 'shop.api', 'shop.db', 'billing'])
+    expect(ids(searchModel(index, '', 'views'), 'views')).toEqual(['index', 'shop'])
+    expect(searchModel(index, '', 'all').groups.map(g => g.scope)).toEqual(['elements', 'views'])
+  })
+
+  it('only narrows the elements as the text grows', () => {
+    const counts = ['', 's', 'sh', 'sho', 'shop'].map(text => searchModel(index, text, 'elements').counts.elements)
+    counts.forEach((count, i) => expect(count).toBeLessThanOrEqual(counts[i - 1] ?? Infinity))
+  })
+
+  it('matches a letter or two at the start of a word, not anywhere', () => {
+    // "o" is in Storefront, Shop and Orders DB, but starts only "Orders"
+    expect(ids(searchModel(index, 'o', 'elements'), 'elements')).toEqual(['shop.db'])
+    expect(ids(searchModel(index, 'sh', 'elements'), 'elements')).toEqual(['shop', 'shop.api'])
+    expect(ids(searchModel(index, 'sh a', 'elements'), 'elements')).toEqual(['shop.api'])
+  })
+
+  it('matches a longer word anywhere in a word, fuzzy only if nothing has it', () => {
+    expect(ids(searchModel(index, 'front', 'elements'), 'elements')).toEqual(['shop.web'])
+    // a typo
+    expect(ids(searchModel(index, 'storfront', 'elements'), 'elements')).toContain('shop.web')
   })
 
   it('puts titles that start with the text first', () => {

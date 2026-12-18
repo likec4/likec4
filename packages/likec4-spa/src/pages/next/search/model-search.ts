@@ -106,6 +106,11 @@ export interface ModelSearchIndex {
 export const ALL_SCOPE_LIMIT = 8
 /** How many hits a single scope shows */
 export const SCOPE_LIMIT = 200
+/**
+ * A word of the text this long matches anywhere in a word; a shorter one only at the start of a word
+ * (a letter anywhere is in almost everything)
+ */
+export const INSIDE_WORD_FROM = 3
 
 /** Values of a metadata entry: a list, or a text with a value per line */
 function metadataValues(value: string | ReadonlyArray<string>): string[] {
@@ -184,7 +189,7 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
     })
   }
   return {
-    elements,
+    elements: inTreeOrder(elements),
     views,
     relationships,
     facets: collectFacets([...elements, ...views, ...relationships]),
@@ -211,6 +216,53 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       { name: 'tags', getFn: r => r.tags },
     ]),
   }
+}
+
+/**
+ * Elements as the tree of the model goes: each one followed by its children
+ * (an element whose parent is left out is at the top)
+ */
+function inTreeOrder(elements: ReadonlyArray<ElementHit>): ElementHit[] {
+  const ids = new Set<Fqn>(elements.map(e => e.id))
+  const children = Map.groupBy(elements, e => {
+    const parent = parentFqn(e.id)
+    return parent && ids.has(parent) ? parent : null
+  })
+  const ordered: ElementHit[] = []
+  const visit = (parent: Fqn | null) => {
+    for (const element of children.get(parent) ?? []) {
+      ordered.push(element)
+      visit(element.id)
+    }
+  }
+  visit(null)
+  return ordered
+}
+
+/** What the words of the text are matched against */
+function shortMatchFields(hit: SearchHit): ReadonlyArray<string> {
+  switch (hit.type) {
+    case 'element':
+      return [hit.title, hit.name]
+    case 'view':
+      return [hit.title, hit.id]
+    case 'relationship':
+      return [hit.title, hit.technology, hit.source.title, hit.target.title]
+  }
+}
+
+function wordsOf(text: string): string[] {
+  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+}
+
+/**
+ * Whether the hit has every word of the text: a short one at the start of a word, a longer one anywhere
+ */
+function hasWords(hit: SearchHit, text: string): boolean {
+  const words = shortMatchFields(hit).flatMap(wordsOf)
+  return wordsOf(text).every(q =>
+    q.length < INSIDE_WORD_FROM ? words.some(w => w.startsWith(q)) : words.some(w => w.includes(q))
+  )
 }
 
 /** A filter and whether it matches partially (typed) or exactly (picked) */
@@ -287,7 +339,14 @@ function find<T extends SearchHit>(
   words: string,
   conditions: ReadonlyArray<Condition>,
 ): T[] {
-  const found = words === '' ? [...all] : rankByTitle(fuzzy(words), words)
+  let found: T[]
+  if (words === '') {
+    found = [...all]
+  } else {
+    const exact = all.filter(hit => hasWords(hit, words))
+    // fuzzy only when nothing has the words (a typo): otherwise it brings back what typing left out
+    found = rankByTitle(exact.length > 0 ? exact : fuzzy(words), words)
+  }
   return conditions.length === 0 ? found : found.filter(hit => conditions.every(c => matches(hit, c)))
 }
 
@@ -301,7 +360,9 @@ function group<T extends SearchHit>(
 
 /**
  * Searches the model: the groups of the scope, empty ones left out.
- * With neither text nor filters it browses: the top of the model and every view.
+ * With neither text nor filters it browses: every element, in the order of the tree, and every view
+ * (so typing only narrows what is shown). A word of a letter or two matches the start of a word, a longer one
+ * anywhere in a word; if nothing matches, the search is fuzzy (for typos).
  * `counts` has the matches of every scope, for the scope switch.
  */
 export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: SearchScope): {
@@ -315,9 +376,7 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
   ]
   const browsing = words === '' && conditions.length === 0
 
-  const elements = browsing
-    ? index.elements.filter(e => !parentFqn(e.id))
-    : find(index.elements, index.fuzzyElements, words, conditions)
+  const elements = find(index.elements, index.fuzzyElements, words, conditions)
   const views = find(index.views, index.fuzzyViews, words, conditions)
   // there are too many to browse: they are found by what they connect, say or carry
   const relationships = browsing ? [] : find(index.relationships, index.fuzzyRelationships, words, conditions)
