@@ -11,19 +11,20 @@ import { type AliasOptions, defineConfig } from 'vite'
 
 const require = createRequire(import.meta.url)
 
-const alias = {
+const alias = [
   // The `browser` condition resolves a DOM-based build, which fails inside the language server web worker
-  'decode-named-character-reference': require.resolve('decode-named-character-reference'),
-  '@tabler/icons-react': '@tabler/icons-react/dist/esm/icons/index.mjs',
-  'react-dom/server': resolve('./src/react-dom-server-mock.ts'),
-  '@likec4/styles/': resolve('./styled-system/'),
+  { find: 'decode-named-character-reference', replacement: require.resolve('decode-named-character-reference') },
+  // The icons without the list of all of them; exact, so the paths into the package stay as they are
+  { find: /^@tabler\/icons-react$/, replacement: resolve('./tabler-icons-react.mjs') },
+  { find: 'react-dom/server', replacement: resolve('./src/react-dom-server-mock.ts') },
+  { find: '@likec4/styles/', replacement: resolve('./styled-system/') },
   // '@likec4/core/compute-view/relationships': path.resolve(
   //   __dirname,
   //   '../../packages/core/src/compute-view/relationships-view/index.ts',
   // ),
   // '@likec4/core': path.resolve(__dirname, '../../packages/core/src'),
   // '@likec4/language-server': path.resolve(__dirname, '../../packages/language-server/src'),
-} satisfies AliasOptions
+] satisfies AliasOptions
 
 export default defineConfig(({ command: _command }) => ({
   resolve: {
