@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// scan.mjs — node stdlib only. Walks TS/JS and Java, extracts imports + titles, spawns scan.py once, merges to IR JSON.
+// scan.mjs — node stdlib only. Walks TS/JS, Java and C#, extracts imports + titles, spawns scan.py once, merges to IR JSON.
 // Usage: node scan.mjs --root <dir> --out <file|-> [--max-files N] [--include-tests] [--include G ...] [--exclude G ...]
 import { spawnSync } from 'node:child_process'
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs'
@@ -18,9 +18,12 @@ const DEFAULT_IGNORE_DIRS = new Set([
   '.next',
   'out',
 ])
-const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java'])
+const DEFAULT_EXTS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.java', '.cs'])
 const TEST_RE =
-  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/(?:test|[a-z][\w$]*Test)(?:[A-Z][\w$]*)?\/.*\.java$)/
+  /(\.test\.|\.spec\.|__tests__|(^|\/)tests?\/|(^|\/)test_[^/]*\.(py|js|ts|mjs|cjs)$|_test\.(py|js|ts)$|_tests\.(py|js|ts)$|(^|\/)[^/]*(Test|Tests|IT)\.java$|(^|\/)src\/(?:test|[a-z][\w$]*Test)(?:[A-Z][\w$]*)?\/.*\.java$|(^|\/)[^/]*Tests?\.cs$|(^|\/)(?:[^/]*\.\w*)?(?:Tests?|Specs?)\/(?:[^/]+\/)*[^/]*\.cs$)/
+
+const CS_GENERATED_RE =
+  /(^|\/)(?:bin|obj)\/|\.g(?:\.i)?\.cs$|\.designer\.cs$|(^|\/)\d{14}_[^/]*\.cs$|ModelSnapshot\.cs$/i
 
 /** Match `rel` against TEST_RE; a root named `src` keeps its name so Java source sets like `integrationTest/` still count. */
 function isTestPath(root, rel) {
@@ -29,7 +32,7 @@ function isTestPath(root, rel) {
 
 /** Print CLI usage information for the scanner. */
 function help() {
-  console.log(`scan.mjs — scan TS/JS and Java (+ Python via scan.py) to IR JSON
+  console.log(`scan.mjs — scan TS/JS, Java and C# (+ Python via scan.py) to IR JSON
 Usage: node scan.mjs --root <dir> --out <file|-> [options]
 Options:
   --root <dir>        repo root to scan (default .)
@@ -193,6 +196,8 @@ function walk(root, o, gitignore) {
           })
           if (!matched) continue
         } else if (!DEFAULT_EXTS.has(ext)) continue
+        // .NET build output and generated sources (obj/*.g.cs, *.Designer.cs, EF Core migrations) are not hand-written code.
+        if (ext === '.cs' && CS_GENERATED_RE.test(rel)) continue
         files.push(full)
       }
     }
@@ -577,6 +582,809 @@ function resolveJava(parsed) {
 }
 
 /**
+ * Measure the C# string or char literal whose opening quote is at `q`: returns
+ * `[openLength, end, closeLength]`, `end` being the index after the literal. `$`/`@` prefixes before
+ * `q` select interpolated and verbatim forms; interpolation holes may hold strings and braces of their own.
+ */
+function csLiteral(src, q) {
+  if (src[q] === '\'') {
+    let j = q + 1
+    while (j < src.length && src[j] !== '\'' && src[j] !== '\n') j += src[j] === '\\' ? 2 : 1
+    return src[j] === '\'' ? [1, j + 1, 1] : [1, j, 0]
+  }
+  const prefix = /[$@]*$/.exec(src.slice(Math.max(0, q - 4), q))[0]
+  const verbatim = prefix.includes('@')
+  if (!verbatim && src.startsWith('"""', q)) {
+    // Raw string literal: opened and closed by the same run of three or more quotes.
+    let n = 3
+    while (src[q + n] === '"') n++
+    const end = src.indexOf('"'.repeat(n), q + n)
+    return end === -1 ? [n, src.length, 0] : [n, end + n, n]
+  }
+  const interpolated = prefix.includes('$')
+  let j = q + 1
+  while (j < src.length) {
+    const ch = src[j]
+    if (ch === '"') {
+      if (verbatim && src[j + 1] === '"') j += 2
+      else return [1, j + 1, 1]
+    } else if (ch === '\\' && !verbatim) j += 2
+    else if (ch === '\n' && !verbatim) return [1, j, 0]
+    else if (ch === '{' && interpolated) j = src[j + 1] === '{' ? j + 2 : csHoleEnd(src, j + 1)
+    else j++
+  }
+  return [1, src.length, 0]
+}
+
+/** Return the index after the `}` that closes the interpolation hole whose content starts at `j`. */
+function csHoleEnd(src, j) {
+  for (let depth = 0; j < src.length;) {
+    const ch = src[j]
+    if (ch === '"' || ch === '\'') {
+      j = csLiteral(src, j)[1]
+      continue
+    }
+    if (ch === '(' || ch === '[' || ch === '{') depth++
+    else if (ch === ')' || ch === ']') depth--
+    else if (ch === '}' && depth-- === 0) return j + 1
+    j++
+  }
+  return j
+}
+
+/**
+ * Blank C# comments (and, with `strings`, the contents of regular, verbatim, interpolated, raw string
+ * and char literals) with spaces, keeping newlines so offsets and line numbers stay aligned with the source.
+ */
+function maskCs(src, strings) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ')
+  let out = ''
+  let i = 0
+  while (i < src.length) {
+    const c = src[i]
+    if (c === '/' && src[i + 1] === '/') {
+      const end = src.indexOf('\n', i)
+      const j = end === -1 ? src.length : end
+      out += blank(src.slice(i, j))
+      i = j
+    } else if (c === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2)
+      const j = end === -1 ? src.length : end + 2
+      out += blank(src.slice(i, j))
+      i = j
+    } else if (c === '"' || c === '\'') {
+      const [open, end, close] = csLiteral(src, i)
+      const body = src.slice(i + open, end - close)
+      out += `${src.slice(i, i + open)}${strings ? blank(body) : body}${src.slice(end - close, end)}`
+      i = end
+    } else {
+      out += c
+      i++
+    }
+  }
+  return out
+}
+
+/**
+ * Blank the `#else`/`#elif` branches of preprocessor conditionals (keeping newlines), so that
+ * branches which each open a brace do not unbalance the braces of the first branch.
+ */
+function csFirstBranch(src) {
+  const stack = []
+  return src.split('\n').map((line) => {
+    const d = /^\s*#\s*(if|elif|else|endif)\b/.exec(line)?.[1]
+    if (d === 'if') stack.push(false)
+    else if ((d === 'elif' || d === 'else') && stack.length) stack[stack.length - 1] = true
+    else if (d === 'endif') stack.pop()
+    // Other directives (#region, #nullable, #pragma...) are blanked too, so they don't sit between a
+    // declaration and the statement before it.
+    const directive = /^\s*#\s*[a-z]+\b/.test(line)
+    return stack.includes(true) || directive ? ' '.repeat(line.length) : line
+  }).join('\n')
+}
+
+/** Return the index of the `]` matching the `[` at `open` (or the end of the text). */
+function closeBracket(text, open) {
+  let depth = 0
+  for (let i = open; i < text.length; i++) {
+    if (text[i] === '[') depth++
+    else if (text[i] === ']' && --depth === 0) return i
+  }
+  return text.length - 1
+}
+
+/** Split `text` at top-level commas (outside parentheses, brackets and braces) read from `mask`, which has literals blanked. */
+function splitTopLevel(text, mask = text) {
+  const parts = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < mask.length; i++) {
+    if ('([{'.includes(mask[i])) depth++
+    else if (')]}'.includes(mask[i])) depth--
+    else if (mask[i] === ',' && depth === 0) {
+      parts.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(text.slice(start))
+  return parts
+}
+
+/** Read a plain, verbatim or interpolated string literal; interpolation holes show as `<expr>`. */
+function csStringValue(arg) {
+  const m = /^\s*(\$?@?|@\$)"((?:[^"]|"")*)"\s*$/.exec(arg ?? '')
+  if (!m) return null
+  if (!m[1].includes('$')) return m[2]
+  return m[2].replace(/\{\{|\}\}|\{([^{}]*)\}/g, (s, e) => s === '{{' ? '{' : s === '}}' ? '}' : `<${e.trim()}>`)
+}
+
+/**
+ * Read an ASP.NET route template from attribute arguments (`code`, with `bare` its literal-blanked twin):
+ * `"x"`, `template: "x"` or a constant (`Routes.Item`, kept as `<Routes.Item>`).
+ * Named properties such as `Name = "x"` are not templates.
+ */
+function csTemplate(code, bare = code) {
+  const parts = splitTopLevel(code, bare)
+  const named = parts.find((p) => /^\s*template\s*:/.test(p))
+  const first = named ? named.replace(/^\s*template\s*:/, '') : parts[0] ?? ''
+  if (/^\s*[\w.]+\s*=(?!=)/.test(first)) return null
+  const literal = csStringValue(first)
+  if (literal !== null) return literal
+  const constant = /^\s*([A-Za-z_][\w.]*)\s*$/.exec(first)
+  return constant ? `<${constant[1]}>` : null
+}
+
+const CS_MODIFIERS = new Set([
+  'public',
+  'private',
+  'protected',
+  'internal',
+  'static',
+  'async',
+  'virtual',
+  'override',
+  'new',
+  'sealed',
+  'abstract',
+  'extern',
+  'unsafe',
+  'partial',
+  'readonly',
+  'file',
+  'required',
+])
+
+/** Find the method (name and `(` index) declared after the attribute sections that start at `i` (`bare` has literals blanked). */
+function csMethodNameAfter(bare, i) {
+  while (i < bare.length) {
+    while (/\s/.test(bare[i] ?? '')) i++
+    if (bare[i] !== '[') break
+    i = closeBracket(bare, i) + 1
+  }
+  const window = bare.slice(i, i + 500).split(/[;{}]|=>/)[0]
+  // The first `name(` that is not a modifier: `public (int, string) Pair()` has a tuple return type.
+  for (const head of window.matchAll(/([A-Za-z_]\w*)\s*(?:<[^<>()]*(?:<[^<>()]*>[^<>()]*)*>)?\s*\(/g)) {
+    if (!CS_MODIFIERS.has(head[1])) return { name: head[1], index: i + head.index + head[0].length - 1 }
+  }
+  return null
+}
+
+const CS_VERBS = {
+  HttpGet: 'GET',
+  HttpPost: 'POST',
+  HttpPut: 'PUT',
+  HttpDelete: 'DELETE',
+  HttpPatch: 'PATCH',
+  HttpHead: 'HEAD',
+  HttpOptions: 'OPTIONS',
+}
+
+/** Join an ASP.NET controller prefix and action template; `/` or `~/` makes the action template absolute. */
+function csJoinRoute(prefix, template) {
+  if (/^~?\//.test(template)) return template.replace(/^~?\/+/, '').replace(/\/$/, '')
+  return [prefix, template].map((s) => (s ?? '').replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/')
+}
+
+/**
+ * Extract namespaces, using directives, top-level types (with their base types), ASP.NET Core
+ * controllers (class-level route and actions, finished by csControllerRoutes across files),
+ * minimal API routes and referenced type names from C# source.
+ */
+/** Brace depth before each character of `bare` (comments and literals already masked). */
+function csBraceDepths(bare) {
+  const depth = new Int32Array(bare.length + 1)
+  for (let i = 0, d = 0; i < bare.length; i++) {
+    depth[i] = d
+    if (bare[i] === '{') d++
+    else if (bare[i] === '}') d = Math.max(0, d - 1)
+  }
+  return depth
+}
+
+/**
+ * The source as the C# readers below use it: `code` keeps string contents, `bare` masks them too,
+ * `depth` is the brace depth at each index, `at` gives an index's line and `blockEnd` the `}` closing a `{`.
+ */
+function csSource(src) {
+  const code = maskCs(csFirstBranch(src), false)
+  const bare = maskCs(csFirstBranch(src), true)
+  const offs = lineOffsets(src)
+  const depth = csBraceDepths(bare)
+  const at = (index) => lineOf(offs, index) + 1
+  const blockEnd = (brace) => {
+    for (let j = brace + 1; j < bare.length; j++) if (bare[j] === '}' && depth[j] === depth[brace] + 1) return j
+    return bare.length
+  }
+  return { code, bare, depth, at, blockEnd }
+}
+
+/** Namespaces: one file-scoped `namespace A.B;` or (nested) blocks `namespace A.B { ... }`. */
+function csNamespaces({ bare, blockEnd }) {
+  const fileScoped = (/^[ \t]*namespace\s+([\w.]+)\s*;/m.exec(bare) || [])[1] ?? ''
+  const blocks = []
+  for (const m of bare.matchAll(/(?:^|[^\w.])namespace\s+([\w.]+)\s*\{/g)) {
+    const brace = m.index + m[0].length - 1
+    blocks.push({ name: m[1], brace, close: blockEnd(brace) })
+  }
+  const enclosing = (index) => blocks.filter((b) => b.brace < index && index < b.close)
+  const namespaceAt = (index) => fileScoped || enclosing(index).map((b) => b.name).join('.')
+  const names = [...new Set([fileScoped, ...blocks.map((b) => namespaceAt(b.brace + 1))].filter(Boolean))]
+  return { names, enclosing, namespaceAt }
+}
+
+function csUsings(bare) {
+  const usings = []
+  for (const m of bare.matchAll(
+    /^[ \t]*(global\s+)?using\s+(static\s+)?(?:([A-Za-z_]\w*)\s*=\s*)?(?:global::)?([\w.]+)\s*(?:<[^;]*>)?\s*;/gm,
+  )) {
+    usings.push({ name: m[4], global: Boolean(m[1]), isStatic: Boolean(m[2]), alias: m[3] ?? null })
+  }
+  return usings
+}
+
+/**
+ * A declaration starts a statement: only modifiers may sit between it and `;`, `{`, `}` or an attribute.
+ * This keeps top-level statements (`foreach (var record in list)`) from reading as types.
+ */
+function csStartsStatement(bare, keyword) {
+  let lead = bare.slice(Math.max(0, keyword - 300), keyword).trimEnd()
+  for (let w; (w = /([A-Za-z_]\w*)$/.exec(lead)) && CS_MODIFIERS.has(w[1]);) {
+    lead = lead.slice(0, -w[1].length).trimEnd()
+  }
+  return !lead || /[;{}\]]$/.test(lead)
+}
+
+/** The modifiers before the type keyword at `keyword`: the text since the previous `;`, `{`, `}` or `]`. */
+function csModifiersBefore(bare, keyword) {
+  const lead = bare.slice(Math.max(0, keyword - 300), keyword)
+  return lead.slice(
+    Math.max(lead.lastIndexOf(';'), lead.lastIndexOf('{'), lead.lastIndexOf('}'), lead.lastIndexOf(']')) + 1,
+  )
+}
+
+/** Index of the `{` or `;` that ends a type header starting at `index`, skipping primary constructor parameters. */
+function csHeaderEnd(bare, index) {
+  let end = index
+  for (let paren = 0; end < bare.length; end++) {
+    if (bare[end] === '(') paren++
+    else if (bare[end] === ')') paren--
+    else if (paren === 0 && (bare[end] === '{' || bare[end] === ';')) break
+  }
+  return end
+}
+
+/** Base type names (last dotted part) after the `:` of a type header. */
+function csQualifiedBaseTypes(header) {
+  for (let prev = ''; prev !== header;) {
+    prev = header
+    header = header.replace(/<[^<>]*>/g, '').replace(/\([^()]*\)/g, ' ')
+  }
+  const bases = (/:\s*([\w.,\s]+?)\s*$/.exec(header.split(/\bwhere\b/)[0]) || [])[1] ?? ''
+  return bases.split(',').map((s) => s.replace(/\s+/g, '').replace(/^global::/, '')).filter(Boolean)
+}
+
+/** Base type names without their namespace: `: Api.V1.OrdersController` → `OrdersController`. */
+const csBaseTypes = (header) => csQualifiedBaseTypes(header).map((b) => b.split('.').pop())
+
+/** Top-level types of each namespace (nested types belong to their outer type). */
+function csTypes(cs, namespaces) {
+  const { bare, depth, at, blockEnd } = cs
+  const types = []
+  let prevClose = 0
+  const typeRe = /(?:^|[^\w@.])(class|interface|struct|enum|record(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)/g
+  for (const m of bare.matchAll(typeRe)) {
+    const keyword = m.index + (/^[^\w@.]/.test(m[0]) ? 1 : 0)
+    const index = m.index + m[0].length - m[2].length
+    // `where T : class` constraints are not declarations; nested types belong to their outer type.
+    if (m[2] === 'where' || depth[index] !== namespaces.enclosing(index).length || index < prevClose) continue
+    if (!csStartsStatement(bare, keyword)) continue
+    const end = csHeaderEnd(bare, index)
+    const brace = bare[end] === '{' ? end : -1
+    const close = brace === -1 ? end : blockEnd(brace)
+    const attributes = bare.slice(prevClose, index)
+    prevClose = close
+    types.push({
+      name: m[2],
+      ns: namespaces.namespaceAt(index),
+      line: at(index),
+      start: index - attributes.length,
+      index,
+      brace,
+      close,
+      prefixes: [],
+      actions: new Map(),
+      extends: csBaseTypes(bare.slice(index + m[2].length, end)),
+      bases: csQualifiedBaseTypes(bare.slice(index + m[2].length, end)),
+      abstract: /\babstract\b/.test(csModifiersBefore(bare, keyword)),
+      generic: /^\s*</.test(bare.slice(index + m[2].length)),
+    })
+  }
+  return types
+}
+
+const CS_ROUTE_ATTR =
+  /^\s*(?:[\w.]+\.)?(Route|Http(?:Get|Post|Put|Delete|Patch|Head|Options)|AcceptVerbs)(?:Attribute)?\b\s*(\()?/
+
+/** HTTP verbs of a routing attribute: `[HttpGet]` → GET, `[AcceptVerbs("GET", "POST")]` → both, `[Route]` → none. */
+function csAttributeVerbs(kind, args, bareArgs) {
+  if (kind === 'Route') return []
+  if (kind !== 'AcceptVerbs') return [CS_VERBS[kind]]
+  return [
+    ...new Set(
+      bareArgs.length
+        ? args.match(/\b(?:GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)\b/gi)?.map((v) => v.toUpperCase())
+        : [],
+    ),
+  ]
+}
+
+/** Route template of a routing attribute: its first argument, or `Route = "..."` for `[AcceptVerbs]`. */
+function csAttributeTemplate(kind, args, bareArgs) {
+  return kind === 'AcceptVerbs'
+    ? csStringValue(/\bRoute\s*=\s*((?:\$?@?|@\$)"(?:[^"]|"")*")/.exec(args)?.[1])
+    : csTemplate(args, bareArgs)
+}
+
+/** The type a `[` at `index` belongs to: an attribute before its declaration, or one on a member inside it. */
+function csAttributeOwner(cs, types, index) {
+  const d = cs.depth[index]
+  return types.find((t) =>
+    (t.start <= index && index < t.index) || (t.brace < index && index < t.close && d === cs.depth[t.index] + 1)
+  )
+}
+
+/** Applies one routing attribute: a class `[Route]` adds a prefix, a method one adds to that action. */
+function csApplyRouteAttribute(cs, owner, sectionIndex, a, args, bareArgs) {
+  if (sectionIndex < owner.index) {
+    if (a[1] === 'Route') owner.prefixes.push(csTemplate(args, bareArgs) ?? '')
+    return
+  }
+  const method = csMethodNameAfter(cs.bare, sectionIndex)
+  if (!method) return
+  // Stacked sections ([HttpGet] [Route("x")]) all lead to the same method.
+  if (!owner.actions.has(method.index)) {
+    owner.actions.set(method.index, { name: method.name, line: cs.at(sectionIndex), attrs: [] })
+  }
+  owner.actions.get(method.index).attrs.push({
+    verbs: csAttributeVerbs(a[1], args, bareArgs),
+    template: csAttributeTemplate(a[1], args, bareArgs),
+  })
+}
+
+/** Reads `[Route]`, `[HttpGet]`... and `[AcceptVerbs]` on controllers and their methods into `types`. */
+function csRouteAttributes(cs, types) {
+  const { code, bare } = cs
+  for (const m of bare.matchAll(/\[/g)) {
+    // Cheap pre-check, so that files full of [JsonProperty]-style attributes stay linear.
+    if (
+      !/^\[[^\]]{0,300}?\b(?:Route|Http(?:Get|Post|Put|Delete|Patch|Head|Options)|AcceptVerbs)\b/.test(
+        bare.slice(m.index, m.index + 320),
+      )
+    ) continue
+    const owner = csAttributeOwner(cs, types, m.index)
+    if (!owner) continue
+    const close = closeBracket(bare, m.index)
+    const section = bare.slice(m.index + 1, close)
+    if (/^\s*\w+\s*:(?!:)/.test(section)) continue // `[return: ...]`, `[assembly: ...]`
+    let offset = m.index + 1
+    for (const part of splitTopLevel(section)) {
+      const a = CS_ROUTE_ATTR.exec(part)
+      if (a) {
+        let args = ''
+        let bareArgs = ''
+        if (a[2]) {
+          const open = offset + a[0].length - 1
+          const end = closeParen(bare, open)
+          args = code.slice(open + 1, end)
+          bareArgs = bare.slice(open + 1, end)
+        }
+        csApplyRouteAttribute(cs, owner, m.index, a, args, bareArgs)
+      }
+      offset += part.length + 1
+    }
+  }
+}
+
+/**
+ * Every public method of a controller is an action, also without routing attributes (conventional routing).
+ * Static, overriding (they keep the base method's routing) and generic methods are not.
+ */
+function csConventionalActions(cs, types) {
+  const { bare, depth, at } = cs
+  for (const t of types) {
+    if (!t.name.endsWith('Controller') || t.brace === -1) continue
+    const methodRe =
+      /(?:^|[;{}\]])\s*((?:\[[^\]]*\]\s*)*)public\s+((?:[A-Za-z_]\w*\s+)*)[^;{}()=]*?\b([A-Za-z_]\w*)\s*(<[^<>()]*>)?\s*\(/g
+    const body = bare.slice(t.brace + 1, t.close)
+    for (const mm of body.matchAll(methodRe)) {
+      const index = t.brace + 1 + mm.index + mm[0].length - 1
+      if (depth[index] !== depth[t.index] + 1 || t.actions.has(index)) continue
+      if (/\b(?:static|override)\b/.test(mm[2]) || mm[4] || mm[3] === t.name || /\bNonAction\b/.test(mm[1])) continue
+      t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true })
+    }
+  }
+}
+
+/** Types with routing attributes or actions, and types named like controllers, which may inherit both. */
+function csControllers(types) {
+  return types.filter((t) => t.prefixes.length || t.actions.size || t.name.endsWith('Controller')).map((t) => ({
+    name: t.name,
+    ns: t.ns,
+    line: t.line,
+    abstract: t.abstract,
+    generic: t.generic,
+    extends: t.extends,
+    prefixes: t.prefixes,
+    actions: [...t.actions.entries()].sort((a, b) => a[0] - b[0]).map(([, act]) => act),
+  }))
+}
+
+const csJoinPath = (...parts) => parts.map((x) => x.replace(/^\/+|\/+$/g, '')).filter(Boolean).join('/')
+
+/** The string literal that is the first argument of the call whose parentheses are at `open` and `end`. */
+function csLiteralArg({ code, bare }, open, end) {
+  return csStringValue(splitTopLevel(code.slice(open + 1, end), bare.slice(open + 1, end))[0])
+}
+
+/**
+ * The route prefix of the receiver that ends at `endIndex`: a MapGroup variable, or a chain of calls in which
+ * MapGroup adds its prefix and .WithTags(...)/.RequireAuthorization() pass it through.
+ */
+function csReceiverPrefix(cs, groups, endIndex) {
+  const { bare } = cs
+  let j = endIndex
+  while (/\s/.test(bare[j] ?? '')) j--
+  if (bare[j] === ')') {
+    let k = j
+    for (let depthP = 0; k >= 0; k--) {
+      if (bare[k] === ')') depthP++
+      else if (bare[k] === '(' && --depthP === 0) break
+    }
+    const call = /\.\s*([A-Za-z_]\w*)\s*(?:<[^<>()]*>)?\s*$/.exec(bare.slice(Math.max(0, k - 200), k))
+    if (!call) return ''
+    const dot = k - call[0].length
+    return call[1] === 'MapGroup'
+      ? csJoinPath(csReceiverPrefix(cs, groups, dot - 1), csLiteralArg(cs, k, j) ?? '')
+      : csReceiverPrefix(cs, groups, dot - 1)
+  }
+  const id = /([A-Za-z_]\w*)$/.exec(bare.slice(Math.max(0, j - 100), j + 1))
+  return id ? groups.get(id[1]) ?? '' : ''
+}
+
+/** Verbs of `MapMethods(pattern, new[] { "GET", HttpMethods.Post }, ...)`, or ALL when none is literal. */
+function csMapMethodsVerb(args) {
+  return [
+    ...new Set(
+      [...args.matchAll(
+        /"(GET|POST|PUT|DELETE|PATCH|HEAD|OPTIONS)"|\bHttpMethods\.(Get|Post|Put|Delete|Patch|Head|Options)\b/gi,
+      )]
+        .map((v) => (v[1] ?? v[2]).toUpperCase()),
+    ),
+  ].join(',') || 'ALL'
+}
+
+/**
+ * Minimal APIs: app.MapGet("/x", ...), group.MapPost(...), with MapGroup prefixes (variables or chained).
+ * A group's prefix always applies, even to a pattern that starts with `/`.
+ */
+function csMinimalRoutes(cs) {
+  const { code, bare, at } = cs
+  const routes = []
+  const groups = new Map()
+  for (const m of bare.matchAll(/\.\s*Map(Get|Post|Put|Delete|Patch|Methods|Group)\s*\(/g)) {
+    const open = m.index + m[0].length - 1
+    const end = closeParen(bare, open)
+    // Only a literal pattern: helpers like `group.MapGet(Handler)` or `builder.MapGet(pattern, ...)` serve no fixed route.
+    const template = csLiteralArg(cs, open, end)
+    if (template === null) continue
+    const path = csJoinPath(csReceiverPrefix(cs, groups, m.index - 1), template)
+    if (m[1] === 'Group') {
+      const assigned = /([A-Za-z_]\w*)\s*=\s*[^;=]*$/.exec(bare.slice(Math.max(0, m.index - 300), m.index))
+      if (assigned) groups.set(assigned[1], path)
+      continue
+    }
+    const verb = m[1] === 'Methods' ? csMapMethodsVerb(code.slice(open + 1, end)) : m[1].toUpperCase()
+    const route = `${verb} /${path}`
+    routes.push({ name: route, kind: 'route', line: at(m.index), route, verb, minimal: true })
+  }
+  return routes
+}
+
+/** Capitalized identifiers the file mentions, and dotted names, for resolving references to other files' types. */
+function csReferences(bare) {
+  const body = bare.replace(/^[ \t]*(?:global\s+)?(?:using\s+(?:static\s+)?[\w.=\s<>,:]*|namespace\s+[\w.]+\s*);/gm, '')
+    .replace(/(?:^|[^\w.])namespace\s+[\w.]+/g, ' ')
+  // Identifiers in `a.B` position are members, not types; ALL_CAPS tokens are constants.
+  const refs = new Set((body.match(/(?<![\w@.])[A-Z]\w*/g) || []).filter((r) => !/^[A-Z][A-Z0-9_]+$/.test(r)))
+  const qualified = new Set(body.match(/(?<![\w@.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+/g) || [])
+  return { refs, qualified }
+}
+
+function extractCs(src) {
+  const cs = csSource(src)
+  const namespaces = csNamespaces(cs)
+  const types = csTypes(cs, namespaces)
+  csRouteAttributes(cs, types)
+  csConventionalActions(cs, types)
+  const { refs, qualified } = csReferences(cs.bare)
+  return {
+    namespaces: namespaces.names,
+    usings: csUsings(cs.bare),
+    types: types.map((t) => ({ name: t.name, ns: t.ns, bases: t.bases })),
+    symbols: types.map((t) => ({ name: t.name, kind: 'class', line: t.line, extends: t.extends })),
+    controllers: csControllers(types),
+    minimalRoutes: csMinimalRoutes(cs),
+    refs,
+    qualified,
+  }
+}
+
+/** A C# type's key: its full name within its project, so that two services can reuse a namespace. */
+const csTypeKey = (project, ns, name) => `${project ?? ''}:${ns ? `${ns}.${name}` : name}`
+
+/**
+ * Index the controllers of all C# files by project and full name, joining partial declarations: their
+ * `[Route]`s, actions and base lists add up. Each action remembers the file it is declared in. Also index
+ * every type's base names, to walk inheritance through plain classes, and its keys by full name.
+ */
+function csControllerIndex(parsed) {
+  const controllers = new Map()
+  for (const p of parsed) {
+    for (const c of p.controllers) {
+      const key = csTypeKey(p.project, c.ns, c.name)
+      const actions = c.actions.map((act) => ({ ...act, file: p.rel }))
+      const known = controllers.get(key)
+      if (!known) controllers.set(key, { ...c, key, file: p.rel, prefixes: [...c.prefixes], actions })
+      else {
+        known.prefixes.push(...c.prefixes)
+        known.actions.push(...actions)
+        known.abstract ||= c.abstract
+      }
+    }
+  }
+  return { controllers, ...csTypeIndex(parsed) }
+}
+
+/** Every C# type by key with its namespace, project and base names; and the keys of each full name. */
+function csTypeIndex(parsed) {
+  const types = new Map()
+  const byFullName = new Map()
+  for (const p of parsed) {
+    for (const t of p.types) {
+      const key = csTypeKey(p.project, t.ns, t.name)
+      const fullName = t.ns ? `${t.ns}.${t.name}` : t.name
+      if (!types.has(key)) types.set(key, { ns: t.ns, project: p.project, fullName, bases: [] })
+      types.get(key).bases.push(...t.bases)
+      if (!byFullName.has(fullName)) byFullName.set(fullName, [])
+      if (!byFullName.get(fullName).includes(key)) byFullName.get(fullName).push(key)
+    }
+  }
+  return { types, byFullName }
+}
+
+/**
+ * The key of the type a base name (`OrdersController` or `V1.OrdersController`) refers to from the type
+ * `derived`: in its namespace or an enclosing one, in its own project first, else any scanned type whose
+ * full name ends with that name. A type never derives from itself, so `V2.OrdersController :
+ * V1.OrdersController` finds the other one.
+ */
+function csResolveBase(index, derived, name) {
+  const { ns, project } = index.types.get(derived)
+  const candidate = (key) => key !== derived && index.types.has(key)
+  for (let scope = ns;; scope = scope.slice(0, Math.max(0, scope.lastIndexOf('.')))) {
+    const fullName = scope ? `${scope}.${name}` : name
+    const found = [csTypeKey(project, scope, name), ...(index.byFullName.get(fullName) ?? [])].find(candidate)
+    if (found) return found
+    if (!scope) break
+  }
+  const endsWithName = (key) => {
+    const { fullName } = index.types.get(key)
+    return fullName === name || fullName.endsWith(`.${name}`)
+  }
+  return [...index.types.keys()].find((key) => candidate(key) && endsWithName(key)) ?? null
+}
+
+/** The base types of `key`, nearest first, as keys of scanned types. */
+function csBaseChain(index, key) {
+  const chain = []
+  for (let current = key, seen = new Set([key]);;) {
+    const bases = index.types.get(current)?.bases ?? []
+    const next = bases.map((b) => csResolveBase(index, current, b)).find((b) => b && !seen.has(b))
+    if (!next) return chain
+    chain.push(next)
+    seen.add(next)
+    current = next
+  }
+}
+
+/** A controller's own `[Route]`s, or those of its nearest base that has some (`[Route]` is inherited). */
+function csEffectivePrefixes(index, controller) {
+  if (controller.prefixes.length) return controller.prefixes
+  for (const base of csBaseChain(index, controller.key)) {
+    const prefixes = index.controllers.get(base)?.prefixes ?? []
+    if (prefixes.length) return prefixes
+  }
+  return []
+}
+
+/** The same action declared again lower in the hierarchy: same name and same routing attributes. */
+const csSameAction = (a, b) => a.name === b.name && JSON.stringify(a.attrs) === JSON.stringify(b.attrs)
+
+/**
+ * A controller's own actions, then those it inherits from its bases (overloads included) that a class
+ * closer to it doesn't declare again. Inherited actions are marked as such.
+ */
+function csEffectiveActions(index, controller) {
+  const actions = [...controller.actions]
+  for (const base of csBaseChain(index, controller.key)) {
+    const closer = [...actions]
+    for (const act of index.controllers.get(base)?.actions ?? []) {
+      if (!closer.some((a) => csSameAction(a, act))) actions.push({ ...act, inherited: true })
+    }
+  }
+  return actions
+}
+
+/**
+ * The routes of one action, under each controller `[Route]`. An action without a template of its own
+ * answers on the controller's routes; without any `[Route]`, routing is conventional, `{controller}/{action}`
+ * by default. An absolute action template (`/x` or `~/x`) gives one route whatever the prefixes.
+ */
+function csActionRoutes(controllerName, prefixes, act) {
+  const controller = controllerName.replace(/Controller$/, '')
+  const action = act.name.replace(/(.)Async$/, '$1')
+  const expand = (t) => t.replace(/\[controller\]/gi, controller).replace(/\[action\]/gi, action)
+  // HTTP attributes without a template only restrict the verbs of the [Route] templates.
+  const bareVerbs = [...new Set(act.attrs.filter((x) => x.template === null).flatMap((x) => x.verbs))]
+  const templated = act.attrs.filter((x) => x.template !== null)
+  const entries = templated.length
+    ? templated.map((x) => ({ verbs: x.verbs.length ? x.verbs : bareVerbs, template: x.template }))
+    : [{ verbs: bareVerbs, template: '' }]
+  const conventional = !prefixes.length && !templated.length
+  const pathsOf = (template) => {
+    if (conventional) return [`${controller}/${action}`]
+    return (prefixes.length ? prefixes : ['']).map((prefix) => csJoinRoute(prefix, template))
+  }
+  const routes = entries.flatMap((e) => {
+    const verb = e.verbs.join(',') || 'ALL'
+    const route = (path) => ({ name: act.name, kind: 'route', line: act.line, route: `${verb} /${expand(path)}`, verb })
+    return pathsOf(e.template).map(route)
+  })
+  // An absolute template under several prefixes is still one route.
+  return routes.filter((r, i) => routes.findIndex((o) => o.route === r.route) === i)
+}
+
+/**
+ * Turn the controllers of all C# files into route symbols (per file, keyed by file path). Abstract and generic
+ * controllers serve nothing themselves: their actions and `[Route]` are served by the concrete controllers
+ * that inherit them, with `[controller]` naming the concrete one. ASP.NET Core drops the `Async` suffix
+ * of action names.
+ */
+function csControllerRoutes(parsed) {
+  const index = csControllerIndex(parsed)
+  const out = new Map(parsed.map((p) => [p.rel, []]))
+  for (const controller of index.controllers.values()) {
+    if (!csServesRoutes(controller)) continue
+    const prefixes = csEffectivePrefixes(index, controller)
+    for (const act of csEffectiveActions(index, controller)) {
+      const { file, line } = csRouteLocation(controller, act)
+      out.get(file).push(...csActionRoutes(controller.name, prefixes, { ...act, line }))
+    }
+  }
+  return out
+}
+
+/** ASP.NET Core never registers abstract or open generic classes as controllers. */
+function csServesRoutes(controller) {
+  if (controller.abstract || controller.generic) return false
+  return controller.name.endsWith('Controller') || controller.actions.length > 0
+}
+
+/** Where a route is declared: its action, or for an inherited action, the controller that serves it. */
+function csRouteLocation(controller, act) {
+  return act.inherited ? { file: controller.file, line: controller.line } : { file: act.file, line: act.line }
+}
+
+/**
+ * Resolve C# using directives, aliases, `using static`, enclosing-namespace and qualified references
+ * to the scanned files that declare the referenced types. Framework and library types are skipped.
+ */
+function resolveCs(parsed) {
+  const typeIndex = new Map()
+  for (const p of parsed) {
+    for (const t of p.types) {
+      const fqn = t.ns ? `${t.ns}.${t.name}` : t.name
+      if (!typeIndex.has(fqn)) typeIndex.set(fqn, [])
+      if (!typeIndex.get(fqn).includes(p.rel)) typeIndex.get(fqn).push(p.rel)
+    }
+  }
+  const shared = (a, b) => {
+    const x = a.split('/'), y = b.split('/')
+    let n = 0
+    while (n < x.length && x[n] === y[n]) n++
+    return n
+  }
+  // Partial types and duplicate project copies: prefer the file itself, then the closest path, then the
+  // first path in sort order, so the result doesn't depend on the order the file system lists files in.
+  const closer = (f, best, from) =>
+    shared(f, from) > shared(best, from) || (shared(f, from) === shared(best, from) && f < best)
+  const pick = (fqn, from) => {
+    const files = typeIndex.get(fqn)
+    if (!files) return null
+    if (files.includes(from)) return from
+    return files.reduce((best, f) => closer(f, best, from) ? f : best)
+  }
+  // `global using` applies to every file of the same project (the nearest .csproj).
+  const globals = new Map()
+  for (const p of parsed) {
+    for (const u of p.usings.filter((x) => x.global)) {
+      if (!globals.has(p.project)) globals.set(p.project, [])
+      globals.get(p.project).push(u)
+    }
+  }
+  const out = new Map()
+  for (const p of parsed) {
+    const deps = new Set()
+    const add = (hit) => hit && hit !== p.rel && deps.add(hit)
+    const usings = [...p.usings.filter((u) => !u.global), ...(globals.get(p.project) ?? [])]
+    // C# looks in the enclosing namespaces (innermost first), then in the imported namespaces.
+    const chain = new Set()
+    for (const ns of p.namespaces) {
+      for (let n = ns; n; n = n.includes('.') ? n.slice(0, n.lastIndexOf('.')) : '') chain.add(n)
+    }
+    const scopes = [...chain, '', ...usings.filter((u) => !u.alias && !u.isStatic).map((u) => u.name)]
+    const aliases = new Map(usings.filter((u) => u.alias).map((u) => [u.alias, u.name]))
+    for (const u of usings) if (u.isStatic) add(pick(u.name, p.rel))
+    const find = (name) => {
+      if (aliases.has(name)) return pick(aliases.get(name), p.rel)
+      for (const s of scopes) {
+        const hit = pick(s ? `${s}.${name}` : name, p.rel)
+        if (hit) return hit
+      }
+      return null
+    }
+    for (const r of p.refs) add(find(r))
+    for (const q of p.qualified) {
+      const segs = q.split('.')
+      // `Outer.Inner` or `Ns.Type.Member`: try the longest prefix that names a known type.
+      for (let k = segs.length; k >= 1; k--) {
+        const [head, ...rest] = segs.slice(0, k)
+        const base = aliases.get(head) ?? null
+        const hit = base
+          ? pick([base, ...rest].join('.'), p.rel)
+          : [...chain, ''].map((s) => pick([s, ...segs.slice(0, k)].filter(Boolean).join('.'), p.rel)).find(Boolean)
+        if (hit) {
+          add(hit)
+          break
+        }
+      }
+    }
+    out.set(p.rel, [...deps].sort())
+  }
+  return out
+}
+
+/**
  * Strip single-line and multi-line comments from JSONC text without treating
  * block comment delimiters (`/*` and `*\/`) inside string literals as comment markers.
  */
@@ -692,6 +1500,23 @@ function baseName(p) {
   return b.replace(/\.(tsx?|jsx?|mjs|cjs)$/, '')
 }
 
+const csProjects = new Map()
+/** Return the root-relative directory of the nearest `.csproj` above `dir` ('' when there is none). */
+function csProject(root, dir) {
+  if (!csProjects.has(dir)) {
+    let found = ''
+    try {
+      found = readdirSync(dir).some((e) => e.endsWith('.csproj')) ? relative(root, dir).replace(/\\/g, '/') || '.' : ''
+    } catch { /* unreadable -> no project */ }
+    const parent = dirname(dir)
+    csProjects.set(
+      dir,
+      found || (relative(root, parent).startsWith('..') || parent === dir ? '' : csProject(root, parent)),
+    )
+  }
+  return csProjects.get(dir)
+}
+
 const args = parseArgs(process.argv.slice(2))
 if (args.help) {
   help()
@@ -713,8 +1538,27 @@ if (files.length > args.maxFiles) {
 
 const elements = []
 const javaParsed = []
+const csParsed = []
 for (const full of files) {
   const rel = relative(args.root, full).replace(/\\/g, '/')
+  if (rel.endsWith('.cs')) {
+    let parsed = {
+      namespaces: [],
+      usings: [],
+      types: [],
+      symbols: [],
+      controllers: [],
+      minimalRoutes: [],
+      refs: new Set(),
+      qualified: new Set(),
+    }
+    try {
+      // Visual Studio saves C# files with a BOM, which would hide a first-line `namespace`.
+      parsed = extractCs(readFileSync(full, 'utf8').replace(/^\uFEFF/, ''))
+    } catch { /* unreadable -> bare record */ }
+    csParsed.push({ rel, project: csProject(args.root, dirname(full)), ...parsed })
+    continue
+  }
   if (rel.endsWith('.java')) {
     if (/(^|\/)(package|module)-info\.java$/.test(rel)) continue
     let parsed = { pkg: '', imports: [], types: [], symbols: [], refs: new Set(), qualified: new Set() }
@@ -827,6 +1671,67 @@ for (const p of javaParsed) {
     elements.push({
       file: p.rel,
       lang: 'java',
+      module: `${mod}.${name}`,
+      title: name,
+      symbol: name,
+      symbolKind: s.kind,
+      line: s.line,
+      parent: p.rel,
+      rawImports: [],
+      rawDepCount: 0,
+      rawAllImports: [],
+      route: s.route ?? null,
+      extends: s.extends ?? [],
+      calls: [],
+    })
+  }
+}
+
+const csDeps = resolveCs(csParsed)
+const csRoutes = csControllerRoutes(csParsed)
+for (const p of csParsed) {
+  p.symbols = [...p.symbols, ...(csRoutes.get(p.rel) ?? []), ...p.minimalRoutes]
+  const base = p.rel.split('/').pop().replace(/\.cs$/, '')
+  const ns = p.namespaces[0] ?? ''
+  const mod = ns ? `${ns}.${base}` : base
+  // The type named after the file (`UserService.cs`, or a partial part like `UserService.Queries.cs`) is the file element.
+  const primary = p.symbols.find((s) => s.kind === 'class' && s.name === base.split('.')[0])
+  elements.push({
+    file: p.rel,
+    lang: 'cs',
+    module: mod,
+    title: base,
+    symbol: null,
+    line: 1,
+    parent: null,
+    rawImports: csDeps.get(p.rel) ?? [],
+    rawDepCount: p.usings.length,
+    rawAllImports: [],
+    aliasImports: [],
+    extends: primary?.extends ?? [],
+  })
+  const seen = new Set([base.toLowerCase()])
+  const suffix = new Map()
+  const keepKind = (kind) => !args.noSymbols && (!args.symbolKinds || args.symbolKinds.includes(kind))
+  for (const s of p.symbols) {
+    if (s === primary) continue
+    let name = s.name
+    if (s.minimal && seen.has(name.toLowerCase())) continue // the same pattern mapped twice (e.g. per API version)
+    if (s.kind === 'route') {
+      // Overloads, several templates on one action and handlers named like the file would otherwise collide.
+      if (seen.has(name.toLowerCase())) name = `${s.name}_${s.verb.split(',')[0].toLowerCase()}`
+      // Count on from the last suffix, so a name repeated on every controller of a huge file stays linear.
+      let n = suffix.get(s.name) ?? 2
+      while (seen.has(name.toLowerCase())) name = `${s.name}_${n++}`
+      suffix.set(s.name, n)
+    } else if (seen.has(name.toLowerCase())) {
+      continue
+    }
+    seen.add(name.toLowerCase())
+    if (!keepKind(s.kind)) continue
+    elements.push({
+      file: p.rel,
+      lang: 'cs',
       module: `${mod}.${name}`,
       title: name,
       symbol: name,
@@ -961,8 +1866,21 @@ const JAVA_LIB_SIGNALS = [
   ['software.amazon.awssdk.services.s3', 'database', 'S3 Artifact Store', 'S3'],
   ['com.amazonaws.services.s3', 'database', 'S3 Artifact Store', 'S3'],
 ]
+// C# using directives name namespaces, matched by prefix like Java packages.
+const CS_LIB_SIGNALS = [
+  ['Confluent.Kafka', 'container', 'Kafka Message Broker', 'Apache Kafka'],
+  ['RabbitMQ.Client', 'container', 'RabbitMQ Broker', 'RabbitMQ'],
+  ['Microsoft.EntityFrameworkCore', 'database', 'Relational Database', 'EF Core'],
+  ['Npgsql', 'database', 'Postgres Database', 'PostgreSQL'],
+  ['Microsoft.Data.SqlClient', 'database', 'Relational Database', 'SQL Server'],
+  ['System.Data.SqlClient', 'database', 'Relational Database', 'SQL Server'],
+  ['Dapper', 'database', 'Relational Database', 'Dapper'],
+  ['StackExchange.Redis', 'database', 'Redis Cache', 'Redis'],
+  ['MongoDB.Driver', 'database', 'MongoDB', 'MongoDB'],
+  ['Amazon.S3', 'database', 'S3 Artifact Store', 'S3'],
+]
 /** Detect infrastructure containers, external actors, and client-lib proposals from repo manifests. */
-function scanInfra(root, o, gitignore, allImports, routes, javaImports = []) {
+function scanInfra(root, o, gitignore, allImports, routes, javaImports = [], csUsings = []) {
   const proposals = []
   const seenTitles = new Set()
   const push = (p) => {
@@ -1081,6 +1999,17 @@ function scanInfra(root, o, gitignore, allImports, routes, javaImports = []) {
       })
     }
   }
+  for (const [prefix, kind, title, tech] of CS_LIB_SIGNALS) {
+    if (csUsings.some((s) => s === prefix || s.startsWith(`${prefix}.`))) {
+      push({
+        kind,
+        title,
+        technology: tech,
+        source: `client-lib:${prefix.replace(/\./g, '-')}`,
+        reason: `code uses ${prefix}`,
+      })
+    }
+  }
   // 3. HTTP routes imply an external client actor (promote/drop at labeling).
   if (routes.length) {
     push({
@@ -1110,6 +2039,7 @@ const { proposals, yamlFiles } = scanInfra(
   ],
   routes,
   javaParsed.flatMap((p) => p.imports.map((i) => i.name)),
+  csParsed.flatMap((p) => p.usings.map((u) => u.name)),
 )
 const out = {
   elements: [
@@ -1163,6 +2093,6 @@ else (await import('node:fs')).writeFileSync(args.out, json)
 if (pyBudgetExceeded) process.exitCode = 3
 console.error(
   `scan.mjs: ${
-    files.filter((f) => !f.endsWith('.java')).length
-  } ts/js files + ${javaParsed.length} java files + ${yamlFiles} yaml -> ${args.out}; proposals: ${proposals.length}`,
+    files.filter((f) => !f.endsWith('.java') && !f.endsWith('.cs')).length
+  } ts/js files + ${javaParsed.length} java files + ${csParsed.length} c# files + ${yamlFiles} yaml -> ${args.out}; proposals: ${proposals.length}`,
 )

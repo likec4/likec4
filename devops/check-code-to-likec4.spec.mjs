@@ -683,4 +683,418 @@ void describe('code-to-likec4 skill', () => {
       ['find', 'POST /api/find'],
     ])
   })
+
+  void it('scans C#: ASP.NET Core controllers, minimal APIs, usings and namespaces', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const dir of ['Api/Controllers', 'Core/Services', 'Core/Data']) {
+      mkdirSync(path.join(root, dir), { recursive: true })
+    }
+    writeFileSync(
+      path.join(root, 'Api/Controllers/UsersController.cs'),
+      [
+        'using Microsoft.AspNetCore.Mvc;',
+        'using Demo.Core.Services;',
+        'using Audit = Demo.Core.Services.AuditLog;',
+        '',
+        'namespace Demo.Api.Controllers;',
+        '',
+        '[ApiController]',
+        '[Route("api/[controller]")]',
+        'public class UsersController(UserService users, Audit audit) : ControllerBase',
+        '{',
+        '    [HttpGet]',
+        '    public ActionResult<IEnumerable<string>> List() => Ok(users.Names());',
+        '',
+        '    [HttpGet("{id:int}", Name = "GetUser")]',
+        '    public async Task<ActionResult<string>> Get(int id) => await Task.FromResult($"{id}");',
+        '',
+        '    [HttpPost]',
+        '    [Route("create")]',
+        '    public IActionResult Create([FromBody] string body) => Ok(body);',
+        '',
+        '    [HttpPut("{id}"), HttpPatch("{id}/partial")]',
+        '    public IActionResult Update(int id) => Ok();',
+        '',
+        '    [HttpDelete("/admin/[action]")]',
+        '    public IActionResult Purge() => Ok();',
+        '',
+        '    [Route("legacy")]',
+        '    public IActionResult Legacy() => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Api/Controllers/HomeController.cs'),
+      'namespace Demo.Api.Controllers;\n\npublic class HomeController : Controller\n{\n    [HttpGet]\n    public IActionResult Index() => View();\n}\n',
+    )
+    writeFileSync(
+      path.join(root, 'Api/Program.cs'),
+      [
+        'using Demo.Core.Data;',
+        '',
+        'var app = WebApplication.CreateBuilder(args).Build();',
+        'app.MapGet("/", () => "ok");',
+        'var todos = app.MapGroup("/todos");',
+        'todos.MapGet("/", (AppDb db) => db.Todos);',
+        'todos.MapPost("/{id}", (int id) => id);',
+        'app.MapGroup("/api").MapGroup("v2").MapDelete("items/{id}", (int id) => id);',
+        'app.MapMethods("/check", [HttpMethods.Options, "HEAD"], () => "");',
+        'app.MapGet(Handlers.Health);',
+        'app.Run();',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Core/Services/UserService.cs'),
+      [
+        'namespace Demo.Core',
+        '{',
+        '    namespace Services',
+        '    {',
+        '        using Demo.Core.Data;',
+        '',
+        '        public partial class UserService : ServiceBase<AppDb>, IUserService',
+        '        {',
+        '            private readonly AppDb _db;',
+        '            public IEnumerable<string> Names() => [];',
+        '        }',
+        '',
+        '        public interface IUserService { }',
+        '',
+        '        public abstract class ServiceBase<T> where T : class { }',
+        '',
+        '        public sealed class AuditLog { }',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Core/Services/UserService.Queries.cs'),
+      'namespace Demo.Core.Services;\n\npublic partial class UserService\n{\n    public int Count() => 0;\n}\n',
+    )
+    writeFileSync(
+      path.join(root, 'Core/Data/AppDb.cs'),
+      [
+        'using Microsoft.EntityFrameworkCore;',
+        'using StackExchange.Redis;',
+        '',
+        'namespace Demo.Core.Data;',
+        '',
+        'public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)',
+        '{',
+        '    public DbSet<Todo> Todos => Set<Todo>();',
+        '}',
+        '',
+        'public record Todo(int Id, string Title);',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const labeled = path.join(root, 'ir.labeled.json')
+    const out = path.join(root, 'generated')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 0 java files \+ 6 c# files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.cs`) && !e.symbol)
+    assert.equal(file('UsersController').lang, 'cs')
+    // `UserService` resolves to one of its partial files; the alias resolves to the file declaring AuditLog.
+    assert.deepEqual(file('UsersController')._rawImports, [
+      'Core/Services/UserService.Queries.cs',
+      'Core/Services/UserService.cs',
+    ])
+    assert.deepEqual(file('UsersController').extends, ['ControllerBase'])
+    assert.deepEqual(file('UserService')._rawImports, ['Core/Data/AppDb.cs'])
+    assert.deepEqual(file('UserService').extends, ['ServiceBase', 'IUserService'])
+    assert.deepEqual(file('Program')._rawImports, ['Core/Data/AppDb.cs'])
+    assert.deepEqual(file('AppDb').extends, ['DbContext'])
+    assert.deepEqual(
+      scanned.elements.filter((e) => e.symbolKind === 'class').map((e) => e.symbol).sort(),
+      ['AuditLog', 'IUserService', 'ServiceBase', 'Todo'],
+    )
+    const routes = Object.fromEntries(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, [e.route, e.line]]))
+    assert.deepEqual(routes, {
+      'List': ['GET /api/Users', 11],
+      'Get': ['GET /api/Users/{id:int}', 14],
+      'Create': ['POST /api/Users/create', 17],
+      'Update': ['PUT /api/Users/{id}', 21],
+      'Update_patch': ['PATCH /api/Users/{id}/partial', 21],
+      'Purge': ['DELETE /admin/Purge', 24],
+      'Legacy': ['ALL /api/Users/legacy', 27],
+      'Index': ['GET /Home/Index', 5],
+      'GET /': ['GET /', 4],
+      'GET /todos': ['GET /todos', 6],
+      'POST /todos/{id}': ['POST /todos/{id}', 7],
+      'DELETE /api/v2/items/{id}': ['DELETE /api/v2/items/{id}', 8],
+      'OPTIONS,HEAD /check': ['OPTIONS,HEAD /check', 9],
+    })
+    assert.ok(scanned.proposals.some((p) => p.title === 'Relational Database' && p.technology === 'EF Core'))
+    assert.ok(scanned.proposals.some((p) => p.source === 'client-lib:StackExchange-Redis'))
+    assert.ok(scanned.proposals.some((p) => p.kind === 'person' && p.title === 'Client'))
+
+    run('auto-label.mjs', ['--in', ir, '--out', labeled, '--system', 'demo'])
+    run('emit.mjs', ['--in', labeled, '--out', out, '--system', 'demo'])
+    const model = readFileSync(path.join(out, 'model.c4'), 'utf8')
+    assert.match(model, /demo\.Api\.UsersController -> demo\.Core\.UserService\n/)
+    // emit.mjs names a file element after the file name up to its first dot, so the partial part takes `UserService`.
+    assert.match(model, /demo\.Core\.UserService_2 -> demo\.Core\.AppDb\n/)
+    assert.match(model, /demo\.Api\.Program -> demo\.Core\.AppDb\n/)
+    assert.match(model, /description 'DELETE \/admin\/Purge'/)
+  })
+
+  void it('ignores C# attributes in comments and strings, and skips tests, generated files and nested types', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (
+      const dir of ['Web/obj/Debug', 'Web/Migrations', 'Web.Tests', 'tests/Web.IntegrationTests', 'Shared', 'Other']
+    ) {
+      mkdirSync(path.join(root, dir), { recursive: true })
+    }
+    writeFileSync(path.join(root, 'Web/Web.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+    writeFileSync(path.join(root, 'Other/Other.csproj'), '<Project Sdk="Microsoft.NET.Sdk" />\n')
+    writeFileSync(path.join(root, 'Web/GlobalUsings.cs'), 'global using Demo.Shared;\n')
+    writeFileSync(path.join(root, 'Shared/Clock.cs'), 'namespace Demo.Shared;\n\npublic class Clock { }\n')
+    writeFileSync(path.join(root, 'Other/Uses.cs'), 'namespace Demo.Other;\n\npublic class Uses { Clock c; }\n')
+    writeFileSync(
+      path.join(root, 'Web/Api.cs'),
+      [
+        '﻿namespace Demo.Web;',
+        '',
+        '// [HttpGet("commented")]',
+        '/* [HttpPost("blocked")] class Fake { } */',
+        '[Route("api")]',
+        'public class Api : ControllerBase',
+        '{',
+        '    const string Doc = @"[HttpGet(""verbatim"")] { class Str";',
+        '    const string Raw = """',
+        '        [HttpGet("raw")] }',
+        '        """;',
+        '    const char Brace = \'{\';',
+        '    Clock clock;',
+        '',
+        '    [HttpGet("ok")]',
+        '    public string Ok() => Doc;',
+        '',
+        '    public class Nested',
+        '    {',
+        '        [HttpGet("nested")]',
+        '        public string Inner() => "";',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(root, 'Web/obj/Debug/Api.g.cs'), 'namespace Demo.Web;\npublic class Generated { }\n')
+    writeFileSync(path.join(root, 'Web/Api.Designer.cs'), 'namespace Demo.Web;\npublic partial class Designer { }\n')
+    writeFileSync(
+      path.join(root, 'Web/Migrations/20240101120000_Init.cs'),
+      'namespace Demo.Web;\npublic class Init { }\n',
+    )
+    writeFileSync(path.join(root, 'Web/Migrations/AppDbModelSnapshot.cs'), 'namespace Demo.Web;\nclass Snap { }\n')
+    writeFileSync(path.join(root, 'Web.Tests/ApiTests.cs'), 'namespace Demo.Web.Tests;\npublic class ApiTests { }\n')
+    writeFileSync(path.join(root, 'tests/Web.IntegrationTests/Flow.cs'), 'namespace Demo;\npublic class Flow { }\n')
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /\+ 4 c# files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [['Ok', 'GET /api/ok']])
+    assert.deepEqual(scanned.elements.filter((e) => e.symbol).map((e) => e.symbol), ['Ok'])
+    const api = scanned.elements.find((e) => e.file === 'Web/Api.cs' && !e.symbol)
+    assert.equal(api._module, 'Demo.Web.Api')
+    // The global using of the Web project reaches Web/Api.cs, not the Other project.
+    assert.deepEqual(api._rawImports, ['Shared/Clock.cs'])
+    assert.deepEqual(scanned.elements.find((e) => e.file === 'Other/Uses.cs')._rawImports, [])
+  })
+
+  void it('inherits C# controller routes, routes plain actions by convention and reads tricky literals', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    writeFileSync(
+      path.join(root, 'BaseApiController.cs'),
+      [
+        'namespace App;',
+        '',
+        '[ApiController]',
+        '[Route("api/[controller]")]',
+        'public abstract class BaseApiController : ControllerBase',
+        '{',
+        '    [HttpGet("health")]',
+        '    public IActionResult Health() => Ok();',
+        '',
+        '    [HttpGet("health/{part}")]',
+        '    public IActionResult Health(string part) => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    for (const version of ['V1', 'V2']) {
+      mkdirSync(path.join(root, version))
+      writeFileSync(
+        path.join(root, version, 'ItemsController.cs'),
+        [
+          `namespace App.${version};`,
+          '',
+          '#nullable enable',
+          '#region Items',
+          '[ApiController]',
+          `[Route("${version.toLowerCase()}/items")]`,
+          `[Route("api/${version.toLowerCase()}/items")]`,
+          'public class ItemsController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult List() => Ok();',
+          '}',
+          '#endregion',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(
+      path.join(root, 'OrdersController.cs'),
+      [
+        'namespace App;',
+        '',
+        'public class OrdersController : BaseApiController',
+        '{',
+        '    const string Quote = @"""";',
+        '    string Label(bool open) => $"{(open ? "{" : "}")}";',
+        '',
+        '    [HttpGet("{id}")]',
+        '    public (int, string) Get(int id) => (id, "");',
+        '',
+        '    [HttpPost("[action]")]',
+        '    public async Task<IActionResult> CreateAsync() => Ok();',
+        '',
+        '    public IActionResult Unrouted() => Ok();',
+        '',
+        '    public IActionResult Wrap<T>(T value) => Ok(value);',
+        '}',
+        '',
+        'public class Later : Dep { }',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'HomeController.cs'),
+      [
+        'namespace App;',
+        '',
+        'public class HomeController : Controller',
+        '{',
+        '    public HomeController() { }',
+        '    public IActionResult Index() => View();',
+        '    public async Task<IActionResult> AboutAsync() => View();',
+        '    [NonAction] public string Helper() => "";',
+        '    [HttpPost] public IActionResult Save() => View();',
+        '    public static void Tool() { }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(root, 'Dep.cs'), 'namespace App;\n\npublic class Dep { }\n')
+    writeFileSync(
+      path.join(root, 'Program.cs'),
+      [
+        'var app = WebApplication.Create(args);',
+        'foreach (var record in records) { }',
+        'app.MapGroup("/todos").WithTags("Todos").MapGet("/{id}", (int id) => id);',
+        'app.Run();',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['Index', 'ALL /Home/Index'],
+      ['AboutAsync', 'ALL /Home/About'],
+      ['Save', 'POST /Home/Save'],
+      ['Get', 'GET /api/Orders/{id}'],
+      ['CreateAsync', 'POST /api/Orders/Create'],
+      ['Unrouted', 'ALL /api/Orders'],
+      ['Health', 'GET /api/Orders/health'],
+      ['Health_get', 'GET /api/Orders/health/{part}'],
+      ['GET /todos/{id}', 'GET /todos/{id}'],
+      ['List', 'GET /v2/items'],
+      ['List_get', 'GET /api/v2/items'],
+      ['List', 'GET /v1/items'],
+      ['List_get', 'GET /api/v1/items'],
+    ])
+    const health = scanned.elements.find((e) => e.symbol === 'Health')
+    assert.equal(health.file, 'OrdersController.cs')
+    assert.deepEqual(scanned.elements.filter((e) => e.symbolKind === 'class').map((e) => [e.symbol, e.extends]), [
+      ['Later', ['Dep']],
+    ])
+    const orders = scanned.elements.find((e) => e.file === 'OrdersController.cs' && !e.symbol)
+    assert.deepEqual(orders._rawImports, ['BaseApiController.cs', 'Dep.cs'])
+  })
+
+  void it('keeps same-named C# controllers of different projects apart and follows qualified bases', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const service of ['orders', 'payments']) {
+      mkdirSync(path.join(root, service))
+      writeFileSync(path.join(root, service, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      writeFileSync(
+        path.join(root, service, 'HealthController.cs'),
+        [
+          'namespace Api.Controllers;',
+          '',
+          `[Route("${service}/health")]`,
+          'public class HealthController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult Get() => Ok();',
+          '}',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(
+      path.join(root, 'orders', 'OrdersController.cs'),
+      [
+        'namespace Api.V1',
+        '{',
+        '    [Route("api/v1/orders")]',
+        '    public class OrdersController : ControllerBase',
+        '    {',
+        '        [HttpGet]',
+        '        public IActionResult List() => Ok();',
+        '    }',
+        '}',
+        'namespace Api.V2',
+        '{',
+        '    [Route("api/v2/orders")]',
+        '    public class OrdersController : Api.V1.OrdersController',
+        '    {',
+        '        [HttpGet("{id}")]',
+        '        public IActionResult Get(int id) => Ok();',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.file, e.route]).sort(), [
+      ['orders/HealthController.cs', 'GET /orders/health'],
+      ['orders/OrdersController.cs', 'GET /api/v1/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders/{id}'],
+      ['payments/HealthController.cs', 'GET /payments/health'],
+    ])
+  })
 })
