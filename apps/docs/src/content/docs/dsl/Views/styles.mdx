@@ -15,7 +15,7 @@ Styles of element kinds and elements are defined in the [specification and the m
 A view can change them for itself with `style` predicates.
 Views can also share styles: in a `views` block, or by name from the `global` block.
 
-To change relationships in a view (color, line, title), see [relationship customization](/dsl/views/predicates/#relationship-customization).
+To change relationships in a view, use [relationship styles](#relationship-styles), or [relationship customization](/dsl/views/predicates/#relationship-customization) to also change the title.
 
 ## Style predicates
 
@@ -66,6 +66,35 @@ view apiApp of internetBankingSystem.apiApplication {
 :::caution
 [`group`](/dsl/views/predicates/#groups) does not support nested `style` predicates (yet).
 :::
+
+## Relationship styles
+
+`style relationship.tag` and `style relationship.kind` change how relationships are drawn, like `style element.tag` does for elements.
+They do not include anything: they apply to the relationships already in the view.
+
+```likec4
+view index {
+  include *
+
+  // relationships tagged #critical
+  style relationship.tag = #critical {
+    color red
+    line solid
+  }
+
+  // relationships of kind async, and those without the #critical tag
+  style relationship.kind = async, relationship.tag != #critical {
+    line dotted
+  }
+}
+```
+
+- The rule takes `color`, `line`, `head` and `tail`, the styles a [relationship kind](/dsl/specification/#relationship) can set.
+- A rule with several targets, separated by commas, applies to a relationship that matches any of them.
+- Rules apply in the order they are defined, so a later one wins.
+- A `with { ... }` on a [relationship predicate](/dsl/views/predicates/#relationship-customization) wins over relationship styles.
+- Relationship styles work in element views, written in the view or in a `views` block.
+  A `views` block style skips the dynamic views in the block. Dynamic views, deployment views and `global` styles do not support them.
 
 ## Shared local styles
 

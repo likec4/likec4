@@ -15,7 +15,7 @@ Os estilos de tipos de elementos e de elementos são definidos na [especificaç�
 Uma visão pode alterá-los apenas para si com predicados `style`.
 As visões também podem compartilhar estilos: em um bloco `views`, ou pelo nome a partir do bloco `global`.
 
-Para alterar relacionamentos em uma visão (cor, linha, título), veja [personalização de relacionamentos](/pt-br/dsl/views/predicates/#personalização-de-relacionamentos).
+Para alterar relacionamentos em uma visão, use [estilos de relacionamentos](#estilos-de-relacionamentos), ou a [personalização de relacionamentos](/pt-br/dsl/views/predicates/#personalização-de-relacionamentos) para também alterar o título.
 
 ## Predicados de estilo
 
@@ -64,6 +64,35 @@ view apiApp of internetBankingSystem.apiApplication {
 :::caution
 [`group`](/pt-br/dsl/views/predicates/#grupos) ainda não aceita predicados `style` aninhados.
 :::
+
+## Estilos de relacionamentos
+
+`style relationship.tag` e `style relationship.kind` alteram como os relacionamentos são desenhados, como `style element.tag` faz com os elementos.
+Eles não incluem nada: valem para os relacionamentos que já estão na visão.
+
+```likec4
+view index {
+  include *
+
+  // relationships tagged #critical
+  style relationship.tag = #critical {
+    color red
+    line solid
+  }
+
+  // relationships of kind async, and those without the #critical tag
+  style relationship.kind = async, relationship.tag != #critical {
+    line dotted
+  }
+}
+```
+
+- A regra aceita `color`, `line`, `head` e `tail`, os estilos que um [tipo de relacionamento](/pt-br/dsl/specification/#relacionamento) pode definir.
+- Uma regra com vários alvos, separados por vírgulas, vale para um relacionamento que corresponda a qualquer um deles.
+- As regras são aplicadas na ordem em que foram definidas, então a última prevalece.
+- Um `with { ... }` em um [predicado de relacionamento](/pt-br/dsl/views/predicates/#personalização-de-relacionamentos) prevalece sobre os estilos de relacionamentos.
+- Os estilos de relacionamentos funcionam em visões de elementos, escritos na visão ou em um bloco `views`.
+  Um estilo do bloco `views` ignora as visões dinâmicas do bloco. Visões dinâmicas, visões de deployment e estilos `global` não os suportam.
 
 ## Estilos locais compartilhados
 
