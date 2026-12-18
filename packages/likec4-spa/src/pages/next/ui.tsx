@@ -30,6 +30,12 @@ export const ShellGrid = styled('div', {
     _motionReduce: {
       transitionDuration: '[0ms]',
     },
+    // the columns follow the edge being dragged at once
+    '&[data-resizing]': {
+      transitionDuration: '[0ms]',
+      cursor: '[ew-resize]',
+      userSelect: 'none',
+    },
   },
 })
 

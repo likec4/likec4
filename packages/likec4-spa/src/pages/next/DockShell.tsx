@@ -212,9 +212,11 @@ function ActiveTab(
 }
 
 function ShellLayout() {
-  const columns = useDockShellStore().use.gridColumns()
+  const { use } = useDockShellStore()
+  const columns = use.gridColumns()
+  const resizing = use.resizing()
   return (
-    <ShellGrid style={{ gridTemplateColumns: columns }}>
+    <ShellGrid style={{ gridTemplateColumns: columns }} {...resizing && { 'data-resizing': true }}>
       <ShellHeader />
       <LeftColumn />
       <ShellCenter />

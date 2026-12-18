@@ -4,6 +4,7 @@ import { styled } from '@likec4/styles/jsx'
 import { IconArrowLeft, IconPin, IconX } from '@tabler/icons-react'
 import { Activity, useEffect } from 'react'
 import { selectTabSnapshot, useTab, useTabSelector } from './ctx'
+import { DockResizeHandle } from './DockResizeHandle'
 import { EdgeInspector } from './EdgeInspector'
 import { useDockShellStore } from './hooks'
 import { ElementInspector, ViewInspector } from './Inspector'
@@ -45,6 +46,7 @@ export function RightColumn() {
       data-mode={mode}
       style={style}
     >
+      {open && <DockResizeHandle side="right" width={width} />}
       <DockActions>
         {canGoBack && (
           <IconButton aria-label="Back" onClick={() => tab.send({ type: 'inspector.back' })}>

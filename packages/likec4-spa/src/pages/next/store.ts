@@ -14,10 +14,11 @@ export const DOCK_GAP = 8
 /** Room left around the diagram inside the free center */
 const FIT_MARGIN = 16
 
-const LEFT_WIDTH = { min: 220, default: 300, max: 480 } as const
+/** Widths of the docks, in px (the user resizes them within) */
+export const LEFT_WIDTH = { min: 220, default: 300, max: 480 } as const
 /** The left dock is at least this wide while it shows the steps of a walkthrough (notes need the room) */
 const WALKTHROUGH_LEFT_WIDTH = 400
-const RIGHT_WIDTH = { min: 280, default: 340, max: 560 } as const
+export const RIGHT_WIDTH = { min: 280, default: 340, max: 560 } as const
 
 /**
  * Distances from the shell edges to the free center, in px
@@ -60,6 +61,10 @@ export interface DockShellState {
    * A walkthrough runs in the active tab: the left dock is wider meanwhile (not kept between visits)
    */
   readonly walkthrough: boolean
+  /**
+   * The user drags the edge of a dock: the columns follow at once, without their transition
+   */
+  readonly resizing: boolean
   /**
    * The search is open over the shell (not kept between visits)
    */
@@ -104,6 +109,7 @@ const initialState: DockShellState = {
     left: DOCK_GAP,
   },
   walkthrough: false,
+  resizing: false,
   search: false,
   searchRequest: '',
   lastSearch: null,
@@ -227,6 +233,8 @@ export function createDockStore() {
         const next = setRightMode(context, hiddenFrom === 'pinned' ? 'pinned' : 'closed', enq)
         return { ...next, right: { mode: next.right.mode, width: next.right.width } }
       },
+      setResizing: (context, { resizing }: { resizing: boolean }) =>
+        resizing === context.resizing ? context : { ...context, resizing },
       resizeLeft: (context, { width }: { width: number }) => ({
         ...context,
         left: { ...context.left, width: clamp(width, LEFT_WIDTH) },
@@ -306,6 +314,7 @@ export function createDockStore() {
     left: store.select(c => c.left, shallowEqual),
     leftWidth: store.select(selectLeftWidth),
     right: store.select(c => c.right, shallowEqual),
+    resizing: store.select(c => c.resizing),
 
     searchRequest: store.select(s => s.search ? s.searchRequest : ''),
     lastSearch: store.select(s => s.lastSearch),

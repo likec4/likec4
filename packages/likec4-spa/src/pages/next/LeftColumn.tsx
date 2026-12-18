@@ -2,6 +2,7 @@ import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { Activity } from 'react'
 import { selectTabSnapshot, useTab, useTabSelector } from './ctx'
+import { DockResizeHandle } from './DockResizeHandle'
 import { useDockShellStore } from './hooks'
 import { selectIsWalkthrough, selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 import { SideDock } from './ui'
@@ -28,6 +29,7 @@ export function LeftColumn() {
       aria-label={mode === 'outline' ? 'Walkthrough steps' : 'Views'}
       data-open={open}
       style={{ width }}>
+      {open && <DockResizeHandle side="left" width={width} />}
       {walkthrough && <ModeTabs mode={mode} />}
       <Activity mode={open && mode === 'views' ? 'visible' : 'hidden'}>
         <ViewsNav />
