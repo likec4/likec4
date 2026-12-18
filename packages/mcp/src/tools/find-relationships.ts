@@ -9,7 +9,16 @@ import { modelConnection } from '@likec4/core/model'
 import { invariant, isSameHierarchy } from '@likec4/core/utils'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { includedInViews, includedInViewsSchema, locationSchema, mkLocate, projectIdSchema } from './_common'
+import {
+  diffIdSchema,
+  diffModeSchema,
+  includedInViews,
+  includedInViewsSchema,
+  locationSchema,
+  mkLocate,
+  projectIdSchema,
+  resolveModel,
+} from './_common'
 
 const endpointSchema = z.object({
   id: z.string(),
@@ -45,6 +54,8 @@ export const findRelationships = likec4Tool({
     element1: z.string().describe('Element ID (FQN)'),
     element2: z.string().describe('Element ID (FQN)'),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     found: z.array(searchResultSchema),
@@ -56,7 +67,7 @@ export const findRelationships = likec4Tool({
   }
 
   const found = [] as z.infer<typeof searchResultSchema>[]
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
 
   const el1 = model.findElement(args.element1)
   invariant(el1, `Element "${args.element1}" not found in project "${projectId}"`)

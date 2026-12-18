@@ -5,7 +5,7 @@
 import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { projectIdSchema } from './_common'
+import { diffIdSchema, diffModeSchema, projectIdSchema, resolveModel } from './_common'
 
 export const findRelationshipPaths = likec4Tool({
   name: 'find-relationship-paths',
@@ -26,6 +26,8 @@ export const findRelationshipPaths = likec4Tool({
       'Include indirect (implied) relationships through nested elements (default: false)',
     ),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     paths: z.array(z.object({
@@ -45,7 +47,7 @@ export const findRelationshipPaths = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
 
   const source = model.findElement(args.sourceId)
   invariant(source, `Source element "${args.sourceId}" not found in project "${projectId}"`)

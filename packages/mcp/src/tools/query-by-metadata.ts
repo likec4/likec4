@@ -4,7 +4,14 @@
 
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { elementSummarySchema, projectIdSchema, serializeElement } from './_common'
+import {
+  diffIdSchema,
+  diffModeSchema,
+  elementSummarySchema,
+  projectIdSchema,
+  resolveModel,
+  serializeElement,
+} from './_common'
 
 const matchModeSchema = z.enum(['exact', 'contains', 'exists'])
 
@@ -22,6 +29,8 @@ export const queryByMetadata = likec4Tool({
     value: z.string().optional().describe('Metadata value to match (ignored for exists mode)'),
     matchMode: matchModeSchema.optional().default('exact').describe('Matching mode'),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     results: z.array(elementSummarySchema.extend({
@@ -30,7 +39,7 @@ export const queryByMetadata = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
   const matchMode = args.matchMode
 
   const results = []

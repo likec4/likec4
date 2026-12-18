@@ -5,7 +5,15 @@
 import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { type ElementSummary, elementSummarySchema, projectIdSchema, serializeElement } from './_common'
+import {
+  type ElementSummary,
+  diffIdSchema,
+  diffModeSchema,
+  elementSummarySchema,
+  projectIdSchema,
+  resolveModel,
+  serializeElement,
+} from './_common'
 
 const queryTypeSchema = z.enum([
   'ancestors',
@@ -35,6 +43,8 @@ export const queryGraph = likec4Tool({
       'For incomers/outgoers: include indirect relationships (default: true)',
     ),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     results: z.array(elementSummarySchema),
@@ -42,7 +52,7 @@ export const queryGraph = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
   const element = model.findElement(args.elementId)
   invariant(element, `Element "${args.elementId}" not found in project "${projectId}"`)
 

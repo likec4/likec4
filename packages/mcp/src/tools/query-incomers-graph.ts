@@ -8,8 +8,11 @@ import { likec4Tool } from '../utils'
 import {
   type GraphNode,
   type GraphNodeNeighbor,
+  diffIdSchema,
+  diffModeSchema,
   elementSummarySchema,
   projectIdSchema,
+  resolveModel,
   traverseGraph,
 } from './_common'
 
@@ -40,6 +43,8 @@ export const queryIncomersGraph = likec4Tool({
       'Maximum number of nodes to return (default: 200, max: 2000)',
     ),
     project: projectIdSchema,
+    diffId: diffIdSchema,
+    mode: diffModeSchema,
   },
   outputSchema: {
     target: z.string().describe('Target element id'),
@@ -56,7 +61,7 @@ export const queryIncomersGraph = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await languageServices.computedModel(projectId)
+  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
   const targetElement = model.findElement(args.elementId)
   invariant(targetElement, `Element "${args.elementId}" not found in project "${projectId}"`)
 

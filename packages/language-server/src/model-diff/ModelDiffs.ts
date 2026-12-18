@@ -1,20 +1,29 @@
 import type {
+  ComputedLikeC4ModelData,
+  ComputedView,
   DiagramView,
   DiffId,
   DiffSummary,
+  ModelDiff,
   ParsedLikeC4ModelData,
   ProjectId,
   ViewId,
 } from '@likec4/core'
+import type { LikeC4Model } from '@likec4/core/model'
+import type { UnknownComputed } from '@likec4/core/types'
 import type { AstNode, LangiumDocument } from 'langium'
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
 import {
   type CompareModels,
+  type CompareViewMode,
   type CompareViewResult,
   computeCompareViews,
   createCompareModels,
+  filterCompareView,
 } from '@likec4/core/compute-view'
+import { LikeC4Model as LikeC4ModelClass } from '@likec4/core/model'
+import { _stage, isScopedElementView } from '@likec4/core/types'
 import { getOrCreate } from '@likec4/core/utils'
 import { AstUtils, URI } from 'langium'
 import { relative } from 'pathe'
@@ -49,9 +58,33 @@ function isWithin(inner: Range, outer: Range): boolean {
   return notAfter(outer.start, inner.start) && notAfter(inner.end, outer.end)
 }
 
+type CompareModelData = CompareModels['before']['$data']
+
 interface CompareEntry {
   models: CompareModels
   views: CompareViewResult[]
+}
+
+/**
+ * Elements and relations to look up in the given mode.
+ * `changes` needs both states, so removed items stay readable. Items of the after state win.
+ */
+function lookupDataOf(models: CompareModels, mode: CompareViewMode): CompareModelData {
+  switch (true) {
+    case mode === 'as-is':
+      return models.before.$data
+    case mode === 'to-be':
+      return models.after.$data
+    default: {
+      const before = models.before.$data
+      const after = models.after.$data
+      return {
+        ...after,
+        elements: { ...before.elements, ...after.elements },
+        relations: { ...before.relations, ...after.relations },
+      }
+    }
+  }
 }
 
 /**
@@ -110,6 +143,87 @@ export class LikeC4ModelDiffs {
           })),
       }]
     })
+  }
+
+  /**
+   * Returns full details for a single diff, or `null` if not found.
+   */
+  async getDiff(
+    diffId: DiffId,
+    projectId?: ProjectId,
+  ): Promise<{ diff: ModelDiff; summary: DiffSummary; views: CompareViewResult[] } | null> {
+    const model = await this.services.likec4.ModelBuilder.parseModel(projectId)
+    if (!model) {
+      return null
+    }
+    const data = model.$data
+    const entry = this.compare(data, diffId)
+    if (!entry) {
+      return null
+    }
+    const { diff } = entry.models
+    const summary: DiffSummary = {
+      id: diff.id,
+      title: diff.title,
+      description: diff.description ?? null,
+      added: {
+        elements: keys(diff.add.elements).length,
+        relations: keys(diff.add.relations).length,
+      },
+      removed: {
+        elements: diff.remove.elements.length,
+        relations: diff.remove.relations.length,
+      },
+      modified: {
+        elements: keys(diff.modify.elements).length,
+      },
+      views: entry.views
+        .filter(result => result.isAffected)
+        .map(result => ({
+          id: result.view.id,
+          title: result.view.title,
+          nodes: result.nodes,
+          edges: result.edges,
+        })),
+    }
+    return { diff, summary, views: entry.views }
+  }
+
+  /**
+   * Returns a computed LikeC4Model for the given diff in the requested mode (`as-is`, `to-be`, or `changes`).
+   * Returns `null` if the project or diff does not exist.
+   */
+  async computedModel(
+    diffId: DiffId,
+    mode: CompareViewMode = 'to-be',
+    projectId?: ProjectId,
+  ): Promise<LikeC4Model<UnknownComputed> | null> {
+    const model = await this.services.likec4.ModelBuilder.parseModel(projectId)
+    if (!model) {
+      return null
+    }
+    const data = model.$data
+    const entry = this.compare(data, diffId)
+    if (!entry) {
+      return null
+    }
+    const baseData = lookupDataOf(entry.models, mode)
+    const views = {} as Record<ViewId, ComputedView>
+    for (const result of entry.views) {
+      if (mode === 'as-is' && !(result.view.id in data.views)) {
+        continue
+      }
+      if (isScopedElementView(result.view) && !(result.view.viewOf in baseData.elements)) {
+        continue
+      }
+      views[result.view.id] = filterCompareView(result.view, mode)
+    }
+    const computed: ComputedLikeC4ModelData = {
+      ...baseData,
+      [_stage]: 'computed',
+      views,
+    }
+    return LikeC4ModelClass.create(computed)
   }
 
   /**
@@ -212,6 +326,20 @@ export class LikeC4ModelDiffs {
       defaultViewsFile: config?.defaultViewsFile,
       errors,
     }
+  }
+
+  /**
+   * Validates whether the diff can be applied cleanly:
+   * diagnostics inside the diff, overlaps with other diffs, and destination / protected-file conflicts.
+   */
+  async validateApply(
+    diffId: DiffId,
+    projectId?: ProjectId,
+  ): Promise<{ found: boolean; errors: string[]; overlaps: string[]; applyErrors: string[] }> {
+    const { errors, overlaps } = this.checkBeforeApply(diffId, projectId)
+    const applyErrors: string[] = []
+    const found = await this.addEdits(new DocumentEdits(), diffId, 'apply', projectId, applyErrors)
+    return { found, errors, overlaps, applyErrors: unique(applyErrors) }
   }
 
   /**
