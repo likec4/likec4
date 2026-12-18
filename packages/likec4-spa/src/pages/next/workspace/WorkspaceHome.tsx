@@ -143,20 +143,23 @@ function HomeContent({ layout, onLayoutChange }: {
       </SearchSection>
 
       <Body>
-        <Recents aria-labelledby="workspace-recents">
-          <SideTitle id="workspace-recents">Recently opened</SideTitle>
-          {recents.length === 0
-            ? <RowCaption>Views you open in the new layout show up here.</RowCaption>
-            : recents.map(view => (
-              <RowButton key={`${view.projectId}/${view.viewId}`} onClick={() => openRecent(view)}>
-                <ViewIcon view={{ id: view.viewId, _type: view.viewType }} colored size={16} />
-                <RowText>
-                  <span>{viewTitle(view.title)}</span>
-                  <RowCaption>{projectTitle(view.projectId)}</RowCaption>
-                </RowText>
-              </RowButton>
-            ))}
-        </Recents>
+        {/* the map takes the whole width */}
+        {layout !== 'map' && (
+          <Recents aria-labelledby="workspace-recents">
+            <SideTitle id="workspace-recents">Recently opened</SideTitle>
+            {recents.length === 0
+              ? <RowCaption>Views you open in the new layout show up here.</RowCaption>
+              : recents.map(view => (
+                <RowButton key={`${view.projectId}/${view.viewId}`} onClick={() => openRecent(view)}>
+                  <ViewIcon view={{ id: view.viewId, _type: view.viewType }} colored size={16} />
+                  <RowText>
+                    <span>{viewTitle(view.title)}</span>
+                    <RowCaption>{projectTitle(view.projectId)}</RowCaption>
+                  </RowText>
+                </RowButton>
+              ))}
+          </Recents>
+        )}
 
         <Main>
           <ProjectsHeader>
