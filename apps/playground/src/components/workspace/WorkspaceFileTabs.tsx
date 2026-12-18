@@ -1,49 +1,28 @@
-import { usePlayground, usePlaygroundContext, usePlaygroundWorkspace } from '$hooks/usePlayground'
-import { styled, VStack } from '@likec4/styles/jsx'
+import { usePlayground, usePlaygroundWorkspace } from '$hooks/usePlayground'
+import { styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import { HoverCard, Text } from '@mantine/core'
-import { IconAlertTriangle } from '@tabler/icons-react'
 
 /**
- * Files of the playground, as tabs of the editor; a warning when the model has errors
+ * Files of the playground, as tabs of the editor
  */
 export function WorkspaceFileTabs() {
   const playground = usePlayground()
   const { filenames, activeFilename } = usePlaygroundWorkspace()
 
-  const diagnosticErrors = usePlaygroundContext(s => s.diagnosticErrors)
-
   return (
-    <>
-      <FileTabList role="tablist" aria-label="Files">
-        {filenames.map(filename => (
-          <FileTab
-            key={filename}
-            type="button"
-            role="tab"
-            aria-selected={filename === activeFilename}
-            onClick={() => playground.changeActiveFile(filename)}
-          >
-            {filename}
-          </FileTab>
-        ))}
-      </FileTabList>
-      {diagnosticErrors.length > 0 && (
-        <HoverCard position="bottom-start">
-          <HoverCard.Target>
-            <ErrorsBadge role="status">
-              <IconAlertTriangle size={14} stroke={1.75} />
-              <span>{diagnosticErrors.length}</span>
-            </ErrorsBadge>
-          </HoverCard.Target>
-          <HoverCard.Dropdown p="xs" maw={480}>
-            <VStack alignItems="flex-start" gap="1">
-              {diagnosticErrors.map((error, i) => <Text component="div" c="red.7" key={i} fz="sm">{error}</Text>)}
-            </VStack>
-          </HoverCard.Dropdown>
-        </HoverCard>
-      )}
-    </>
+    <FileTabList role="tablist" aria-label="Files">
+      {filenames.map(filename => (
+        <FileTab
+          key={filename}
+          type="button"
+          role="tab"
+          aria-selected={filename === activeFilename}
+          onClick={() => playground.changeActiveFile(filename)}
+        >
+          {filename}
+        </FileTab>
+      ))}
+    </FileTabList>
   )
 }
 
@@ -78,21 +57,4 @@ const FileTab = styled('button', {
       backgroundColor: 'surface.hover',
     },
   }),
-})
-
-const ErrorsBadge = styled('span', {
-  base: {
-    flex: 'none',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '1',
-    height: '[22px]',
-    paddingInline: '1.5',
-    borderRadius: 'sm',
-    fontSize: 'xs',
-    fontWeight: 'medium',
-    color: 'status.danger.light.text',
-    backgroundColor: 'status.danger.light',
-    cursor: 'default',
-  },
 })

@@ -1,4 +1,4 @@
-import { usePlaygroundSnapshot, usePlaygroundWorkspace } from '$hooks/usePlayground'
+import { usePlaygroundWorkspace } from '$hooks/usePlayground'
 import { useWorkspaces } from '$hooks/useWorkspaces'
 import { css } from '@likec4/styles/css'
 import { styled, VStack } from '@likec4/styles/jsx'
@@ -12,6 +12,7 @@ import {
 } from '@mantine/core'
 import { IconShare2 } from '@tabler/icons-react'
 import { useState } from 'react'
+import { usePlaygroundProblems } from '../workspace/EditorProblems'
 import { SharePlaygroundForm } from './SharePlaygroundForm'
 
 const Button = MantineButton.withProps({
@@ -41,10 +42,8 @@ const Alert = MantineAlert.withProps({
 })
 
 export function ShareButton() {
-  const { diagnosticErrors } = usePlaygroundSnapshot(s => ({
-    diagnosticErrors: s.context.diagnosticErrors as readonly string[],
-  }))
-  const hasErrors = diagnosticErrors.length > 0
+  const problems = usePlaygroundProblems()
+  const hasErrors = problems.length > 0
 
   const { isExample } = usePlaygroundWorkspace()
   const [examplePopoverOpened, setExamplePopoverOpened] = useState(false)
@@ -110,7 +109,7 @@ export function ShareButton() {
           {hasErrors
             ? (
               <Alert title="Playground has errors">
-                {diagnosticErrors.map((e) => <Text fz={'2xs'} key={e} truncate>{e}</Text>)}
+                {problems.map((p, i) => <Text fz={'2xs'} key={i} truncate>{p.message}</Text>)}
               </Alert>
             )
             : <SharePlaygroundForm />}

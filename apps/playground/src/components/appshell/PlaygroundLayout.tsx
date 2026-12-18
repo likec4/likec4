@@ -2,6 +2,7 @@ import type { EditorDock } from './editorDock'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconX } from '@tabler/icons-react'
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useState } from 'react'
+import { EditorFooter, ProblemsBanner } from '../workspace/EditorProblems'
 import { EDITOR_WIDTH, maxEditorWidth } from './editorDock'
 import { Header } from './Header'
 import { IconButton } from './ui'
@@ -24,6 +25,14 @@ export function PlaygroundLayout({ editor, files, editorBody, diagram }: {
   diagram: ReactNode
 }) {
   const [resizing, setResizing] = useState(false)
+  const [problemsOpen, setProblemsOpen] = useState(false)
+  // the banner over the diagram lists the problems in the editor
+  const showProblems = () => {
+    if (editor.mode === 'closed') {
+      editor.toggle()
+    }
+    setProblemsOpen(true)
+  }
   const style = { '--editor-width': `${editor.width}px` } as CSSProperties
 
   return (
@@ -32,6 +41,7 @@ export function PlaygroundLayout({ editor, files, editorBody, diagram }: {
 
       <DiagramArea aria-hidden={editor.mode === 'full' || undefined}>
         {diagram}
+        <ProblemsBanner onShow={showProblems} />
       </DiagramArea>
 
       <EditorPanel aria-label="Editor" inert={editor.mode === 'closed'}>
@@ -54,6 +64,7 @@ export function PlaygroundLayout({ editor, files, editorBody, diagram }: {
           </IconButton>
         </EditorHeader>
         <EditorBody>{editorBody}</EditorBody>
+        <EditorFooter problemsOpen={problemsOpen} onProblemsOpenChange={setProblemsOpen} />
       </EditorPanel>
 
       {editor.mode === 'open' && <ResizeHandle editor={editor} onResizing={setResizing} />}

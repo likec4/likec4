@@ -1,4 +1,5 @@
 import type { LayoutedModelApi } from '$components/drawio/DrawioContextMenuProvider'
+import type { PlaygroundProblem } from '$state/playground-machine'
 import type { IDisposable } from '@codingame/monaco-vscode-editor-api'
 import type { DiagramView, DiffId, Fqn, ViewChange, ViewId } from '@likec4/core'
 import type {
@@ -12,6 +13,7 @@ import type { MonacoHandle } from './handle'
 
 import { usePlayground, usePlaygroundSnapshot } from '$/hooks/usePlayground'
 import { DRAWIO_EXPORT_EVENT } from '$components/drawio/drawio-events'
+import { $editorCursor } from '$state/editorCursor'
 import * as monaco from '@codingame/monaco-vscode-editor-api'
 import { invariant, nonNullable } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
@@ -358,21 +360,29 @@ export function LanguageClientSync({
           }),
           languageClient().onNotification(DidChangeModelNotification.type, () => {
             try {
-              const errors: string[] = []
+              const problems: PlaygroundProblem[] = []
               languageClient().diagnostics?.forEach((uri, diagnostics) => {
                 for (const diagnostic of diagnostics) {
+                  // vscode severity: 0 is an error
                   if (diagnostic.severity === 0) {
-                    errors.push(
-                      `L${diagnostic.range.start.line + 1}:${
-                        diagnostic.range.start.character + 1
-                      } ${diagnostic.message}`,
-                    )
+                    const { start, end } = diagnostic.range
+                    problems.push({
+                      filename: uri.path.slice(1),
+                      location: {
+                        uri: uri.toString(),
+                        range: {
+                          start: { line: start.line, character: start.character },
+                          end: { line: end.line, character: end.character },
+                        },
+                      },
+                      message: diagnostic.message,
+                    })
                   }
                 }
               })
               playground.send({
                 type: 'likec4.lsp.onDiagnostic',
-                errors,
+                problems,
               })
             } catch (e) {
               logger.error(loggable(e))
@@ -497,6 +507,20 @@ export function LanguageClientSync({
     },
     [likec4model],
   )
+
+  // the caret, for the footer of the editor
+  useEffect(() => {
+    const editor = wrapper.getEditor()
+    if (!editor) {
+      return
+    }
+    const position = editor.getPosition()
+    $editorCursor.set(position ? { line: position.lineNumber, column: position.column } : null)
+    const listener = editor.onDidChangeCursorPosition(({ position }) => {
+      $editorCursor.set({ line: position.lineNumber, column: position.column })
+    })
+    return () => listener.dispose()
+  }, [wrapper])
 
   useEffect(() => {
     const listeners = [
