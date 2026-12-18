@@ -361,9 +361,10 @@ function group<T extends SearchHit>(
 /**
  * Searches the model: the groups of the scope, empty ones left out.
  * With neither text nor filters it browses: every element, in the order of the tree, and every view
- * (so typing only narrows what is shown). A word of a letter or two matches the start of a word, a longer one
- * anywhere in a word; if nothing matches, the search is fuzzy (for typos).
- * `counts` has the matches of every scope, for the scope switch.
+ * (so typing only narrows what is shown); every relationship only in their own scope (too many to go with the rest).
+ * A word of a letter or two matches the start of a word, a longer one anywhere in a word;
+ * if nothing matches, the search is fuzzy (for typos).
+ * `counts` has what each scope shows, for the scope switch.
  */
 export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: SearchScope): {
   groups: SearchGroup[]
@@ -378,8 +379,11 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
 
   const elements = find(index.elements, index.fuzzyElements, words, conditions)
   const views = find(index.views, index.fuzzyViews, words, conditions)
-  // there are too many to browse: they are found by what they connect, say or carry
-  const relationships = browsing ? [] : find(index.relationships, index.fuzzyRelationships, words, conditions)
+  const relationships = browsing
+    ? index.relationships
+    : find(index.relationships, index.fuzzyRelationships, words, conditions)
+  // browsing, all the scopes but their own leave the relationships out
+  const relationshipsShown = browsing && scope !== 'relationships' ? [] : relationships
 
   const limit = scope === 'all' ? ALL_SCOPE_LIMIT : SCOPE_LIMIT
   const groups: SearchGroup[] = []
@@ -390,12 +394,13 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
     groups.push(group('views', views, limit))
   }
   if (scope === 'all' || scope === 'relationships') {
-    groups.push(group('relationships', relationships, limit))
+    groups.push(group('relationships', relationshipsShown, limit))
   }
   return {
     groups: groups.filter(g => g.total > 0),
     counts: {
-      all: elements.length + views.length + relationships.length,
+      // what the All scope shows
+      all: elements.length + views.length + (browsing ? 0 : relationships.length),
       elements: elements.length,
       views: views.length,
       relationships: relationships.length,

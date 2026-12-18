@@ -61,6 +61,15 @@ describe('searchModel', () => {
     expect(searchModel(index, '', 'all').groups.map(g => g.scope)).toEqual(['elements', 'views'])
   })
 
+  it('browses every relationship in their own scope, and counts what each scope shows', () => {
+    const relationships = index.relationships.length
+    expect(relationships).toBeGreaterThan(0)
+    const result = searchModel(index, '', 'relationships')
+    expect(ids(result, 'relationships')).toHaveLength(relationships)
+    expect(result.counts).toEqual({ all: 8, elements: 6, views: 2, relationships })
+    expect(searchModel(index, '', 'all').counts).toEqual(result.counts)
+  })
+
   it('only narrows the elements as the text grows', () => {
     const counts = ['', 's', 'sh', 'sho', 'shop'].map(text => searchModel(index, text, 'elements').counts.elements)
     counts.forEach((count, i) => expect(count).toBeLessThanOrEqual(counts[i - 1] ?? Infinity))
