@@ -1,4 +1,4 @@
-import type { ComputedView } from '@likec4/core'
+import type { ComputedRankConstraint, ComputedView, NodeId } from '@likec4/core'
 import { Builder } from '@likec4/core/builder'
 import { computeProjectsView } from '@likec4/core/compute-view'
 import { BBox, isOrthoSpline, polylineToSegments, splineToPolyline } from '@likec4/core/geometry'
@@ -131,6 +131,60 @@ describe('GraphvizWasmAdapter:', () => {
       expect(nodeIds).toEqual(['A', 'B', 'C', 'D', 'E', 'F'])
     })
   }
+
+  describe('rank rules on nodes inside a container (#3649)', () => {
+    const model = Builder
+      .specification({ elements: { actor: {}, system: {}, container: {} } })
+      .model(({ actor, system, container, rel }, _) =>
+        _(
+          actor('user'),
+          system('softwareSystem'),
+          container('softwareSystem.container1'),
+          container('softwareSystem.container2'),
+          container('softwareSystem.container3'),
+          rel('user', 'softwareSystem.container1', 'uses'),
+          rel('user', 'softwareSystem', 'uses'),
+        )
+      )
+      .views(({ viewOf, $include }, _) =>
+        _(
+          viewOf('sys', 'softwareSystem').with($include('*'), $include('user')),
+        )
+      )
+      .toLikeC4Model()
+    const view = model.view('sys').$view
+
+    const containers = [
+      'softwareSystem.container1',
+      'softwareSystem.container2',
+      'softwareSystem.container3',
+    ]
+
+    const layoutY = async (ranks?: ComputedRankConstraint[]) => {
+      const diagram = await dotLayout({ ...view, ...(ranks && { ranks }) })
+      return new Map(diagram.nodes.map(node => [node.id as string, node.y]))
+    }
+
+    for (const type of ['min', 'source'] as const) {
+      it(`rank ${type} moves the node to the top row of its container`, async ({ expect }) => {
+        const target = 'softwareSystem.container1'
+        const before = await layoutY()
+        const after = await layoutY([{ type, nodes: [target as NodeId] }])
+        expect(after.get(target)).toBeLessThan(before.get(target)!)
+        expect(after.get(target)).toBe(Math.min(...containers.map(id => after.get(id)!)))
+      })
+    }
+
+    for (const type of ['max', 'sink'] as const) {
+      it(`rank ${type} moves the node to the bottom row of its container`, async ({ expect }) => {
+        const target = 'softwareSystem.container2'
+        const before = await layoutY()
+        const after = await layoutY([{ type, nodes: [target as NodeId] }])
+        expect(after.get(target)).toBeGreaterThan(before.get(target)!)
+        expect(after.get(target)).toBe(Math.max(...containers.map(id => after.get(id)!)))
+      })
+    }
+  })
 
   it('layout projects view', async ({ expect }) => {
     const builder = Builder

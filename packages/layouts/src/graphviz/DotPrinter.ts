@@ -306,17 +306,21 @@ export abstract class DotPrinter<V extends ViewToPrint> {
 
   /**
    * Adds a rank subgraph per constraint. Compound nodes are clusters, Graphviz can't rank them, so they are skipped.
+   *
+   * With `newrank=true`, Graphviz ignores a `min`, `max`, `source` or `sink` block at the root graph
+   * for nodes inside a cluster. If all ranked nodes share one container, the block goes into that
+   * container's cluster, and the nodes move to the first (or last) rank of the container.
+   * Blocks with nodes from different containers, and `same` blocks, stay at the root graph.
    */
   protected applyExplicitRankBlocks(ranks: ReadonlyArray<ComputedRankConstraint>): this {
     let applied = 0
     for (const constraint of ranks) {
-      const nodes = [...new Set(constraint.nodes)]
-        .map(id => this.getGraphNode(id))
-        .filter((node): node is NodeModel => Boolean(node))
+      const ids = [...new Set(constraint.nodes)].filter(id => this.getGraphNode(id) !== null)
+      const nodes = ids.map(id => this.getGraphNode(id)).filter((node): node is NodeModel => Boolean(node))
       if (nodes.length === 0) {
         continue
       }
-      const rankSubgraph = this.G.createSubgraph({ [_.rank]: constraint.type })
+      const rankSubgraph = this.rankBlockParent(constraint.type, ids).createSubgraph({ [_.rank]: constraint.type })
       nodes.forEach(node => rankSubgraph.node(node.id))
       applied += 1
       rankLogger.trace`rank ${constraint.type} => ${nodes.map(node => node.id).join(', ')}`
@@ -327,8 +331,24 @@ export abstract class DotPrinter<V extends ViewToPrint> {
     return this
   }
 
+  /**
+   * Returns the graph for a rank block: the cluster of the shared container
+   * for `min`, `max`, `source` and `sink`, otherwise the root graph.
+   */
+  private rankBlockParent(type: ComputedRankConstraint['type'], ids: ReadonlyArray<NodeId>): GraphBaseModel {
+    if (type === 'same') {
+      return this.G
+    }
+    const parents = new Set(ids.map(id => this.computedNode(id).parent ?? null))
+    const [parent] = parents
+    if (parents.size !== 1 || !parent) {
+      return this.G
+    }
+    return this.getSubgraph(parent) ?? this.G
+  }
+
   protected enableNewRankIfNeeded(): this {
-    if (this.G.subgraphs.some(s => !!s.get(_.rank))) {
+    if (this.G.get('likec4_rankBlocks' as any) || this.G.subgraphs.some(s => !!s.get(_.rank))) {
       this.G.set(_.newrank, true)
       // this.graphvizModel.set(_.clusterrank, 'global')
     }
