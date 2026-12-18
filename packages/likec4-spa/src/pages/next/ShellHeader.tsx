@@ -76,6 +76,8 @@ const ProjectTitle = styled('span', {
   },
 })
 
+const selectTabId = selectTabSnapshot(s => s.context.id)
+
 /**
  * Title of the project of the active tab. With other projects it opens the projects menu:
  * a project opens on its index view in the active tab.
@@ -83,8 +85,7 @@ const ProjectTitle = styled('span', {
 function ProjectPicker() {
   const project = useCurrentProject()
   const { viewId } = useLikeC4ViewContext()
-  const tab = useTab()
-  const navigateToTab = useNavigateToTab()
+  const tabId = useTabSelector(selectTabId)
   const title = project.title ?? project.id
 
   if (isSingleProject) {
@@ -105,10 +106,18 @@ function ProjectPicker() {
           <IconChevronDown size={14} stroke={1.5} />
         </ProjectButton>
       }
+      // links, to open a project in another window too; here in the active tab, as `useNavigateToTab`
       projectRow={id => ({
-        onClick: () => {
-          navigateToTab({ id: tab.getSnapshot().context.id, projectId: id, viewId: 'index' as ViewId })
-        },
+        renderRoot: props => (
+          <Link
+            {...props}
+            to="/project/$projectId/next/$viewId/"
+            params={{ projectId: id, viewId: 'index' as ViewId }}
+            search={prev => ({ ...prev, tab: tabId, dynamic: undefined })}
+            viewTransition={false}
+            resetScroll={false}
+          />
+        ),
       })}
     >
       <ProjectsOverviewItem />
