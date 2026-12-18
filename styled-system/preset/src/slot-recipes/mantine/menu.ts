@@ -3,7 +3,7 @@ import { dropdownSearch, mantineClassName } from './_common.ts'
 
 export const mantineMenu = defineSlotRecipe({
   description: 'Mantine Menu: popover surface, control hover (also under the keyboard), subtle dividers',
-  slots: ['dropdown', 'search', 'item', 'divider'],
+  slots: ['dropdown', 'search', 'item', 'itemLabel', 'divider'],
   className: mantineClassName('menu'),
   jsx: [],
   base: {
@@ -23,6 +23,9 @@ export const mantineMenu = defineSlotRecipe({
           backgroundColor: 'accent.light.hover',
         },
       },
+    },
+    itemLabel: {
+      fontWeight: '420',
     },
     divider: {
       borderColor: 'border.subtle',

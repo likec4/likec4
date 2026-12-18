@@ -1,5 +1,5 @@
-import type { LikeC4Model } from '@likec4/core/model'
-import type { ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
+import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
+import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
 import type { Project } from 'likec4:projects'
 import type { ReadableAtom } from 'nanostores'
 import type { ProjectDiffsState } from '../components/model-diff/state'
@@ -17,7 +17,10 @@ export interface LikeC4ProjectContextValue extends ProjectDiffsState {
   readonly projectId: ProjectId
   readonly $project: ReadableAtom<Project>
   readonly $model: ReadableAtom<LikeC4Model.Layouted>
-  $viewmodel: (viewId: ViewId) => ReadableAtom<LikeC4Model.View<UnknownLayouted> | null>
+  /**
+   * Returns a stable atom for a view with the given ID
+   */
+  $viewmodel: (viewId: ViewId) => ReadableAtom<LikeC4ViewModel<UnknownLayouted, LayoutedView<UnknownLayouted>> | null>
 }
 
 export const LikeC4ProjectCtx = createContext<LikeC4ProjectContextValue | null>(null)

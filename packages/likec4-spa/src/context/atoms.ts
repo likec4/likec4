@@ -3,29 +3,23 @@ import type { LayoutType, ProjectId, ViewId } from '@likec4/core/types'
 import type { ProjectDiffs } from 'likec4:diffs'
 import type { ReadableAtom } from 'nanostores'
 import { DefaultMap, DefaultWeakMap, nonNullable } from '@likec4/core'
+import { deepEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
-import { atom, batched, computed, onMount, readonlyType } from 'nanostores'
+import { atom, computed } from 'nanostores'
 import { createProjectDiffsState } from '../components/model-diff/state'
 
 const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layouted>) => {
   return new DefaultMap((viewId: ViewId) => {
-    // const $viewId = readonlyType(atom(viewId))
     const $viewmodel = computed($model, (model) => model.findView(viewId))
     const $layoutType = atom<LayoutType>('manual')
-    const $view = batched([$viewmodel, $layoutType], (viewModel, layoutType) => {
+    const $view = computed([$viewmodel, $layoutType], (viewModel, layoutType) => {
       return (layoutType === 'auto' ? viewModel?.$view : viewModel?.$layouted) ?? null
-    })
-    onMount($view, () => {
-      // Reset layout type when view is unmounted
-      return () => {
-        $layoutType.set('manual')
-      }
     })
 
     return {
       viewId,
       $viewmodel,
-      $layoutType,
+      $layoutType: $layoutType as ReadableAtom<LayoutType>,
       $view,
       setLayoutType: (layoutType: LayoutType) => $layoutType.set(layoutType),
     } as const
@@ -35,12 +29,14 @@ const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layo
 export function createViewAtoms($model: ReadableAtom<LikeC4Model.Layouted>, viewId: ViewId) {
   return viewAtomsCache.get($model).get(viewId)
 }
+export type ViewAtoms = ReturnType<typeof createViewAtoms>
 
 const projectAtomsCache = new DefaultMap((projectId: ProjectId) => {
   const $project = computed(
     $projects,
     projects => nonNullable(projects.find(p => p.id === projectId), `Project ${projectId} not found`),
   )
+  $project.eq = deepEqual
   return {
     projectId,
     $project,
@@ -56,6 +52,9 @@ export function createProjectAtoms(
     ...projectAtomsCache.get(projectId),
     $model,
     ...createProjectDiffsState($diffs),
+    /**
+     * Returns a stable atom for a view with the given ID
+     */
     $viewmodel: (viewId: ViewId) => viewAtomsCache.get($model).get(viewId).$viewmodel,
   }
 }

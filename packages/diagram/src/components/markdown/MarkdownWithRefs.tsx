@@ -65,12 +65,11 @@ type MarkdownWithRefsProps = Omit<MarkdownProps, 'value'> & {
  * Markdown with links to elements and views (`[[fqn]]`, `[[view:id]]`), resolved against the model:
  * a ref is shown with the icon of what it links to, and opens it on a click
  */
-export const MarkdownWithRefs = memo<MarkdownWithRefsProps>((props) => {
-  const value = props.value
+export const MarkdownWithRefs = memo<MarkdownWithRefsProps>(({ value, refActions, ...props }) => {
   if (value.isEmpty || !value.isMarkdown) {
-    return <Markdown {...props} />
+    return <Markdown {...props} value={value} />
   }
-  return <GuardedMarkdown {...props} value={value} />
+  return <GuardedMarkdown {...props} refActions={refActions} value={value} />
 }, ({ value: prevValue, ...prev }, { value: nextValue, ...next }) => {
   return prevValue.equals(nextValue) && shallowEqual(prev, next)
 })
