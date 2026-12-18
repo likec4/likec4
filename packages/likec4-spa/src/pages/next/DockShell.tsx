@@ -50,6 +50,10 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
         return
       }
       unsubscribe()
+      // another tab: the inspector that floated over the one left goes
+      if (current) {
+        store.trigger.dismissRight()
+      }
       current = tab
       if (!tab) {
         return
@@ -65,8 +69,9 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
       update(sel[0](tab.getSnapshot()))
       subscriptions = [
         tab.select(sel[0], sel[1]).subscribe(update),
-        tab.on('inspector.requested', () => store.trigger.showRight()),
-        tab.on('inspector.toggle', ({ state }) => store.trigger.toggleRight({ input: state })),
+        tab.on('inspector.requested', () => store.trigger.peekRight()),
+        tab.on('inspector.dismissed', () => store.trigger.dismissRight()),
+        tab.on('inspector.toggle', ({ state }) => store.trigger.suspendRight({ state })),
         tab.on('search.requested', ({ search }) => store.trigger.openSearch({ request: search })),
         store.on('panelChanged', ({ panel, state }) => {
           tab.send({ type: 'shell.panelChanged', panel, state })

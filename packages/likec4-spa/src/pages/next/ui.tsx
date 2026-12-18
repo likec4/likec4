@@ -58,7 +58,13 @@ export const SideDock = styled('aside', {
     side: {
       // The gap to the center is a margin, so a collapsed column takes the whole panel off screen
       left: { gridArea: 'left', justifySelf: 'end', marginRight: '2' },
-      right: { gridArea: 'right', justifySelf: 'start', marginLeft: '2' },
+      right: {
+        gridArea: 'right',
+        justifySelf: 'start',
+        marginLeft: '2',
+        // floating over the diagram (its column is collapsed): at the edge, over the center
+        '&[data-mode=peek]': { justifySelf: 'end', marginLeft: '0' },
+      },
     },
   },
 })

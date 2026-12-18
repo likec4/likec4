@@ -214,10 +214,19 @@ export type TabEvents =
 
 export type TabEmitted =
   /**
-   * The inspector shows what the diagram asked for: the shell opens the inspector, if closed
+   * The inspector shows what the user picked (an element, a relationship, the details asked for, a search result):
+   * the shell opens a closed inspector, floating over the diagram
    */
   | { type: 'inspector.requested' }
-  | { type: 'inspector.toggle'; state: 'show' | 'hide' | 'restore' }
+  /**
+   * The user left what the inspector showed (a click on the empty canvas, another view):
+   * the shell closes the inspector that floats
+   */
+  | { type: 'inspector.dismissed' }
+  /**
+   * A walkthrough hides the inspector while it runs, and puts it back
+   */
+  | { type: 'inspector.toggle'; state: 'hide' | 'restore' }
   /**
    * The diagram asked for the search, with what to search
    */
@@ -250,7 +259,7 @@ const resetRelationships = () => machine.assign({ relationships: null })
 /**
  * The inspector shows `subject`, with no history: what the diagram picked, or the view
  */
-const toggleInspector = (state: 'show' | 'hide' | 'restore') => machine.emit({ type: 'inspector.toggle', state })
+const toggleInspector = (state: 'hide' | 'restore') => machine.emit({ type: 'inspector.toggle', state })
 
 /**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
@@ -291,6 +300,9 @@ export const tabMachine = machine.createMachine({
           const reveal = context.reveal
           const revealed = reveal !== null && event.view.nodes.some(n => n.modelRef === reveal)
           enqueue(inspect(revealed ? { type: 'element', fqn: reveal } : InspectViewSubject))
+          if (!revealed) {
+            enqueue.emit({ type: 'inspector.dismissed' })
+          }
           enqueue.raise({ type: 'relationships.close' })
         }
         // Nothing else feeds the diagram: the tab owns it
@@ -459,14 +471,21 @@ export const tabMachine = machine.createMachine({
         'diagram.nodeClick': {
           actions: enqueueActions(({ event, enqueue }) => {
             enqueue(inspect(event.fqn ? { type: 'element', fqn: event.fqn } : InspectViewSubject))
+            if (event.fqn) {
+              enqueue.emit({ type: 'inspector.requested' })
+            }
           }),
         },
         'diagram.paneClick': {
-          actions: inspect(InspectViewSubject),
+          actions: [
+            inspect(InspectViewSubject),
+            machine.emit({ type: 'inspector.dismissed' }),
+          ],
         },
         'diagram.edgeClick': {
           actions: enqueueActions(({ event, enqueue }) => {
             enqueue(inspect({ type: 'edge', id: event.edgeId }))
+            enqueue.emit({ type: 'inspector.requested' })
           }),
         },
         // as a link in the inspector does (with a way back), unless the inspector shows the element already

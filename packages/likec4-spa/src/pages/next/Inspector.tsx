@@ -79,7 +79,13 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
     <DockBody padding="4" paddingTop="3">
       <styled.header>
         {/* the title leads, on the line of the back and close buttons, clear of them */}
-        <styled.div display="flex" alignItems="center" gap="3" minHeight="[28px]" paddingInlineEnd="16">
+        <styled.div
+          display="flex"
+          alignItems="center"
+          gap="3"
+          minHeight="[28px]"
+          paddingInlineEnd="[var(--inspector-actions, 64px)]"
+        >
           <ElementMark element={element} fill={fill(element)} />
           <styled.div minWidth="0">
             <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
@@ -626,7 +632,7 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header paddingInlineEnd="8" marginBottom="4">
+      <styled.header paddingInlineEnd="[var(--inspector-actions, 32px)]" marginBottom="4">
         <styled.div textStyle="caption" color="text.dimmed">{viewKinds[view._type]}</styled.div>
         <styled.h1 textStyle="sectionTitle" color="text.heading">{view.titleOrUntitled}</styled.h1>
         {viewOf && (

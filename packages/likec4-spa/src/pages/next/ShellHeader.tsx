@@ -375,7 +375,7 @@ const selectInspectingView = selectTabSnapshot(s => selectInspector(s).subject.t
 export function ShellHeader() {
   const { leftOpen, rightOpen } = useDockShell(s => ({
     leftOpen: s.left.open,
-    rightOpen: s.right.open,
+    rightOpen: s.right.mode !== 'closed',
   }))
   const trigger = useDockShellActions()
   const tab = useTab()

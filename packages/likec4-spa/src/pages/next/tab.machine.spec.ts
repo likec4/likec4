@@ -301,11 +301,11 @@ describe('tabMachine', () => {
     it('shows the element the diagram asks the details of, with a way back, and asks for the inspector', () => {
       const { tab, diagram } = createTab(false)
       const requested = vi.fn<() => void>()
-      tab.on('inspector.requested', requested)
       const openDetails = (subject: object) =>
         diagram.send({ type: 'emit', event: { type: 'openElementDetails', subject, viewId: 'index' } })
 
       nodeClick(diagram, 'a')
+      tab.on('inspector.requested', requested)
       openDetails({ type: 'element', element: 'b' })
       expect(inspector(tab)).toEqual({ subject: element('b'), canGoBack: true })
       expect(requested).toHaveBeenCalledOnce()
@@ -320,6 +320,40 @@ describe('tabMachine', () => {
       openDetails({ type: 'deployment', deployment: 'prod' })
       expect(inspector(tab).subject).toEqual(element('a'))
       expect(requested).toHaveBeenCalledTimes(2)
+    })
+
+    it('asks for the inspector when an element or a relationship is clicked, lets it go on a click on the pane', () => {
+      const { tab, diagram } = createTab(false)
+      const requested = vi.fn<() => void>()
+      const dismissed = vi.fn<() => void>()
+      tab.on('inspector.requested', requested)
+      tab.on('inspector.dismissed', dismissed)
+
+      nodeClick(diagram, 'a')
+      expect(requested).toHaveBeenCalledOnce()
+      // a node with no element (a deployment node) shows the view: nothing to open the inspector for
+      nodeClick(diagram, null)
+      expect(requested).toHaveBeenCalledOnce()
+      diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
+      expect(requested).toHaveBeenCalledTimes(2)
+      expect(dismissed).not.toHaveBeenCalled()
+
+      paneClick(diagram)
+      expect(dismissed).toHaveBeenCalledOnce()
+    })
+
+    it('lets the inspector go on another view, unless the view was opened to show an element', () => {
+      const { tab } = createTab(false)
+      const dismissed = vi.fn<() => void>()
+      tab.on('inspector.dismissed', dismissed)
+      const target = { id: 'other', nodes: [{ id: 'n2', modelRef: 'b' }] } as unknown as DiagramView
+
+      tab.send({ type: 'element.reveal', fqn: 'b' as Fqn, viewId: 'other' as ViewId })
+      tab.send({ type: 'view.changed', view: target })
+      expect(dismissed).not.toHaveBeenCalled()
+
+      tab.send({ type: 'view.changed', view })
+      expect(dismissed).toHaveBeenCalledOnce()
     })
 
     it('shows the relationships of an edge clicked, and the view again on a click on the pane', () => {

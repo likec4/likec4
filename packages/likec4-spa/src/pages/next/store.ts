@@ -43,16 +43,14 @@ export interface DockShellState {
   }
   readonly right: {
     /**
-     * The inspector is shown or hidden by the user; selection does not open or close it,
-     * the details the diagram asks for open it (see {@link createDockStore} `showRight`)
+     * The inspector, the same for all tabs (see {@link RightDockMode})
      */
-    readonly open: boolean
+    readonly mode: RightDockMode
     readonly width: number
     /**
-     * If the inspector was opened/closed explicitly by the diagram,
-     * it will be restored to this state when the diagram is closed
+     * A walkthrough hid the inspector: how it was, to put it back when the walkthrough ends
      */
-    readonly restoreTo?: boolean
+    readonly hiddenFrom?: RightDockMode | undefined
   }
   /**
    * Where the free center is, measured after the docks settle
@@ -77,6 +75,16 @@ export interface DockShellState {
 }
 
 /**
+ * How the inspector is shown:
+ * - `pinned`: the user opened it. It stays until the user closes it, and the diagram fits beside it.
+ * - `peek`: what the user picked opened it (an element, a relationship, a search result, the details of an element).
+ *   It floats over the diagram, which does not move, and goes on Escape, a click on the empty canvas,
+ *   another view or tab. Its pin keeps it (`pinned`).
+ * - `closed`
+ */
+export type RightDockMode = 'closed' | 'peek' | 'pinned'
+
+/**
  * The search as it was left: its text, filters and scope, in a project
  */
 export interface LastSearch {
@@ -88,7 +96,7 @@ export interface LastSearch {
 
 const initialState: DockShellState = {
   left: { open: false, width: LEFT_WIDTH.default },
-  right: { open: true, width: RIGHT_WIDTH.default },
+  right: { mode: 'pinned', width: RIGHT_WIDTH.default },
   center: {
     top: 60,
     right: RIGHT_WIDTH.default + DOCK_GAP,
@@ -99,6 +107,25 @@ const initialState: DockShellState = {
   search: false,
   searchRequest: '',
   lastSearch: null,
+}
+
+/**
+ * The stored inspector: one stored before the modes has `open`
+ */
+function storedRight(stored: Partial<DockShellState['right']> | undefined): Partial<DockShellState['right']> {
+  if (!stored) {
+    return {}
+  }
+  const legacy: unknown = Reflect.get(stored, 'open')
+  const mode = stored.mode === 'pinned' || stored.mode === 'closed'
+    ? stored.mode
+    : typeof legacy === 'boolean'
+    ? (legacy ? 'pinned' : 'closed')
+    : undefined
+  return {
+    ...stored.width !== undefined && { width: stored.width },
+    ...mode && { mode },
+  }
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -112,11 +139,11 @@ function selectLeftWidth(state: DockShellState): number {
 }
 
 /**
- * Grid columns: a closed dock is a zero-width column
+ * Grid columns: a closed dock is a zero-width column, and so is the inspector that floats (`peek`)
  */
 function selectGridColumns(state: DockShellState): string {
   const left = state.left.open ? selectLeftWidth(state) + DOCK_GAP : 0
-  const right = state.right.open ? state.right.width + DOCK_GAP : 0
+  const right = state.right.mode === 'pinned' ? state.right.width + DOCK_GAP : 0
   return `${left}px minmax(0, 1fr) ${right}px`
 }
 
@@ -137,6 +164,23 @@ function types<A>(): StandardSchemaV1<A, A> {
   return {} as StandardSchemaV1<A, A>
 }
 
+/**
+ * The inspector in `mode`: tells when it opens or closes
+ */
+function setRightMode(
+  context: DockShellState,
+  mode: RightDockMode,
+  enq: { emit: { panelChanged: (event: { panel: 'left' | 'right'; state: 'open' | 'closed' }) => void } },
+): DockShellState {
+  if (mode === context.right.mode) {
+    return context
+  }
+  if ((mode === 'closed') !== (context.right.mode === 'closed')) {
+    enq.emit.panelChanged({ panel: 'right', state: mode === 'closed' ? 'closed' : 'open' })
+  }
+  return { ...context, right: { ...context.right, mode } }
+}
+
 export function createDockStore() {
   const store = createStore({
     schemas: {
@@ -149,55 +193,39 @@ export function createDockStore() {
     context: initialState,
     on: {
       /**
-       * Toggles the right dock
-       * if input is provided, it will be used to determine the new state
-       * if input is not provided, the dock will be toggled
+       * The inspector toggle (the top bar, the close button of the dock): opens it pinned, or closes it
        */
-      toggleRight: (context, { input }: { input?: 'show' | 'hide' | 'restore' }, enq) => {
-        // Force open/close/restore
-        if (input) {
-          const nextState = input === 'restore'
-            // restore
-            ? {
-              width: context.right.width,
-              open: context.right.restoreTo ?? context.right.open,
-            }
-            : {
-              width: context.right.width,
-              open: input === 'show',
-              restoreTo: context.right.restoreTo ?? context.right.open,
-            }
-          if (nextState.open !== context.right.open) {
-            enq.emit.panelChanged({ panel: 'right', state: nextState.open ? 'open' : 'closed' })
-          }
-          return {
-            ...context,
-            right: nextState,
-          }
-        }
-        // Toggle
-        const next = {
-          ...context.right,
-          open: !context.right.open,
-        }
-        enq.emit.panelChanged({ panel: 'right', state: next.open ? 'open' : 'closed' })
-        return ({
-          ...context,
-          right: next,
-        })
-      },
+      toggleRight: (context, _: {}, enq) =>
+        setRightMode(context, context.right.mode === 'closed' ? 'pinned' : 'closed', enq),
       /**
-       * Opens the inspector, if closed: the diagram asked for the details of an element
+       * Keeps the inspector that floats: it pins it
        */
-      showRight: (context, _, enq) => {
-        if (context.right.open) {
+      pinRight: (context, _: {}, enq) => context.right.mode === 'peek' ? setRightMode(context, 'pinned', enq) : context,
+      /**
+       * The user picked something to inspect: a closed inspector opens over the diagram (`peek`)
+       */
+      peekRight: (context, _: {}, enq) =>
+        context.right.mode === 'closed' ? setRightMode(context, 'peek', enq) : context,
+      /**
+       * Escape, a click on the empty canvas, another view or tab: the inspector that floats goes
+       */
+      dismissRight: (context, _: {}, enq) =>
+        context.right.mode === 'peek' ? setRightMode(context, 'closed', enq) : context,
+      /**
+       * A walkthrough hides the inspector while it runs, and puts it back as it was (a floating one stays closed)
+       */
+      suspendRight: (context, { state }: { state: 'hide' | 'restore' }, enq) => {
+        if (state === 'hide') {
+          const hiddenFrom = context.right.hiddenFrom ?? context.right.mode
+          const next = setRightMode(context, 'closed', enq)
+          return { ...next, right: { ...next.right, hiddenFrom } }
+        }
+        const hiddenFrom = context.right.hiddenFrom
+        if (hiddenFrom === undefined) {
           return context
         }
-        enq.emit.panelChanged({ panel: 'right', state: 'open' })
-        return {
-          ...context,
-          right: { width: context.right.width, open: true },
-        }
+        const next = setRightMode(context, hiddenFrom === 'pinned' ? 'pinned' : 'closed', enq)
+        return { ...next, right: { mode: next.right.mode, width: next.right.width } }
       },
       resizeLeft: (context, { width }: { width: number }) => ({
         ...context,
@@ -247,13 +275,20 @@ export function createDockStore() {
   }).with(persist({
     name: 'likec4.next.dock-shell',
     version: 1,
-    pick: pick(['center', 'left', 'right']),
+    // the inspector that floats is not kept: the next visit has it closed
+    pick: state => ({
+      ...pick(state, ['center', 'left']),
+      right: {
+        mode: state.right.hiddenFrom ?? (state.right.mode === 'pinned' ? 'pinned' : 'closed'),
+        width: state.right.width,
+      },
+    }),
     // Keep new fields of a dock when the stored value predates them
     merge: (stored, current) => ({
       ...current,
       center: { ...current.center, ...stored.center },
       left: { ...current.left, ...stored.left },
-      right: { ...current.right, ...stored.right },
+      right: { ...current.right, ...storedRight(stored.right) },
     }),
   }))
 

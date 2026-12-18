@@ -38,7 +38,7 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header paddingInlineEnd="8" marginBottom="4">
+      <styled.header paddingInlineEnd="[var(--inspector-actions, 32px)]" marginBottom="4">
         <styled.div textStyle="caption" color="text.dimmed">
           {relationships.length === 1 ? 'Relationship' : `${relationships.length} relationships`}
         </styled.div>
