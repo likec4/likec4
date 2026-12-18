@@ -14,6 +14,7 @@ import { useViewContext } from '../../hooks'
 import { selectTabSnapshot, useTabSelector } from './ctx'
 import { useNavigateToView } from './hooks'
 import { RelationshipsLayer } from './RelationshipsLayer'
+import { DynamicViewVariantInUrl } from './ViewVariantMenu'
 
 /**
  * What the diagrams of the shell offer, the same for every view: the shell sets them when it creates
@@ -75,6 +76,8 @@ export function ShellDiagram({ children }: PropsWithChildren) {
         <LikeC4DiagramCanvas relationshipPopover={false} />
         {/* Over the whole diagram, under the docks */}
         <RelationshipsLayer />
+        {/* the URL says how a dynamic view is drawn */}
+        <DynamicViewVariantInUrl />
         {/* Only for the overlays (relationships), until the shell shows them itself */}
         <LikeC4DiagramUI />
         {children}
