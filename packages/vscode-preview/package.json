@@ -12,8 +12,10 @@
     "test": "vitest run --no-isolate",
     "test:watch": "vitest",
     "typecheck": "tsc --build --verbose",
-    "build": "vite build",
-    "dev": "vite build --watch --mode watch-dev",
+    "build": "vite build && vite build --mode markdown",
+    "watch:preview": "vite build --watch --mode watch-dev",
+    "watch:markdown": "vite build --watch --mode watch-markdown",
+    "dev": "pandacss codegen --clean && run-p \"watch:*\"",
     "start": "vite",
     "lint": "run -T eslint src/ --fix",
     "clean": "likec4ops clean"

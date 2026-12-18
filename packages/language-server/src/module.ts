@@ -15,7 +15,6 @@ import type {
 } from './filesystem'
 import type { LikeC4Views, LikeC4ViewsModuleContext } from './views'
 import { type GraphvizPort, QueueGraphvizLayoter } from '@likec4/layouts'
-import { loggable } from '@likec4/log'
 import { DocumentState, inject, WorkspaceCache } from 'langium'
 import { createDefaultModule, createDefaultSharedModule } from 'langium/lsp'
 import { LikeC4DocumentationProvider } from './documentation'
@@ -26,7 +25,6 @@ import {
   LikeC4GeneratedSharedModule,
 } from './generated/module'
 import { type LikeC4LanguageServices, DefaultLikeC4LanguageServices } from './LikeC4LanguageServices'
-import { logger } from './logger'
 import {
   LikeC4CodeActionProvider,
   LikeC4CodeLensProvider,
@@ -344,9 +342,7 @@ export function createLanguageServices<I1, I2, I3, I extends I1 & I2 & I3 & Like
     void shared.workspace.ConfigurationProvider.initialized({})
   } else {
     trackClientCapabilities(shared)
-    shared.workspace.WorkspaceManager.ready.then(() => likec4.Rpc.init()).catch((error) => {
-      logger.error(loggable(error))
-    })
+    likec4.Rpc.init()
   }
 
   return { shared, likec4 }

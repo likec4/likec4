@@ -154,6 +154,7 @@ export type ConfigKey =
   | "likec4.export.notation.enabled"
   | "likec4.export.notation.position"
   | "likec4.export.notation.text"
+  | "likec4.markdownPreview.enabled"
   | "likec4.exclude"
 
 export interface ConfigKeyTypeMap {
@@ -168,6 +169,7 @@ export interface ConfigKeyTypeMap {
   "likec4.export.notation.enabled": boolean,
   "likec4.export.notation.position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   "likec4.export.notation.text": ("short" | "full" | "kind"),
+  "likec4.markdownPreview.enabled": boolean,
   "likec4.exclude": string[],
 }
 
@@ -183,6 +185,7 @@ export interface ConfigShorthandMap {
   exportNotationEnabled: "likec4.export.notation.enabled",
   exportNotationPosition: "likec4.export.notation.position",
   exportNotationText: "likec4.export.notation.text",
+  markdownPreviewEnabled: "likec4.markdownPreview.enabled",
   exclude: "likec4.exclude",
 }
 
@@ -198,6 +201,7 @@ export interface ConfigShorthandTypeMap {
   exportNotationEnabled: boolean,
   exportNotationPosition: ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   exportNotationText: ("short" | "full" | "kind"),
+  markdownPreviewEnabled: boolean,
   exclude: string[],
 }
 
@@ -323,6 +327,16 @@ export const configs = {
   } as ConfigItem<"likec4.export.notation.text">,
   /**
    *
+   * @key `likec4.markdownPreview.enabled`
+   * @default `false`
+   * @type `boolean`
+   */
+  markdownPreviewEnabled: {
+    key: "likec4.markdownPreview.enabled",
+    default: false,
+  } as ConfigItem<"likec4.markdownPreview.enabled">,
+  /**
+   *
    * @key `likec4.exclude`
    * @default `[]`
    * @type `array`
@@ -345,6 +359,7 @@ export interface ScopedConfigKeyTypeMap {
   "export.notation.enabled": boolean,
   "export.notation.position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
   "export.notation.text": ("short" | "full" | "kind"),
+  "markdownPreview.enabled": boolean,
   "exclude": string[],
 }
 
@@ -362,6 +377,7 @@ export const scopedConfigs = {
     "export.notation.enabled": false,
     "export.notation.position": "bottom-right",
     "export.notation.text": "short",
+    "markdownPreview.enabled": false,
     "exclude": [],
   } satisfies ScopedConfigKeyTypeMap,
 }
@@ -393,6 +409,9 @@ export interface NestedConfigs {
         "text": ("short" | "full" | "kind"),
       },
     },
+    "markdownPreview": {
+      "enabled": boolean,
+    },
     "exclude": string[],
   },
 }
@@ -422,6 +441,9 @@ export interface NestedScopedConfigs {
       "position": ("top-left" | "top-right" | "bottom-left" | "bottom-right"),
       "text": ("short" | "full" | "kind"),
     },
+  },
+  "markdownPreview": {
+    "enabled": boolean,
   },
   "exclude": string[],
 }
