@@ -1,5 +1,21 @@
 # @likec4/language-server
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3724](https://github.com/likec4/likec4/pull/3724) [`3a07034`](https://github.com/likec4/likec4/commit/3a07034c3d6c0d536865b8d28b4d6f67548b9838) Thanks [@barust-a](https://github.com/barust-a)! - In a diff's compare views, elements with a scoped view now show the button to navigate to it, as in the views of the model. Fixes [#3721](https://github.com/likec4/likec4/issues/3721).
+
+- [#3719](https://github.com/likec4/likec4/pull/3719) [`084c08e`](https://github.com/likec4/likec4/commit/084c08e19ab6256fad46a4d13890b86b56ddddf9) Thanks [@SwastikTripathi](https://github.com/SwastikTripathi)! - Formatting a tab-indented file with spaces now indents comments like the code around them, instead of keeping their tabs or moving them to the start of the line
+
+- [#3715](https://github.com/likec4/likec4/pull/3715) [`58e889b`](https://github.com/likec4/likec4/commit/58e889b870000de94665f60cc35c3412a456b557) Thanks [@amandomv](https://github.com/amandomv)! - Keep the files of a nested project out of its parent project, so the same element, kind or view names in both are no longer reported as duplicates
+- Updated dependencies []:
+  - @likec4/config@1.62.1
+  - @likec4/core@1.62.1
+  - @likec4/generators@1.62.1
+  - @likec4/layouts@1.62.1
+  - @likec4/log@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

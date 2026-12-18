@@ -1,5 +1,9 @@
 # @likec4/style-preset
 
+## 1.62.1
+
+No changes in this release.
+
 ## 1.62.0
 
 ### Patch Changes
