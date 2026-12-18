@@ -1,57 +1,68 @@
-import { useWorkspaceIdFromRoute } from '$hooks/useWorkspaceIdFromRoute'
-import {
-  Anchor,
-  Button,
-  Group,
-} from '@mantine/core'
+import type { EditorDock } from './editorDock'
+import { styled } from '@likec4/styles/jsx'
+import { hstack } from '@likec4/styles/patterns'
+import { IconLayoutSidebar } from '@tabler/icons-react'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
-import { Logo } from '../Logo'
 import { PlaygroundsMenu } from './PlaygroundsMenu'
-import { PlaygroundTitle } from './PlaygroundTitle'
 import { ShareButton } from './ShareButton'
+import { IconButton, LikeC4Mark, TextLink } from './ui'
 import { UserButton } from './UserButton'
 
-export function Header() {
-  const workspaceId = useWorkspaceIdFromRoute()
+/**
+ * Top bar of the playground, over the whole width.
+ * Left: the editor toggle and the playground menu; right: docs, theme, sign in and share.
+ */
+export function Header({ editor }: { editor: EditorDock }) {
+  const editorShown = editor.mode !== 'closed'
   return (
-    <Group h="100%" px="md" justify="space-between" align="stretch">
-      <Group gap={'lg'} align="center" visibleFrom="sm">
-        <Anchor href="https://likec4.dev/" target="_blank" display="contents">
-          <Logo
-            style={{
-              height: 22,
-            }} />
-        </Anchor>
-        {workspaceId && <PlaygroundTitle />}
-      </Group>
-      <Group h="100%" gap={'xs'}>
-        {workspaceId && <ShareButton />}
+    <TopBar>
+      <TopBarGroup gap="1.5">
+        <IconButton
+          type="button"
+          aria-label={editorShown ? 'Hide editor' : 'Show editor'}
+          {...editorShown && { 'aria-pressed': 'true' }}
+          onClick={editor.toggle}
+        >
+          <IconLayoutSidebar size={16} stroke={1.5} />
+        </IconButton>
+        <a href="https://likec4.dev/" target="_blank" rel="noreferrer" aria-label="LikeC4 website">
+          <LikeC4Mark />
+        </a>
         <PlaygroundsMenu />
-        <Button
-          component="a"
-          href="https://likec4.dev/tutorial/"
-          target="_blank"
-          variant="subtle"
-          px={'xs'}
-          size="xs"
-          visibleFrom="sm"
-          color="gray">
+      </TopBarGroup>
+
+      <TopBarGroup flex="none">
+        <TextLink href="https://likec4.dev/tutorial/" target="_blank" rel="noreferrer" hideBelow="sm">
           Docs
-        </Button>
-        <Button
-          component="a"
-          href="https://github.com/likec4/likec4"
-          target="_blank"
-          variant="subtle"
-          px={'xs'}
-          size="xs"
-          visibleFrom="md"
-          color="gray">
-          GitHub
-        </Button>
+        </TextLink>
         <ColorSchemeToggle />
         <UserButton />
-      </Group>
-    </Group>
+        <ShareButton />
+      </TopBarGroup>
+    </TopBar>
   )
 }
+
+const TopBar = styled('header', {
+  base: {
+    position: 'absolute',
+    top: '2',
+    left: '2',
+    right: '2',
+    zIndex: '[2]',
+    height: '[36px]',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '2',
+    paddingInline: '1.5',
+    minWidth: '0',
+  },
+})
+
+const TopBarGroup = styled('div', {
+  base: hstack.raw({
+    gap: '1',
+    minWidth: '0',
+  }),
+})

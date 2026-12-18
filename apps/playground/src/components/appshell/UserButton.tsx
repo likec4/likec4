@@ -1,28 +1,25 @@
 import type { UserSession } from '$hooks/useUserSession'
 import { useUserSession } from '$hooks/useUserSession'
-import { Avatar, Button, Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
+import { styled } from '@likec4/styles/jsx'
+import { Avatar, Loader, Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
+import { IconBrandGithub } from '@tabler/icons-react'
 import { useState } from 'react'
+import { TextButton, TextLink } from './ui'
 
 function CurrentUser({ session }: { session: UserSession }) {
   return (
-    <Menu shadow="md">
+    <Menu shadow="md" position="bottom-end">
       <MenuTarget>
-        <Button
-          variant="subtle"
-          px={'xs'}
-          size="xs"
-          color="gray"
-          leftSection={
-            <Avatar src={session.avatarUrl} size={18}>
-              {session.login}
-            </Avatar>
-          }>
+        <TextButton type="button">
+          <Avatar src={session.avatarUrl} size={18}>
+            {session.login}
+          </Avatar>
           @{session.login}
-        </Button>
+        </TextButton>
       </MenuTarget>
       <MenuDropdown>
         <MenuItem component="a" href={`/auth/forget-me?redirect_to=${window.location.pathname}`}>
-          Logout
+          Sign out
         </MenuItem>
       </MenuDropdown>
     </Menu>
@@ -36,18 +33,18 @@ export function UserButton() {
     return <CurrentUser session={session} />
   }
   return (
-    <Button
-      loading={loading}
-      variant="default"
-      component="a"
+    <TextLink
       href="/auth/github"
-      color="gray"
+      aria-label="Sign in with GitHub"
+      aria-busy={loading}
       onClick={() => {
         setLoading(true)
         window.sessionStorage.setItem('location-before-auth', window.location.pathname)
       }}
-      size="xs">
-      Login with GitHub
-    </Button>
+    >
+      {loading ? <Loader size={14} /> : <IconBrandGithub size={15} stroke={1.5} />}
+      {/* narrow: the icon only */}
+      <styled.span hideBelow="sm">Sign in</styled.span>
+    </TextLink>
   )
 }
