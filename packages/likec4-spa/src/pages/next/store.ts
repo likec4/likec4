@@ -1,4 +1,5 @@
 import type { ViewPaddings } from '@likec4/diagram'
+import type { SearchFilter, SearchScope } from './search/model-search'
 import {
   type StandardSchemaV1,
   createStore,
@@ -69,6 +70,20 @@ export interface DockShellState {
    * What the search opens with: what the diagram asked for (a tag), empty from the top bar
    */
   readonly searchRequest: string
+  /**
+   * The search as it was left (not cancelled): it opens with it again, in the same project
+   */
+  readonly lastSearch: LastSearch | null
+}
+
+/**
+ * The search as it was left: its text, filters and scope, in a project
+ */
+export interface LastSearch {
+  readonly projectId: string
+  readonly text: string
+  readonly filters: ReadonlyArray<SearchFilter>
+  readonly scope: SearchScope
 }
 
 const initialState: DockShellState = {
@@ -83,6 +98,7 @@ const initialState: DockShellState = {
   walkthrough: false,
   search: false,
   searchRequest: '',
+  lastSearch: null,
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -208,7 +224,11 @@ export function createDockStore() {
 
       openSearch: (context, { request = '' }: { request?: string }) =>
         context.search ? context : { ...context, search: true, searchRequest: request },
-      closeSearch: context => context.search ? { ...context, search: false } : context,
+      /**
+       * The search closes, as it was left (to open with it again), or cancelled (`last` is null: it is forgotten)
+       */
+      closeSearch: (context, { last = null }: { last?: LastSearch | null }) =>
+        context.search ? { ...context, search: false, lastSearch: last } : context,
 
       /**
        * The left dock of the active tab opened or closed, or another tab became active
@@ -253,6 +273,7 @@ export function createDockStore() {
     right: store.select(c => c.right, shallowEqual),
 
     searchRequest: store.select(s => s.search ? s.searchRequest : ''),
+    lastSearch: store.select(s => s.lastSearch),
   }
 
   return Object.assign(store, {

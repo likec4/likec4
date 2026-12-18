@@ -109,6 +109,7 @@ export function useDockShellStore() {
       leftWidth: () => useSelector(store.selectors.leftWidth),
       right: () => useSelector(store.selectors.right),
       searchRequest: () => useSelector(store.selectors.searchRequest),
+      lastSearch: () => useSelector(store.selectors.lastSearch),
     },
   })
 }

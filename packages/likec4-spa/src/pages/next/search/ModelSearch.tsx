@@ -1,5 +1,6 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
+import type { LastSearch } from '../store'
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
@@ -56,7 +57,7 @@ export function ModelSearch() {
   // it stays while it plays its exit
   return (
     <AnimatePresence>
-      {open && <SearchDialog key="search" onClose={() => closeSearch()} />}
+      {open && <SearchDialog key="search" onClose={last => closeSearch({ last })} />}
     </AnimatePresence>
   )
 }
@@ -159,18 +160,30 @@ function useActions(hit: SearchHit | null, close: () => void): Action[] {
 
 const hitDomId = (index: number) => `likec4-search-hit-${index}`
 
-function SearchDialog({ onClose }: { onClose: () => void }) {
+/**
+ * @param onClose closes the search: as it is left (`last`), or cancelled with Escape (`null`, forgotten)
+ */
+function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
   const model = useProjectModel()
   const index = useMemo(() => createModelSearchIndex(model), [model])
-  // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model
-  const request = useDockShellStore().use.searchRequest()
-  const [initial] = useState(() => queryFromRequest(index.facets, request))
+  const store = useDockShellStore()
+  // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model,
+  // else with the search as it was left in this project
+  const request = store.use.searchRequest()
+  const last = store.use.lastSearch()
+  const [initial] = useState((): Omit<LastSearch, 'projectId'> =>
+    request === '' && last?.projectId === model.projectId
+      ? last
+      : { ...queryFromRequest(index.facets, request), scope: 'all' }
+  )
   const [query, setQuery] = useState(initial.text)
   const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>(initial.filters)
-  const [scope, setScope] = useState<SearchScope>('all')
+  const [scope, setScope] = useState<SearchScope>(initial.scope)
+  /** Closes the search as it is now, to open with it again */
+  const onClose = () => close({ projectId: model.projectId, text: query, filters, scope })
   const [active, setActive] = useState(0)
   const deferredQuery = useDeferredValue(query, query)
   const { groups, counts } = useMemo(
@@ -232,6 +245,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       },
     }]
     : hitActions
+
+  // the search as it was left comes back selected: typing starts a new one, an arrow edits it
+  useEffect(() => {
+    if (initial.text !== '' && request === '') {
+      inputRef.current?.select()
+    }
+  }, [])
 
   // modal: the rest of the page is inert, focus stays in it, Escape cancels it
   useEffect(() => {
@@ -357,9 +377,10 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       aria-label="Search the model"
       data-likec4-search="true"
+      // Escape cancels it: the search is forgotten
       onCancel={e => {
         e.preventDefault()
-        onClose()
+        close(null)
       }}
       // a click on the backdrop closes it
       onClick={e => e.target === e.currentTarget && onClose()}
