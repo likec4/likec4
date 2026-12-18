@@ -35,10 +35,18 @@ function SafeDeletePicker() {
 
 /**
  * Model state (diffs) and safe delete controls, shown over the diagram.
+ * Only while the model has diffs, or a removal impact, an edit review or a last edit shows:
+ * without diffs a safe delete starts from the editor ("Preview removal impact").
  */
 export function ModelDiffPanel({ viewId, onNavigate }: { viewId: ViewId; onNavigate: (viewId: ViewId) => void }) {
-  const hasImpact = usePlaygroundContext(c => c.removalImpact !== null)
+  const { hasImpact, shown } = usePlaygroundContext(c => ({
+    hasImpact: c.removalImpact !== null,
+    shown: c.diffs.length > 0 || c.removalImpact !== null || c.editReview !== null || c.lastEdit !== null,
+  }))
   const [expanded, { toggle }] = useDisclosure(false)
+  if (!shown) {
+    return null
+  }
   return (
     <Paper
       shadow="md"
