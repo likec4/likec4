@@ -9,7 +9,7 @@ export const ZIndexes = {
   Max: 30,
 } as const
 
-export const MinZoom = 0.05
+export const MinZoom = 0.1
 export const MaxZoom = 3
 
 export const FitViewPaddings = {

@@ -436,6 +436,10 @@ export const tabMachine = machine.createMachine({
               target: 'closed',
               actions: resetRelationships(),
             },
+            'diagram.walkthroughStarted': {
+              target: 'closed',
+              actions: resetRelationships(),
+            },
             'relationshipsBrowser.openSource': {
               actions: ({ context, event }) => context.diagram.send({ type: 'open.source', relation: event.relation }),
             },
