@@ -255,7 +255,7 @@ export const Separator = styled('span', {
     flex: 'none',
     width: '[1px]',
     height: '[16px]',
-    marginInline: '1',
+    marginInline: '0.5',
     backgroundColor: 'border.subtle',
   },
 })

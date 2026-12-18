@@ -15,7 +15,7 @@ const selectSequence = selectDiagramSnapshot(s =>
   isDynamicView(s.context.view)
     ? {
       isSequenceView: s.context.dynamicViewVariant === 'sequence',
-      isActiveWalkthrough: !!s.context.activeWalkthrough,
+      isActiveWalkthrough: s.matches({ ready: { walkthrough: 'active' } }),
     }
     : {
       isSequenceView: false,
@@ -54,7 +54,7 @@ const selectChildren = selectDiagramSnapshot(s => ({
   search: s.children.search ?? null,
   navigation: s.children.navigationPanel ?? null,
   isComparing: isComparingLayouts(s),
-  isActiveWalkthrough: isDynamicView(s.context.view) && !!s.context.activeWalkthrough,
+  isActiveWalkthrough: isDynamicView(s.context.view) && s.matches({ ready: { walkthrough: 'active' } }),
 }))
 
 /**

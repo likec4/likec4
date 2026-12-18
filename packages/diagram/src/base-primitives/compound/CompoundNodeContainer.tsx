@@ -4,7 +4,7 @@ import type { HTMLAttributes, PropsWithChildren } from 'react'
 import type { BaseNode, BaseNodeProps } from '../../base/types'
 import { cx } from '@likec4/styles/css'
 import { compoundNode } from '@likec4/styles/recipes'
-import * as m from 'motion/react-m'
+import { m } from 'motion/react'
 import { clamp } from 'remeda'
 import { MAX_COMPOUND_DEPTH } from '../../base/const'
 import { useLikeC4Styles } from '../../hooks/useLikeC4Styles'
@@ -62,7 +62,7 @@ export function CompoundNodeContainer({
   })
 
   return (
-    <div
+    <m.div
       className={cx(
         compoundClass,
         className,
@@ -83,6 +83,6 @@ export function CompoundNodeContainer({
       {...rest as any}
     >
       {children}
-    </div>
+    </m.div>
   )
 }

@@ -4,9 +4,10 @@ import { Markdown } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { useInViewport } from '@mantine/hooks'
+import { useUnmountEffect } from '@react-hookz/web'
 import { IconFolder } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { randomInteger } from 'remeda'
 import { LikeC4ModelContext } from '../../context/LikeC4ModelContext'
 import { Card, CardGrid, CardTitle, CardTitles } from '../ui/Card'
@@ -62,11 +63,31 @@ function ViewCard({ projectId, view }: { projectId: ProjectId; view: IndexView }
 function Preview({ view }: { view: IndexView }) {
   const [visible, setVisible] = useState(false)
   const { ref, inViewport } = useInViewport()
+
+  const timeoutRef = useRef<number | null>(null)
+
+  const cancelTimeout = useEffectEvent(() => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current)
+      timeoutRef.current = null
+    }
+  })
+  const changeVisible = useEffectEvent((v: boolean) => {
+    cancelTimeout()
+    timeoutRef.current = window.setTimeout(() => {
+      timeoutRef.current = null
+      setVisible(v)
+    }, randomInteger(20, 150))
+  })
+
+  useUnmountEffect(() => {
+    cancelTimeout()
+  })
+
   useEffect(() => {
-    if (!inViewport || visible) return
-    const tm = setTimeout(() => setVisible(true), randomInteger(10, 100))
-    return () => clearTimeout(tm)
-  }, [inViewport, visible])
+    changeVisible(inViewport)
+  }, [inViewport])
+
   return (
     <PreviewBox ref={ref}>
       {visible && (

@@ -64,15 +64,15 @@ export function useCurrentProject(): Project {
  * Returns the current view and a function to set the layout type.
  */
 export function useViewContext() {
-  const { projectId, $model } = useLikeC4ProjectContext()
+  const { projectId, $model, $compareView } = useLikeC4ProjectContext()
   const { viewId, $view, setLayoutType } = useLikeC4ViewContext()
 
   const layoutedView = useStore($view)
-  const compareView = useStore(useLikeC4ProjectContext().$compareView(viewId))
+  const compareView = useStore($compareView(viewId))
 
   const dynamicViewVariant = useSearch({
-    from: '__root__',
     select: s => s.dynamic ?? false,
+    strict: false,
   }) || undefined
 
   const base = {

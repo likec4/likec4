@@ -19,18 +19,18 @@ import {
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'
-import { useLikeC4Projects } from 'likec4:projects'
+import { isSingleProject } from 'likec4:projects'
 import { useRef, useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
-import { useCurrentProject, useViewContext } from '../../hooks'
-import { useNavigateToTab } from './shell.context'
-import { selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './shell.ctx'
+import { useLikeC4ViewContext } from '../../context/safeCtx'
+import { useCurrentProject } from '../../hooks'
+import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './ctx'
+import { useDockShell, useDockShellActions, useNavigateToTab } from './hooks'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
-import { useDockShell, useDockShellActions } from './store'
 import { selectInspector, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
 import { IconButton, LikeC4Mark, Separator, TextButton } from './ui'
@@ -82,13 +82,12 @@ const ProjectTitle = styled('span', {
  */
 function ProjectPicker() {
   const project = useCurrentProject()
-  const projects = useLikeC4Projects()
-  const { projectId, viewId } = useViewContext()
+  const { viewId } = useLikeC4ViewContext()
   const tab = useTab()
   const navigateToTab = useNavigateToTab()
   const title = project.title ?? project.id
 
-  if (projects.length < 2) {
+  if (isSingleProject) {
     return (
       <ProjectTitle>
         <LikeC4Mark />
@@ -118,8 +117,9 @@ function ProjectPicker() {
         renderRoot={props => (
           <Link
             {...props}
-            to="/project/$projectId/view/$viewId/"
-            params={{ projectId, viewId }}
+            from="/project/$projectId"
+            to="/view/$viewId/"
+            params={{ viewId }}
             search
           />
         )}
@@ -156,6 +156,13 @@ function HistoryButtons() {
   )
 }
 
+const selectTabs = selectShellSnapshot(s => {
+  return {
+    activeTabId: s.context.activeTabId,
+    tabs: s.context.tabs,
+  }
+}, (a, b) => a.activeTabId === b.activeTabId && shallowEqual(a.tabs, b.tabs))
+
 /** Vertical separator between groups of the top bar */
 
 /**
@@ -166,11 +173,11 @@ function HistoryButtons() {
  */
 function ViewTabs() {
   const shell = useShellActor()
-  const { tabs, activeTabId } = useShellSelector(s => s.context)
+  const { tabs, activeTabId } = useShellSelector(selectTabs)
   const navigateToTab = useNavigateToTab()
   const navigate = useNavigate()
   // the workspace overview, with more than one project
-  const hasWorkspace = useLikeC4Projects().length > 1
+  const hasWorkspace = !isSingleProject
   const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
   // a query is typed in the browser: Escape clears it, and does not close the browser
   const [searching, setSearching] = useState(false)
@@ -287,7 +294,7 @@ const TabsRow = styled('div', {
   base: {
     display: 'flex',
     alignItems: 'center',
-    gap: '1',
+    gap: '0',
     minWidth: '0',
     pointerEvents: 'auto',
   },
@@ -337,10 +344,10 @@ const CenterPanel = styled('div', {
   base: {
     display: 'flex',
     alignItems: 'center',
-    gap: '1',
+    gap: '0.5',
     minWidth: '0',
     height: '[44px]',
-    paddingInline: '1.5',
+    paddingInline: '1',
     pointerEvents: 'auto',
     // when even icons do not fit, the tabs scroll (no scrollbar) rather than run under the tools
     overflowX: 'auto',

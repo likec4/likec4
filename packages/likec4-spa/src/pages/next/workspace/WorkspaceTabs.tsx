@@ -1,42 +1,7 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { SavedTab } from '../tab.state'
 import { styled } from '@likec4/styles/jsx'
-import { useNavigate } from '@tanstack/react-router'
-import { $projects } from 'likec4:projects'
-import { useCallback, useEffect, useState } from 'react'
-import { newTabId } from '../shell.context'
-import { SavedTabsStorage } from '../tab.state'
 import { TabButton, WorkspaceTab } from '../TabButton'
-
-/**
- * The tabs of the docking shell, as it saved them. Read after mount:
- * the shell saves its tabs when it unmounts, after the overview renders.
- */
-export function useSavedTabs(): ReadonlyArray<SavedTab> {
-  const [tabs, setTabs] = useState<ReadonlyArray<SavedTab>>([])
-  useEffect(() => {
-    // tabs of projects of this workspace (another one may have been served from this origin)
-    const projectIds = new Set<string>($projects.get().map(p => p.id))
-    setTabs(SavedTabsStorage.read().filter(t => projectIds.has(t.projectId)))
-  }, [])
-  return tabs
-}
-
-/**
- * Opens a view in the docking shell: in the saved tab with this id, or in a new tab
- */
-export function useOpenInShell(): (
-  target: { projectId: ProjectId; viewId: ViewId; tabId?: string | undefined },
-) => void {
-  const navigate = useNavigate()
-  return useCallback(({ projectId, viewId, tabId }) => {
-    void navigate({
-      to: '/project/$projectId/next/$viewId/',
-      params: { projectId, viewId },
-      search: { tab: tabId ?? newTabId() },
-    })
-  }, [navigate])
-}
+import { useOpenInShell } from './home-data'
 
 /**
  * The tab bar of the workspace overview: the workspace tab, selected, and the tabs the docking shell saved.

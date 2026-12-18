@@ -98,6 +98,7 @@ function FallbackDialog({ error, resetErrorBoundary, children }: PropsWithChildr
         <ScrollAreaAutosize
           flex="1"
           maw={'100%'}
+          mah={300}
           type="auto"
           classNames={{
             root: css({

@@ -14,7 +14,6 @@ import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.pr
 import type { Types } from './types'
 import { type EdgeId, nonNullable } from '@likec4/core'
 import { cx } from '@likec4/styles/css'
-import { useDebouncedCallback, useTimeout } from '@mantine/hooks'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'

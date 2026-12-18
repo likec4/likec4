@@ -1,9 +1,9 @@
 import { IconArrowLeft, IconX } from '@tabler/icons-react'
 import { Activity } from 'react'
+import { selectTabSnapshot, useTab, useTabSelector } from './ctx'
 import { EdgeInspector } from './EdgeInspector'
+import { useDockShellStore } from './hooks'
 import { ElementInspector, ViewInspector } from './Inspector'
-import { selectTabSnapshot, useTab, useTabSelector } from './shell.ctx'
-import { useDockShellStore } from './store'
 import { selectInspector } from './tab.machine'
 import { IconButton, SideDock } from './ui'
 

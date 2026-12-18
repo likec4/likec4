@@ -42,7 +42,6 @@ export const Route = createFileRoute('/projects')({
 })
 
 function RouteComponent() {
-  useDocumentTitle(`Projects - ${pageTitle}`)
   const view = Route.useSearch({ select: s => s.view ?? 'cards' })
   const navigate = Route.useNavigate()
   return (

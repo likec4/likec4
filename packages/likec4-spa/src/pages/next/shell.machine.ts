@@ -38,6 +38,10 @@ export interface ShellInput {
    * Tabs saved before (a reload): the shell starts with them, dormant
    */
   readonly saved: ReadonlyArray<SavedTab>
+  /**
+   * The tab shown: a live one while `active`, `null` while `idle`
+   */
+  readonly activeTabId?: string | null
 }
 
 /**
@@ -164,7 +168,11 @@ const showUrlTab = () =>
         ),
       }))
     } else if (slot.actor.getSnapshot().context.projectId !== projectId) {
-      enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diagram: createDiagram() })
+      const diagram = createDiagram()
+      enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diagram })
+      if (event.dynamicViewVariant) {
+        enqueue.sendTo(diagram, { type: 'switch.dynamicViewVariant', variant: event.dynamicViewVariant })
+      }
     } else {
       enqueue.sendTo(slot.actor, { type: 'view.changed', view })
     }
@@ -213,7 +221,7 @@ export const shellMachine = machine.createMachine({
   context: ({ input: { saved, ...input } }) => ({
     ...input,
     tabs: saved.map(dormant => ({ id: dormant.id, actor: null, dormant })),
-    activeTabId: null,
+    activeTabId: input.activeTabId && saved.some(t => t.id === input.activeTabId) ? input.activeTabId : null,
   }),
   on: {
     'fitPadding.changed': {

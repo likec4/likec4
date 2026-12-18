@@ -1,8 +1,12 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { DockShellState, DockShellStore } from './store'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useEffect, useRef, useState } from 'react'
+import { useSelector } from '@xstate/store-react'
+import { shallowEqual } from 'fast-equals'
+import { use, useEffect, useRef, useState } from 'react'
 import { createActor } from 'xstate'
+import { DockShellContext } from './ctx'
 import { type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
 
 /**
@@ -90,4 +94,35 @@ export function useShellActorRef(input: () => ShellInput): ShellActorRef {
   }, [actor])
 
   return actor
+}
+
+export function useDockShellStore() {
+  const store = use(DockShellContext)
+  if (!store) {
+    throw new Error('DockShellContext is missing')
+  }
+  return Object.assign(store, {
+    use: {
+      gridColumns: () => useSelector(store.selectors.gridColumns),
+      fitPadding: () => useSelector(store.selectors.fitPadding),
+      left: () => useSelector(store.selectors.left),
+      leftWidth: () => useSelector(store.selectors.leftWidth),
+      right: () => useSelector(store.selectors.right),
+      searchRequest: () => useSelector(store.selectors.searchRequest),
+    },
+  })
+}
+
+/**
+ * Selects from the shell state
+ */
+export function useDockShell<T>(selector: (state: DockShellState) => T): T {
+  return useSelector(useDockShellStore(), s => selector(s.context), shallowEqual)
+}
+
+/**
+ * Events of the shell state
+ */
+export function useDockShellActions(): DockShellStore['trigger'] {
+  return useDockShellStore().trigger
 }

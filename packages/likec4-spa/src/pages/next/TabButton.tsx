@@ -120,7 +120,7 @@ const TabClose = styled('button', {
  */
 export function WorkspaceTab({ selected, onActivate }: { selected: boolean; onActivate?: () => void }) {
   return (
-    <TabGroup {...selected && { 'data-selected': '' }}>
+    <TabGroup {...selected && { 'data-selected': '' }} minWidth="control.md">
       <UnstyledButton
         type="button"
         role="tab"
@@ -137,7 +137,7 @@ export function WorkspaceTab({ selected, onActivate }: { selected: boolean; onAc
         flex="1"
         minWidth="0"
         height="full"
-        paddingInline="2"
+        paddingInline={selected ? '2' : '0'}
       >
         <IconHome size={15} stroke={1.5} className={noShrinkClass} />
         {selected && <span>Workspace</span>}

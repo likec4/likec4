@@ -2,7 +2,7 @@ import { useDiagram } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import { IconPlayerPlayFilled } from '@tabler/icons-react'
-import { selectTabSnapshot, useTabSelector } from './shell.ctx'
+import { selectTabSnapshot, useTabSelector } from './ctx'
 import { selectIsWalkthrough } from './tab.machine'
 
 /** A button of the `button` recipe */

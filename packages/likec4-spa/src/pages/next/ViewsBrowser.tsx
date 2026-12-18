@@ -10,7 +10,7 @@ import { useStore } from '@nanostores/react'
 import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useViewContext } from '../../hooks'
-import { newTabId, useNavigateToTab } from './shell.context'
+import { newTabId, useNavigateToTab } from './hooks'
 import { RowButton, RowCaption, RowLink, RowText } from './ui'
 import {
   type NavColumn,

@@ -6,9 +6,9 @@ import { button } from '@likec4/styles/recipes'
 import { IconArrowRight } from '@tabler/icons-react'
 import { partition } from 'remeda'
 import { useProjectModel } from '../../hooks'
+import { useNavigateToView } from './hooks'
 import { Swatch, Tags, useInspectorRefActions, ViewInspector } from './Inspector'
 import { LinkButton } from './LinkButton'
-import { useNavigateToView } from './shell.context'
 import { DockBody, Section, SectionTitle } from './ui'
 
 /** A button of the `button` recipe */
@@ -134,7 +134,7 @@ function RelationshipItem({ relationship: r, nested }: { relationship: LikeC4Mod
       )}
       {facts.length > 0 && <styled.div textStyle="caption" color="text.dimmed">{facts.join(' · ')}</styled.div>}
       {r.description.nonEmpty && <MarkdownWithRefs value={r.description} refActions={refActions} />}
-      {r.tags.length > 0 && <Tags tags={r.tags} marginTop="0.5" />}
+      <Tags tags={r.tags} marginTop="0.5" />
       {r.links.length > 0 && (
         <styled.div display="flex" flexWrap="wrap" gap="1.5" marginTop="0.5">
           {r.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}

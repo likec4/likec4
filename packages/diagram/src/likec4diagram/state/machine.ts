@@ -111,7 +111,6 @@ const _diagramMachine = machine.createMachine({
     },
     'xyflow.viewportMoved': {
       actions: [
-        log(({ event }) => console.log('Viewport moved', event)),
         // Only a user move sets the flag: programmatic moves (fits, restores) report `manually: false`
         // and keep it, every fit clears it explicitly
         assign(({ context, event }) => ({

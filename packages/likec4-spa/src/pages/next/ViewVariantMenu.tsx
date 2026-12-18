@@ -3,7 +3,7 @@ import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/di
 import { styled } from '@likec4/styles/jsx'
 import { Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
 import { type Icon, createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
-import { shallowEqual } from 'fast-equals'
+import { useNavigate } from '@tanstack/react-router'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { Separator, TextButton } from './ui'
 
@@ -29,7 +29,6 @@ const variants: ReadonlyArray<{
 
 const selectVariant = selectDiagramContext(
   s => s.view._type === 'dynamic' ? s.dynamicViewVariant : null,
-  shallowEqual,
 )
 
 /**
@@ -94,6 +93,7 @@ const VariantButton = styled('button', {
  * The variant is the diagram's, so it is saved with the tab and comes back with it.
  */
 export function ViewVariantMenu() {
+  const navigate = useNavigate()
   const diagram = useDiagram()
   const current = useDiagramSelector(selectVariant)
   if (!current) {
@@ -127,7 +127,17 @@ export function ViewVariantMenu() {
                     {checked && <IconCheck size={14} stroke={2} />}
                   </styled.span>
                 }
-                onClick={() => diagram.switchDynamicViewVariant(v.value)}
+                onClick={() => {
+                  navigate({
+                    to: './',
+                    search: (prev) => ({
+                      ...prev,
+                      dynamic: v.value,
+                    }),
+                    replace: true,
+                  })
+                  return diagram.switchDynamicViewVariant(v.value)
+                }}
               >
                 <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
                   <styled.span fontWeight="medium">{v.label}</styled.span>

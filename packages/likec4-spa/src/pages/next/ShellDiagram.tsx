@@ -8,14 +8,12 @@ import {
   LikeC4DiagramContainer,
   LikeC4DiagramUI,
   useCallbackRef,
-  useDiagram,
 } from '@likec4/diagram'
-import { type PropsWithChildren, useEffect, useId } from 'react'
+import { type PropsWithChildren, useId } from 'react'
 import { useViewContext } from '../../hooks'
+import { selectTabSnapshot, useTabSelector } from './ctx'
+import { useNavigateToView } from './hooks'
 import { RelationshipsLayer } from './RelationshipsLayer'
-import { useNavigateToView } from './shell.context'
-import { selectTabSnapshot, useTabSelector } from './shell.ctx'
-import { useDockShellStore } from './store'
 
 /**
  * What the diagrams of the shell offer, the same for every view: the shell sets them when it creates
@@ -74,9 +72,7 @@ export function ShellDiagram({ children }: PropsWithChildren) {
       {/* Another tab, or the tab in another project: another diagram on the same canvas */}
       <DiagramActorProvider actorRef={diagram}>
         {/* the relationships of an edge show in the inspector (see `tab.machine`) */}
-        <LikeC4DiagramCanvas relationshipPopover={false}>
-          <Sync />
-        </LikeC4DiagramCanvas>
+        <LikeC4DiagramCanvas relationshipPopover={false} />
         {/* Over the whole diagram, under the docks */}
         <RelationshipsLayer />
         {/* Only for the overlays (relationships), until the shell shows them itself */}
@@ -85,59 +81,4 @@ export function ShellDiagram({ children }: PropsWithChildren) {
       </DiagramActorProvider>
     </LikeC4DiagramContainer>
   )
-}
-
-function Sync() {
-  const diagram = useDiagram()
-  const store = useDockShellStore()
-
-  // const [fit] = useRafCallback(() => {
-
-  //     diagram.fitDiagram()
-  //   }
-  // })
-
-  useEffect(() => {
-    let frameId: number | null = null
-
-    const cancelFit = () => {
-      if (frameId) {
-        clearTimeout(frameId)
-        frameId = null
-      }
-    }
-
-    const scheduleFit = () => {
-      cancelFit()
-      frameId = setTimeout(() => {
-        frameId = null
-        // viewport changed manually, skipping fit
-        if (diagram.getContext().viewportChangedManually) {
-          return
-        }
-        diagram.fitDiagram()
-      }, 130) as unknown as number
-    }
-
-    const subscription = store.on('panelChanged', () => {
-      if (!diagram.getContext().viewportChangedManually) {
-        scheduleFit()
-      }
-    })
-
-    const resizeSubscription = store.on('centerUpdated', () => {
-      // if frame is already scheduled - debounce
-      if (frameId) {
-        scheduleFit()
-      }
-    })
-
-    return () => {
-      cancelFit()
-      subscription.unsubscribe()
-      resizeSubscription.unsubscribe()
-    }
-    // TODO
-  }, [])
-  return null
 }

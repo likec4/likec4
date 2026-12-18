@@ -1,6 +1,6 @@
-import { useDebouncedCallback, useRafCallback, useResizeObserver } from '@react-hookz/web'
+import { useRafCallback, useResizeObserver } from '@react-hookz/web'
 import { useRef } from 'react'
-import { useDockShellActions } from './store'
+import { useDockShellActions } from './hooks'
 import { Center } from './ui'
 
 /**

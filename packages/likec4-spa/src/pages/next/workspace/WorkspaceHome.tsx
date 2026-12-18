@@ -29,8 +29,8 @@ import { ProjectDrifts } from '../../../components/workspace-overview/ProjectDri
 import { ProjectMonogram } from '../../../components/workspace-overview/ProjectMonogram'
 import { useWorkspaceSearchActions } from '../../../components/workspace-search/store'
 import { WorkspaceSearchProvider } from '../../../components/workspace-search/WorkspaceSearchProvider'
+import { newTabId } from '../hooks'
 import { RecentViewsStorage } from '../recent'
-import { newTabId } from '../shell.context'
 import { LikeC4Mark, RowButton, RowCaption, RowText } from '../ui'
 import { viewTitle } from '../ViewsBrowser'
 import {
@@ -44,7 +44,9 @@ import {
   projectTab,
   sectionsByArea,
 } from './home-data'
-import { useOpenInShell, useSavedTabs, WorkspaceTabs } from './WorkspaceTabs'
+import { useOpenInShell } from './home-data'
+import { useSavedTabs } from './home-data'
+import { WorkspaceTabs } from './WorkspaceTabs'
 
 export type WorkspaceHomeLayout = 'cards' | 'list' | 'map'
 

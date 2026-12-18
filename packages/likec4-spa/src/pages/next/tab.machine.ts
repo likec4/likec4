@@ -1,4 +1,4 @@
-import type { DiagramView, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, DynamicViewDisplayVariant, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
   RelationshipsBrowserActorRef,
@@ -11,6 +11,29 @@ import { nonNullable } from '@likec4/core/utils'
 import { relationshipsBrowserLogic } from '@likec4/diagram'
 import { assign, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
 import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
+
+// const selected = selectDiagramSnapshot(s => {
+//   const selectedEdges = s.context.xyedges.filter(e => e.selected)
+//   const selectedNodes = s.context.xynodes.filter(n => n.selected)
+//   if (s.matches({ 'ready': 'focused' })) {
+//     const find = (id: NodeId) => {
+//       const node = s.context.xynodes.find(n => n.id === id)
+//       if (node && node.type === 'element') {
+//         return node.data.modelFqn
+//       }
+//       return undefined
+//     }
+//     return ({
+//       selectedNode: s.context.focusedNode ? find(s.context.focusedNode) : undefined,
+//       selectedEdge: s.context.focusedEdge ? find(s.context.focusedEdge) : undefined,
+//     })
+//   }
+//     return ({
+//       selectedNode: c.xynodes.find(n => n.selected),
+//       selectedEdge: c.selectedEdge,
+//     })
+//   }
+// })
 
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
@@ -173,6 +196,7 @@ export type TabEvents =
    */
   | { type: 'inspector.show'; subject: InspectorSubject }
   | { type: 'inspector.back' }
+  | { type: 'shell.panelChanged'; panel: 'left' | 'right'; state: 'open' | 'closed' }
   /**
    * The search shows an element on a view: the tab goes to the view (if it is another one),
    * focuses the element there and shows it in the inspector
@@ -193,6 +217,7 @@ export type TabEmitted =
    * The inspector shows what the diagram asked for: the shell opens the inspector, if closed
    */
   | { type: 'inspector.requested' }
+  | { type: 'inspector.toggle'; state: 'show' | 'hide' | 'restore' }
   /**
    * The diagram asked for the search, with what to search
    */
@@ -219,6 +244,13 @@ const machine = setup({
  * The inspector shows `subject`, with no history: what the diagram picked, or the view
  */
 const inspect = (subject: InspectorSubject) => machine.assign({ inspector: { subject, back: [] } })
+
+const resetRelationships = () => machine.assign({ relationships: null })
+
+/**
+ * The inspector shows `subject`, with no history: what the diagram picked, or the view
+ */
+const toggleInspector = (state: 'show' | 'hide' | 'restore') => machine.emit({ type: 'inspector.toggle', state })
 
 /**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
@@ -287,8 +319,20 @@ export const tabMachine = machine.createMachine({
       }),
     },
     'fitPadding.changed': {
-      actions: ({ context, event }) =>
-        context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } }),
+      actions: enqueueActions(({ context, event, enqueue, self }) => {
+        const isRelationshipsOpened = self.getSnapshot().matches({
+          relationships: 'opened',
+        })
+        // Only update fit padding if relationships are not opened
+        if (isRelationshipsOpened) {
+          return
+        }
+        enqueue.sendTo(context.diagram, {
+          type: 'update.inputs',
+          inputs: { fitViewPadding: event.padding },
+        })
+        enqueue.sendTo(context.diagram, { type: 'xyflow.resized' })
+      }),
     },
   },
   type: 'parallel',
@@ -350,6 +394,12 @@ export const tabMachine = machine.createMachine({
           },
         },
         opened: {
+          entry: [
+            toggleInspector('hide'),
+          ],
+          exit: [
+            toggleInspector('restore'),
+          ],
           invoke: {
             id: 'relationshipsBrowser',
             src: 'relationshipsBrowser',
@@ -386,11 +436,11 @@ export const tabMachine = machine.createMachine({
             },
             'relationships.close': {
               target: 'closed',
-              actions: assign({ relationships: null }),
+              actions: resetRelationships(),
             },
             'close': {
               target: 'closed',
-              actions: assign({ relationships: null }),
+              actions: resetRelationships(),
             },
             'relationshipsBrowser.openSource': {
               actions: ({ context, event }) => context.diagram.send({ type: 'open.source', relation: event.relation }),
@@ -471,12 +521,18 @@ export const tabMachine = machine.createMachine({
           },
         },
         walkthrough: {
-          entry: assign({
-            leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
-          }),
-          exit: assign({
-            leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
-          }),
+          entry: [
+            assign({
+              leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
+            }),
+            toggleInspector('hide'),
+          ],
+          exit: [
+            assign({
+              leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
+            }),
+            toggleInspector('restore'),
+          ],
           on: {
             'diagram.walkthroughStopped': 'views',
           },
@@ -563,7 +619,11 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
  * The relationships browser of the tab, while it is open
  */
 export function selectRelationshipsBrowser(snapshot: TabSnapshot): RelationshipsBrowserActorRef | null {
-  return snapshot.children.relationshipsBrowser ?? null
+  const browser = snapshot.children.relationshipsBrowser
+  if (!browser || browser.getSnapshot().status !== 'active' || !snapshot.matches({ relationships: 'opened' })) {
+    return null
+  }
+  return browser as RelationshipsBrowserActorRef
 }
 
 /**

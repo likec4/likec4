@@ -1,6 +1,5 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
-import type { Fqn, ViewId } from '@likec4/core/types'
-import type { LayoutedViewDriftReason } from '@likec4/core/types'
+import type { Fqn, LayoutedViewDriftReason, ViewId } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
 import {
   type MarkdownRefActions,
@@ -19,11 +18,10 @@ import { IconAlertTriangle, IconArrowRight, IconFolder } from '@tabler/icons-rea
 import { type ReactNode, Fragment, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
+import { useTab } from './ctx'
+import { useDockShellActions, useNavigateToView } from './hooks'
 import { LinkButton } from './LinkButton'
-import { useNavigateToView } from './shell.context'
-import { useTab } from './shell.ctx'
 import { StartWalkthrough } from './StartWalkthrough'
-import { useDockShellActions } from './store'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
 import { viewTitle } from './ViewsBrowser'
 import { ViewVariantSwitch } from './ViewVariantMenu'
@@ -92,7 +90,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         </styled.div>
         {/* where the element is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} marginTop="2" />
-        {element.tags.length > 0 && <Tags tags={element.tags} marginTop="3" />}
+        <Tags tags={element.tags} marginTop="3" />
         {(element.hasSummary || element.description.nonEmpty) && (
           <styled.div display="flex" flexDirection="column" gap="2" marginTop="3.5">
             {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
@@ -285,7 +283,7 @@ export function ElementMark({ element, fill }: { element: LikeC4Model.Element; f
       alignItems="center"
       justifyContent="center"
       fontWeight="semibold"
-      color="[#fff]"
+      color="white"
       style={{ backgroundColor: fill }}
     >
       {element.title.trim().charAt(0).toUpperCase()}
@@ -470,6 +468,9 @@ function Relationships({
 }
 
 export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'ul'>) {
+  if (tags.length === 0) {
+    return null
+  }
   return (
     <styled.ul
       display="flex"
@@ -634,7 +635,7 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
           </styled.div>
         )}
         {!view.folder.isRoot && <FolderPath folder={view.folder} />}
-        {view.tags.length > 0 && <Tags tags={view.tags} />}
+        <Tags tags={view.tags} />
       </styled.header>
 
       {view._type === 'dynamic' && (

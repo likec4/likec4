@@ -1,6 +1,7 @@
 import type { DiagramEdge, DiagramNode, LayoutedView } from '@likec4/core/types'
 import { useLikeC4Styles } from '@likec4/diagram'
 import { useId } from 'react'
+import { partition } from 'remeda'
 
 /** Room around the diagram, in its own units */
 const PAD = 16
@@ -18,8 +19,7 @@ export function ViewThumbnail({ view }: { view: LayoutedView }) {
   const { x, y, width, height } = view.bounds
   // compounds under their children, outer ones first
   const nodes = view.nodes.toSorted((a, b) => a.level - b.level)
-  const compounds = nodes.filter(n => n.children.length > 0)
-  const leaves = nodes.filter(n => n.children.length === 0)
+  const [compounds, leaves] = partition(nodes, n => n.children.length > 0)
   const lineColors: string[] = [...new Set(view.edges.map(e => styles.colors(e.color).relationships.line))]
   const markerId = (line: string) => `${markerPrefix}-${lineColors.indexOf(line)}`
 

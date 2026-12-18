@@ -1,9 +1,13 @@
 import type { ViewId } from '@likec4/core/types'
+import { createLikeC4Editor, LikeC4EditorProvider } from '@likec4/diagram'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { isAIAvailable, isRpcAvailable, likec4rpc } from 'likec4:rpc'
+import React, { useMemo } from 'react'
 import z from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
 import { NotFound } from '../../components/NotFound'
 import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { isLoadedViewContext, useViewContext } from '../../hooks'
 import { DockShell } from '../../pages/next/DockShell'
 import { DEFAULT_TAB_ID } from '../../pages/next/shell.machine'
@@ -18,6 +22,9 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId')({
     viewId: z.string().transform((v) => v as ViewId),
   }),
   validateSearch: z.object({
+    dynamic: z.enum(['diagram', 'sequence'])
+      .optional()
+      .catch('sequence'),
     /**
      * The tab of the shell shown, created if there is none with this id
      */
@@ -25,7 +32,10 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId')({
   }),
   search: {
     middlewares: [
-      stripSearchParams({ tab: DEFAULT_TAB_ID }),
+      stripSearchParams({
+        tab: DEFAULT_TAB_ID,
+        dynamic: 'sequence',
+      }),
     ],
   },
   component: NextViewPage,
@@ -36,9 +46,11 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId')({
 function NextViewPage() {
   const { viewId } = Route.useParams()
   return (
-    <LikeC4ViewContext viewId={viewId}>
-      <LoadedView />
-    </LikeC4ViewContext>
+    <EditorContext>
+      <LikeC4ViewContext viewId={viewId}>
+        <LoadedView />
+      </LikeC4ViewContext>
+    </EditorContext>
   )
 }
 
@@ -52,3 +64,32 @@ function LoadedView() {
   }
   return <DockShell viewctx={viewctx} />
 }
+
+function WithEditorContext({ children }: { children: React.ReactNode }) {
+  const { projectId, $model } = useLikeC4ProjectContext()
+  const editor = useMemo(() => createLikeC4Editor({
+    fetchView: (id, layout) => {
+      const model = $model.get().view(id)
+      return layout === 'auto' ? model.$view : model.$layouted
+    },
+    handleChange: (viewId, change) => {
+      const event = {
+        projectId,
+        viewId,
+        change,
+      }
+      return likec4rpc.updateView(event)
+    },
+    ...(isAIAvailable && {
+      applySemanticLayout: (viewId) => {
+        return likec4rpc.applySemanticLayout({
+          projectId,
+          viewId,
+        })
+      },
+    }),
+  }), [$model, projectId])
+  return <LikeC4EditorProvider editor={editor}>{children}</LikeC4EditorProvider>
+}
+
+const EditorContext = isRpcAvailable ? WithEditorContext : React.Fragment

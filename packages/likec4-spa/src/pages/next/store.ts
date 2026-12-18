@@ -2,11 +2,9 @@ import type { ViewPaddings } from '@likec4/diagram'
 import {
   type StandardSchemaV1,
   createStore,
-  useSelector,
 } from '@xstate/store-react'
 import { persist } from '@xstate/store/persist'
 import { shallowEqual } from 'fast-equals'
-import { createContext, use } from 'react'
 import { pick } from 'remeda'
 
 /** Gap between panels, same as the grid gap (`2` = 8px) */
@@ -49,6 +47,11 @@ export interface DockShellState {
      */
     readonly open: boolean
     readonly width: number
+    /**
+     * If the inspector was opened/closed explicitly by the diagram,
+     * it will be restored to this state when the diagram is closed
+     */
+    readonly restoreTo?: boolean
   }
   /**
    * Where the free center is, measured after the docks settle
@@ -129,7 +132,34 @@ export function createDockStore() {
     },
     context: initialState,
     on: {
-      toggleRight: (context, _, enq) => {
+      /**
+       * Toggles the right dock
+       * if input is provided, it will be used to determine the new state
+       * if input is not provided, the dock will be toggled
+       */
+      toggleRight: (context, { input }: { input?: 'show' | 'hide' | 'restore' }, enq) => {
+        // Force open/close/restore
+        if (input) {
+          const nextState = input === 'restore'
+            // restore
+            ? {
+              width: context.right.width,
+              open: context.right.restoreTo ?? context.right.open,
+            }
+            : {
+              width: context.right.width,
+              open: input === 'show',
+              restoreTo: context.right.restoreTo ?? context.right.open,
+            }
+          if (nextState.open !== context.right.open) {
+            enq.emit.panelChanged({ panel: 'right', state: nextState.open ? 'open' : 'closed' })
+          }
+          return {
+            ...context,
+            right: nextState,
+          }
+        }
+        // Toggle
         const next = {
           ...context.right,
           open: !context.right.open,
@@ -150,7 +180,7 @@ export function createDockStore() {
         enq.emit.panelChanged({ panel: 'right', state: 'open' })
         return {
           ...context,
-          right: { ...context.right, open: true },
+          right: { width: context.right.width, open: true },
         }
       },
       resizeLeft: (context, { width }: { width: number }) => ({
@@ -221,6 +251,8 @@ export function createDockStore() {
     left: store.select(c => c.left, shallowEqual),
     leftWidth: store.select(selectLeftWidth),
     right: store.select(c => c.right, shallowEqual),
+
+    searchRequest: store.select(s => s.search ? s.searchRequest : ''),
   }
 
   return Object.assign(store, {
@@ -229,35 +261,3 @@ export function createDockStore() {
 }
 
 export type DockShellStore = ReturnType<typeof createDockStore>
-
-export const DockShellContext = createContext<DockShellStore | null>(null)
-
-export function useDockShellStore() {
-  const store = use(DockShellContext)
-  if (!store) {
-    throw new Error('DockShellContext is missing')
-  }
-  return Object.assign(store, {
-    use: {
-      gridColumns: () => useSelector(store.selectors.gridColumns),
-      fitPadding: () => useSelector(store.selectors.fitPadding),
-      left: () => useSelector(store.selectors.left),
-      leftWidth: () => useSelector(store.selectors.leftWidth),
-      right: () => useSelector(store.selectors.right),
-    },
-  })
-}
-
-/**
- * Selects from the shell state
- */
-export function useDockShell<T>(selector: (state: DockShellState) => T): T {
-  return useSelector(useDockShellStore(), s => selector(s.context), shallowEqual)
-}
-
-/**
- * Events of the shell state
- */
-export function useDockShellActions(): DockShellStore['trigger'] {
-  return useDockShellStore().trigger
-}

@@ -1,6 +1,8 @@
 import type { ShellActorRef } from './shell.machine'
+import type { DockShellStore } from './store'
 import type { TabActorRef } from './tab.machine'
 import { createSafeContextForActor } from '@likec4/diagram/custom'
+import { createContext } from 'react'
 
 /*
  * Contexts of the shell actors. In a file of their own, as `context/safeCtx.ts`:
@@ -24,3 +26,5 @@ export const {
   selectSnapshot: selectTabSnapshot,
   useActorSelector: useTabSelector,
 } = createSafeContextForActor<TabActorRef>('TabActor')
+
+export const DockShellContext = createContext<DockShellStore | null>(null)

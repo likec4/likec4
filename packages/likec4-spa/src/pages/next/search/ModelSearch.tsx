@@ -12,9 +12,9 @@ import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, m } from 'motion/react'
 import { type ComponentProps, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useProjectModel, useViewContext } from '../../../hooks'
-import { newTabId, useNavigateToTab, useNavigateToView } from '../shell.context'
-import { useTab } from '../shell.ctx'
-import { useDockShell, useDockShellActions } from '../store'
+import { useTab } from '../ctx'
+import { newTabId, useDockShellStore, useNavigateToTab, useNavigateToView } from '../hooks'
+import { useDockShell, useDockShellActions } from '../hooks'
 import { selectTabDiagram } from '../tab.machine'
 import { viewTitle } from '../ViewsBrowser'
 import { HitPreview } from './HitPreview'
@@ -166,13 +166,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const model = useProjectModel()
   const index = useMemo(() => createModelSearchIndex(model), [model])
   // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model
-  const request = useDockShell(s => s.searchRequest)
+  const request = useDockShellStore().use.searchRequest()
   const [initial] = useState(() => queryFromRequest(index.facets, request))
   const [query, setQuery] = useState(initial.text)
   const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>(initial.filters)
   const [scope, setScope] = useState<SearchScope>('all')
   const [active, setActive] = useState(0)
-  const deferredQuery = useDeferredValue(query)
+  const deferredQuery = useDeferredValue(query, query)
   const { groups, counts } = useMemo(
     () => searchModel(index, { text: deferredQuery, filters }, scope),
     [index, deferredQuery, filters, scope],

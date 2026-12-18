@@ -8,8 +8,8 @@ import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../../hooks'
+import { useNavigateToView } from '../hooks'
 import { ElementMark, FactList, RowList, Swatch, Tags } from '../Inspector'
-import { useNavigateToView } from '../shell.context'
 import { RowButton, RowCaption, RowMeta, RowText, Section, SectionTitle } from '../ui'
 import { viewTitle } from '../ViewsBrowser'
 import { ViewThumbnail } from './ViewThumbnail'
@@ -75,7 +75,7 @@ function ElementPreview({ element, actions, onClose }: {
         <Caption>
           {[element.kind, ...technologies].join(' · ')} · <styled.span fontFamily="mono">{element.id}</styled.span>
         </Caption>
-        {element.tags.length > 0 && <Tags tags={element.tags} marginTop="2.5" />}
+        <Tags tags={element.tags} marginTop="2.5" />
       </header>
 
       {actions}
@@ -122,7 +122,7 @@ function ViewPreview({ view, actions }: { view: LikeC4Model.View; actions: React
           </styled.h2>
         </styled.div>
         <Caption>{[`${view._type} view`, ...folder].join(' · ')}</Caption>
-        {view.tags.length > 0 && <Tags tags={view.tags} marginTop="2.5" />}
+        <Tags tags={view.tags} marginTop="2.5" />
       </header>
 
       {actions}
@@ -173,7 +173,7 @@ function RelationshipPreview({ relation, actions, onClose }: {
           {relation.target.title}
         </styled.h2>
         {relation.title && <Caption color="text">{relation.title}</Caption>}
-        {relation.tags.length > 0 && <Tags tags={relation.tags} marginTop="2.5" />}
+        <Tags tags={relation.tags} marginTop="2.5" />
       </header>
 
       {actions}

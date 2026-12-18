@@ -58,6 +58,7 @@ export type {
 export {
   LikeC4ModelProvider,
   type LikeC4ModelProviderProps,
+  LikeC4StylesProvider,
 } from './LikeC4ModelProvider'
 
 export {

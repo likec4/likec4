@@ -39,7 +39,6 @@ export const Route = createFileRoute('/next')({
 })
 
 function RouteComponent() {
-  useDocumentTitle(`Workspace - ${pageTitle}`)
   const layout = Route.useSearch({ select: s => s.layout ?? 'cards' })
   const navigate = Route.useNavigate()
   return (

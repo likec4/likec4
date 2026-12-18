@@ -1,5 +1,5 @@
 import { invariant } from '@likec4/core/utils'
-import { assign, spawnChild, stopChild } from 'xstate/actions'
+import { assign, log, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -308,7 +308,7 @@ export const ready = machine.createStateConfig({
       guard: ({ context }) => context.features.enableFitView && !context.viewportChangedManually,
       actions: [
         cancelFitDiagram(),
-        raiseFitDiagram({ delay: 150 }),
+        raiseFitDiagram({ delay: 100 }),
       ],
     },
     'xyflow.setViewport': {

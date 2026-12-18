@@ -4,8 +4,8 @@ import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { useTab, useTabSelector } from './shell.ctx'
-import { useDockShell } from './store'
+import { useTab, useTabSelector } from './ctx'
+import { useDockShell } from './hooks'
 import { type TabActorRef, selectRelationshipsBrowser } from './tab.machine'
 
 const ease = [0.2, 0, 0, 1] as const
