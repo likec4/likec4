@@ -8,14 +8,7 @@
 import { keys } from 'remeda'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import {
-  diffIdSchema,
-  diffModeSchema,
-  projectConfigSchema,
-  projectIdSchema,
-  resolveModel,
-  serializeConfig,
-} from './_common'
+import { projectConfigSchema, projectIdSchema, serializeConfig } from './_common'
 
 export const readProjectSummary = likec4Tool({
   name: 'read-project-summary',
@@ -28,8 +21,6 @@ export const readProjectSummary = likec4Tool({
     `Overview of a LikeC4 project: its configuration, its specification (element, relationship and deployment kinds, tags, metadata keys), and every element, deployment entity and view with id, kind, title and tags. Use it to orient in a project before reading individual elements or views.`,
   inputSchema: {
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     title: z.string(),
@@ -76,7 +67,7 @@ export const readProjectSummary = likec4Tool({
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
   const project = languageServices.project(projectId)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
 
   return {
     title: project.title,

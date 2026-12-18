@@ -8,7 +8,7 @@
 import type { NodeModel } from '@likec4/core/model'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { diffIdSchema, diffModeSchema, locationSchema, mkLocate, projectIdSchema, resolveModel } from './_common'
+import { locationSchema, mkLocate, projectIdSchema } from './_common'
 
 const modelRef = (node: NodeModel) => {
   if (node.hasElement()) {
@@ -77,8 +77,6 @@ export const readView = likec4Tool({
   inputSchema: {
     viewId: z.string().describe('View id (name)'),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     id: z.string(),
@@ -103,7 +101,7 @@ export const readView = likec4Tool({
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
   const project = languageServices.project(projectId)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
   const view = model.findView(args.viewId)
 
   if (!view) {

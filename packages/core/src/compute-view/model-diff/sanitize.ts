@@ -1,5 +1,6 @@
 import type {
   AnyAux,
+  aux,
   DynamicViewIncludeRule,
   DynamicViewRule,
   ElementViewPredicate,
@@ -33,16 +34,16 @@ import {
 /**
  * Tells if an element does not exist in the model state a view is computed for.
  */
-type IsMissingElement = (fqn: string) => boolean
+type IsMissingElement<A extends AnyAux = AnyAux> = (fqn: aux.StrictFqn<A>) => boolean
 
 function isEndpointMissing<A extends AnyAux>(
   endpoint: ModelRelationExpr.Endpoint<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): boolean {
   return 'ref' in endpoint && FqnRef.isModelRef(endpoint.ref) && isMissing(FqnRef.flatten(endpoint.ref))
 }
 
-function isRelationMissing<A extends AnyAux>(relation: ModelRelationExpr<A>, isMissing: IsMissingElement): boolean {
+function isRelationMissing<A extends AnyAux>(relation: ModelRelationExpr<A>, isMissing: IsMissingElement<A>): boolean {
   switch (true) {
     case ModelRelationExpr.isDirect(relation):
       return isEndpointMissing(relation.source, isMissing) || isEndpointMissing(relation.target, isMissing)
@@ -60,7 +61,7 @@ function isRelationMissing<A extends AnyAux>(relation: ModelRelationExpr<A>, isM
 /**
  * Checks if the expression references an element that does not exist.
  */
-function isModelExpressionMissing<A extends AnyAux>(expr: ModelExpression<A>, isMissing: IsMissingElement): boolean {
+function isModelExpressionMissing<A extends AnyAux>(expr: ModelExpression<A>, isMissing: IsMissingElement<A>): boolean {
   switch (true) {
     case ModelExpression.isFqnExpr(expr):
       return isEndpointMissing(ModelFqnExpr.unwrap(expr), isMissing)
@@ -71,13 +72,16 @@ function isModelExpressionMissing<A extends AnyAux>(expr: ModelExpression<A>, is
   }
 }
 
-function withoutMissing<E extends ModelExpression<AnyAux>>(exprs: ReadonlyArray<E>, isMissing: IsMissingElement): E[] {
+function withoutMissing<A extends AnyAux, E extends ModelExpression<A>>(
+  exprs: ReadonlyArray<E>,
+  isMissing: IsMissingElement<A>,
+): E[] {
   return exprs.filter(expr => !isModelExpressionMissing(expr, isMissing))
 }
 
 function sanitizePredicate<A extends AnyAux>(
   predicate: ElementViewPredicate<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ElementViewPredicate<A> | null {
   if (predicate.include) {
     const include = withoutMissing(predicate.include, isMissing)
@@ -92,7 +96,7 @@ function sanitizePredicate<A extends AnyAux>(
 
 function sanitizeStyle<A extends AnyAux>(
   rule: ElementViewRuleStyle<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ElementViewRuleStyle<A> | null {
   const targets = withoutMissing(rule.targets, isMissing)
   return hasAtLeast(targets, 1) ? { ...rule, targets } : null
@@ -100,7 +104,7 @@ function sanitizeStyle<A extends AnyAux>(
 
 function sanitizeGroup<A extends AnyAux>(
   group: ElementViewRuleGroup<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ElementViewRuleGroup<A> | null {
   const groupRules = group.groupRules
     .map((rule): ElementViewRuleGroup<A>['groupRules'][number] | null => {
@@ -119,7 +123,7 @@ function sanitizeGroup<A extends AnyAux>(
 
 function sanitizeElementRule<A extends AnyAux>(
   rule: ElementViewRule<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ElementViewRule<A> | null {
   switch (true) {
     case isViewRuleGroup(rule):
@@ -137,23 +141,23 @@ function sanitizeElementRule<A extends AnyAux>(
   }
 }
 
-function isStepMissing<A extends AnyAux>(step: Step<A>, isMissing: IsMissingElement): boolean {
+function isStepMissing<A extends AnyAux>(step: Step<A>, isMissing: IsMissingElement<A>): boolean {
   return isMissing(step.source) || isMissing(step.target)
 }
 
 function sanitizeSteps<A extends AnyAux>(
   steps: ReadonlyArray<Step.Any<A>>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): Step.Any<A>[] {
   return steps.map(step => sanitizeStep(step, isMissing)).filter(isNonNull)
 }
 
-function sanitizeBlock<A extends AnyAux, B extends WithSteps<A>>(block: B, isMissing: IsMissingElement): B | null {
+function sanitizeBlock<A extends AnyAux, B extends WithSteps<A>>(block: B, isMissing: IsMissingElement<A>): B | null {
   const steps = sanitizeSteps(block.steps, isMissing)
   return hasAtLeast(steps, 1) ? { ...block, steps } : null
 }
 
-function sanitizeStep<A extends AnyAux>(step: Step.Any<A>, isMissing: IsMissingElement): Step.Any<A> | null {
+function sanitizeStep<A extends AnyAux>(step: Step.Any<A>, isMissing: IsMissingElement<A>): Step.Any<A> | null {
   switch (true) {
     case stepGuards.isStep(step):
       return isStepMissing(step, isMissing) ? null : step
@@ -192,7 +196,7 @@ function sanitizeStep<A extends AnyAux>(step: Step.Any<A>, isMissing: IsMissingE
 
 function sanitizeDynamicRule<A extends AnyAux>(
   rule: DynamicViewRule<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): DynamicViewRule<A> | null {
   switch (true) {
     case isViewRuleStyle(rule):
@@ -215,7 +219,7 @@ function sanitizeDynamicRule<A extends AnyAux>(
  */
 export function sanitizeParsedView<A extends AnyAux>(
   view: ParsedView<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ParsedView<A> | null {
   if (isElementView(view)) {
     if (view.viewOf && isMissing(view.viewOf)) {
@@ -242,7 +246,7 @@ export function sanitizeParsedView<A extends AnyAux>(
  */
 export function sanitizeGlobals<A extends AnyAux>(
   globals: ModelGlobals<A>,
-  isMissing: IsMissingElement,
+  isMissing: IsMissingElement<A>,
 ): ModelGlobals<A> {
   const predicates = mapValues(
     globals.predicates,

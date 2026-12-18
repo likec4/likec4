@@ -5,7 +5,7 @@
 import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { diffIdSchema, diffModeSchema, projectIdSchema, resolveModel } from './_common'
+import { projectIdSchema } from './_common'
 
 const MAX_RESULTS = 200
 
@@ -40,8 +40,6 @@ export const subgraphSummary = likec4Tool({
       'If provided, only include these metadata keys in the response',
     ),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     root: z.object({
@@ -57,7 +55,7 @@ export const subgraphSummary = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
 
   const rootElement = model.findElement(args.elementId)
   invariant(rootElement, `Element "${args.elementId}" not found in project "${projectId}"`)

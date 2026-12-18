@@ -6,14 +6,11 @@ import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
 import {
-  diffIdSchema,
-  diffModeSchema,
   elementSummarySchema,
   linksSchema,
   locationSchema,
   mkLocate,
   projectIdSchema,
-  resolveModel,
   serializeElement,
   serializeLinks,
 } from './_common'
@@ -44,8 +41,6 @@ export const batchReadElements = likec4Tool({
   inputSchema: {
     ids: z.array(z.string()).min(1).max(MAX_IDS).describe(`Array of element ids (FQNs) to read (max ${MAX_IDS})`),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     elements: z.array(elementDetailSchema),
@@ -55,7 +50,7 @@ export const batchReadElements = likec4Tool({
   invariant(args.ids.length <= MAX_IDS, `Maximum ${MAX_IDS} element ids per call`)
 
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
   const locate = mkLocate(languageServices, projectId)
 
   const elements: z.infer<typeof elementDetailSchema>[] = []

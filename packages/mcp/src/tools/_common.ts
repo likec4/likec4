@@ -7,7 +7,6 @@
 
 import type { LikeC4ProjectConfig } from '@likec4/config'
 import type { LayoutedView } from '@likec4/core'
-import type { CompareViewMode } from '@likec4/core/compute-view'
 import type {
   DeploymentElementModel,
   ElementModel,
@@ -16,7 +15,7 @@ import type {
   LikeC4ViewModel,
   OutgoingFilter,
 } from '@likec4/core/model'
-import type { AnyAux, DiffId, ProjectId, UnknownComputed } from '@likec4/core/types'
+import type { AnyAux, ProjectId } from '@likec4/core/types'
 import type { LikeC4LanguageServices } from '@likec4/language-server'
 import type { Locate } from '@likec4/language-server/protocol'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types'
@@ -45,11 +44,6 @@ export const projectConfigSchema = z.object({
   manualLayouts: z.object({
     outDir: z.string().describe('Output directory for manual layouts'),
   }).optional().describe('Manual layouts configuration'),
-  modelDiffs: z.object({
-    excludeFromApply: z.array(z.string()).optional().describe('Protected file globs excluded from diff apply'),
-    defaultModelFile: z.string().optional().describe('Default destination file for model additions'),
-    defaultViewsFile: z.string().optional().describe('Default destination file for view additions'),
-  }).optional().describe('Model diffs configuration'),
   styles: z.object({
     hasTheme: z.boolean().describe('Whether theme customization is defined'),
     hasDefaults: z.boolean().describe('Whether default style values are defined'),
@@ -93,13 +87,6 @@ export function serializeConfig(config: LikeC4ProjectConfig): SerializableProjec
   if (config.manualLayouts) {
     result.manualLayouts = {
       outDir: config.manualLayouts.outDir ?? '.likec4',
-    }
-  }
-  if (config.modelDiffs) {
-    result.modelDiffs = {
-      ...(config.modelDiffs.excludeFromApply && { excludeFromApply: config.modelDiffs.excludeFromApply }),
-      ...(config.modelDiffs.defaultModelFile && { defaultModelFile: config.modelDiffs.defaultModelFile }),
-      ...(config.modelDiffs.defaultViewsFile && { defaultViewsFile: config.modelDiffs.defaultViewsFile }),
     }
   }
 
@@ -475,28 +462,4 @@ export function buildRenderPayload(params: {
     view: inlineLocalSvgIcons(params.layoutedView) as LayoutedView,
     model: inlineLocalSvgIcons(model) as Record<string, unknown>,
   }
-}
-
-export const diffIdSchema = z.string()
-  .optional()
-  .describe('Optional model diff id to evaluate the model against')
-
-export const diffModeSchema = z.enum(['as-is', 'to-be', 'changes'])
-  .optional()
-  .describe('Model state when diffId is set: "as-is", "to-be" (default), or "changes"')
-
-export async function resolveModel(
-  languageServices: LikeC4LanguageServices,
-  projectId: ProjectId,
-  diffId?: string,
-  mode?: CompareViewMode,
-): Promise<LikeC4Model<UnknownComputed>> {
-  if (!diffId) {
-    return await languageServices.computedModel(projectId)
-  }
-  const model = await languageServices.modelDiffs.computedModel(diffId as DiffId, mode ?? 'to-be', projectId)
-  if (!model) {
-    throw new Error(`Diff "${diffId}" not found in project "${projectId}"`)
-  }
-  return model
 }

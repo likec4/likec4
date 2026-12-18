@@ -6,15 +6,7 @@ import { invariant } from '@likec4/core'
 import { isDeploymentNodeModel } from '@likec4/core/model'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import {
-  type ElementSummary,
-  diffIdSchema,
-  diffModeSchema,
-  elementSummarySchema,
-  projectIdSchema,
-  resolveModel,
-  serializeElement,
-} from './_common'
+import { type ElementSummary, elementSummarySchema, projectIdSchema, serializeElement } from './_common'
 
 export const queryByTags = likec4Tool({
   name: 'query-by-tags',
@@ -30,8 +22,6 @@ export const queryByTags = likec4Tool({
     anyOf: z.array(z.string()).optional().describe('Element must have ANY of these tags (OR)'),
     noneOf: z.array(z.string()).optional().describe('Element must have NONE of these tags (NOT)'),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     results: z.array(elementSummarySchema),
@@ -46,7 +36,7 @@ export const queryByTags = likec4Tool({
   )
 
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
 
   const results: ElementSummary[] = []
   const limit = 50

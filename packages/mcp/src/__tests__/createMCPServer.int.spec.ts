@@ -40,8 +40,6 @@ const EXPECTED_TOOLS = [
   'subgraph-summary',
   'removal-impact',
   'list-diffs',
-  'read-diff',
-  'validate-diff',
   'apply-semantic-layout',
   'render-view',
   'preview-view',

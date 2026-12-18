@@ -9,15 +9,12 @@ import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
 import {
-  diffIdSchema,
-  diffModeSchema,
   includedInViews,
   includedInViewsSchema,
   linksSchema,
   locationSchema,
   mkLocate,
   projectIdSchema,
-  resolveModel,
   serializeLinks,
 } from './_common'
 
@@ -33,8 +30,6 @@ export const readElement = likec4Tool({
   inputSchema: {
     id: z.string().describe('Element id (FQN)'),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     id: z.string().describe('Element id (FQN)'),
@@ -89,7 +84,7 @@ export const readElement = likec4Tool({
   },
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
   const element = model.findElement(args.id)
   invariant(element, `Element "${args.id}" not found in project "${projectId}"`)
 

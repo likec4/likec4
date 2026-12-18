@@ -5,7 +5,7 @@
 import { invariant } from '@likec4/core'
 import * as z from 'zod/v4'
 import { likec4Tool } from '../utils'
-import { diffIdSchema, diffModeSchema, projectIdSchema, resolveModel } from './_common'
+import { projectIdSchema } from './_common'
 
 const elementSnapshotSchema = z.object({
   id: z.string(),
@@ -69,13 +69,11 @@ export const elementDiff = likec4Tool({
     element1Id: z.string().describe('First element id (FQN)'),
     element2Id: z.string().describe('Second element id (FQN)'),
     project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: diffSchema.shape,
 })(async (languageServices, args) => {
   const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-  const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
+  const model = await languageServices.computedModel(projectId)
 
   const el1 = model.findElement(args.element1Id)
   invariant(el1, `Element "${args.element1Id}" not found in project "${projectId}"`)

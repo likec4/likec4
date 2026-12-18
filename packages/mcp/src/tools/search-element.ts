@@ -10,14 +10,7 @@ import type { AnyAux } from '@likec4/core/types'
 import Fuse, { type Expression } from 'fuse.js'
 import * as z from 'zod/v4'
 import { likec4Tool, logger } from '../utils'
-import {
-  diffIdSchema,
-  diffModeSchema,
-  includedInViews,
-  includedInViewsSchema,
-  projectIdSchema,
-  resolveModel,
-} from './_common'
+import { includedInViews, includedInViewsSchema } from './_common'
 
 // Skips the first segment so an org name (github.com/acme/...) does not match every link,
 // while a repo still matches from a monorepo subfolder link (acme/platform/tree/main/worker)
@@ -101,9 +94,6 @@ export const searchElement = likec4Tool({
         + 'containing the value; any other word fuzzy-matches name, title, id (FQN), description or a link '
         + 'path segment except the first. Example: "kind:container #public checkout".',
     ),
-    project: projectIdSchema,
-    diffId: diffIdSchema,
-    mode: diffModeSchema,
   },
   outputSchema: {
     total: z.number(),
@@ -111,32 +101,19 @@ export const searchElement = likec4Tool({
   },
 })(async (languageServices, args) => {
   const candidates: Candidate[] = []
-  if (args.diffId) {
-    const projectId = languageServices.projectsManager.ensureProjectId(args.project)
-    const model = await resolveModel(languageServices, projectId, args.diffId, args.mode)
-    for (const el of model.elements()) {
-      if (!el.imported) {
-        candidates.push({ type: 'element', project: projectId, el })
-      }
-    }
-    for (const el of model.deployment.nodes()) {
-      candidates.push({ type: 'deployment-node', project: projectId, el })
-    }
-  } else {
-    for (const project of languageServices.projects()) {
-      try {
-        const model = await languageServices.computedModel(project.id)
-        for (const el of model.elements()) {
-          if (!el.imported) {
-            candidates.push({ type: 'element', project: project.id, el })
-          }
+  for (const project of languageServices.projects()) {
+    try {
+      const model = await languageServices.computedModel(project.id)
+      for (const el of model.elements()) {
+        if (!el.imported) {
+          candidates.push({ type: 'element', project: project.id, el })
         }
-        for (const el of model.deployment.nodes()) {
-          candidates.push({ type: 'deployment-node', project: project.id, el })
-        }
-      } catch (error) {
-        logger.error(`Error searching in project ${project.id}:`, { error })
       }
+      for (const el of model.deployment.nodes()) {
+        candidates.push({ type: 'deployment-node', project: project.id, el })
+      }
+    } catch (error) {
+      logger.error(`Error searching in project ${project.id}:`, { error })
     }
   }
 
