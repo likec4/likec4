@@ -13,7 +13,7 @@ import type { XYFlowInstance } from '../hooks/useXYFlow'
 import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
 import type { Types } from './types'
 import { type EdgeId, nonNullable } from '@likec4/core'
-import { cx } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
@@ -406,6 +406,7 @@ const Controls = (
   { fitViewPadding, minZoom, maxZoom }: Pick<typeof selectXYProps.Out, 'fitViewPadding' | 'minZoom' | 'maxZoom'>,
 ) => (
   <XYFlowControls
+    className={controlsClass}
     showInteractive={false}
     fitViewOptions={{
       padding: fitViewPadding,
@@ -417,3 +418,29 @@ const Controls = (
     position="bottom-left"
   />
 )
+
+/**
+ * Zoom and fit buttons on a panel, as the other panels of the app; xyflow's colors through its variables
+ * (its styles are in a lower layer)
+ */
+const controlsClass = css({
+  layerStyle: 'surface.panel',
+  gap: '0.5',
+  padding: '1',
+  '--xy-controls-button-background-color': 'transparent',
+  '--xy-controls-button-background-color-hover': '{colors.surface.hover}',
+  '--xy-controls-button-color': '{colors.text.dimmed}',
+  '--xy-controls-button-color-hover': '{colors.text}',
+  '--xy-controls-button-border-color': 'transparent',
+  '& .react-flow__controls-button': {
+    width: '[28px]',
+    height: '[28px]',
+    padding: '0',
+    borderRadius: 'sm',
+    borderBottom: 'none',
+  },
+  '& .react-flow__controls-button svg': {
+    maxWidth: '[11px]',
+    maxHeight: '[11px]',
+  },
+})
