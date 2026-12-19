@@ -226,7 +226,7 @@
     "std-env": "catalog:externals",
     "type-fest": "catalog:externals",
     "vite": "catalog:vite",
-    "vite-plugin-singlefile": "^2.3.3",
+    "vite-plugin-singlefile": "^2.3.4",
     "yargs": "17.7.3",
     "zod": "catalog:externals"
   },
