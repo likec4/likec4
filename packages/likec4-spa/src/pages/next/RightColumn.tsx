@@ -105,7 +105,8 @@ const DockActions = styled('div', {
     position: 'absolute',
     top: '2',
     insetInlineEnd: '2',
-    zIndex: '1',
+    // over the head of the inspector, which sticks at the top
+    zIndex: '[3]',
     display: 'flex',
     gap: '1',
   },

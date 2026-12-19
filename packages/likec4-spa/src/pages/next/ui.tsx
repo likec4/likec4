@@ -1,5 +1,5 @@
 import type { OmittedHTMLProps } from '@likec4/styles/types'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, PropsWithChildren } from 'react'
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { token } from '@likec4/styles/tokens'
@@ -156,6 +156,51 @@ export const DockBody = styled('div', {
     flex: '1',
     overflowY: 'auto',
     overscrollBehavior: 'contain',
+  },
+})
+
+/**
+ * The head of an inspector: stays at the top of its {@link DockBody} (padding 4, 3 on top) while the rest scrolls
+ * under it, on the dock's own surface; a line under it once something has gone under it
+ * (where the browser tells a stuck element, `scroll-state`; elsewhere no line)
+ */
+export function StickyHead({ children }: PropsWithChildren) {
+  return (
+    <StickyHeadBox>
+      {children}
+      <StuckLine aria-hidden />
+    </StickyHeadBox>
+  )
+}
+
+const StickyHeadBox = styled('header', {
+  base: {
+    position: 'sticky',
+    // over the padding of the body too, so nothing shows above it
+    top: '-3',
+    zIndex: '1',
+    marginTop: '-3',
+    marginInline: '-4',
+    paddingTop: '3',
+    paddingInline: '4',
+    paddingBottom: '2',
+    backgroundColor: 'surface.default',
+    containerType: 'scroll-state',
+  },
+})
+
+const StuckLine = styled('div', {
+  base: {
+    position: 'absolute',
+    insetInline: '0',
+    bottom: '0',
+    height: '[1px]',
+    backgroundColor: 'transparent',
+    transitionProperty: 'background-color',
+    transitionDuration: '[150ms]',
+    '@container scroll-state(stuck: top)': {
+      backgroundColor: 'border.subtle',
+    },
   },
 })
 

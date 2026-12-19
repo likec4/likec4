@@ -22,7 +22,17 @@ import { useTab } from './ctx'
 import { useDockShellActions, useNavigateToView } from './hooks'
 import { LinkButton } from './LinkButton'
 import { StartWalkthrough } from './StartWalkthrough'
-import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, Section, SectionTitle } from './ui'
+import {
+  DockBody,
+  RowButton,
+  RowCaption,
+  RowLink,
+  RowMeta,
+  RowText,
+  Section,
+  SectionTitle,
+  StickyHead,
+} from './ui'
 import { viewTitle } from './ViewsBrowser'
 import { ViewVariantSwitch } from './ViewVariantMenu'
 
@@ -77,7 +87,8 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header>
+      {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
+      <StickyHead>
         {/* the title leads, on the line of the back and close buttons, clear of them */}
         <styled.div
           display="flex"
@@ -96,6 +107,9 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         </styled.div>
         {/* where the element is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} marginTop="2" />
+      </StickyHead>
+      {/* as close to the head as before it stuck: its padding below is for the line */}
+      <styled.div marginTop="-2">
         <Tags tags={element.tags} marginTop="3" />
         {(element.hasSummary || element.description.nonEmpty) && (
           <styled.div display="flex" flexDirection="column" gap="2" marginTop="3.5">
@@ -103,7 +117,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
             {element.description.nonEmpty && <MarkdownWithRefs value={element.description} refActions={refActions} />}
           </styled.div>
         )}
-      </styled.header>
+      </styled.div>
 
       {/* what the element is: links and metadata; below the line, its place in the model */}
       {element.links.length > 0 && (
