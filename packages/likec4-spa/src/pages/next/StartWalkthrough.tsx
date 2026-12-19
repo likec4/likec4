@@ -36,6 +36,9 @@ export function StartWalkthrough({ placement }: { placement: 'inspector' | 'tool
       alignItems="center"
       flex="none"
       gap="1.5"
+      // in the top bar, on the line of the text buttons beside it: no optical lift of the label
+      // (the recipe's 1px puts the capital and the tall t of "Start" above the middle)
+      {...!inspector && { paddingBlockEnd: '0' }}
       alignSelf={inspector ? 'flex-start' : 'center'}
       {...!inspector && { title: 'Start the walkthrough of this view' }}
       onClick={() => diagram.startWalkthrough()}
