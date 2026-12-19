@@ -25,10 +25,8 @@ export const button = defineRecipe({
     userSelect: 'none',
     borderRadius: 'sm',
     fontWeight: 'medium',
-    // Optical centering: flex centers the line box, which puts the caps of IBM Plex Sans in the middle and the
-    // lowercase letters, most of a label, about 1px low. 2px under the content lifts the label (and an icon
-    // beside it) by 1px; icon-only buttons stay geometrically centered.
-    paddingBlockEnd: '2px',
+    // Centered as Mantine's Button: flex centers the line box, which puts the capitals of IBM Plex Sans and
+    // the icon in the middle. No optical lift: it put both 1px high, which showed on filled buttons.
     // No `transition` here. The `transition` utility sets only duration and easing, so
     // `transition-property` stays `all` and the CSS transition also animates `transform`.
     // Buttons in the navigation panel are Motion elements with `layout="position"`:
@@ -73,7 +71,6 @@ export const button = defineRecipe({
     iconOnly: {
       true: {
         paddingInline: '0',
-        paddingBlockEnd: '0',
         aspectRatio: '1',
       },
     },
