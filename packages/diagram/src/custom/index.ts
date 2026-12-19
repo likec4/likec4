@@ -98,3 +98,4 @@ export { layoutedEdgePath } from '../utils/edge-path'
 export { bezierPath } from '../utils/xyflow'
 
 export { RootContainer } from '../components/RootContainer'
+export { useRootContainer } from '../context/RootContainerContext'

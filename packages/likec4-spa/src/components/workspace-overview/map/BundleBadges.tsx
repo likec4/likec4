@@ -1,10 +1,17 @@
 import type { OverviewBundle, OverviewHighlight } from './derive'
-import { useReactFlowStore, ViewportPortal, ZIndexes } from '@likec4/diagram/custom'
+import { useReactFlowStoreApi, ViewportPortal, ZIndexes } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { Stack, Text, Tooltip } from '@mantine/core'
-import { useLayoutEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import { useMapDispatch } from './MapContext'
 import { BadgeScaleProperty } from './panel/exportImage'
+
+/** Selects the element that holds the badge scale. The image export reads it. */
+export const BadgeLayerSelector = '[data-likec4-badge-layer]'
+
+function setBadgeScale(layer: HTMLElement | null, zoom: number): void {
+  layer?.style.setProperty(BadgeScaleProperty, String(1 / zoom))
+}
 
 const badge = css({
   position: 'absolute',
@@ -37,56 +44,66 @@ export function BundleBadges({ bundles, highlight }: {
   highlight: OverviewHighlight
 }) {
   const dispatch = useMapDispatch()
-  const inverseZoom = 1 / useReactFlowStore(state => state.transform[2])
-  const scaleAnchor = useRef<HTMLSpanElement>(null)
+  const xystore = useReactFlowStoreApi()
+  const badgeLayer = useRef<HTMLDivElement | null>(null)
 
-  // The viewport element holds the scale, so the image export can override it for all badges
+  // ViewportPortal mounts its children after this component, so the layer sets its own scale on attach.
+  const attachBadgeLayer = useCallback((layer: HTMLDivElement | null) => {
+    badgeLayer.current = layer
+    setBadgeScale(layer, xystore.getState().transform[2])
+  }, [xystore])
+
+  // Writes the scale on zoom without a React render. Setting it on the viewport restyles every node and edge.
   useLayoutEffect(() => {
-    scaleAnchor.current?.closest<HTMLElement>('.react-flow__viewport')
-      ?.style.setProperty(BadgeScaleProperty, String(inverseZoom))
-  }, [inverseZoom])
+    return xystore.subscribe((state, prevState) => {
+      if (state.transform[2] !== prevState.transform[2]) {
+        setBadgeScale(badgeLayer.current, state.transform[2])
+      }
+    })
+  }, [xystore])
 
   return (
     <ViewportPortal>
-      <span ref={scaleAnchor} hidden />
-      {bundles.filter(bundle => !bundle.hidden).map(bundle => {
-        const active = highlight?.kind === 'bundle' && highlight.key === bundle.key
-        return (
-          <Tooltip
-            key={bundle.key}
-            withArrow
-            multiline
-            w={320}
-            position="top"
-            openDelay={150}
-            label={<BundleProjects bundle={bundle} />}
-          >
-            <button
-              type="button"
-              className={badge}
-              data-active={active || undefined}
-              aria-label={`${bundle.frameTitles.join(' and ')}: ${bundle.edgeIds.length} edges`}
-              style={{
-                left: bundle.position.x,
-                top: bundle.position.y,
-                transform: `translate(-50%, -50%) scale(var(${BadgeScaleProperty}, 1))`,
-                zIndex: ZIndexes.Max,
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => {
-                e.stopPropagation()
-                dispatch(
-                  active
-                    ? { type: 'highlight.clear' }
-                    : { type: 'highlight.set', highlight: { kind: 'bundle', key: bundle.key } },
-                )
-              }}
+      <div ref={attachBadgeLayer} data-likec4-badge-layer>
+        {bundles.filter(bundle => !bundle.hidden).map(bundle => {
+          const active = highlight?.kind === 'bundle' && highlight.key === bundle.key
+          return (
+            <Tooltip
+              key={bundle.key}
+              withArrow
+              multiline
+              w={320}
+              position="top"
+              openDelay={150}
+              label={<BundleProjects bundle={bundle} />}
             >
-              {bundle.edgeIds.length}
-            </button>
-          </Tooltip>
-        )
-      })}
+              <button
+                type="button"
+                className={badge}
+                data-active={active || undefined}
+                aria-label={`${bundle.frameTitles.join(' and ')}: ${bundle.edgeIds.length} edges`}
+                style={{
+                  left: bundle.position.x,
+                  top: bundle.position.y,
+                  transform: `translate(-50%, -50%) scale(var(${BadgeScaleProperty}, 1))`,
+                  zIndex: ZIndexes.Max,
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  dispatch(
+                    active
+                      ? { type: 'highlight.clear' }
+                      : { type: 'highlight.set', highlight: { kind: 'bundle', key: bundle.key } },
+                  )
+                }}
+              >
+                {bundle.edgeIds.length}
+              </button>
+            </Tooltip>
+          )
+        })}
+      </div>
     </ViewportPortal>
   )
 }
