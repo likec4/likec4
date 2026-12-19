@@ -414,13 +414,17 @@ export function ShellHeader() {
         >
           <IconSearch size={16} stroke={1.5} />
         </IconButton>
-        <ColorSchemeToggle />
+        {/* narrow: no room for it, the system color scheme applies */}
+        <styled.div display="contents" smDown={{ display: 'none' }}>
+          <ColorSchemeToggle />
+        </styled.div>
         <ExportMenu
           position="bottom-end"
           target={
-            <TextButton>
+            // narrow: the icon only, the label stays for assistive technology
+            <TextButton css={{ smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}>
               <IconDownload size={16} stroke={1.5} />
-              Export
+              <styled.span smDown={{ srOnly: true }}>Export</styled.span>
             </TextButton>
           }
         />
