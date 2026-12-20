@@ -66,6 +66,13 @@ export const useHashHistory = {
   desc: 'use hash history for navigation, e.g. "/#/view" instead of "/view"',
 } as const satisfies Options
 
+export const tryNext = {
+  alias: ['next'],
+  boolean: true,
+  type: 'boolean',
+  desc: 'switch to the next version of UI',
+} as const satisfies Options
+
 export const outdir = {
   alias: ['o', 'output'],
   string: true,

@@ -304,6 +304,7 @@ declare module 'likec4:app-config' {
   export const isDevelopment: boolean
   export const krokiD2SvgUrl: string
   export const krokiPumlSvgUrl: string
+  export const tryNext: boolean
 }
 
 declare module 'likec4:customization' {

@@ -102,6 +102,7 @@ export function LikeC4VitePlugin({
   customization,
   projectsOverview,
   ai: _ai = 'auto',
+  tryNext,
   ...pluginOpts
 }: LikeC4VitePluginOptions): PluginOption {
   const appOptions = resolveAppOptions({
@@ -111,6 +112,7 @@ export function LikeC4VitePlugin({
     webcomponentPrefix,
     customization,
     projectsOverview,
+    tryNext,
   }, appConfig)
 
   let likec4: LikeC4LanguageServices

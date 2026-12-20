@@ -1,7 +1,6 @@
 import { Box } from '@likec4/styles/jsx'
-import { useDocumentTitle } from '@mantine/hooks'
 import { createFileRoute, redirect, stripSearchParams } from '@tanstack/react-router'
-import { pageTitle } from 'likec4:app-config'
+import { pageTitle, tryNext } from 'likec4:app-config'
 import { lazy } from 'react'
 import { z } from 'zod'
 
@@ -27,6 +26,11 @@ export const Route = createFileRoute('/projects')({
     if ($projects.get().length < 2) {
       throw redirect({
         to: '/single-index/',
+      })
+    }
+    if (tryNext) {
+      throw redirect({
+        to: '/next/',
       })
     }
   },

@@ -22,6 +22,11 @@ export const LikeC4AppOptionsSchema = z.object({
    */
   useHashHistory: z.boolean().default(false),
   /**
+   * Try the next version of the application
+   * @default false
+   */
+  tryNext: z.boolean().default(false),
+  /**
    * Prefix for webcomponents, e.g. `c4` generates `<c4-view/>`
    * @default 'likec4'
    */
@@ -120,5 +125,6 @@ export function resolveAppOptions(
     webcomponentPrefix: options.webcomponentPrefix ?? deprecated?.webcomponentPrefix,
     customization: options.customization,
     projectsOverview: options.projectsOverview,
+    tryNext: options.tryNext,
   })
 }

@@ -72,6 +72,27 @@ describe('serve handler', () => {
     expect(callArg.hmrPort).toBe(24700)
   })
 
+  it('propagates tryNext to viteDev', async () => {
+    const { handler } = await import('./serve')
+    const { startDev: viteDev } = await import('@likec4/spa/vite')
+    const viteDevMock = viteDev as ReturnType<typeof vi.fn>
+
+    await handler({
+      path: '/tmp/test',
+      useDotBin: false,
+      webcomponentPrefix: 'likec4',
+      title: undefined,
+      useHashHistory: undefined,
+      tryNext: true,
+      enableHMR: false,
+      enableWebcomponent: false,
+    })
+
+    expect(viteDevMock).toHaveBeenCalledOnce()
+    const callArg = viteDevMock.mock.calls[0]![0]
+    expect(callArg.tryNext).toBe(true)
+  })
+
   it('propagates undefined hmrPort when not provided (HMR uses the dev server port)', async () => {
     const { handler } = await import('./serve')
     const { startDev: viteDev } = await import('@likec4/spa/vite')

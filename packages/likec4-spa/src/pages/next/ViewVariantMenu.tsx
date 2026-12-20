@@ -156,14 +156,20 @@ const selectShown = selectDiagramSnapshot(s => ({
  * Waits while the URL is already on another tab or view: the diagram shown is still the one left.
  */
 export function DynamicViewVariantInUrl() {
-  const navigate = useNavigate()
+  // from the route of the shell: `to: './'` stays on it
+  const navigate = useNavigate({ from: '/project/$projectId/next/$viewId' })
   const tabId = useTabSelector(s => s.context.id)
   const { viewId, variant } = useDiagramSelector(selectShown)
   const url = useSearch({
     from: '/project/$projectId/next/$viewId',
     select: s => ({ tab: s.tab, dynamic: s.dynamic }),
   })
-  const urlViewId = useParams({ from: '/project/$projectId/next/$viewId', select: p => p.viewId })
+  const urlViewId = useParams({
+    from: '/project/$projectId/next/$viewId',
+    select: p => p.viewId,
+    // a branded id is not JSON: the types of `select` ask for JSON unless structural sharing is off
+    structuralSharing: false,
+  })
 
   // what the URL should say: `undefined` for a sequence (the default) and for other views
   const dynamic = variant === 'diagram' ? variant : undefined
@@ -175,7 +181,7 @@ export function DynamicViewVariantInUrl() {
       return
     }
     void navigate({
-      to: '.',
+      to: './',
       search: prev => ({ ...prev, dynamic }),
       replace: true,
       viewTransition: false,

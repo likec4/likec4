@@ -17,6 +17,7 @@ import {
   publicDir,
   theme,
   title,
+  tryNext,
   useDotBin,
   useHashHistory,
   webcomponentPrefix,
@@ -41,6 +42,7 @@ const serveCmd = (yargs: yargs.Argv) => {
           .option('theme', theme)
           .option('customization', customization)
           .option('use-hash-history', useHashHistory)
+          .option('try-next', tryNext)
           .option('use-dot', withoutDefault(useDotBin))
           .option('listen', withoutDefault(listen))
           .option('port', port)
@@ -74,6 +76,7 @@ const serveCmd = (yargs: yargs.Argv) => {
           title: args.title,
           theme: args.theme,
           useHashHistory: args['use-hash-history'],
+          tryNext: args['try-next'],
           webcomponentPrefix: args['webcomponent-prefix'],
           customization: args.customization,
           publicDir: args.public,
@@ -98,6 +101,7 @@ const serveCmd = (yargs: yargs.Argv) => {
           projectsOverview: config.projectsOverview,
           appConfigFile: config.configFile,
           useHashHistory: config.useHashHistory,
+          tryNext: config.tryNext,
           listen: config.server.host,
           port: config.server.port,
           hmrPort: config.server.hmrPort,

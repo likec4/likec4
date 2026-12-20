@@ -7,6 +7,7 @@ import { useInViewport } from '@mantine/hooks'
 import { useUnmountEffect } from '@react-hookz/web'
 import { IconFolder } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
+import { tryNext } from 'likec4:app-config'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { randomInteger } from 'remeda'
@@ -35,7 +36,10 @@ function ViewCard({ projectId, view }: { projectId: ProjectId; view: IndexView }
           <ViewIcon view={view} size={14} />
           <CardTitles>
             <CardTitle size="md">
-              <Link to="/project/$projectId/view/$viewId/" params={{ projectId, viewId: view.id }} title={view.title}>
+              <Link
+                to={tryNext ? '/project/$projectId/next/$viewId/' : '/project/$projectId/view/$viewId/'}
+                params={{ projectId, viewId: view.id }}
+                title={view.title}>
                 {view.title}
               </Link>
             </CardTitle>
