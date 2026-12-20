@@ -660,9 +660,10 @@ const Body = styled('div', {
 
 const Recents = styled('aside', {
   base: {
-    width: { base: 'full', md: '[240px]' },
+    width: '[240px]',
     flex: 'none',
-    display: 'flex',
+    // narrow: it would push the projects down, and "Continue" above still opens the latest view
+    display: { base: 'none', md: 'flex' },
     flexDirection: 'column',
     gap: '0.5',
     // rows line up their text with the title, their fill sticks out
