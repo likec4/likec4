@@ -11,11 +11,12 @@ import {
   ViewIcon,
 } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
-import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
+import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
+import { Collapse } from '@mantine/core'
 import { IconAlertTriangle, IconArrowRight, IconFolder } from '@tabler/icons-react'
-import { type ReactNode, Fragment, useMemo, useState } from 'react'
+import { type ReactNode, Fragment, useId, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
 import { useTab } from './ctx'
@@ -112,10 +113,19 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
       <styled.div marginTop="-2">
         <Tags tags={element.tags} marginTop="3" />
         {(element.hasSummary || element.description.nonEmpty) && (
-          <styled.div display="flex" flexDirection="column" gap="2" marginTop="3.5">
+          <VStack gap="2" marginTop="3.5">
             {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
-            {element.description.nonEmpty && <MarkdownWithRefs value={element.description} refActions={refActions} />}
-          </styled.div>
+            {element.description.nonEmpty && (
+              // the summary tells the gist: the full description is a click away
+              element.hasSummary
+                ? (
+                  <CollapsibleSection what="description">
+                    <MarkdownWithRefs value={element.description} refActions={refActions} />
+                  </CollapsibleSection>
+                )
+                : <MarkdownWithRefs value={element.description} refActions={refActions} />
+            )}
+          </VStack>
         )}
       </styled.div>
 
@@ -188,6 +198,37 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         </TitledSection>
       )}
     </DockBody>
+  )
+}
+
+/**
+ * Content behind a button: "Show {what}" while collapsed, "Hide {what}" while expanded
+ */
+function CollapsibleSection(
+  { children, what, defaultExpanded = false }: {
+    children: ReactNode
+    what: string
+    defaultExpanded?: boolean
+  },
+) {
+  const [expanded, setExpanded] = useState(defaultExpanded)
+  const contentId = useId()
+  return (
+    <div>
+      <RecipeButton
+        type="button"
+        variant="sunken"
+        size="sm"
+        aria-expanded={expanded}
+        aria-controls={contentId}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? `Hide ${what}` : `Show ${what}`}
+      </RecipeButton>
+      <Collapse expanded={expanded} keepMountedMode="activity" keepMounted>
+        <div id={contentId}>{children}</div>
+      </Collapse>
+    </div>
   )
 }
 
@@ -330,14 +371,14 @@ function FqnPath(
 ) {
   const ancestors = [...element.ancestors()].reverse()
   return (
-    <styled.div
+    <HStack
       aria-label="Identifier"
-      display="flex"
-      alignItems="center"
-      flexWrap="wrap"
       textStyle="caption"
       fontFamily="mono"
       overflowWrap="anywhere"
+      // long identifiers wrap by segments
+      flexWrap="wrap"
+      gap="0"
       {...props}
     >
       {ancestors.map(ancestor => (
@@ -349,7 +390,7 @@ function FqnPath(
         </Fragment>
       ))}
       <styled.span color="text">{nameFromFqn(element.id)}</styled.span>
-    </styled.div>
+    </HStack>
   )
 }
 

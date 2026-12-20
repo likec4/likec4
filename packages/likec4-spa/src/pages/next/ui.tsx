@@ -112,6 +112,9 @@ export const IconButton = styled('button', {
     width: '[28px]',
     height: '[28px]',
     borderRadius: 'sm',
+    _active: {
+      transform: 'translateY(1px)',
+    },
   }),
 })
 //   return (

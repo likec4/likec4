@@ -43,12 +43,15 @@ describe('createMarkdownRefResolver', () => {
       text: 'Public <API> & "Co"',
       preview: {
         title: 'Public <API> & "Co"',
-        badge: 'REST',
+        kind: 'component',
+        technology: 'REST',
       },
     })
-    expect(resolved.state === 'link' && resolved.preview.body.md).toBe('Public **API**')
+    expect(resolved.state === 'link' && resolved.kind === 'element' && resolved.preview.summary.md).toBe(
+      'Public **API**',
+    )
     expect(interactive({ kind: 'element', target: 'cloud', namespace: null, hasLabel: false })).toMatchObject({
-      preview: { title: 'Cloud', badge: null },
+      preview: { title: 'Cloud', technology: null },
     })
   })
 

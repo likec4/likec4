@@ -1,6 +1,7 @@
 import type { RichTextNonEmpty, RichTextOrEmpty } from '@likec4/core/types'
 import type { MarkdownProps } from '../../base-primitives/Markdown'
 import { css, cx } from '@likec4/styles/css'
+import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import { token } from '@likec4/styles/tokens'
 import { Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
@@ -19,6 +20,7 @@ import {
   useLayoutEffect,
   useMemo,
 } from 'react'
+import { hasAtLeast } from 'remeda'
 import { Markdown } from '../../base-primitives/Markdown'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { IconRenderer } from '../../context/IconRenderer'
@@ -241,7 +243,6 @@ function MarkdownRefPopover({ interactivity }: { interactivity: Interactivity })
     </Popover>
   )
 }
-// }
 
 /**
  * Anchors the popover to an element that is not a React child (refs are rendered from HTML)
@@ -262,7 +263,7 @@ const previewStyles = css({
 
 const previewSectionStyles = css({
   paddingInline: '3.5',
-  paddingBlock: '3',
+  paddingBlock: '2',
 })
 
 /**
@@ -336,10 +337,9 @@ const previewFactsStyles = css({
   display: 'grid',
   gridTemplateColumns: '[minmax(64px, auto) minmax(0, 1fr)]',
   alignItems: 'baseline',
-  columnGap: '3',
-  rowGap: '1.5',
+  columnGap: '2',
+  rowGap: '1',
   margin: '0',
-  borderTop: 'subtle',
   '& dt': {
     textStyle: 'caption',
     color: 'text.dimmed',
@@ -400,14 +400,22 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
     : <ViewRefPreview resolved={resolved} interactivity={interactivity} />
 }
 
+const Button = styled('button', button, {
+  defaultProps: {
+    type: 'button',
+    size: 'sm',
+  },
+})
+
 /**
- * The preview of an element: what it is, its facts, and buttons to its view and its details
+ * The preview of an element: what it is, its tags, and buttons to its view and its details
  */
 function ElementRefPreview({ resolved, interactivity }: { resolved: ElementRef; interactivity: Interactivity }) {
-  const { title, label, badge } = resolved.preview
+  const { title, kind, technology, summary, tags } = resolved.preview
   // the technologies, one by one, as the inspector lists them
-  const technologies = badge?.split(',').map(t => t.trim()).filter(Boolean) ?? []
-  const defaultView = interactivity.canOpenView() ? resolved.defaultView : null
+  const technologies = technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
+  const caption = [kind, ...technologies].join(' · ')
+  const defaultView = interactivity.canOpenView() ? resolved.preview.defaultView : null
   const mark = resolved.icon
     ? (
       <div className={cx(previewMarkStyles, previewMarkIconStyles)}>
@@ -417,41 +425,52 @@ function ElementRefPreview({ resolved, interactivity }: { resolved: ElementRef; 
     : (
       <div
         className={cx(previewMarkStyles, previewMarkLetterStyles)}
-        data-likec4-color={resolved.color}
         aria-hidden="true">
         {title.trim().charAt(0).toUpperCase()}
       </div>
     )
 
   return (
-    <PreviewLayout
-      preview={resolved.preview}
-      mark={mark}
-      caption={[label, ...technologies].join(' · ')}
-      actions={
-        <>
-          {defaultView && (
-            <button
-              type="button"
-              className={button({ variant: 'outline', size: 'sm' })}
-              title="Open the view of this element"
-              onClick={() => interactivity.openView(defaultView)}
-            >
-              <ViewIcon type="element" size={14} />
-              Diagram
-            </button>
-          )}
-          <button
-            type="button"
-            className={button({ variant: 'accent', size: 'sm' })}
-            onClick={() => interactivity.openRef(resolved)}
+    <>
+      <div className={previewSectionStyles} data-likec4-color={resolved.color}>
+        <div className={previewHeadStyles}>
+          {mark}
+          <div className={css({ minWidth: '0' })}>
+            <p className={previewTitleStyles}>{title}</p>
+            {caption && <div className={previewCaptionStyles}>{caption}</div>}
+          </div>
+        </div>
+        {summary.nonEmpty && <Markdown value={summary} fontSize="sm" textScale={0.9} className={previewBodyStyles} />}
+      </div>
+      {hasAtLeast(tags, 1) && (
+        <dl className={cx(previewSectionStyles, previewFactsStyles)}>
+          <dt title="Tags">Tags</dt>
+          <dd>
+            {tags.map(tag => <span key={tag} className={previewChipStyles}>#{tag}</span>)}
+          </dd>
+        </dl>
+      )}
+
+      <div className={cx(previewSectionStyles, previewFooterStyles)}>
+        {defaultView && (
+          <Button
+            variant="outline"
+            title="Open the view of this element"
+            onClick={() => interactivity.openView(defaultView)}
           >
-            Open details
-            <IconArrowRight size={13} stroke={2} />
-          </button>
-        </>
-      }
-    />
+            <ViewIcon colored type="element" size={13} />
+            Diagram
+          </Button>
+        )}
+        <Button
+          variant="accent"
+          onClick={() => interactivity.openRef(resolved)}
+        >
+          Open details
+          <IconArrowRight size={13} stroke={2} />
+        </Button>
+      </div>
+    </>
   )
 }
 
@@ -469,14 +488,13 @@ function ViewRefPreview({ resolved, interactivity }: { resolved: ViewRef; intera
       }
       caption={resolved.preview.label}
       actions={
-        <button
-          type="button"
-          className={button({ variant: 'accent', size: 'sm' })}
+        <Button
+          variant="accent"
           onClick={() => interactivity.openRef(resolved)}
         >
           Open view
           <IconArrowRight size={13} stroke={2} />
-        </button>
+        </Button>
       }
     />
   )

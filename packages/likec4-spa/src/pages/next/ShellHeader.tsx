@@ -24,7 +24,7 @@ import { useRef, useState } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
-import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
+import { ProjectsMenu } from '../../components/view-page/SelectProject'
 import { useCurrentProject } from '../../hooks'
 import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './ctx'
 import { useDockShellActions, useDockShellStore, useNavigateToTab } from './hooks'
@@ -118,7 +118,12 @@ function ProjectPicker() {
         ),
       })}
     >
-      <ProjectsOverviewItem />
+      <MenuItem
+        className={menuRowClass}
+        renderRoot={(props) => <Link {...props as {}} to={'/next/'} />}
+      >
+        Overview
+      </MenuItem>
       <MenuItem
         className={menuRowClass}
         renderRoot={props => (

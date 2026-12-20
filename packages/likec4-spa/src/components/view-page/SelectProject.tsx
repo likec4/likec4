@@ -170,7 +170,7 @@ export function ProjectsOverviewItem() {
   return (
     <MenuItem
       className={menuRowClass}
-      renderRoot={(props) => <Link {...props} to={'/projects/'} />}
+      renderRoot={(props) => <Link {...props as {}} to={'/projects/'} />}
     >
       Overview
     </MenuItem>
@@ -180,7 +180,7 @@ export function ProjectsOverviewItem() {
 const classicProjectRow = (projectId: ProjectId): ProjectRowAction => ({
   renderRoot: (props) => (
     <Link
-      {...props}
+      {...props as {}}
       to={'/project/$projectId/view/$viewId/'}
       params={{
         projectId,

@@ -1,4 +1,4 @@
-import type { DiagramView, DynamicViewDisplayVariant, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
   RelationshipsBrowserActorRef,

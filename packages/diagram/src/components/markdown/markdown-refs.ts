@@ -45,6 +45,24 @@ export type MarkdownRefPreview = {
 }
 
 /**
+ * Content of the hover card of a resolved element ref
+ */
+export type MarkdownElementRefPreview = {
+  title: string
+  /**
+   * The view of the element, if any (to open it from the preview)
+   */
+  defaultView: ViewId | null
+  kind: string
+  /**
+   * Shown after the kind, comma-separated technologies
+   */
+  technology: string | null
+  summary: RichTextOrEmpty
+  tags: ReadonlyArray<string>
+}
+
+/**
  * A labelled fact of the preview: plain text, or chips (tags, several metadata values)
  */
 export type MarkdownRefFact = {
@@ -56,9 +74,6 @@ export type MarkdownRefFact = {
   tags?: boolean
 }
 
-/** Metadata entries shown in the preview, the rest is in element details */
-const MAX_METADATA_FACTS = 3
-
 export type ResolvedMarkdownRef =
   /**
    * Target exists and can be opened (element details or navigation)
@@ -69,14 +84,17 @@ export type ResolvedMarkdownRef =
     fqn: Fqn
     icon: IconUrl | null
     color: Color
-    /**
-     * The view of the element, if any (to open it from the preview)
-     */
-    defaultView: ViewId | null
+    text: string
+    preview: MarkdownElementRefPreview
+  }
+  | {
+    state: 'link'
+    kind: 'view'
+    viewId: ViewId
+    viewType: ViewType
     text: string
     preview: MarkdownRefPreview
   }
-  | { state: 'link'; kind: 'view'; viewId: ViewId; viewType: ViewType; text: string; preview: MarkdownRefPreview }
   /**
    * Target exists, but opening it is not available (canvas, disabled feature, or no model)
    */
@@ -127,20 +145,15 @@ export function createMarkdownRefResolver(
           fqn: element.id,
           icon: element.icon,
           color: element.color,
-          defaultView: element.defaultView?.id ?? null,
           text,
           preview: {
             title: element.title,
-            label: element.kind,
-            badge: element.technology,
-            body: element.summary,
-            facts: [
-              ...(element.tags.length > 0 ? [{ label: 'Tags', value: element.tags, tags: true }] : []),
-              ...Object.entries(element.getMetadata())
-                .slice(0, MAX_METADATA_FACTS)
-                .map(([label, value]) => ({ label, value })),
-            ],
-          },
+            defaultView: element.defaultView?.id ?? null,
+            kind: element.kind,
+            technology: element.technology,
+            summary: element.summary,
+            tags: element.tags,
+          } satisfies MarkdownElementRefPreview,
         }
       }
       case ref.kind === 'view': {

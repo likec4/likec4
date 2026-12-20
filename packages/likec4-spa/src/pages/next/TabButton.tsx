@@ -30,7 +30,7 @@ export function TabButton({ title, view, selected, browserOpen, closable, onActi
 }) {
   const label = viewTitle(title)
   return (
-    <TabGroup {...selected && { 'data-selected': '' }} {...closable && { 'data-closable': '' }}>
+    <TabGroup data-selected={selected || undefined} data-closable={closable || undefined}>
       <UnstyledButton
         type="button"
         role="tab"
@@ -110,7 +110,13 @@ const TabClose = styled('button', {
     color: 'text',
     opacity: '0',
     pointerEvents: 'none',
-    _hover: { backgroundColor: 'control.hover' },
+    _hover: {
+      backgroundColor: 'status.danger.light',
+      color: 'status.danger.light.text',
+    },
+    _active: {
+      transform: 'translateY(1px)',
+    },
   }),
 })
 

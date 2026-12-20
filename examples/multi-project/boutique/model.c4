@@ -50,8 +50,7 @@ model {
       #teamB
       icon tech:nodejs
       description '''
-        **Retrieves** user cart, **prepares** order and **orchestrates** payments, shipping and the email notifications.
-
+        **Retrieves** user cart, **prepares** order and **orchestrates** [[boutique.payments.processor|payments]], [[boutique.shipping|shipping]] and [[boutique.email|email notifications]].
       '''
       link https://github.com/likec4/template 'Repository'
       metadata {
@@ -117,7 +116,9 @@ model {
       description 'Charges the given credit card info with the given amount and returns a transaction ID.'
 
       processor = component 'Payment Processor' {
-        description 'Charges the given credit card info with the given amount and returns a transaction ID.'
+        description '''
+          Charges the given credit card info with the given amount and returns a transaction ID.
+        '''
         -> payment-gateway 'processes payments' {
           navigateTo order-fulfillment
         }
@@ -141,7 +142,9 @@ model {
 
     catalogue = service 'Product Catalogue Service' {
       icon tech:fast-api
-      description 'Provides a list of products and ability to search products and get individual products.'
+      description '''
+        Provides a list of [[boutique.db.products|products]] and ability to search products and get individual products.
+      '''
       -> db.products 'gets products'
     }
 

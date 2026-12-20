@@ -13,7 +13,13 @@ import { LinkButton } from './LinkButton'
 import { DockBody, Section, SectionTitle } from './ui'
 
 /** A button of the `button` recipe */
-const RecipeButton = styled('button', button)
+const OutlineButton = styled('button', button, {
+  defaultProps: {
+    type: 'button',
+    variant: 'outline',
+    size: 'sm',
+  },
+})
 
 /**
  * Inspector of an edge of the view: its endpoints and the relationships it stands for, those between
@@ -76,18 +82,14 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
 
       <Section display="flex" flexWrap="wrap" gap="2">
         {relationships.length > 0 && (
-          <RecipeButton
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => diagram.openRelationshipDetails(edge.id)}>
+          <OutlineButton onClick={() => diagram.openRelationshipDetails(edge.id)}>
             Browse relationships
-          </RecipeButton>
+          </OutlineButton>
         )}
         {navigateTo && navigateTo.id !== viewId && (
-          <RecipeButton type="button" variant="outline" size="sm" onClick={() => navigateToView(navigateTo.id)}>
+          <OutlineButton onClick={() => navigateToView(navigateTo.id)}>
             Open {navigateTo.titleOrUntitled}
-          </RecipeButton>
+          </OutlineButton>
         )}
       </Section>
 

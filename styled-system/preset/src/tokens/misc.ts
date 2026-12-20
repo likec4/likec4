@@ -24,6 +24,7 @@ export const zIndex = defineTokens.zIndex({
   '-1': { value: -1 },
   '0': { value: 0, deprecated: 'Use zIndex.base instead' },
   base: { value: 0 },
+  '1': { value: 1 },
   sticky: { value: 100, description: 'sticky headers, nav rail' },
   /// Floating windows should be below dropdowns and panels but above sticky
   floating: { value: 150, description: 'floating windows' },

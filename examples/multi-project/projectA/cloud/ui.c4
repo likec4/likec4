@@ -18,10 +18,12 @@ model {
 
     mobile = mobileApp {
       title 'Customer Mobile App'
-      description '
+      description '''
         Native iOS Application
         written in Swift
-      '
+
+        talks to [[cloud.next.graphql]]
+      '''
       technology 'swift'
       link /view/mobile 'view'
 
