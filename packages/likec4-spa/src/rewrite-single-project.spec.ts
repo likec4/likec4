@@ -29,6 +29,14 @@ describe('rewriteSingleProjectInput', () => {
     )
   })
 
+  it('rewrites the views of the docking shell, not its bare /next (the workspace home)', ({ expect }) => {
+    expect(rewriteSingleProjectInput(url('/next/index/'), opts)?.pathname).toBe('/project/cloud/next/index/')
+    expect(rewriteSingleProjectInput(url('/next/cloud_legacy/', '?tab=abc'), opts)?.search).toBe('?tab=abc')
+    expect(rewriteSingleProjectInput(url('/next'), opts)).toBeUndefined()
+    expect(rewriteSingleProjectInput(url('/next/'), opts)).toBeUndefined()
+    expect(rewriteSingleProjectInput(url('/nextgen/'), opts)).toBeUndefined()
+  })
+
   it('preserves search and hash on rewrite', ({ expect }) => {
     const next = rewriteSingleProjectInput(url('/view/index/', '?theme=dark', '#section'), opts)
     expect(next?.pathname).toBe('/project/cloud/view/index/')
@@ -71,6 +79,9 @@ describe('rewriteSingleProjectOutput', () => {
     )
     expect(rewriteSingleProjectOutput(url('/project/cloud/export/x/'), opts)?.pathname).toBe(
       '/export/x/',
+    )
+    expect(rewriteSingleProjectOutput(url('/project/cloud/next/index/'), opts)?.pathname).toBe(
+      '/next/index/',
     )
   })
 

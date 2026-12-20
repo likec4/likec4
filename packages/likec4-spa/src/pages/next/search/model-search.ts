@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
+import type { Color, Fqn, RelationId, ViewId } from '@likec4/core/types'
 import type { Writable } from 'type-fest'
 import { parentFqn } from '@likec4/core'
 import { isLikeC4ViewsFolder } from '@likec4/core/model'
@@ -21,6 +21,7 @@ export interface ElementHit {
   readonly title: string
   readonly kind: string
   readonly summary: string
+  readonly color: Color
   readonly tags: ReadonlyArray<string>
   readonly metadata: Metadata
   /** Titles of the ancestors, from the top */
@@ -161,6 +162,7 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       name: element.name,
       title: element.title,
       kind: element.kind,
+      color: element.color,
       summary: element.summary.text ?? '',
       tags: element.tags,
       metadata: element.metadata,

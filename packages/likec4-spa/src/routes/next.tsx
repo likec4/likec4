@@ -1,7 +1,8 @@
+import { ViewId } from '@likec4/core/types'
 import { Box } from '@likec4/styles/jsx'
-import { useDocumentTitle } from '@mantine/hooks'
-import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
+import { createFileRoute, redirect, stripSearchParams } from '@tanstack/react-router'
 import { pageTitle } from 'likec4:app-config'
+import { isSingleProject } from 'likec4:projects'
 import { lazy } from 'react'
 import { z } from 'zod'
 
@@ -26,6 +27,16 @@ export const Route = createFileRoute('/next')({
         layout: 'cards',
       }),
     ],
+  },
+  // A single project has no workspace to show: its index view instead (as `/` does)
+  beforeLoad: ({ context }) => {
+    if (isSingleProject) {
+      throw redirect({
+        to: '/project/$projectId/next/$viewId/',
+        params: { projectId: context.projectId, viewId: ViewId('index') },
+        replace: true,
+      })
+    }
   },
   component: RouteComponent,
   head: () => ({

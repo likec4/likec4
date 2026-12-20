@@ -36,6 +36,7 @@
     "dev:template": "pnpm dev ../create-likec4/template",
     "dev:customization": "pnpm dev --app-config=../../examples/customization-roughjs/likec4.app.config.ts",
     "dev:e2e": "pnpm dev ../../e2e/src",
+    "dev:projects-overview": "pnpm dev --app-config=../../examples/projects-overview/likec4.app.config.ts",
     "test": "vitest run --no-isolate",
     "vitest:ui": "vitest --no-isolate --ui"
   },

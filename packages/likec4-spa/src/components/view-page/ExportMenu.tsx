@@ -62,11 +62,13 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
+                {...props as {}}
                 target="_blank"
-                to="/project/$projectId/export/$viewId/"
-                params={{ projectId: project.id, viewId }}
+                from="/project/$projectId"
+                to="./export/$viewId/"
+                params={{ viewId }}
                 search={enableDownload}
-                {...props} />
+              />
             )}
           >
             Export as .png
@@ -77,11 +79,13 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
+                {...props as {}}
                 target="_blank"
-                to="/project/$projectId/export/$viewId/"
-                params={{ projectId: project.id, viewId }}
+                from="/project/$projectId"
+                to="./export/$viewId/"
+                params={{ viewId }}
                 search={enableJpegDownload}
-                {...props} />
+              />
             )}
           >
             Export as .jpg
@@ -92,10 +96,11 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
-                to="/project/$projectId/view/$viewId/dot/"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
+                {...props as {}}
+                from="/project/$projectId"
+                to="./view/$viewId/dot/"
+                params={{ viewId }}
+                search />
             )}
           >
             Export as .dot
@@ -106,10 +111,11 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
-                to="/project/$projectId/view/$viewId/d2"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
+                {...props as {}}
+                from="/project/$projectId"
+                to="./view/$viewId/d2/"
+                params={{ viewId }}
+                search />
             )}
           >
             Export as .d2
@@ -120,10 +126,11 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
-                to="/project/$projectId/view/$viewId/mmd"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
+                {...props as {}}
+                from="/project/$projectId"
+                to="./view/$viewId/mmd/"
+                params={{ viewId }}
+                search />
             )}>
             Export as .mmd
           </MenuItem>
@@ -133,10 +140,11 @@ export function ExportMenu({ target, ...menuProps }: MenuProps & { target: React
             className={menuRowClass}
             renderRoot={(props) => (
               <Link
-                to="/project/$projectId/view/$viewId/puml"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
+                {...props as {}}
+                from="/project/$projectId"
+                to="./view/$viewId/puml/"
+                params={{ viewId }}
+                search />
             )}>
             Export as .puml
           </MenuItem>

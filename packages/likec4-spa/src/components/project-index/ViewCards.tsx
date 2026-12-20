@@ -8,6 +8,7 @@ import { useUnmountEffect } from '@react-hookz/web'
 import { IconFolder } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ErrorBoundary } from 'react-error-boundary'
 import { randomInteger } from 'remeda'
 import { LikeC4ModelContext } from '../../context/LikeC4ModelContext'
 import { Card, CardGrid, CardTitle, CardTitles } from '../ui/Card'
@@ -91,16 +92,25 @@ function Preview({ view }: { view: IndexView }) {
   return (
     <PreviewBox ref={ref}>
       {visible && (
-        // The model brings the styles of the project (custom palette)
-        <LikeC4ModelContext>
-          <StaticLikeC4Diagram
-            background={'transparent'}
-            view={view.view}
-            fitView
-            fitViewPadding={'12px'}
-            reduceGraphics
-          />
-        </LikeC4ModelContext>
+        // A diagram that fails keeps its box, the card stays in the grid (React logs the error)
+        <ErrorBoundary
+          resetKeys={[view.view]}
+          fallbackRender={({ error }) => (
+            <PreviewFailed title={error instanceof Error ? error.message : String(error)}>
+              Unable to render the diagram
+            </PreviewFailed>
+          )}>
+          {/* The model brings the styles of the project (custom palette) */}
+          <LikeC4ModelContext>
+            <StaticLikeC4Diagram
+              background={'transparent'}
+              view={view.view}
+              fitView
+              fitViewPadding={'12px'}
+              reduceGraphics
+            />
+          </LikeC4ModelContext>
+        </ErrorBoundary>
       )}
     </PreviewBox>
   )
@@ -118,6 +128,20 @@ const PreviewBox = styled('div', {
     backgroundColor: 'surface.canvas',
     backgroundImage: '[radial-gradient(var(--colors-diagram-background-pattern) 1px, transparent 1px)]',
     backgroundSize: '[16px 16px]',
+  },
+})
+
+const PreviewFailed = styled('div', {
+  base: {
+    position: 'absolute',
+    inset: '0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4',
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    textAlign: 'center',
   },
 })
 

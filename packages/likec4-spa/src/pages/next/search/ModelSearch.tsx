@@ -797,17 +797,15 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   onHover: () => void
   onPick: () => void
 }) {
-  const model = useProjectModel()
   const styles = useLikeC4Styles()
   const icon = (() => {
     switch (hit.type) {
       case 'element': {
-        const element = model.findElement(hit.id)
-        return <Square style={{ backgroundColor: element ? styles.colors(element.color).elements.fill : undefined }} />
+        return <Square style={{ backgroundColor: styles.colors(hit.color).elements.fill }} />
       }
       case 'view': {
-        const view = model.findView(hit.id)
-        return view ? <ViewIcon view={view} colored size={16} /> : null
+        const viewType = hit.id === 'index' ? 'index' : hit.viewType
+        return <ViewIcon type={viewType} colored size={16} />
       }
       case 'relationship':
         return (
@@ -820,7 +818,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   const [title, caption] = (() => {
     switch (hit.type) {
       case 'element':
-        return [hit.title, hit.path.length > 0 ? hit.path.join(' / ') : hit.kind]
+        return [hit.title, hit.id]
       case 'view':
         return [viewTitle(hit.title), hit.folder.length > 0 ? hit.folder.join(' / ') : `${hit.viewType} view`]
       case 'relationship':
@@ -842,15 +840,24 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
       onMouseMove={selected ? undefined : onHover}
       onClick={onPick}
     >
-      <styled.span data-row-icon display="inline-flex" flex="none" width="[16px]" justifyContent="center">
-        {icon}
-      </styled.span>
-      <styled.span display="flex" flexDirection="column" minWidth="0" flex="1">
+      {/* the icon in the line of the title, the caption under the title */}
+      <styled.span
+        display="grid"
+        gridTemplateColumns="[16px minmax(0, 1fr)]"
+        columnGap="2.5"
+        alignItems="center"
+        minWidth="0"
+        flex="1">
+        <styled.span data-row-icon display="inline-flex" justifyContent="center">
+          {icon}
+        </styled.span>
         {/* the color of the row: the accent when selected */}
         <styled.span textStyle="control" fontWeight="medium" color="inherit" truncate>
           <Highlighted text={title} query={query} />
         </styled.span>
-        {caption && <styled.span textStyle="caption" color="text.dimmed" truncate>{caption}</styled.span>}
+        {caption && (
+          <styled.span gridColumn="2" textStyle="caption" color="text.dimmed" truncate>{caption}</styled.span>
+        )}
       </styled.span>
       {selected && <Kbd size="xs">↵</Kbd>}
     </Row>
