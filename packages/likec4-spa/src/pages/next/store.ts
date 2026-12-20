@@ -317,7 +317,15 @@ export function createDockStore() {
     resizing: store.select(c => c.resizing),
 
     searchRequest: store.select(s => s.search ? s.searchRequest : ''),
-    lastSearch: store.select(s => s.lastSearch),
+    lastSearch: store.select(s => s.lastSearch, shallowEqual),
+
+    openedState: store.select(
+      c => ({
+        leftOpened: c.left.open,
+        rightOpened: c.right.mode !== 'closed',
+      }),
+      shallowEqual,
+    ),
   }
 
   return Object.assign(store, {

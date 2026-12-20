@@ -25,10 +25,9 @@ import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu, ProjectsOverviewItem } from '../../components/view-page/SelectProject'
-import { useLikeC4ViewContext } from '../../context/safeCtx'
 import { useCurrentProject } from '../../hooks'
 import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './ctx'
-import { useDockShell, useDockShellActions, useNavigateToTab } from './hooks'
+import { useDockShellActions, useDockShellStore, useNavigateToTab } from './hooks'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsWalkthrough } from './tab.machine'
@@ -84,7 +83,6 @@ const selectTabId = selectTabSnapshot(s => s.context.id)
  */
 function ProjectPicker() {
   const project = useCurrentProject()
-  const { viewId } = useLikeC4ViewContext()
   const tabId = useTabSelector(selectTabId)
   const title = project.title ?? project.id
 
@@ -110,7 +108,7 @@ function ProjectPicker() {
       projectRow={id => ({
         renderRoot: props => (
           <Link
-            {...props}
+            {...props as {}}
             to="/project/$projectId/next/$viewId/"
             params={{ projectId: id, viewId: 'index' as ViewId }}
             search={prev => ({ ...prev, tab: tabId, dynamic: undefined })}
@@ -125,11 +123,11 @@ function ProjectPicker() {
         className={menuRowClass}
         renderRoot={props => (
           <Link
-            {...props}
-            from="/project/$projectId"
-            to="/view/$viewId/"
-            params={{ viewId }}
+            {...props as {}}
+            from="/project/$projectId/next/$viewId"
+            to="/project/$projectId/view/$viewId/"
             search
+            reloadDocument
           />
         )}
       >
@@ -319,11 +317,13 @@ const browserDropdownClass = css({
   maxWidth: '[calc(100vw - 32px)]',
 })
 
+const [selectView] = selectTabSnapshot(({ context }) => context.view)
+
 /**
  * A live tab, titled with the view it shows now
  */
 function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRef }) {
-  const view = useSelector(actor, s => s.context.view)
+  const view = useSelector(actor, selectView)
   return <TabButton title={view.title ?? view.id} view={view} {...props} />
 }
 
@@ -365,31 +365,30 @@ const CenterPanel = styled('div', {
   },
 })
 
-const selectWalkthroughRunning = selectTabSnapshot(selectIsWalkthrough)
-const selectInspectingView = selectTabSnapshot(s => selectInspector(s).subject.type === 'view')
+const selectTabState = selectTabSnapshot(s => ({
+  isWalkthrough: selectIsWalkthrough(s),
+  isInspectingView: selectInspector(s).subject.type === 'view',
+}))
 
 /**
  * Top bar: one row over the whole width, laid out on its own (not by the dock columns).
  * Left: views toggle and project; middle: tabs of open views; right: tools and the inspector toggle.
  */
 export function ShellHeader() {
-  const { leftOpen, rightOpen } = useDockShell(s => ({
-    leftOpen: s.left.open,
-    rightOpen: s.right.mode !== 'closed',
-  }))
+  const { leftOpened, rightOpened } = useDockShellStore().use.openedState()
   const trigger = useDockShellActions()
   const tab = useTab()
   // a walkthrough turns the tab bar into its controls
-  const walkthrough = useTabSelector(selectWalkthroughRunning)
+  const { isWalkthrough, isInspectingView } = useTabSelector(selectTabState)
   // the inspector of the view has the tools of the view: the top bar leaves them out meanwhile
-  const inspectingView = useTabSelector(selectInspectingView) && rightOpen
+  const inspectingView = isInspectingView && rightOpened
 
   return (
     <TopBar>
       <TopBarStack gap="1.5">
         <IconButton
-          aria-label={leftOpen ? 'Hide views' : 'Show views'}
-          {...leftOpen && { 'aria-pressed': 'true' }}
+          aria-label={leftOpened ? 'Hide views' : 'Show views'}
+          {...leftOpened && { 'aria-pressed': 'true' }}
           onClick={() => tab.send({ type: 'leftDock.toggle' })}
         >
           <IconLayoutSidebar size={16} stroke={1.5} />
@@ -397,7 +396,7 @@ export function ShellHeader() {
         <ProjectPicker />
       </TopBarStack>
 
-      {walkthrough ? <WalkthroughBar /> : <ViewTabs />}
+      {isWalkthrough ? <WalkthroughBar /> : <ViewTabs />}
 
       <TopBarStack>
         {!inspectingView && (
@@ -429,8 +428,8 @@ export function ShellHeader() {
           }
         />
         <IconButton
-          aria-label={rightOpen ? 'Hide inspector' : 'Show inspector'}
-          {...rightOpen && { 'aria-pressed': 'true' }}
+          aria-label={rightOpened ? 'Hide inspector' : 'Show inspector'}
+          {...rightOpened && { 'aria-pressed': 'true' }}
           onClick={() => trigger.toggleRight()}
         >
           <IconLayoutSidebarRight size={16} stroke={1.5} />

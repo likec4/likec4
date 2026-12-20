@@ -87,6 +87,7 @@ export function useShellActorRef(input: () => ShellInput): ShellActorRef {
     return () => {
       pendingStop.current = setTimeout(() => {
         pendingStop.current = null
+        started.current = false
         // stops the tabs, and their diagrams
         actor.stop()
       }, 0)
@@ -96,23 +97,28 @@ export function useShellActorRef(input: () => ShellInput): ShellActorRef {
   return actor
 }
 
-export function useDockShellStore() {
+const withSelectors = (store: DockShellStore) => Object.assign(store, {
+  use: {
+    gridColumns: () => useSelector(store.selectors.gridColumns),
+    fitPadding: () => useSelector(store.selectors.fitPadding),
+    left: () => useSelector(store.selectors.left),
+    leftWidth: () => useSelector(store.selectors.leftWidth),
+    right: () => useSelector(store.selectors.right),
+    resizing: () => useSelector(store.selectors.resizing),
+    searchRequest: () => useSelector(store.selectors.searchRequest),
+    lastSearch: () => useSelector(store.selectors.lastSearch),
+    openedState: () => useSelector(store.selectors.openedState),
+  },
+})
+
+export type DockShellStoreWithSelectors = ReturnType<typeof withSelectors>
+
+export function useDockShellStore(): DockShellStoreWithSelectors {
   const store = use(DockShellContext)
   if (!store) {
     throw new Error('DockShellContext is missing')
   }
-  return Object.assign(store, {
-    use: {
-      gridColumns: () => useSelector(store.selectors.gridColumns),
-      fitPadding: () => useSelector(store.selectors.fitPadding),
-      left: () => useSelector(store.selectors.left),
-      leftWidth: () => useSelector(store.selectors.leftWidth),
-      right: () => useSelector(store.selectors.right),
-      resizing: () => useSelector(store.selectors.resizing),
-      searchRequest: () => useSelector(store.selectors.searchRequest),
-      lastSearch: () => useSelector(store.selectors.lastSearch),
-    },
-  })
+  return withSelectors(store)
 }
 
 /**

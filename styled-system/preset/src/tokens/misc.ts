@@ -16,7 +16,7 @@ export const borders = defineTokens.borders({
   subtle: { value: '{borderWidths.default} solid {colors.border.subtle}' },
   default: { value: '{borderWidths.default} solid {colors.border.default}' },
   strong: { value: '{borderWidths.strong} solid {colors.border.strong}' },
-  outline: { value: '{borderWidths.strong} solid {colors.border.outline}' },
+  outline: { value: '{borderWidths.strong} solid {colors.border.focus}' },
   panel: { value: '{borderWidths.default} solid {colors.border.subtle}' },
 })
 

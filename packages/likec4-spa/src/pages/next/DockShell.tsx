@@ -1,10 +1,11 @@
+import type { ProjectId } from '@likec4/core'
 import type { LoadedViewContext } from '../../hooks'
 import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useSelector } from '@xstate/react'
 import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react'
-import { type Subscription, createEmptyActor } from 'xstate'
+import { type Snapshot, type Subscription, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { DockShellContext, selectTabSnapshot, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
 import { useDockShellStore, useShellActorRef, useUrlTabId } from './hooks'
@@ -58,10 +59,13 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
       if (!tab) {
         return
       }
-      const sel = selectTabSnapshot(s => ({
-        walkthrough: selectIsWalkthrough(s),
-        leftOpen: selectLeftDockOpen(s),
-      }))
+      const sel = selectTabSnapshot(
+        s => ({
+          walkthrough: selectIsWalkthrough(s),
+          leftOpen: selectLeftDockOpen(s),
+        }),
+        (a, b) => a.walkthrough === b.walkthrough && a.leftOpen === b.leftOpen,
+      )
       const update = (s: typeof sel.Out) => {
         store.trigger.setWalkthrough({ walkthrough: s.walkthrough })
         store.trigger.setLeftOpen({ open: s.leftOpen })
@@ -120,20 +124,16 @@ function useShell(
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
-  // The shell shows the relationships browser itself, over the diagram, and the details of an element
-  // in the inspector: the diagram only asks for them. The inspector shows no deployment node: those stay in the overlay
-  const diagramLogic = useMemo(
-    () =>
-      pageLogic.provide({
-        guards: {
-          'relationshipsBrowser: in overlay': () => false,
-          'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
-        },
-      }),
-    [pageLogic],
-  )
+
   const shell = useShellActorRef(() => ({
-    diagramLogic,
+    // The shell shows the relationships browser itself, over the diagram, and the details of an element
+    // in the inspector: the diagram only asks for them. The inspector shows no deployment node: those stay in the overlay
+    diagramLogic: pageLogic.provide({
+      guards: {
+        'relationshipsBrowser: in overlay': () => false,
+        'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
+      },
+    }),
     leftOpen: store.getSnapshot().context.left.open,
     saved: SavedTabsStorage.read(),
     diagramInput: {
@@ -187,6 +187,10 @@ function useShell(
 }
 
 const dummmy = createEmptyActor()
+
+const selectProject = (s: Snapshot<unknown> & { context?: { projectId?: ProjectId } }) => {
+  return s.context?.projectId ?? null
+}
 /**
  * Renders the children once the shell shows a tab (`active`), with that tab in `TabActorContext`.
  * When the URL asks for another tab, the shown one stays until the shell switches.
@@ -198,12 +202,11 @@ function ActiveTab(
     useCallback(s => {
       return s.context.tabs.find(t => t.id === tabId)?.actor ?? null
     }, [tabId]),
+    Object.is,
   )
   const tabActorProject = useSelector(
     tabActor ?? dummmy,
-    useCallback(s => {
-      return 'context' in s && s.context?.projectId
-    }, []),
+    selectProject,
   )
   if (!tabActor || tabActorProject !== projectId) {
     return null

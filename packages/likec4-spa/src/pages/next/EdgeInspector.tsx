@@ -3,9 +3,10 @@ import type { EdgeId, ViewId } from '@likec4/core/types'
 import { MarkdownWithRefs, useDiagram, useLikeC4Styles } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
+import { useStore } from '@nanostores/react'
 import { IconArrowRight } from '@tabler/icons-react'
 import { partition } from 'remeda'
-import { useProjectModel } from '../../hooks'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { useNavigateToView } from './hooks'
 import { Swatch, Tags, useInspectorRefActions, ViewInspector } from './Inspector'
 import { LinkButton } from './LinkButton'
@@ -23,14 +24,23 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
   const diagram = useDiagram()
   const styles = useLikeC4Styles()
   const navigateToView = useNavigateToView()
-  const edge = useProjectModel().findView(viewId)?.findEdge(edgeId)
+  const viewmodel = useLikeC4ProjectContext().$viewmodel(viewId)
+  const edge = useStore(viewmodel)?.findEdge(edgeId)
   if (!edge) {
     return <ViewInspector viewId={viewId} />
   }
+  // An instance of a deployment view refers to both: its element, for relationships of the model,
+  // and itself, for relationships of the deployment
+  const modelEnds = [edge.source.element?.id, edge.target.element?.id]
+  const deploymentEnds = [edge.source.deployment?.id, edge.target.deployment?.id]
+
   const relationships = [...edge.relationships()]
   const [direct, nested] = partition(
     relationships,
-    r => r.source.id === edge.source.id && r.target.id === edge.target.id,
+    r => {
+      const [source, target] = r.isDeploymentRelation() ? deploymentEnds : modelEnds
+      return r.source.id === source && r.target.id === target
+    },
   )
   const fill = styles.colors(edge.source.color).elements.fill
   const targetFill = styles.colors(edge.target.color).elements.fill
@@ -65,13 +75,15 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
       </styled.header>
 
       <Section display="flex" flexWrap="wrap" gap="2">
-        <RecipeButton
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => diagram.openRelationshipDetails(edge.id)}>
-          Browse relationships
-        </RecipeButton>
+        {relationships.length > 0 && (
+          <RecipeButton
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => diagram.openRelationshipDetails(edge.id)}>
+            Browse relationships
+          </RecipeButton>
+        )}
         {navigateTo && navigateTo.id !== viewId && (
           <RecipeButton type="button" variant="outline" size="sm" onClick={() => navigateToView(navigateTo.id)}>
             Open {navigateTo.titleOrUntitled}
@@ -120,7 +132,7 @@ function RelationshipItem({ relationship: r, nested }: { relationship: LikeC4Mod
       gap="1.5"
       paddingBlock="3"
       css={{
-        '&:not(:first-child)': { borderTop: '[1px solid {colors.border.subtle}]' },
+        '&:not(:first-child)': { borderTop: 'subtle' },
         '&:first-child': { paddingTop: '1' },
       }}
     >

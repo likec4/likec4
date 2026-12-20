@@ -1,6 +1,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
 import type { LastSearch } from '../store'
+import { ifind, ihead } from '@likec4/core/utils'
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
@@ -12,10 +13,17 @@ import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, m } from 'motion/react'
 import { type ComponentProps, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { useProjectModel, useViewContext } from '../../../hooks'
+import { useLikeC4ProjectContext } from '../../../context/safeCtx'
+import { useCurrentViewId, useProjectModel } from '../../../hooks'
 import { useTab } from '../ctx'
-import { newTabId, useDockShellStore, useNavigateToTab, useNavigateToView } from '../hooks'
-import { useDockShell, useDockShellActions } from '../hooks'
+import {
+  newTabId,
+  useDockShell,
+  useDockShellActions,
+  useDockShellStore,
+  useNavigateToTab,
+  useNavigateToView,
+} from '../hooks'
 import { selectTabDiagram } from '../tab.machine'
 import { viewTitle } from '../ViewsBrowser'
 import { HitPreview } from './HitPreview'
@@ -78,17 +86,19 @@ interface Action {
  * The view to show an element on: its own, else the view shown if the element is on it, else the first with it
  */
 function viewToReveal(element: LikeC4Model.Element, shownViewId: ViewId): LikeC4Model.View | null {
-  const views = [...element.views()]
-  return element.defaultView ?? views.find(v => v.id === shownViewId) ?? views[0] ?? null
+  return element.defaultView
+    ?? ifind(element.views(), v => v.id === shownViewId)
+    ?? ihead(element.views())
+    ?? null
 }
 
 /**
  * What the hit offers, the first on Enter, the second on ⌘Enter, the third on ⌥Enter
  */
 function useActions(hit: SearchHit | null, close: () => void): Action[] {
-  const model = useProjectModel()
   const tab = useTab()
-  const { projectId, viewId } = useViewContext()
+  const { projectId, $model } = useLikeC4ProjectContext()
+  const viewId = useCurrentViewId()
   const navigateToView = useNavigateToView()
   const navigateToTab = useNavigateToTab()
   const diagram = () => selectTabDiagram(tab.getSnapshot())
@@ -101,7 +111,7 @@ function useActions(hit: SearchHit | null, close: () => void): Action[] {
     return []
   }
   const reveal = (fqn: Fqn): Action | null => {
-    const element = model.findElement(fqn)
+    const element = $model.get().findElement(fqn)
     const view = element && viewToReveal(element, viewId)
     if (!element || !view) {
       return null
@@ -186,13 +196,19 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
   const onClose = () => close({ projectId: model.projectId, text: query, filters, scope })
   const [active, setActive] = useState(0)
   const deferredQuery = useDeferredValue(query, query)
-  const { groups, counts } = useMemo(
-    () => searchModel(index, { text: deferredQuery, filters }, scope),
+  const { rows, counts, items } = useMemo(
+    () => {
+      const { groups, counts } = searchModel(index, { text: deferredQuery, filters }, scope)
+      const rows = listRows(groups)
+      // what ↑ ↓ go through: the hits, and the rows that show all of a group
+      const items = rows.filter(r => r.type !== 'title')
+      return { rows, counts, items }
+    },
     [index, deferredQuery, filters, scope],
   )
 
   // The filter typed at the end of the text has suggestions, until Escape dismisses them
-  const typedToken = typedFilterToken(query)
+  const typedToken = typedFilterToken(deferredQuery)
   const suggestions = useMemo(
     () => typedToken ? suggestFilters(index.facets, typedToken, filters) : [],
     [index, typedToken, filters],
@@ -216,7 +232,8 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
       return
     }
     setFilters(current => [...current, facet.filter])
-    setQuery(q => q.slice(0, q.length - typedToken.length))
+    // the token in the text now: the suggestions follow the deferred text, which may lag behind
+    setQuery(q => q.slice(0, q.length - (typedFilterToken(q)?.length ?? 0)))
     setActive(0)
   }
   const clearFilters = () => {
@@ -227,9 +244,7 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
     setFilters(current => current.filter(f => f !== filter))
     setActive(0)
   }
-  const rows = useMemo(() => listRows(groups), [groups])
-  // what ↑ ↓ go through: the hits, and the rows that show all of a group
-  const items = useMemo(() => rows.filter(r => r.type !== 'title'), [rows])
+
   const activeIndex = Math.min(active, items.length - 1)
   const item = items[activeIndex] ?? null
   const current = item?.type === 'hit' ? item.hit : null
@@ -298,14 +313,16 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
         }
         break
       }
-      case e.key === 'ArrowDown':
+      case e.key === 'ArrowDown': {
         e.preventDefault()
         move(1)
         break
-      case e.key === 'ArrowUp':
+      }
+      case e.key === 'ArrowUp': {
         e.preventDefault()
         move(-1)
         break
+      }
       case e.key === 'Tab': {
         e.preventDefault()
         const at = SEARCH_SCOPES.indexOf(scope)
@@ -313,10 +330,11 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
         changeScope(SEARCH_SCOPES[next] ?? 'all')
         break
       }
-      case e.key === 'Enter':
+      case e.key === 'Enter': {
         e.preventDefault()
         run(e.metaKey || e.ctrlKey ? 1 : e.altKey ? 2 : 0)
         break
+      }
       // to the actions of the hit; the caret moves in the text until its end
       // the actions are in the preview, hidden in a narrow window
       case e.key === 'ArrowRight' && atEnd && actions.length > 0 && actionsRef.current?.offsetParent != null:
@@ -330,11 +348,12 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
     const buttons = [...(actionsRef.current?.querySelectorAll<HTMLButtonElement>('button') ?? [])]
     const at = buttons.findIndex(b => b === document.activeElement)
     switch (e.key) {
-      case 'ArrowRight':
+      case 'ArrowRight': {
         e.preventDefault()
         buttons[Math.min(at + 1, buttons.length - 1)]?.focus()
         break
-      case 'ArrowLeft':
+      }
+      case 'ArrowLeft': {
         e.preventDefault()
         if (at <= 0) {
           inputRef.current?.focus()
@@ -342,13 +361,15 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
           buttons[at - 1]?.focus()
         }
         break
+      }
       // back to the list
       case 'ArrowUp':
-      case 'ArrowDown':
+      case 'ArrowDown': {
         e.preventDefault()
         inputRef.current?.focus()
         move(e.key === 'ArrowDown' ? 1 : -1)
         break
+      }
     }
   }
 
@@ -879,6 +900,8 @@ const Surface = styled(m.div, {
     overflow: 'hidden',
     transformOrigin: 'top',
   },
+}, {
+  forwardProps: ['initial', 'animate', 'exit'],
 })
 
 const Header = styled('div', {

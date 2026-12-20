@@ -1,8 +1,11 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
+import type { Writable } from 'type-fest'
 import { parentFqn } from '@likec4/core'
 import { isLikeC4ViewsFolder } from '@likec4/core/model'
+import { compareNatural } from '@likec4/core/utils'
 import { createFuzzySearch, matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
+import { sort } from 'remeda'
 
 export type SearchScope = 'all' | 'elements' | 'views' | 'relationships'
 
@@ -119,11 +122,12 @@ function metadataValues(value: string | ReadonlyArray<string>): string[] {
 }
 
 function collectFacets(hits: ReadonlyArray<SearchHit>): Facet[] {
-  const counts = new Map<string, Facet>()
+  const counts = new Map<string, Writable<Facet> & { token: string }>()
   const add = (filter: SearchFilter) => {
     const token = filterToken(filter)
-    const facet = counts.get(token)
-    counts.set(token, { filter, count: (facet?.count ?? 0) + 1 })
+    const facet = counts.get(token) ?? { filter, count: 0, token }
+    facet.count = facet.count + 1
+    counts.set(token, facet)
   }
   for (const hit of hits) {
     hit.tags.forEach(tag => add({ type: 'tag', tag }))
@@ -136,8 +140,9 @@ function collectFacets(hits: ReadonlyArray<SearchHit>): Facet[] {
       }
     }
   }
-  return [...counts.values()].sort((a, b) =>
-    b.count - a.count || filterToken(a.filter).localeCompare(filterToken(b.filter))
+  return sort(
+    [...counts.values()],
+    (a, b) => b.count - a.count || compareNatural(a.token, b.token),
   )
 }
 

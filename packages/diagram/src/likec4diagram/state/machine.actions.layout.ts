@@ -7,9 +7,7 @@ import type { Viewport } from '@xyflow/react'
 // oxlint-disable no-floating-promises
 import {
   BBox,
-  invariant,
   isNonEmptyArray,
-  nonNullable,
 } from '@likec4/core'
 import {
   getNodesBounds,
