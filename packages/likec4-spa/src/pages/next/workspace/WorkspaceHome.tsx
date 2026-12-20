@@ -80,11 +80,15 @@ export function WorkspaceHome({ layout, onLayoutChange }: {
         <Header>
           <Brand>
             <LikeC4Mark />
-            <span>LikeC4</span>
+            {/* narrow: the mark only, the name stays for assistive technology */}
+            <styled.span smDown={{ srOnly: true }}>LikeC4</styled.span>
           </Brand>
           <WorkspaceTabs tabs={savedTabs} />
           <HeaderEnd>
-            <ColorSchemeToggle />
+            {/* narrow: no room for it, the system color scheme applies (as in the shell) */}
+            <styled.div display="contents" smDown={{ display: 'none' }}>
+              <ColorSchemeToggle />
+            </styled.div>
           </HeaderEnd>
         </Header>
         <Scroll>
@@ -509,7 +513,8 @@ const Header = styled('header', {
   base: {
     flex: 'none',
     display: 'grid',
-    gridTemplateColumns: '[minmax(0, 1fr) auto minmax(0, 1fr)]',
+    // tabs centered while they fit; when they do not, they shrink and scroll, and never run under the sides
+    gridTemplateColumns: '[minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr)]',
     alignItems: 'center',
     gap: '2',
     paddingInline: '2',
