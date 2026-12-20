@@ -152,7 +152,8 @@ describe('MarkdownRefPreviewCard', () => {
     const html = renderCard({ kind: 'element', target: 'cloud', namespace: null, hasLabel: false })
     expect(html).toContain('<img src="https://example.com/cloud.svg" alt="Cloud"/>')
     expect(html).toContain('>Cloud</p>')
-    expect(html).toMatch(/>[a-z]+<\/span><span [^>]*title="AWS">AWS<\/span>/)
+    // kind and technology under the title, as the inspector shows them
+    expect(html).toMatch(/>[a-z]+ · AWS<\/div>/)
     expect(html).toContain('Runs on <strong>AWS</strong>')
     expect(html).toMatch(/<button type="button" [^>]*>Open details<svg/)
   })
@@ -169,7 +170,7 @@ describe('MarkdownRefPreviewCard', () => {
     const html = renderCard({ kind: 'view', target: 'index', namespace: 'view', hasLabel: false })
     expect(html).toContain('tabler-icon-zoom-scan')
     expect(html).toContain('>Landscape</p>')
-    expect(html).toContain('>element view</span>')
+    expect(html).toContain('>element view</div>')
     expect(html).toMatch(/<button type="button" [^>]*>Open view<svg/)
   })
 
