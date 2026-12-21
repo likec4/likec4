@@ -1,4 +1,10 @@
-import type { DiagramEdge, DiagramNode, LayoutedView } from '@likec4/core/types'
+import type {
+  DiagramEdge,
+  DiagramNode,
+  ElementColorValues,
+  LayoutedView,
+  RelationshipColorValues,
+} from '@likec4/core/types'
 import { useLikeC4Styles } from '@likec4/diagram'
 import { useId } from 'react'
 import { partition } from 'remeda'
@@ -48,15 +54,16 @@ export function ViewThumbnail({ view }: { view: LayoutedView }) {
           </marker>
         ))}
       </defs>
-      {compounds.map(node => <Compound key={node.id} node={node} />)}
-      {view.edges.map(edge => <Edge key={edge.id} edge={edge} markerId={markerId} />)}
-      {leaves.map(node => <Leaf key={node.id} node={node} />)}
+      {compounds.map(node => <Compound key={node.id} node={node} colors={styles.colors(node.color).elements} />)}
+      {view.edges.map(edge => (
+        <Edge key={edge.id} edge={edge} colors={styles.colors(edge.color).relationships} markerId={markerId} />
+      ))}
+      {leaves.map(node => <Leaf key={node.id} node={node} colors={styles.colors(node.color).elements} />)}
     </svg>
   )
 }
 
-function Compound({ node }: { node: DiagramNode }) {
-  const colors = useLikeC4Styles().colors(node.color).elements
+function Compound({ node, colors }: { node: DiagramNode; colors: ElementColorValues }) {
   const opacity = Math.min(1, Math.max(0, (node.style.opacity ?? 15) / 100))
   const border = node.style.border ?? 'dashed'
   return (
@@ -80,8 +87,7 @@ function Compound({ node }: { node: DiagramNode }) {
   )
 }
 
-function Leaf({ node }: { node: DiagramNode }) {
-  const colors = useLikeC4Styles().colors(node.color).elements
+function Leaf({ node, colors }: { node: DiagramNode; colors: ElementColorValues }) {
   return (
     <g>
       <Shape node={node} fill={colors.fill} stroke={colors.stroke} />
@@ -141,14 +147,19 @@ function Shape({ node, fill, stroke }: { node: DiagramNode; fill: string; stroke
   }
 }
 
-function Edge({ edge, markerId }: { edge: DiagramEdge; markerId: (line: string) => string }) {
-  const line = useLikeC4Styles().colors(edge.color).relationships.line
-  const marker = `url(#${markerId(line)})`
+function Edge(
+  { edge, colors, markerId }: {
+    edge: DiagramEdge
+    colors: RelationshipColorValues
+    markerId: (line: string) => string
+  },
+) {
+  const marker = `url(#${markerId(colors.line)})`
   return (
     <path
       d={bezierPath(edge.points)}
       fill="none"
-      stroke={line}
+      stroke={colors.line}
       strokeWidth={2}
       {...edge.line === 'dotted' && { strokeDasharray: '2 4' }}
       {...edge.line === 'dashed' && { strokeDasharray: '8 6' }}
