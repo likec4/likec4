@@ -21,7 +21,7 @@ import {
   type DockShellStore,
   createDockStore,
 } from './store'
-import { selectIsWalkthrough, selectLeftDockOpen } from './tab.machine'
+import { selectInspectorHidden, selectIsWalkthrough, selectLeftDockOpen } from './tab.machine'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
@@ -63,19 +63,22 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
         s => ({
           walkthrough: selectIsWalkthrough(s),
           leftOpen: selectLeftDockOpen(s),
+          inspectorHidden: selectInspectorHidden(s),
         }),
-        (a, b) => a.walkthrough === b.walkthrough && a.leftOpen === b.leftOpen,
+        (a, b) =>
+          a.walkthrough === b.walkthrough && a.leftOpen === b.leftOpen && a.inspectorHidden === b.inspectorHidden,
       )
       const update = (s: typeof sel.Out) => {
         store.trigger.setWalkthrough({ walkthrough: s.walkthrough })
         store.trigger.setLeftOpen({ open: s.leftOpen })
+        // idempotent: puts back only what it hid
+        store.trigger.suspendRight({ state: s.inspectorHidden ? 'hide' : 'restore' })
       }
       update(sel[0](tab.getSnapshot()))
       subscriptions = [
         tab.select(sel[0], sel[1]).subscribe(update),
         tab.on('inspector.requested', () => store.trigger.peekRight()),
         tab.on('inspector.dismissed', () => store.trigger.dismissRight()),
-        tab.on('inspector.toggle', ({ state }) => store.trigger.suspendRight({ state })),
         tab.on('search.requested', ({ search }) => store.trigger.openSearch({ request: search })),
         store.on('panelChanged', ({ panel, state }) => {
           tab.send({ type: 'shell.panelChanged', panel, state })
@@ -126,11 +129,13 @@ function useShell(
   const pageLogic = useDiagramActorLogic()
 
   const shell = useShellActorRef(() => ({
-    // The shell shows the relationships browser itself, over the diagram, and the details of an element
-    // in the inspector: the diagram only asks for them. The inspector shows no deployment node: those stay in the overlay
+    // The shell shows the relationships browser and the relationship details itself, over the diagram,
+    // and the details of an element in the inspector: the diagram only asks for them.
+    // The inspector shows no deployment node: those stay in the overlay
     diagramLogic: pageLogic.provide({
       guards: {
         'relationshipsBrowser: in overlay': () => false,
+        'relationshipDetails: in overlay': () => false,
         'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
       },
     }),

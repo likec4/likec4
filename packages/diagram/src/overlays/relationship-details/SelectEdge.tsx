@@ -10,7 +10,7 @@ import {
   ThemeIcon,
 } from '@mantine/core'
 import { IconArrowRight, IconSelector } from '@tabler/icons-react'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRelationshipDetails } from './hooks'
 import * as css from './SelectEdge.css'
 
@@ -24,6 +24,23 @@ export const SelectEdge = ({
 }) => {
   const browser = useRelationshipDetails()
   const viewport = useRef<HTMLDivElement>(null)
+  // Controlled: the dropdown takes no focus, and Mantine closes it on Escape only from inside
+  const [opened, setOpened] = useState(false)
+  // While open, Escape closes it wherever the focus is (the overlay, or the layer of an app, leaves it to the picker)
+  useEffect(() => {
+    if (!opened) {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpened(false)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [opened])
 
   const edgeSource = view.nodes.find(n => n.id === edge.source)
   const edgeTarget = view.nodes.find(n => n.id === edge.target)
@@ -48,6 +65,8 @@ export const SelectEdge = ({
 
   return (
     <Popover
+      opened={opened}
+      onChange={setOpened}
       position="bottom-start"
       shadow="md"
       keepMounted
@@ -68,6 +87,8 @@ export const SelectEdge = ({
           fw={'500'}
           style={{ padding: '0.25rem 0.75rem' }}
           rightSection={<IconSelector size={16} />}
+          // controlled, the target leaves the toggle to the owner
+          onClick={() => setOpened(o => !o)}
         >
           <Box
             className={css.edgeSource}
@@ -104,6 +125,7 @@ export const SelectEdge = ({
                 data-selected={e.id === edge.id}
                 onClick={event => {
                   event.stopPropagation()
+                  setOpened(false)
                   browser.navigateTo(e.id)
                 }}>
                 <Box

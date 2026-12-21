@@ -64,7 +64,7 @@ export { FramerMotionConfig } from '../context/FramerMotionConfig'
 
 export { ErrorBoundary, ErrorFallback } from '../components/ErrorFallback'
 
-export { isEventFromSearch } from '../utils/search-event'
+export { isEscapeForPopover, isEventFromSearch } from '../utils/search-event'
 
 export { LikeC4MantineProvider } from '../LikeC4MantineProvider'
 

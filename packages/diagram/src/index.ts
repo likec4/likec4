@@ -30,6 +30,14 @@ export {
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'
 export {
+  type RelationshipDetailsActorRef,
+  type RelationshipDetailsInput,
+  type RelationshipDetailsLogic,
+  relationshipDetailsLogic,
+  type RelationshipDetailsRequest,
+} from './overlays/relationship-details/actor'
+export { RelationshipDetails } from './overlays/relationship-details/RelationshipDetails'
+export {
   type RelationshipsBrowserActorRef,
   type RelationshipsBrowserInput,
   type RelationshipsBrowserLogic,
@@ -172,6 +180,7 @@ export {
 
 export { defineLikeC4Webcomponent } from './webcomponent/defineWebcomponent'
 
+export { LikeC4Tag } from './components/LikeC4Tag'
 export { MarkdownWithRefs } from './components/markdown'
 export { ViewIcon } from './components/ViewIcon'
 export type { MarkdownRefActions } from './hooks/useDiagramMarkdownRefActions'

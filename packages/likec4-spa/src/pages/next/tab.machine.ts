@@ -1,15 +1,23 @@
 import type { DiagramView, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
+  RelationshipDetailsActorRef,
+  RelationshipDetailsRequest,
   RelationshipsBrowserActorRef,
   RelationshipsBrowserRequest,
   ViewPaddings,
 } from '@likec4/diagram'
 import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
-import type { DiagramTabState, InspectorSubject, RelationshipsBrowserState, SavedTab } from './tab.state'
+import type {
+  DiagramTabState,
+  InspectorSubject,
+  RelationshipDetailsState,
+  RelationshipsBrowserState,
+  SavedTab,
+} from './tab.state'
 import { nonNullable } from '@likec4/core/utils'
-import { relationshipsBrowserLogic } from '@likec4/diagram'
-import { assign, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
+import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
+import { assertEvent, assign, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
 import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
 
 // const selected = selectDiagramSnapshot(s => {
@@ -51,6 +59,10 @@ export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorR
       diagram.on(
         'openRelationshipsBrowser',
         ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
+      ),
+      diagram.on(
+        'openRelationshipDetails',
+        ({ params }) => sendBack({ type: 'diagram.openRelationshipDetails', params }),
       ),
       // the details of a deployment node stay in the overlay of the diagram (see the guard in `DockShell`)
       // the diagram has no search of its own in the shell: the shell opens its search
@@ -97,6 +109,10 @@ export interface TabInput {
    * The relationships browser to open with
    */
   readonly relationships?: RelationshipsBrowserState | null | undefined
+  /**
+   * The relationship details to open with
+   */
+  readonly relationshipDetails?: RelationshipDetailsState | null | undefined
 }
 
 export interface TabContext {
@@ -127,6 +143,7 @@ export interface TabContext {
    * The saved state still to put back, until the diagram is ready
    */
   readonly restore: DiagramTabState | null
+
   /**
    * The inspector of the tab: what it shows, and what it showed before, for its "back"
    * (the subjects the user went through with the links of the inspector)
@@ -139,6 +156,10 @@ export interface TabContext {
    * The relationships browser the tab opens (or opened): what it shows from then on is in the browser actor
    */
   readonly relationships: RelationshipsBrowserState | null
+  /**
+   * The relationship details the tab opens (or opened): what they show from then on is in their actor
+   */
+  readonly relationshipDetails: RelationshipDetailsState | null
   /**
    * The element to show in the inspector once the view the tab goes to is shown (see `element.reveal`)
    */
@@ -175,6 +196,10 @@ export type TabEvents =
    */
   | { type: 'diagram.openRelationshipsBrowser'; subject: Fqn; scope: RelationshipsBrowserState['scope'] }
   /**
+   * The diagram asks for the relationship details: the tab shows them, over the diagram (and the browser)
+   */
+  | { type: 'diagram.openRelationshipDetails'; params: RelationshipDetailsState }
+  /**
    * The diagram asks for the details of an element: the inspector shows it
    */
   | { type: 'diagram.openElementDetails'; fqn: Fqn }
@@ -187,10 +212,16 @@ export type TabEvents =
    */
   | { type: 'relationships.close' }
   /**
-   * From the relationships browser: its close button asks its parent ({@link RelationshipsBrowserRequest} the rest)
+   * Closes the relationship details
+   */
+  | { type: 'relationshipDetails.close' }
+  /**
+   * From the relationships browser or the relationship details: their close buttons ask their parent,
+   * with their id ({@link RelationshipsBrowserRequest} and {@link RelationshipDetailsRequest} the rest)
    */
   | { type: 'close'; actorId?: string | undefined }
   | RelationshipsBrowserRequest
+  | RelationshipDetailsRequest
   /**
    * A link in the inspector: shows another subject, the current one goes to the history
    */
@@ -224,10 +255,6 @@ export type TabEmitted =
    */
   | { type: 'inspector.dismissed' }
   /**
-   * A walkthrough hides the inspector while it runs, and puts it back
-   */
-  | { type: 'inspector.toggle'; state: 'hide' | 'restore' }
-  /**
    * The diagram asked for the search, with what to search
    */
   | { type: 'search.requested'; search: string }
@@ -241,11 +268,13 @@ const machine = setup({
     children: {} as {
       diagramLink: 'diagramLink'
       relationshipsBrowser: 'relationshipsBrowser'
+      relationshipDetails: 'relationshipDetails'
     },
   },
   actors: {
     diagramLink,
     relationshipsBrowser: relationshipsBrowserLogic,
+    relationshipDetails: relationshipDetailsLogic,
   },
 })
 
@@ -256,10 +285,348 @@ const inspect = (subject: InspectorSubject) => machine.assign({ inspector: { sub
 
 const resetRelationships = () => machine.assign({ relationships: null })
 
+const resetRelationshipDetails = () => machine.assign({ relationshipDetails: null })
+
+const emitInspectorRequested = () => machine.emit({ type: 'inspector.requested' })
+const emitInspectorDismissed = () => machine.emit({ type: 'inspector.dismissed' })
+
+const assignBrowser = () =>
+  machine.assign({
+    relationships: ({ event }) => {
+      assertEvent(event, 'diagram.openRelationshipsBrowser')
+      return { subject: event.subject, scope: event.scope }
+    },
+  })
+
+const assignDetails = () =>
+  machine.assign({
+    relationshipDetails: ({ event }) => {
+      assertEvent(event, 'diagram.openRelationshipDetails')
+      return event.params
+    },
+  })
+
+const diagram = machine.createStateConfig({
+  // A parallel region is active as long as the tab: the link lives (and the diagram with it) until the tab stops
+  invoke: {
+    id: 'diagramLink',
+    src: 'diagramLink',
+    input: ({ context }) => ({ diagram: context.diagram }),
+  },
+  on: {
+    // The diagram is ready on its view: put the saved state back, once
+    'diagram.initialized': {
+      guard: ({ context }) => context.restore !== null,
+      actions: enqueueActions(({ context, enqueue }) => {
+        if (context.restore) {
+          replayDiagramState(context.diagram, context.restore)
+        }
+        enqueue.assign({ restore: null })
+      }),
+    },
+    // Re-entering the region restarts the link: the old diagram is stopped, the new one heard
+    'project.changed': {
+      target: 'diagram',
+      reenter: true,
+      actions: [
+        assign(({ event }) => ({
+          projectId: event.projectId,
+          view: event.view,
+          diagram: event.diagram,
+          // saved for the old diagram
+          restore: null,
+        })),
+        // the walkthrough of the old diagram is gone with it
+        raise({ type: 'diagram.walkthroughStopped' }),
+        inspect(InspectViewSubject),
+        raise({ type: 'relationships.close' }),
+        raise({ type: 'relationshipDetails.close' }),
+      ],
+    },
+  },
+})
+
+const relationships = machine.createStateConfig({
+  initial: 'closed',
+  states: {
+    closed: {
+      // opens with the tab, if asked
+      always: {
+        guard: ({ context }) => context.relationships !== null || context.relationshipDetails !== null,
+        target: 'opened',
+      },
+      on: {
+        'diagram.openRelationshipsBrowser': {
+          target: 'opened',
+          actions: assignBrowser(),
+        },
+        'diagram.openRelationshipDetails': {
+          target: 'opened',
+          actions: assignDetails(),
+        },
+      },
+    },
+    // The browser, the details, or both (the details over the browser): the inspector is hidden meanwhile
+    // (see selectInspectorHidden)
+    opened: {
+      type: 'parallel',
+      // both closed: nothing covers the diagram
+      always: {
+        guard: ({ context }) => context.relationships === null && context.relationshipDetails === null,
+        target: 'closed',
+      },
+      on: {
+        'diagram.walkthroughStarted': {
+          target: 'closed',
+          actions: assign({ relationships: null, relationshipDetails: null }),
+        },
+      },
+      states: {
+        browser: {
+          initial: 'closed',
+          states: {
+            closed: {
+              always: {
+                guard: ({ context }) => context.relationships !== null,
+                target: 'opened',
+              },
+              on: {
+                'diagram.openRelationshipsBrowser': {
+                  target: 'opened',
+                  actions: assignBrowser(),
+                },
+              },
+            },
+            opened: {
+              invoke: {
+                id: 'relationshipsBrowser',
+                src: 'relationshipsBrowser',
+                // opened only with a request
+                input: ({ context }) => ({
+                  ...nonNullable(context.relationships, 'relationships browser opened with no subject'),
+                  viewId: context.view.id,
+                  closeable: true,
+                  enableChangeScope: true,
+                  enableSelectSubject: true,
+                }),
+                onDone: {
+                  target: 'closed',
+                  actions: assign({ relationships: null }),
+                },
+              },
+              on: {
+                // already open: shows the other subject, as the overlay does
+                'diagram.openRelationshipsBrowser': {
+                  actions: [
+                    assignBrowser(),
+                    sendTo('relationshipsBrowser', ({ context, event }) => ({
+                      type: 'navigate.to' as const,
+                      subject: event.subject,
+                      viewId: context.view.id,
+                    })),
+                    sendTo('relationshipsBrowser', ({ event }) => ({
+                      type: 'change.scope' as const,
+                      scope: event.scope,
+                    })),
+                  ],
+                },
+                'relationships.close': {
+                  target: 'closed',
+                  actions: resetRelationships(),
+                },
+                // its own close button (the details have theirs)
+                'close': {
+                  guard: ({ event }) => event.actorId !== 'relationshipDetails',
+                  target: 'closed',
+                  actions: resetRelationships(),
+                },
+                'relationshipsBrowser.openSource': {
+                  actions: ({ context, event }) =>
+                    context.diagram.send({ type: 'open.source', relation: event.relation }),
+                },
+                // through the diagram, as if it asked: the details open over the browser
+                'relationshipsBrowser.openRelationshipDetails': {
+                  actions: ({ context, event }) =>
+                    context.diagram.send({
+                      type: 'open.relationshipDetails',
+                      params: { source: event.source, target: event.target },
+                    }),
+                },
+              },
+            },
+          },
+        },
+        details: {
+          initial: 'closed',
+          states: {
+            closed: {
+              always: {
+                guard: ({ context }) => context.relationshipDetails !== null,
+                target: 'opened',
+              },
+              on: {
+                'diagram.openRelationshipDetails': {
+                  target: 'opened',
+                  actions: assignDetails(),
+                },
+              },
+            },
+            opened: {
+              invoke: {
+                id: 'relationshipDetails',
+                src: 'relationshipDetails',
+                // opened only with a request
+                input: ({ context }) => ({
+                  ...nonNullable(context.relationshipDetails, 'relationship details opened with no subject'),
+                  viewId: context.view.id,
+                }),
+                onDone: {
+                  target: 'closed',
+                  actions: assign({ relationshipDetails: null }),
+                },
+              },
+              on: {
+                // already open: shows the other relationships, as the overlay does
+                'diagram.openRelationshipDetails': {
+                  actions: [
+                    assignDetails(),
+                    sendTo('relationshipDetails', ({ event }) => ({
+                      type: 'navigate.to' as const,
+                      params: event.params,
+                    })),
+                  ],
+                },
+                'relationshipDetails.close': {
+                  target: 'closed',
+                  actions: resetRelationshipDetails(),
+                },
+                'close': {
+                  guard: ({ event }) => event.actorId === 'relationshipDetails',
+                  target: 'closed',
+                  actions: resetRelationshipDetails(),
+                },
+                'relationshipDetails.openSource': {
+                  actions: ({ context, event }) =>
+                    context.diagram.send({ type: 'open.source', relation: event.relation }),
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+})
+const inspector = machine.createStateConfig({
+  on: {
+    'diagram.nodeClick': {
+      actions: enqueueActions(({ event, enqueue }) => {
+        enqueue(inspect(event.fqn ? { type: 'element', fqn: event.fqn } : InspectViewSubject))
+        if (event.fqn) {
+          enqueue(emitInspectorRequested())
+        }
+      }),
+    },
+    'diagram.paneClick': {
+      actions: [
+        inspect(InspectViewSubject),
+        emitInspectorDismissed(),
+      ],
+    },
+    'diagram.edgeClick': {
+      actions: enqueueActions(({ event, enqueue }) => {
+        enqueue(inspect({ type: 'edge', id: event.edgeId }))
+        enqueue(emitInspectorRequested())
+      }),
+    },
+    // as a link in the inspector does (with a way back), unless the inspector shows the element already
+    'diagram.openElementDetails': {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        const { subject } = context.inspector
+        if (subject.type === 'element' && subject.fqn == event.fqn) {
+          enqueue(inspect(InspectViewSubject))
+          enqueue(emitInspectorDismissed())
+          return
+        }
+        if (subject.type !== 'element' || subject.fqn !== event.fqn) {
+          enqueue.raise({ type: 'inspector.show', subject: { type: 'element', fqn: event.fqn } })
+        }
+        enqueue(emitInspectorRequested())
+      }),
+    },
+    'diagram.openSearch': {
+      actions: enqueueActions(({ event, enqueue }) => {
+        enqueue.emit({ type: 'search.requested', search: event.search })
+      }),
+    },
+    'inspector.show': {
+      actions: assign({
+        inspector: ({ context, event }) => ({
+          subject: event.subject,
+          back: [...context.inspector.back, context.inspector.subject],
+        }),
+      }),
+    },
+    'inspector.back': {
+      guard: ({ context }) => context.inspector.back.length > 0,
+      actions: assign({
+        inspector: ({ context }) => ({
+          subject: context.inspector.back.at(-1) ?? InspectViewSubject,
+          back: context.inspector.back.slice(0, -1),
+        }),
+      }),
+    },
+  },
+})
+
 /**
- * The inspector shows `subject`, with no history: what the diagram picked, or the view
+ * The left dock state configuration
  */
-const toggleInspector = (state: 'hide' | 'restore') => machine.emit({ type: 'inspector.toggle', state })
+const leftDock = machine.createStateConfig({
+  on: {
+    'leftDock.toggle': {
+      actions: assign({
+        leftDock: ({ context }) => ({ ...context.leftDock, open: !context.leftDock.open }),
+      }),
+    },
+  },
+  initial: 'views',
+  states: {
+    views: {
+      on: {
+        'diagram.walkthroughStarted': 'walkthrough',
+      },
+    },
+    walkthrough: {
+      entry: [
+        assign({
+          leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
+        }),
+      ],
+      exit: [
+        assign({
+          leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
+        }),
+      ],
+      on: {
+        'diagram.walkthroughStopped': 'views',
+      },
+      initial: 'outline',
+      states: {
+        outline: {
+          on: {
+            'leftDock.showViews': 'views',
+          },
+        },
+        views: {
+          on: {
+            'leftDock.showOutline': 'outline',
+          },
+        },
+      },
+    },
+  },
+})
 
 /**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
@@ -272,11 +639,12 @@ const toggleInspector = (state: 'hide' | 'restore') => machine.emit({ type: 'ins
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
  *   links in the inspector go further, with a way back, as the details the diagram asks for do (the tab emits
  *   `inspector.requested` then). Another view, or another project, shows the view.
- * - `relationships`: the relationships browser, over the diagram. The diagram asks for it, the tab runs it
- *   (its actor is a child of the tab) and does what it asks of the diagram. Another view, or project, closes it.
+ * - `relationships`: the relationships browser and the relationship details, over the diagram (the details over
+ *   the browser: closing them shows it again). The diagram asks for them, the tab runs them (their actors are
+ *   children of the tab) and does what they ask of the diagram. The inspector is hidden while either is open.
+ *   Another view, or project, closes both.
  */
 export const tabMachine = machine.createMachine({
-  id: 'tab',
   context: ({ input }) => ({
     id: input.id,
     projectId: input.projectId,
@@ -286,6 +654,7 @@ export const tabMachine = machine.createMachine({
     restore: input.restore ?? null,
     inspector: { subject: input.inspector ?? InspectViewSubject, back: [] },
     relationships: input.relationships ?? null,
+    relationshipDetails: input.relationshipDetails ?? null,
     reveal: null,
   }),
   on: {
@@ -304,6 +673,7 @@ export const tabMachine = machine.createMachine({
             enqueue.emit({ type: 'inspector.dismissed' })
           }
           enqueue.raise({ type: 'relationships.close' })
+          enqueue.raise({ type: 'relationshipDetails.close' })
         }
         // Nothing else feeds the diagram: the tab owns it
         context.diagram.send({
@@ -332,8 +702,9 @@ export const tabMachine = machine.createMachine({
     },
     'fitPadding.changed': {
       actions: ({ context, event, self }) => {
-        // not while the relationships browser covers the diagram
-        if (self.getSnapshot().matches({ relationships: 'opened' })) {
+        // not while the relationships browser or the details cover the diagram
+        const snapshot = self.getSnapshot()
+        if (snapshot.matches({ relationships: 'opened' })) {
           return
         }
         context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } })
@@ -343,237 +714,16 @@ export const tabMachine = machine.createMachine({
   },
   type: 'parallel',
   states: {
-    diagram: {
-      // A parallel region is active as long as the tab: the link lives (and the diagram with it) until the tab stops
-      invoke: {
-        id: 'diagramLink',
-        src: 'diagramLink',
-        input: ({ context }) => ({ diagram: context.diagram }),
-      },
-      on: {
-        // The diagram is ready on its view: put the saved state back, once
-        'diagram.initialized': {
-          guard: ({ context }) => context.restore !== null,
-          actions: enqueueActions(({ context, enqueue }) => {
-            if (context.restore) {
-              replayDiagramState(context.diagram, context.restore)
-            }
-            enqueue.assign({ restore: null })
-          }),
-        },
-        // Re-entering the region restarts the link: the old diagram is stopped, the new one heard
-        'project.changed': {
-          target: 'diagram',
-          reenter: true,
-          actions: [
-            assign(({ event }) => ({
-              projectId: event.projectId,
-              view: event.view,
-              diagram: event.diagram,
-              // saved for the old diagram
-              restore: null,
-            })),
-            // the walkthrough of the old diagram is gone with it
-            raise({ type: 'diagram.walkthroughStopped' }),
-            inspect(InspectViewSubject),
-            raise({ type: 'relationships.close' }),
-          ],
-        },
-      },
-    },
-    relationships: {
-      initial: 'closed',
-      states: {
-        closed: {
-          // opens with the tab, if asked
-          always: {
-            guard: ({ context }) => context.relationships !== null,
-            target: 'opened',
-          },
-          on: {
-            'diagram.openRelationshipsBrowser': {
-              target: 'opened',
-              actions: assign({
-                relationships: ({ event }) => ({ subject: event.subject, scope: event.scope }),
-              }),
-            },
-          },
-        },
-        opened: {
-          entry: [
-            toggleInspector('hide'),
-          ],
-          exit: [
-            toggleInspector('restore'),
-          ],
-          invoke: {
-            id: 'relationshipsBrowser',
-            src: 'relationshipsBrowser',
-            // opened only with a request
-            input: ({ context }) => ({
-              ...nonNullable(context.relationships, 'relationships browser opened with no subject'),
-              viewId: context.view.id,
-              closeable: true,
-              enableChangeScope: true,
-              enableSelectSubject: true,
-            }),
-            onDone: {
-              target: 'closed',
-              actions: assign({ relationships: null }),
-            },
-          },
-          on: {
-            // already open: shows the other subject, as the overlay does
-            'diagram.openRelationshipsBrowser': {
-              actions: [
-                assign({
-                  relationships: ({ event }) => ({ subject: event.subject, scope: event.scope }),
-                }),
-                sendTo('relationshipsBrowser', ({ context, event }) => ({
-                  type: 'navigate.to' as const,
-                  subject: event.subject,
-                  viewId: context.view.id,
-                })),
-                sendTo('relationshipsBrowser', ({ event }) => ({
-                  type: 'change.scope' as const,
-                  scope: event.scope,
-                })),
-              ],
-            },
-            'relationships.close': {
-              target: 'closed',
-              actions: resetRelationships(),
-            },
-            'close': {
-              target: 'closed',
-              actions: resetRelationships(),
-            },
-            'diagram.walkthroughStarted': {
-              target: 'closed',
-              actions: resetRelationships(),
-            },
-            'relationshipsBrowser.openSource': {
-              actions: ({ context, event }) => context.diagram.send({ type: 'open.source', relation: event.relation }),
-            },
-            'relationshipsBrowser.openRelationshipDetails': {
-              actions: ({ context, event }) =>
-                context.diagram.send({
-                  type: 'open.relationshipDetails',
-                  params: { source: event.source, target: event.target },
-                }),
-            },
-          },
-        },
-      },
-    },
-    inspector: {
-      on: {
-        'diagram.nodeClick': {
-          actions: enqueueActions(({ event, enqueue }) => {
-            enqueue(inspect(event.fqn ? { type: 'element', fqn: event.fqn } : InspectViewSubject))
-            if (event.fqn) {
-              enqueue.emit({ type: 'inspector.requested' })
-            }
-          }),
-        },
-        'diagram.paneClick': {
-          actions: [
-            inspect(InspectViewSubject),
-            machine.emit({ type: 'inspector.dismissed' }),
-          ],
-        },
-        'diagram.edgeClick': {
-          actions: enqueueActions(({ event, enqueue }) => {
-            enqueue(inspect({ type: 'edge', id: event.edgeId }))
-            enqueue.emit({ type: 'inspector.requested' })
-          }),
-        },
-        // as a link in the inspector does (with a way back), unless the inspector shows the element already
-        'diagram.openElementDetails': {
-          actions: enqueueActions(({ context, event, enqueue }) => {
-            const { subject } = context.inspector
-            if (subject.type !== 'element' || subject.fqn !== event.fqn) {
-              enqueue.raise({ type: 'inspector.show', subject: { type: 'element', fqn: event.fqn } })
-            }
-            enqueue.emit({ type: 'inspector.requested' })
-          }),
-        },
-        'diagram.openSearch': {
-          actions: enqueueActions(({ event, enqueue }) => {
-            enqueue.emit({ type: 'search.requested', search: event.search })
-          }),
-        },
-        'inspector.show': {
-          actions: assign({
-            inspector: ({ context, event }) => ({
-              subject: event.subject,
-              back: [...context.inspector.back, context.inspector.subject],
-            }),
-          }),
-        },
-        'inspector.back': {
-          guard: ({ context }) => context.inspector.back.length > 0,
-          actions: assign({
-            inspector: ({ context }) => ({
-              subject: context.inspector.back.at(-1) ?? InspectViewSubject,
-              back: context.inspector.back.slice(0, -1),
-            }),
-          }),
-        },
-      },
-    },
-    leftDock: {
-      on: {
-        'leftDock.toggle': {
-          actions: assign({
-            leftDock: ({ context }) => ({ ...context.leftDock, open: !context.leftDock.open }),
-          }),
-        },
-      },
-      initial: 'views',
-      states: {
-        views: {
-          on: {
-            'diagram.walkthroughStarted': 'walkthrough',
-          },
-        },
-        walkthrough: {
-          entry: [
-            assign({
-              leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
-            }),
-            toggleInspector('hide'),
-          ],
-          exit: [
-            assign({
-              leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
-            }),
-            toggleInspector('restore'),
-          ],
-          on: {
-            'diagram.walkthroughStopped': 'views',
-          },
-          initial: 'outline',
-          states: {
-            outline: {
-              on: {
-                'leftDock.showViews': 'views',
-              },
-            },
-            views: {
-              on: {
-                'leftDock.showOutline': 'outline',
-              },
-            },
-          },
-        },
-      },
-    },
+    diagram,
+    relationships,
+    inspector,
+    leftDock,
   },
 })
+type TabMachine = typeof tabMachine
 
-export type TabActorRef = ActorRefFrom<typeof tabMachine>
-export type TabSnapshot = SnapshotFrom<typeof tabMachine>
+export type TabActorRef = ActorRefFrom<TabMachine>
+export type TabSnapshot = SnapshotFrom<TabMachine>
 
 /**
  * The diagram of the tab
@@ -614,6 +764,14 @@ export function selectIsWalkthrough(snapshot: TabSnapshot): boolean {
 }
 
 /**
+ * Whether the inspector is hidden: while a walkthrough runs, or the relationships browser or details
+ * cover the diagram. A state, not an event: the shell follows it on any tab it shows, also one that woke up so
+ */
+export function selectInspectorHidden(snapshot: TabSnapshot): boolean {
+  return selectIsWalkthrough(snapshot) || snapshot.matches({ relationships: 'opened' })
+}
+
+/**
  * The tab as it is saved: its view, its left dock, and what its diagram shows
  * (the saved state itself while it is not put back yet)
  */
@@ -629,7 +787,34 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
     diagram: restore ?? captureDiagramState(diagram),
     inspector: snapshot.context.inspector.subject,
     relationships: selectRelationshipsBrowserState(snapshot),
+    relationshipDetails: selectRelationshipDetailsState(snapshot),
   }
+}
+
+/**
+ * The relationship details of the tab, while they are open
+ */
+export function selectRelationshipDetails(snapshot: TabSnapshot): RelationshipDetailsActorRef | null {
+  const details = snapshot.children.relationshipDetails
+  if (
+    !details || details.getSnapshot().status !== 'active' ||
+    !snapshot.matches({ relationships: { opened: { details: 'opened' } } })
+  ) {
+    return null
+  }
+  return details as RelationshipDetailsActorRef
+}
+
+/**
+ * What the open relationship details show (the relationships they went to)
+ */
+function selectRelationshipDetailsState(snapshot: TabSnapshot): RelationshipDetailsState | null {
+  const details = selectRelationshipDetails(snapshot)
+  if (!details) {
+    return snapshot.context.relationshipDetails
+  }
+  const { subject } = details.getSnapshot().context
+  return subject.edgeId !== undefined ? { edgeId: subject.edgeId } : { source: subject.source, target: subject.target }
 }
 
 /**
@@ -637,7 +822,10 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
  */
 export function selectRelationshipsBrowser(snapshot: TabSnapshot): RelationshipsBrowserActorRef | null {
   const browser = snapshot.children.relationshipsBrowser
-  if (!browser || browser.getSnapshot().status !== 'active' || !snapshot.matches({ relationships: 'opened' })) {
+  if (
+    !browser || browser.getSnapshot().status !== 'active' ||
+    !snapshot.matches({ relationships: { opened: { browser: 'opened' } } })
+  ) {
     return null
   }
   return browser as RelationshipsBrowserActorRef

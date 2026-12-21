@@ -134,6 +134,7 @@ describe('projectTab', () => {
     },
     inspector: { type: 'view' },
     relationships: null,
+    relationshipDetails: null,
   })
 
   it('prefers the tab on the index view', () => {

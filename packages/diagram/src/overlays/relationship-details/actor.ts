@@ -6,6 +6,7 @@ import {
   type EdgeId,
   type ExclusiveUnion,
   type Fqn,
+  type RelationId,
   type ViewId,
   invariant,
 } from '@likec4/core'
@@ -29,13 +30,13 @@ import {
   cancel,
   enqueueActions,
   raise,
+  sendParent,
   setup,
 } from 'xstate'
 import { Base } from '../../base'
 import { MinZoom } from '../../base/const'
 import { updateEdges } from '../../base/updateEdges'
 import { updateNodes } from '../../base/updateNodes'
-import { typedSystem } from '../../likec4diagram/state/utils'
 import { layoutResultToXYFlow } from './layout-to-xyflow'
 
 type XYFLowInstance = ReactFlowInstance<RelationshipDetailsTypes.AnyNode, RelationshipDetailsTypes.Edge>
@@ -120,6 +121,16 @@ export type Events =
   | { type: 'fitDiagram'; duration?: number; bounds?: BBox }
   | { type: 'navigate.to'; params: { edgeId: EdgeId; viewId?: ViewId } | { source: Fqn; target: Fqn; viewId?: ViewId } }
   | { type: 'close' }
+
+/**
+ * What the details ask of the actor that spawned them (their parent): they do not reach the diagram itself,
+ * so any owner may host them (the overlays of a diagram, or an app showing them on its own)
+ */
+export type RelationshipDetailsRequest =
+  /**
+   * Open the source of a relationship
+   */
+  { type: 'relationshipDetails.openSource'; relation: RelationId }
 
 const ViewPadding = {
   x: '22px',
@@ -209,14 +220,18 @@ const _relationshipDetailsLogic = setup({
         bounds: shallowEqual(context.bounds, bounds) ? context.bounds : bounds,
       }
     }),
-    'open relationship source': enqueueActions(({ system, event }) => {
+    'open relationship source': enqueueActions(({ event, enqueue }) => {
       if (event.type !== 'xyflow.edgeClick') {
         return
       }
-      const diagramActor = typedSystem(system).diagramActorRef
-      const relationId = event.edge.data.relationId
-      if (relationId) {
-        diagramActor.send({ type: 'open.source', relation: relationId })
+      const relation = event.edge.data.relationId
+      if (relation) {
+        enqueue(sendParent(
+          {
+            type: 'relationshipDetails.openSource',
+            relation,
+          } satisfies RelationshipDetailsRequest,
+        ))
       }
     }),
   },

@@ -199,6 +199,7 @@ describe('shellMachine', () => {
       diagram: savedState,
       inspector: { type: 'element', fqn: 'cloud.backend' as Fqn },
       relationships: null,
+      relationshipDetails: null,
     })
 
     it('starts with them dormant, and saves them as they were', () => {
@@ -270,6 +271,7 @@ describe('shellMachine', () => {
         },
         inspector: { type: 'view' },
         relationships: null,
+        relationshipDetails: null,
       }])
     })
 

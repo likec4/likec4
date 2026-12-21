@@ -992,6 +992,15 @@ export const openOverlay = () =>
           console.warn('RelationshipDetails feature is disabled')
           return
         }
+        enqueue.emit({
+          type: 'openRelationshipDetails',
+          params: event.params,
+          viewId: context.view.id,
+        })
+        // a host that shows the details itself overrides the guard
+        if (!check('relationshipDetails: in overlay')) {
+          return
+        }
         enqueue.sendTo(
           typedSystem.overlaysActor,
           {

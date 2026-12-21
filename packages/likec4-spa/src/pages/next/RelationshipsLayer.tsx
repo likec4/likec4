@@ -1,12 +1,18 @@
-import { RelationshipsBrowser, selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
-import { ErrorBoundary, isEventFromSearch } from '@likec4/diagram/custom'
+import {
+  RelationshipDetails,
+  RelationshipsBrowser,
+  selectDiagramContext,
+  useDiagram,
+  useDiagramSelector,
+} from '@likec4/diagram'
+import { ErrorBoundary, isEscapeForPopover, isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { useTab, useTabSelector } from './ctx'
 import { useDockShell } from './hooks'
-import { type TabActorRef, selectRelationshipsBrowser } from './tab.machine'
+import { type TabActorRef, selectRelationshipDetails, selectRelationshipsBrowser } from './tab.machine'
 
 const ease = [0.2, 0, 0, 1] as const
 
@@ -58,65 +64,79 @@ const Layer = styled('section', {
 })
 
 /**
- * The relationships browser of the tab, over the whole diagram and with no background of its own:
- * the diagram recedes behind it, the dots stay. The tab runs it; its close button and
- * what it asks of the diagram go to the tab. If it fails, its error is shown, and the reset closes it.
+ * A double click on the empty canvas of a layer (not on an element or a bar)
+ */
+function isPaneDoubleClick(e: MouseEvent<HTMLElement>) {
+  return e.target instanceof Element && e.target.classList.contains('react-flow__pane')
+}
+
+/**
+ * The relationships browser and the relationship details of the tab, over the whole diagram and with
+ * no background of their own: the diagram recedes behind them, the dots stay. The details come over the browser,
+ * which waits hidden until they close. The tab runs both; their close buttons and what they ask of the diagram
+ * go to the tab. If one fails, its error is shown, and the reset closes it.
  */
 export function RelationshipsLayer() {
   const tab = useTab()
   const browser = useTabSelector(selectRelationshipsBrowser, Object.is)
+  const details = useTabSelector(selectRelationshipDetails, Object.is)
   const reducedMotion = useReducedMotion() ?? false
   // the search recedes it too
   const searching = useDockShell(s => s.search)
-  useRecedingDiagram(tab, browser !== null || searching, reducedMotion)
+  useRecedingDiagram(tab, browser !== null || details !== null || searching, reducedMotion)
 
-  const layerRef = useRef<HTMLElement>(null)
+  const browserRef = useRef<HTMLElement>(null)
+  const detailsRef = useRef<HTMLElement>(null)
   const center = useDockShell(s => s.center)
-  // CSS variables for its bars (React's style has no type for them)
+  // CSS variables for their bars (React's style has no type for them)
   useLayoutEffect(() => {
-    const layer = layerRef.current
-    if (!layer) {
-      return
+    for (const layer of [browserRef.current, detailsRef.current]) {
+      layer?.style.setProperty('--center-top', `${center.top}px`)
+      layer?.style.setProperty('--center-left', `${center.left}px`)
+      layer?.style.setProperty('--center-right', `${center.right}px`)
     }
-    layer.style.setProperty('--center-top', `${center.top}px`)
-    layer.style.setProperty('--center-left', `${center.left}px`)
-    layer.style.setProperty('--center-right', `${center.right}px`)
-  }, [browser, center])
+  }, [browser, details, center])
 
-  const isOpen = browser !== null
-  // Escape closes it. In the capture, as the overlays do: before the diagram's own Escape
+  // what Escape closes: the details first, they are on top
+  const closeOnEscape = details
+    ? 'relationshipDetails.close' as const
+    : browser
+    ? 'relationships.close' as const
+    : null
+  // In the capture, as the overlays do: before the diagram's own Escape
   useEffect(() => {
-    if (!isOpen) {
+    if (!closeOnEscape) {
       return
     }
     const onKeyDown = (event: KeyboardEvent) => {
       // the search opened over it, or its own dropdown, closes first
-      if (event.key !== 'Escape' || isEventFromSearch(event) || isEventFromDropdown(event)) {
+      if (event.key !== 'Escape' || isEventFromSearch(event) || isEscapeForPopover(event)) {
         return
       }
       event.preventDefault()
       event.stopPropagation()
-      tab.send({ type: 'relationships.close' })
+      tab.send({ type: closeOnEscape })
     }
     document.body.addEventListener('keydown', onKeyDown, { capture: true })
     return () => {
       document.body.removeEventListener('keydown', onKeyDown, { capture: true })
     }
-  }, [tab, isOpen])
+  }, [tab, closeOnEscape])
 
   const motion = reducedMotion ? browserFade : browserMotion
   return (
     // Another tab is shown as it is, nothing animates: the presence starts over with it
-    // (the browser of the tab before goes at once, the one of this tab is there already)
+    // (the layers of the tab before go at once, the ones of this tab are there already)
     <AnimatePresence key={tab.id} initial={false}>
       {browser && (
         <Layer
-          ref={layerRef}
+          ref={browserRef}
           key={browser.sessionId}
           aria-label="Relationships"
-          // A double click on the empty canvas closes it (on an element or a bar it does not)
+          // under the details: hidden, it keeps its canvas for when they close
+          {...details && { 'aria-hidden': true, inert: true, style: { visibility: 'hidden' } }}
           onDoubleClick={e => {
-            if (e.target instanceof Element && e.target.classList.contains('react-flow__pane')) {
+            if (isPaneDoubleClick(e)) {
               tab.send({ type: 'relationships.close' })
             }
           }}>
@@ -124,6 +144,24 @@ export function RelationshipsLayer() {
             {/* A browser that fails (a subject not in the model...) is closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationships.close' })}>
               <RelationshipsBrowser actorRef={browser} background="transparent" />
+            </ErrorBoundary>
+          </m.div>
+        </Layer>
+      )}
+      {details && (
+        <Layer
+          ref={detailsRef}
+          key={details.sessionId}
+          aria-label="Relationship details"
+          onDoubleClick={e => {
+            if (isPaneDoubleClick(e)) {
+              tab.send({ type: 'relationshipDetails.close' })
+            }
+          }}>
+          <m.div {...motion} style={{ width: '100%', height: '100%' }}>
+            {/* Details that fail (an edge not in the view...) are closed on reset, not the page */}
+            <ErrorBoundary onReset={() => tab.send({ type: 'relationshipDetails.close' })}>
+              <RelationshipDetails actorRef={details} />
             </ErrorBoundary>
           </m.div>
         </Layer>
@@ -146,15 +184,6 @@ const inPlaceTransform = 'translateY(0px) scale(1)'
 const inPlace = 'blur(0px) saturate(1)'
 
 const selectCanvasReady = selectDiagramContext(c => c.initialized.xyflow)
-
-/**
- * From inside an open Mantine dropdown (the subject's tree): it closes on Escape itself
- */
-function isEventFromDropdown(event: Event) {
-  return event.composedPath().some(target =>
-    target instanceof HTMLElement && target.hasAttribute('data-mantine-escape-popover')
-  )
-}
 
 function useRecedingDiagram(tab: TabActorRef, receded: boolean, reducedMotion: boolean) {
   const diagram = useDiagram()

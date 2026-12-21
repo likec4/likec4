@@ -1,15 +1,17 @@
 import type { DiagramView, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramTabState } from './tab.state'
-import { relationshipsBrowserLogic } from '@likec4/diagram'
+import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { assign, createActor, setup } from 'xstate'
 import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import {
   selectInspector,
+  selectInspectorHidden,
   selectIsWalkthrough,
   selectLeftDockMode,
   selectLeftDockOpen,
   selectLeftDockPreferredOpen,
+  selectRelationshipDetails,
   selectRelationshipsBrowser,
   selectSavedTab,
   selectTabDiagram,
@@ -254,6 +256,147 @@ describe('tabMachine', () => {
     })
   })
 
+  describe('relationship details', () => {
+    /**
+     * Stands in for the details, which go to other relationships only once their canvas is up
+     */
+    const detailsStub = setup({
+      types: {
+        input: {} as { edgeId?: string; source?: string; target?: string; viewId: string },
+        context: {} as { subject: { edgeId?: string; source?: string; target?: string }; viewId: string },
+        events: {} as { type: 'navigate.to'; params: { edgeId?: string; source?: string; target?: string } },
+      },
+    }).createMachine({
+      context: ({ input: { viewId, ...subject } }) => ({ subject, viewId }),
+      on: {
+        'navigate.to': { actions: assign({ subject: ({ event }) => event.params }) },
+      },
+    })
+    const browserStub = setup({}).createMachine({})
+    const createTab = () => {
+      const diagramRef = createFakeDiagram()
+      const logic = tabMachine.provide({
+        // partial stand-ins
+        actors: {
+          relationshipDetails: detailsStub as unknown as typeof relationshipDetailsLogic,
+          relationshipsBrowser: browserStub as unknown as typeof relationshipsBrowserLogic,
+        },
+      })
+      const tab = createActor(logic, {
+        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen: false },
+      }).start()
+      return { tab, diagram: asFake(diagramRef) }
+    }
+    type Tab = ReturnType<typeof createTab>
+    const openDetails = (diagram: Tab['diagram'], params: { edgeId: string } | { source: string; target: string }) =>
+      diagram.send({ type: 'emit', event: { type: 'openRelationshipDetails', params, viewId: 'index' } })
+    const openBrowser = (diagram: Tab['diagram']) =>
+      diagram.send({
+        type: 'emit',
+        event: { type: 'openRelationshipsBrowser', fqn: 'cloud', scope: 'view', viewId: 'index' },
+      })
+    const details = (tab: Tab['tab']) => selectRelationshipDetails(tab.getSnapshot())
+    const browser = (tab: Tab['tab']) => selectRelationshipsBrowser(tab.getSnapshot())
+
+    it('runs the details the diagram asks for, and shows other relationships in the same ones', () => {
+      const { tab, diagram } = createTab()
+      expect(details(tab)).toBeNull()
+
+      openDetails(diagram, { edgeId: 'e1' })
+      const first = details(tab)
+      expect(first?.getSnapshot().context.subject).toEqual({ edgeId: 'e1' })
+
+      openDetails(diagram, { source: 'cloud', target: 'amazon' })
+      expect(details(tab)).toBe(first)
+      expect(first?.getSnapshot().context.subject).toEqual({ source: 'cloud', target: 'amazon' })
+    })
+
+    it('comes over the browser: its close button closes the details only, the browser stays', () => {
+      const { tab, diagram } = createTab()
+      openBrowser(diagram)
+      openDetails(diagram, { source: 'cloud', target: 'amazon' })
+      expect(browser(tab)).not.toBeNull()
+      expect(details(tab)).not.toBeNull()
+
+      tab.send({ type: 'close', actorId: 'relationshipDetails' })
+      expect(details(tab)).toBeNull()
+      expect(browser(tab)).not.toBeNull()
+
+      openDetails(diagram, { edgeId: 'e1' })
+      tab.send({ type: 'close', actorId: 'relationshipsBrowser' })
+      expect(browser(tab)).toBeNull()
+      expect(details(tab)).not.toBeNull()
+    })
+
+    it('hides the inspector while the details or the browser are open, until both are closed', () => {
+      const { tab, diagram } = createTab()
+      const hidden = () => selectInspectorHidden(tab.getSnapshot())
+      expect(hidden()).toBe(false)
+
+      openBrowser(diagram)
+      openDetails(diagram, { edgeId: 'e1' })
+      tab.send({ type: 'relationshipDetails.close' })
+      expect(hidden()).toBe(true)
+
+      tab.send({ type: 'relationships.close' })
+      expect(hidden()).toBe(false)
+
+      openDetails(diagram, { edgeId: 'e1' })
+      expect(hidden()).toBe(true)
+      tab.send({ type: 'relationshipDetails.close' })
+      expect(hidden()).toBe(false)
+    })
+
+    it('closes on another view or project, and on a walkthrough', () => {
+      const { tab, diagram } = createTab()
+      openDetails(diagram, { edgeId: 'e1' })
+      tab.send({ type: 'view.changed', view: { ...view } as DiagramView })
+      expect(details(tab)).not.toBeNull()
+      tab.send({ type: 'view.changed', view: otherView })
+      expect(details(tab)).toBeNull()
+
+      openDetails(diagram, { edgeId: 'e1' })
+      tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, view, diagram: createFakeDiagram() })
+      expect(details(tab)).toBeNull()
+
+      openDetails(diagram, { edgeId: 'e1' })
+      tab.send({ type: 'diagram.walkthroughStarted' })
+      expect(details(tab)).toBeNull()
+    })
+
+    it('opens the source the details ask for on the diagram', () => {
+      const { tab, diagram } = createTab()
+      const send = vi.spyOn(diagram, 'send')
+      openDetails(diagram, { edgeId: 'e1' })
+
+      tab.send({ type: 'relationshipDetails.openSource', relation: 'r1' as RelationId })
+      expect(send).toHaveBeenCalledWith({ type: 'open.source', relation: 'r1' })
+    })
+
+    it('is saved with what it shows, and opens with the tab', () => {
+      const { tab, diagram } = createTab()
+      expect(selectSavedTab(tab.getSnapshot()).relationshipDetails).toBeNull()
+      openDetails(diagram, { edgeId: 'e1' })
+      openDetails(diagram, { source: 'cloud', target: 'amazon' })
+      expect(selectSavedTab(tab.getSnapshot()).relationshipDetails).toEqual({ source: 'cloud', target: 'amazon' })
+
+      const woken = createActor(tabMachine, {
+        input: {
+          id: 'tab-2',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: createFakeDiagram(),
+          leftOpen: false,
+          relationshipDetails: { source: 'cloud' as Fqn, target: 'amazon' as Fqn },
+        },
+      }).start()
+      expect(details(woken)?.getSnapshot().context).toMatchObject({
+        subject: { source: 'cloud', target: 'amazon' },
+        viewId: 'index',
+      })
+    })
+  })
+
   describe('inspector', () => {
     const element = (fqn: string) => ({ type: 'element', fqn: fqn as Fqn }) as const
     const nodeClick = (diagram: ReturnType<typeof createTab>['diagram'], fqn: string | null) =>
@@ -467,6 +610,15 @@ describe('tabMachine', () => {
       stopWalkthrough(diagram)
       expect(mode()).toBe('views')
       expect(open()).toBe(false)
+    })
+
+    it('hides the inspector while a walkthrough runs', () => {
+      const { tab, diagram } = createTab(false)
+      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
+      startWalkthrough(diagram)
+      expect(selectInspectorHidden(tab.getSnapshot())).toBe(true)
+      stopWalkthrough(diagram)
+      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
     })
 
     it('leaves an open dock open', () => {

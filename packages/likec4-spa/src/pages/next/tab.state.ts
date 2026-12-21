@@ -57,6 +57,16 @@ const RelationshipsBrowserStateSchema = z.object({
  */
 export type RelationshipsBrowserState = z.infer<typeof RelationshipsBrowserStateSchema>
 
+const RelationshipDetailsStateSchema = z.union([
+  z.object({ edgeId: id<EdgeId>() }),
+  z.object({ source: id<Fqn>(), target: id<Fqn>() }),
+])
+
+/**
+ * The relationship details of a tab: of an edge of its view, or between two elements
+ */
+export type RelationshipDetailsState = z.infer<typeof RelationshipDetailsStateSchema>
+
 const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
@@ -79,6 +89,10 @@ const SavedTabSchema = z.object({
    * The relationships browser, if open
    */
   relationships: RelationshipsBrowserStateSchema.nullable().default(null),
+  /**
+   * The relationship details, if open (over the relationships browser, if that is open too)
+   */
+  relationshipDetails: RelationshipDetailsStateSchema.nullable().default(null),
 })
 
 /**
