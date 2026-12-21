@@ -17,7 +17,7 @@ import {
   ElementData,
   ElementShape,
 } from '../../base-primitives'
-import { useDiagram, useXYStore } from '../../hooks'
+import { useDiagram, useLikeC4Styles, useXYStore } from '../../hooks'
 import { selectXYStore } from '../../hooks/useXYFlow'
 import { roundDpr } from '../../utils'
 
@@ -101,6 +101,7 @@ const variants = {
 function SequenceActor({ id, top }: { id: string; top: number }) {
   const node = useNodesData<Types.SequenceActorNode>(id)
   const diagram = useDiagram()
+  const styles = useLikeC4Styles()
 
   let { centerX, scale, width, height } = useXYStore(useCallback(state => {
     const node = state.nodeLookup.get(id)
@@ -139,7 +140,7 @@ function SequenceActor({ id, top }: { id: string; top: number }) {
     size,
     padding,
     textSize,
-  } = ensureSizes(data.style ?? {})
+  } = styles.nodeSizes(data.style).sizes
 
   return (
     <div

@@ -1,6 +1,7 @@
 import type { LikeC4ProjectStylesConfig } from '../types'
 import type { CustomColorDefinitions } from './types'
 import { describe, it } from 'vitest'
+import { ensureSizes } from '../types'
 import { computeColorValues } from './compute-color-values'
 import { LikeC4Styles } from './LikeC4Styles'
 
@@ -219,6 +220,223 @@ describe('LikeC4Styles', () => {
       const styles1 = LikeC4Styles.from(config1, customColors)
       const styles2 = LikeC4Styles.from(config2, customColors)
       expect(styles1.equals(styles2)).toBe(true)
+    })
+  })
+
+  describe('ensureSizes', () => {
+    const defaults = LikeC4Styles.DEFAULT.defaults
+
+    it('should use default size for all sizes when style is empty', ({ expect }) => {
+      expect(ensureSizes({}, defaults)).toEqual({
+        size: 'md',
+        textSize: 'md',
+        padding: 'md',
+        iconSize: 'md',
+      })
+    })
+
+    it('should use built-in defaults when defaults are not passed', ({ expect }) => {
+      expect(ensureSizes({})).toEqual(ensureSizes({}, defaults))
+    })
+
+    it('should derive textSize, padding and iconSize from style size', ({ expect }) => {
+      expect(ensureSizes({ size: 'xl' }, defaults)).toEqual({
+        size: 'xl',
+        textSize: 'xl',
+        padding: 'xl',
+        iconSize: 'xl',
+      })
+    })
+
+    it('should keep explicit style values', ({ expect }) => {
+      expect(ensureSizes({ size: 'sm', textSize: 'lg', padding: 'xs', iconSize: 'xl' }, defaults)).toEqual({
+        size: 'sm',
+        textSize: 'lg',
+        padding: 'xs',
+        iconSize: 'xl',
+      })
+    })
+
+    it('should preserve other style properties', ({ expect }) => {
+      expect(ensureSizes({ size: 'sm', opacity: 50, border: 'dotted' }, defaults)).toEqual({
+        size: 'sm',
+        textSize: 'sm',
+        padding: 'sm',
+        iconSize: 'sm',
+        opacity: 50,
+        border: 'dotted',
+      })
+    })
+
+    describe('with overridden defaults', () => {
+      const styles = LikeC4Styles.from({
+        defaults: {
+          size: 'lg',
+          padding: 'xs',
+          text: 'xl',
+        },
+      })
+
+      it('should use overridden defaults when style is empty', ({ expect }) => {
+        expect(ensureSizes({}, styles.defaults)).toEqual({
+          size: 'lg',
+          textSize: 'xl',
+          padding: 'xs',
+          iconSize: 'lg',
+        })
+      })
+
+      it('should prefer default padding and text over style size', ({ expect }) => {
+        expect(ensureSizes({ size: 'sm' }, styles.defaults)).toEqual({
+          size: 'sm',
+          textSize: 'xl',
+          padding: 'xs',
+          iconSize: 'sm',
+        })
+      })
+
+      it('should apply default padding and text when style size equals default size', ({ expect }) => {
+        expect(ensureSizes({ size: 'lg' }, styles.defaults)).toEqual({
+          size: 'lg',
+          textSize: 'xl',
+          padding: 'xs',
+          iconSize: 'lg',
+        })
+      })
+
+      it('should prefer explicit style values when style size equals default size', ({ expect }) => {
+        expect(ensureSizes({ size: 'lg', textSize: 'sm', padding: 'md' }, styles.defaults)).toEqual({
+          size: 'lg',
+          textSize: 'sm',
+          padding: 'md',
+          iconSize: 'lg',
+        })
+      })
+
+      it('should prefer explicit style values over defaults', ({ expect }) => {
+        expect(ensureSizes({ textSize: 'xs', padding: 'lg' }, styles.defaults)).toEqual({
+          size: 'lg',
+          textSize: 'xs',
+          padding: 'lg',
+          iconSize: 'lg',
+        })
+      })
+
+      it('should fall back to default size when only size is overridden', ({ expect }) => {
+        const onlySize = LikeC4Styles.from({ defaults: { size: 'xs' } })
+        expect(ensureSizes({}, onlySize.defaults)).toEqual({
+          size: 'xs',
+          textSize: 'xs',
+          padding: 'xs',
+          iconSize: 'xs',
+        })
+      })
+
+      it('should apply only default padding when text is not overridden', ({ expect }) => {
+        const onlyPadding = LikeC4Styles.from({ defaults: { padding: 'xl' } })
+        expect(ensureSizes({}, onlyPadding.defaults)).toEqual({
+          size: 'md',
+          textSize: 'md',
+          padding: 'xl',
+          iconSize: 'md',
+        })
+      })
+    })
+  })
+
+  describe('nodeSizes', () => {
+    it('should resolve sizes with built-in defaults', ({ expect }) => {
+      const styles = LikeC4Styles.DEFAULT
+      const { sizes, values } = styles.nodeSizes({})
+      expect(sizes).toEqual({
+        size: 'md',
+        textSize: 'md',
+        padding: 'md',
+        iconSize: 'md',
+      })
+      expect(values).toEqual({
+        sizes: styles.theme.sizes.md,
+        textSize: styles.fontSize('md'),
+        padding: styles.padding('md'),
+        iconSize: styles.iconSize('md'),
+      })
+    })
+
+    it('should resolve sizes with overridden defaults', ({ expect }) => {
+      const styles = LikeC4Styles.from({
+        defaults: {
+          size: 'lg',
+          padding: 'xs',
+          text: 'xl',
+        },
+      })
+      const { sizes, values } = styles.nodeSizes({})
+      expect(sizes).toEqual({
+        size: 'lg',
+        textSize: 'xl',
+        padding: 'xs',
+        iconSize: 'lg',
+      })
+      expect(values).toEqual({
+        sizes: styles.theme.sizes.lg,
+        textSize: styles.fontSize('xl'),
+        padding: styles.padding('xs'),
+        iconSize: styles.iconSize('lg'),
+      })
+    })
+
+    it('should prefer explicit node style over overridden defaults', ({ expect }) => {
+      const styles = LikeC4Styles.from({
+        defaults: {
+          size: 'lg',
+          padding: 'xs',
+          text: 'xl',
+        },
+      })
+      expect(styles.nodeSizes({ size: 'sm' }).sizes).toEqual({
+        size: 'sm',
+        textSize: 'xl',
+        padding: 'xs',
+        iconSize: 'sm',
+      })
+      expect(styles.nodeSizes({ size: 'sm', textSize: 'md', padding: 'lg' }).sizes).toEqual({
+        size: 'sm',
+        textSize: 'md',
+        padding: 'lg',
+        iconSize: 'sm',
+      })
+      expect(styles.nodeSizes({ textSize: 'xs' }).sizes).toEqual({
+        size: 'lg',
+        textSize: 'xs',
+        padding: 'xs',
+        iconSize: 'lg',
+      })
+    })
+
+    it('should apply overridden defaults when node size equals default size', ({ expect }) => {
+      const styles = LikeC4Styles.from({
+        defaults: {
+          size: 'lg',
+          padding: 'xs',
+          text: 'xl',
+        },
+      })
+      expect(styles.nodeSizes({ size: 'lg' }).sizes).toEqual({
+        size: 'lg',
+        textSize: 'xl',
+        padding: 'xs',
+        iconSize: 'lg',
+      })
+    })
+
+    it('should not include other style properties in sizes', ({ expect }) => {
+      const { sizes } = LikeC4Styles.DEFAULT.nodeSizes({ size: 'sm', opacity: 50, border: 'dotted' })
+      expect(sizes).toEqual({
+        size: 'sm',
+        textSize: 'sm',
+        padding: 'sm',
+        iconSize: 'sm',
+      })
     })
   })
 })
