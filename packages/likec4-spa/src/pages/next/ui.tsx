@@ -133,13 +133,19 @@ export const IconButton = styled('button', {
 //   )
 // }
 
-/** Button of the top bar with an icon and a label */
+/**
+ * Button of the top bar with an icon and a label.
+ * The font of `textStyle: control`, but not the style itself: its color would win over the layer style's
+ * (the hover, pressed and disabled colors of `button.default`, the amber of `surface.warning`)
+ */
 export function TextButton(props: UnstyledButtonProps) {
   return (
     <UnstyledButton
       type="button"
       layerStyle="button.default"
-      textStyle="control"
+      fontFamily="body"
+      fontSize="sm"
+      lineHeight="sm"
       fontWeight="medium"
       display="inline-flex"
       alignItems="center"
