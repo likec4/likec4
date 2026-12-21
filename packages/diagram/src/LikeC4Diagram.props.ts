@@ -560,6 +560,7 @@ export function useNormalizedDiagramProps(
       enableElementTags: enableElementTags && hasLikeC4Model,
       enableCompareWithLatest,
       enableNotes,
+      enableEditNodeToolbar: hasEditor,
       enableExperimentalViewTransitions,
     },
     dynamicViewVariant,

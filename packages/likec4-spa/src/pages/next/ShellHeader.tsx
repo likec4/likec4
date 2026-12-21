@@ -35,6 +35,7 @@ import {
   useTab,
   useTabSelector,
 } from './ctx'
+import { EditToggle } from './EditToggle'
 import { useDockShellActions, useNavigateToTab } from './hooks'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
@@ -423,6 +424,7 @@ export function ShellHeader() {
             <ViewVariantMenu />
           </>
         )}
+        <EditToggle />
         <IconButton
           aria-label="Search"
           aria-keyshortcuts="Meta+K"

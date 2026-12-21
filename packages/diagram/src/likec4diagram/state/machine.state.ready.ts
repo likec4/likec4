@@ -1,5 +1,5 @@
 import { invariant } from '@likec4/core/utils'
-import { assign, log, spawnChild, stopChild } from 'xstate/actions'
+import { assign, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -33,6 +33,7 @@ import {
   onNodeMouseLeave,
   openOverlay,
   openSearch,
+  persistToggledFeatures,
   raiseFitDiagram,
   rememberViewport,
   resetEdgesControlPoints,
@@ -202,7 +203,10 @@ export const ready = machine.createStateConfig({
       actions: undimEverything(),
     },
     'toggle.feature': {
-      actions: assignToggledFeatures(),
+      actions: [
+        assignToggledFeatures(),
+        persistToggledFeatures(),
+      ],
     },
     'update.features': {
       actions: [
@@ -210,6 +214,7 @@ export const ready = machine.createStateConfig({
         ensureOverlaysActor(),
         ensureSearchActor(),
         ensureEditorActor(),
+        persistToggledFeatures(),
       ],
     },
     'update.view': [

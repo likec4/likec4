@@ -106,7 +106,8 @@ const hasModelFqn = <D extends Types.NodeProps>(node: D): node is D & { data: { 
   'modelFqn' in node.data && isTruthy(node.data.modelFqn)
 
 export function SequenceActorNode(props: Types.NodeProps<'seq-actor'>) {
-  const { enableElementDetails, enableReadOnly, enableCompareWithLatest, enableNotes } = useEnabledFeatures()
+  const { enableElementDetails, enableReadOnly, enableEditNodeToolbar, enableCompareWithLatest, enableNotes } =
+    useEnabledFeatures()
   const data = props.data
   const {
     id,
@@ -149,7 +150,7 @@ export function SequenceActorNode(props: Types.NodeProps<'seq-actor'>) {
           <>
             <ElementActions {...props} />
             {enableElementDetails && <ElementDetailsButtonWithHandler id={id} data={data} />}
-            {!enableReadOnly && <ElementToolbar {...props} />}
+            {!enableReadOnly && enableEditNodeToolbar && <ElementToolbar {...props} />}
           </>
         )}
         {enableNotes && <NodeNotes {...props} />}

@@ -745,6 +745,12 @@ export const assignToggledFeatures = () =>
     }
   })
 
+export const persistToggledFeatures = () =>
+  machine.enqueueActions(({ enqueue }) => {
+    // Call action from machine to trigger persist effect
+    enqueue({ type: 'persistToggledFeatures' })
+  })
+
 // SendTo actions that don't depend on others
 export const closeSearch = () =>
   machine.enqueueActions(({ enqueue, system }) => {

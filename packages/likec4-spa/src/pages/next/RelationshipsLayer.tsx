@@ -1,4 +1,5 @@
 import {
+  DiagramFeatures,
   RelationshipDetails,
   RelationshipsBrowser,
   selectDiagramContext,
@@ -162,7 +163,9 @@ export function RelationshipsLayer() {
           <m.div {...motion} style={{ width: '100%', height: '100%' }}>
             {/* Details that fail (an edge not in the view...) are closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationshipDetails.close' })}>
-              <RelationshipDetails actorRef={details} />
+              <OverrideDiagramFeatures>
+                <RelationshipDetails actorRef={details} />
+              </OverrideDiagramFeatures>
             </ErrorBoundary>
           </m.div>
         </Layer>
@@ -170,6 +173,8 @@ export function RelationshipsLayer() {
     </AnimatePresence>
   )
 }
+
+const OverrideDiagramFeatures = DiagramFeatures.withOverrides({ enableRelationshipBrowser: false })
 
 /**
  * While the browser is open the nodes and edges of the diagram recede: back, blurred and faded.

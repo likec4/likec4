@@ -27,11 +27,9 @@ import {
   useDiagram,
   useOnDiagramEvent,
 } from '../../hooks/useDiagram'
-import { useUpdateEffect } from '../../hooks/useUpdateEffect'
 import { DiagramApi } from './diagram-api'
 import { type DiagramMachineLogic, diagramMachine } from './machine'
 import { type Input, deriveToggledFeatures, isComparingLayouts } from './machine.setup'
-import { DiagramToggledFeaturesPersistence } from './persistence'
 
 export type DiagramActorSyncProps = {
   projectId?: ProjectId | undefined
@@ -199,17 +197,17 @@ export function DiagramActorProvider({ actorRef: actor, children }: PropsWithChi
 }
 
 const selectToggledFeatures = selectDiagramSnapshot((snapshot) => ({
-  toggledFeatures: deriveToggledFeatures(snapshot),
+  features: {
+    ...snapshot.context.features,
+    ...deriveToggledFeatures(snapshot),
+  },
   isComparing: isComparingLayouts(snapshot),
-}), (a, b) => a.isComparing === b.isComparing && shallowEqual(a.toggledFeatures, b.toggledFeatures))
+}), (a, b) => a.isComparing === b.isComparing && shallowEqual(a.features, b.features))
 
 function ToggledFeatures({ children }: PropsWithChildren) {
-  const { toggledFeatures, isComparing } = useDiagramSelector(selectToggledFeatures)
-  useUpdateEffect(() => {
-    DiagramToggledFeaturesPersistence.write(toggledFeatures)
-  }, [toggledFeatures])
+  const { features, isComparing } = useDiagramSelector(selectToggledFeatures)
   return (
-    <DiagramFeatures overrides={toggledFeatures}>
+    <DiagramFeatures features={features}>
       <ComparingLayoutsProvider value={isComparing}>
         {children}
       </ComparingLayoutsProvider>

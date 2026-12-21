@@ -104,6 +104,7 @@ export function ElementNode(props: Types.NodeProps<'element'>) {
     enableElementTags,
     enableElementDetails,
     enableReadOnly,
+    enableEditNodeToolbar,
     enableNotes,
   } = useEnabledFeatures()
   return (
@@ -114,7 +115,7 @@ export function ElementNode(props: Types.NodeProps<'element'>) {
       {enableElementTags && <ElementTags {...props} />}
       <ElementActions {...props} />
       {enableElementDetails && <ElementDetailsButtonWithHandler {...props} />}
-      {!enableReadOnly && <ElementToolbar {...props} />}
+      {!enableReadOnly && enableEditNodeToolbar && <ElementToolbar {...props} />}
       {enableNotes && <NodeNotes {...props} />}
       <DefaultHandles direction={props.data.viewLayoutDir} />
     </ElementNodeContainer>
@@ -127,6 +128,7 @@ export function DeploymentNode(props: Types.NodeProps<'deployment'>) {
     enableElementTags,
     enableElementDetails,
     enableReadOnly,
+    enableEditNodeToolbar,
     enableNotes,
   } = useEnabledFeatures()
   return (
@@ -137,7 +139,7 @@ export function DeploymentNode(props: Types.NodeProps<'deployment'>) {
       {enableElementTags && <ElementTags {...props} />}
       <DeploymentElementActions {...props} />
       {enableElementDetails && <ElementDetailsButtonWithHandler {...props} />}
-      {!enableReadOnly && <DeploymentElementToolbar {...props} />}
+      {!enableReadOnly && enableEditNodeToolbar && <DeploymentElementToolbar {...props} />}
       {enableNotes && <NodeNotes {...props} />}
       <DefaultHandles direction={props.data.viewLayoutDir} />
     </ElementNodeContainer>
@@ -158,7 +160,7 @@ const hasDrifts = (props: Types.NodeProps) => {
 }
 
 export function CompoundElementNode(props: Types.NodeProps<'compound-element'>) {
-  const { enableElementDetails, enableReadOnly, enableCompareWithLatest } = useEnabledFeatures()
+  const { enableElementDetails, enableReadOnly, enableCompareWithLatest, enableEditNodeToolbar } = useEnabledFeatures()
   return (
     <CompoundNodeContainer
       className={enableCompareWithLatest && hasDrifts(props) ? compoundHasDrifts : undefined}
@@ -168,14 +170,14 @@ export function CompoundElementNode(props: Types.NodeProps<'compound-element'>) 
       <CompoundTitle {...props} aria-hidden />
       <CompoundActions {...props} />
       {enableElementDetails && <CompoundDetailsButtonWithHandler {...props} />}
-      {!enableReadOnly && <CompoundElementToolbar {...props} />}
+      {!enableReadOnly && enableEditNodeToolbar && <CompoundElementToolbar {...props} />}
       <DefaultHandles direction={props.data.viewLayoutDir} />
     </CompoundNodeContainer>
   )
 }
 
 export function CompoundDeploymentNode(props: Types.NodeProps<'compound-deployment'>) {
-  const { enableElementDetails, enableReadOnly, enableCompareWithLatest } = useEnabledFeatures()
+  const { enableElementDetails, enableReadOnly, enableCompareWithLatest, enableEditNodeToolbar } = useEnabledFeatures()
   const showDrifts = enableCompareWithLatest && hasDrifts(props)
   return (
     <CompoundNodeContainer
@@ -186,7 +188,7 @@ export function CompoundDeploymentNode(props: Types.NodeProps<'compound-deployme
       <CompoundTitle {...props} aria-hidden />
       <CompoundActions {...props} />
       {enableElementDetails && <CompoundDetailsButtonWithHandler {...props} />}
-      {!enableReadOnly && <CompoundDeploymentToolbar {...props} />}
+      {!enableReadOnly && enableEditNodeToolbar && <CompoundDeploymentToolbar {...props} />}
       <DefaultHandles direction={props.data.viewLayoutDir} />
     </CompoundNodeContainer>
   )

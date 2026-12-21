@@ -9,7 +9,7 @@ export { DefaultIconRenderer, IconRenderer, IconRendererProvider } from './conte
 
 export { MaxZoom, MinZoom } from './base/const'
 
-export { DefaultFeatures, type EnabledFeatures } from './context/DiagramFeatures'
+export { DefaultFeatures, DiagramFeatures, type EnabledFeatures } from './context/DiagramFeatures'
 export {
   LikeC4Diagram,
   LikeC4DiagramCanvas,
@@ -27,8 +27,10 @@ export {
   DiagramActorProvider,
   useDiagramActorLogic,
 } from './likec4diagram/state/DiagramActorProvider'
+export { selectEditToggle } from './likec4diagram/state/machine.setup'
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'
+export { EditorPanel } from './navigationpanel/editorpanel'
 export {
   type RelationshipDetailsActorRef,
   type RelationshipDetailsInput,
@@ -72,6 +74,7 @@ export {
 export {
   LikeC4EditorProvider,
   type LikeC4EditorProviderProps,
+  useOptionalLikeC4Editor,
 } from './editor/LikeC4EditorProvider'
 
 export {

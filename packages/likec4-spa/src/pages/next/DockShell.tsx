@@ -9,6 +9,7 @@ import { type Snapshot, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
 import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
+import { useShellFeatures } from './features'
 import { useShellActorRef, useUrlTabId } from './hooks'
 import { LeftColumn } from './LeftColumn'
 import { RecentViewsStorage } from './recent'
@@ -16,7 +17,7 @@ import { RightColumn } from './RightColumn'
 import { ModelSearch } from './search/ModelSearch'
 import { type ShellActorRef, type ShellSnapshot, selectSavedTabs } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
-import { ShellDiagram, ShellFeatures } from './ShellDiagram'
+import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
@@ -60,6 +61,7 @@ function useShell(
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
+  const features = useShellFeatures()
 
   const shell = useShellActorRef(() => ({
     // The shell shows the relationships browser and the relationship details itself, over the diagram,
@@ -71,16 +73,25 @@ function useShell(
         'relationshipDetails: in overlay': () => false,
         'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
       },
+      actions: {
+        persistToggledFeatures: () => {
+          // Do nothing
+        },
+      },
     }),
     dock: DockStorage.read(),
     saved: SavedTabsStorage.read(),
     diagramInput: {
-      features: ShellFeatures,
+      features,
       zoomable: true,
       pannable: true,
       fitView: true,
       nodesDraggable: true,
       nodesSelectable: true,
+      // By default, diagram is read-only (can be enabled)
+      toggledFeatures: {
+        enableReadOnly: true,
+      },
     },
     activeTabId: tabId,
   }))

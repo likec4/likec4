@@ -31,10 +31,7 @@ import type { DetailsSubject } from '../../overlays/element-details/subject'
 import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
-import {
-  isDynamicView,
-  nonexhaustive,
-} from '@likec4/core'
+import { isDynamicView } from '@likec4/core'
 import { BBox } from '@likec4/core/geometry'
 import { isTruthy, mapValues } from 'remeda'
 import {
@@ -111,6 +108,7 @@ export interface Input {
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   relationshipBrowserScope?: RelationshipBrowserScope | undefined
   features?: EnabledFeatures
+  toggledFeatures?: ToggledFeatures
 }
 
 export type ToggledFeatures = {
@@ -234,7 +232,7 @@ export function Context({ input }: { input: Input }): Context {
       ...DefaultFeatures,
       ...input.features,
     },
-    toggledFeatures: DiagramToggledFeaturesPersistence.read() ?? {
+    toggledFeatures: input.toggledFeatures ?? DiagramToggledFeaturesPersistence.read() ?? {
       enableReadOnly: true,
     },
     initialized: {
@@ -419,6 +417,11 @@ export type OverridableGuards =
    */
   | { type: 'elementDetails: in overlay'; params: ElementDetailsGuardParams }
 
+export type OverridableActions = {
+  type: 'persistToggledFeatures'
+  params: unknown
+}
+
 /**
  * Params of the guard `elementDetails: in overlay`: what the details are of
  */
@@ -469,6 +472,26 @@ const isReadOnlyContext = (context: Context, isComparing: boolean): boolean =>
 export const deriveToggledFeatures = (snapshot: DiagramSnapshotLike): Required<ToggledFeatures> => ({
   enableReadOnly: isReadOnlyContext(snapshot.context, isComparingLayouts(snapshot)),
 })
+
+/**
+ * The edit toggle of the diagram (lock / unlock), for the navigation panel or a host with its own controls:
+ * - `available`: there is an editor, and no walkthrough runs
+ * - `disabled`: editing makes no sense now (comparing with the auto layout, the graph of an element view)
+ * - `editing`: the toggle is on (not read-only)
+ */
+export const selectEditToggle = (snapshot: DiagramSnapshotLike): {
+  available: boolean
+  disabled: boolean
+  editing: boolean
+} => {
+  const ctx = snapshot.context
+  return {
+    available: ctx.features.enableEditor && !isTruthy(ctx.activeWalkthrough),
+    disabled: (isComparingLayouts(snapshot) && ctx.view._layout === 'auto')
+      || (ctx.view._type === 'element' && ctx.elementViewVariant === 'graph'),
+    editing: !(ctx.toggledFeatures.enableReadOnly ?? false),
+  }
+}
 
 /**
  * Returns true if comparing layouts is possible:
@@ -566,6 +589,14 @@ export const machine = setup({
     emitted: {} as EmittedEvents,
   },
   actors,
+  actions: {
+    /**
+     * Keeps the user's toggles (not the forced ones, like read-only while comparing with the auto layout)
+     */
+    persistToggledFeatures: ({ context }) => {
+      DiagramToggledFeaturesPersistence.write(context.toggledFeatures)
+    },
+  },
   guards: {
     'isReady': ({ context }) => context.initialized.xydata && context.initialized.xyflow,
     'enabled: Editor': ({ context }) => context.features.enableEditor,
@@ -664,7 +695,7 @@ export interface BaseDiagramMachineLogic<
     Events,
     Actors & Omit<ActorLogicMap, keyof Actors>,
     ChildrenActor,
-    never,
+    OverridableActions,
     OverridableGuards,
     never,
     State,

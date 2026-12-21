@@ -33,7 +33,13 @@ export const DiagramToggledFeaturesPersistence = {
     }
   },
   write<F extends PersistedToggledFeatures>(toggledFeatures: F): F {
-    sessionStorage.setItem(key, JSON.stringify(pickTogglable(toggledFeatures)))
+    try {
+      sessionStorage.setItem(key, JSON.stringify(pickTogglable(toggledFeatures)))
+    } catch (e) {
+      if (import.meta.env.MODE !== 'test') {
+        console.error(`Error writing toStorage ${key}:`, e)
+      }
+    }
     return toggledFeatures
   },
 }

@@ -1,46 +1,25 @@
 import type { ViewId } from '@likec4/core'
 import type { DiagramView } from '@likec4/core/types'
 import {
-  type EnabledFeatures,
   DefaultFeatures,
   DiagramActorProvider,
   LikeC4DiagramCanvas,
   LikeC4DiagramContainer,
   LikeC4DiagramUI,
-  useCallbackRef,
 } from '@likec4/diagram'
-import { type PropsWithChildren, useId } from 'react'
+import { type PropsWithChildren, useId, useMemo } from 'react'
 import { useViewContext } from '../../hooks'
-import { selectTabSnapshot, useTabSelector } from './ctx'
+import { selectShellSnapshot, selectTabSnapshot, useShellSelector, useTabSelector } from './ctx'
 import { useNavigateToView } from './hooks'
 import { RelationshipsLayer } from './RelationshipsLayer'
 import { DynamicViewVariantInUrl } from './ViewVariantMenu'
 
-/**
- * What the diagrams of the shell offer, the same for every view: the shell sets them when it creates
- * a diagram, and the UI reads them from the container
- */
-export const ShellFeatures: EnabledFeatures = {
-  ...DefaultFeatures,
-  enableReadOnly: true,
-  enableFitView: true,
-  enableFocusMode: true,
-  enableNavigateTo: true,
-  enableRelationshipDetails: true,
-  enableRelationshipBrowser: true,
-  // the details of an element show in the inspector (see the guards in `DockShell`)
-  enableElementDetails: true,
-  enableDynamicViewWalkthrough: true,
-  enableElementTags: true,
-  enableCompareWithLatest: true,
-  enableNotes: true,
-  enableExperimentalViewTransitions: true,
-}
-
 const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
-  view: s.context.view,
+  isReducedGraphicsMode: isBigDiagram(s.context.view),
 }))
+
+const selectShellFeatures = selectShellSnapshot(s => s.context.diagramInput.features ?? DefaultFeatures)
 
 /**
  * A big diagram with compounds is drawn with less effects, as `LikeC4Diagram` does
@@ -58,17 +37,20 @@ export function ShellDiagram({ children }: PropsWithChildren) {
   const id = useId()
   const navigateToView = useNavigateToView()
 
-  const { diagram, view } = useTabSelector(selectTabDiagram)
+  const { diagram, isReducedGraphicsMode } = useTabSelector(selectTabDiagram)
+  const features = useShellSelector(selectShellFeatures)
+
+  const handlers = useMemo(() => ({
+    onNavigateTo: (target: string) => navigateToView(target as ViewId),
+    onLayoutTypeChange: setLayoutType,
+  }), [navigateToView, setLayoutType])
 
   return (
     <LikeC4DiagramContainer
       id={id}
-      isReducedGraphicsMode={isBigDiagram(view)}
-      features={ShellFeatures}
-      handlers={{
-        onNavigateTo: useCallbackRef((target: string) => navigateToView(target as ViewId)),
-        onLayoutTypeChange: setLayoutType,
-      }}
+      isReducedGraphicsMode={isReducedGraphicsMode}
+      features={features}
+      handlers={handlers}
     >
       {/* Another tab, or the tab in another project: another diagram on the same canvas */}
       <DiagramActorProvider actorRef={diagram}>

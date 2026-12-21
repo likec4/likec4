@@ -1,8 +1,8 @@
 import type { ExclusiveUnion } from '@likec4/core/types'
 import type { JSX } from 'react/jsx-runtime'
+import { useCustomCompareMemo } from '@react-hookz/web'
+import { deepEqual } from 'fast-equals'
 import { type PropsWithChildren, createContext, useContext } from 'react'
-import { useSetState } from '../hooks/useSetState'
-import { useUpdateEffect } from '../hooks/useUpdateEffect'
 import { ComparingLayoutsProvider } from './ComparingLayoutsContext'
 
 const FeatureNames = [
@@ -35,6 +35,10 @@ const FeatureNames = [
    */
   'Vscode',
   'ElementTags',
+  /**
+   * Show node toolbar in edit mode
+   */
+  'EditNodeToolbar',
   /**
    * Experimental: navigating between views, the camera goes through an element both views show
    * (into it, out of it, or from its old place to its new one), or the views crossfade
@@ -76,6 +80,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableElementTags: false,
   enableNotes: false,
   enableExperimentalViewTransitions: false,
+  enableEditNodeToolbar: false,
 }
 const DiagramFeaturesContext = createContext<EnabledFeatures>(DefaultFeatures)
 
@@ -94,27 +99,19 @@ export function DiagramFeatures({
   }>
 >): JSX.Element {
   const outerScope = useContext(DiagramFeaturesContext)
-  const [scope, setScope] = useSetState(() => ({
-    ...outerScope,
-    ...features,
-    ...overrides,
-  }))
 
-  useUpdateEffect(
-    () => {
-      setScope({
-        ...outerScope,
-        ...features,
-        ...overrides,
-      })
-    },
-    [outerScope, features, overrides, setScope],
+  const thisFeatures = features ?? overrides
+
+  const scope = useCustomCompareMemo(
+    () => ({ ...outerScope, ...thisFeatures }),
+    [outerScope, thisFeatures],
+    deepEqual,
   )
 
   return (
-    <DiagramFeaturesContext.Provider value={scope}>
+    <DiagramFeaturesContext value={scope}>
       {children}
-    </DiagramFeaturesContext.Provider>
+    </DiagramFeaturesContext>
   )
 }
 
@@ -123,6 +120,7 @@ const overridesForOverlays: Partial<EnabledFeatures> = {
   enableReadOnly: true,
   enableAISemanticLayout: false,
   enableCompareWithLatest: false,
+  enableEditNodeToolbar: false,
 }
 DiagramFeatures.Overlays = ({ children }: PropsWithChildren) => {
   return (
@@ -130,6 +128,14 @@ DiagramFeatures.Overlays = ({ children }: PropsWithChildren) => {
       <ComparingLayoutsProvider value={false}>
         {children}
       </ComparingLayoutsProvider>
+    </DiagramFeatures>
+  )
+}
+
+DiagramFeatures.withOverrides = (overrides: Partial<EnabledFeatures>) => ({ children }: PropsWithChildren) => {
+  return (
+    <DiagramFeatures overrides={overrides}>
+      {children}
     </DiagramFeatures>
   )
 }

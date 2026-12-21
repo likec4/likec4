@@ -2,11 +2,10 @@ import { extractViewTitleFromPath } from '@likec4/core/model'
 import { hstack } from '@likec4/styles/patterns'
 import * as m from 'motion/react-m'
 import { memo } from 'react'
-import { isTruthy } from 'remeda'
 import { useEnabledFeatures } from '../context/DiagramFeatures'
 import { useOptionalCurrentViewModel } from '../hooks/useCurrentViewModel'
 import { selectDiagramSnapshot, useDiagramSelector } from '../hooks/useDiagram'
-import { isComparingLayouts } from '../likec4diagram/state/machine.setup'
+import { isComparingLayouts, selectEditToggle } from '../likec4diagram/state/machine.setup'
 import {
   LayoutWarning,
   LogoButton,
@@ -23,20 +22,10 @@ import { DynamicViewModeSwitcher, StartWalkthroughButton } from './walkthrough'
 
 const selectViewData = selectDiagramSnapshot(snapshot => {
   const s = snapshot.context
-  const isElementView = s.view._type === 'element'
   const isComparing = isComparingLayouts(snapshot)
-  // Disable readonly toggle, if any of these conditions is true:
-  const comparingLatest = isComparing && s.view._layout === 'auto'
-  // const sequenceLayoutActive = ctx.view._type === 'dynamic' && ctx.dynamicViewVariant === 'sequence'
-
-  const isGraphForceSimulation = isElementView && s.elementViewVariant === 'graph'
-
-  // If All condition is true, we show toggle
-  const noActiveWalkthrough = !isTruthy(s.activeWalkthrough)
-  const hasEditor = s.features.enableEditor
-
-  const isReadOnly = s.toggledFeatures.enableReadOnly ?? false
-  const isEditing = !isReadOnly
+  const editToggle = selectEditToggle(snapshot)
+  const isEditing = editToggle.editing
+  const isReadOnly = !isEditing
 
   return ({
     viewId: s.view.id,
@@ -45,8 +34,8 @@ const selectViewData = selectDiagramSnapshot(snapshot => {
     isDynamicView: s.view._type === 'dynamic',
     isElementView: s.view._type === 'element',
     elementViewVariant: s.elementViewVariant,
-    editBtnVisible: hasEditor && noActiveWalkthrough,
-    editBtnDisabled: comparingLatest || isGraphForceSimulation,
+    editBtnVisible: editToggle.available,
+    editBtnDisabled: editToggle.disabled,
     isReadOnly,
     isEditing,
     isComparing,
