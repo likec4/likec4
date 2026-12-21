@@ -4,6 +4,7 @@ import { nameFromFqn } from '@likec4/core'
 import {
   type MarkdownRefActions,
   IconRenderer,
+  LikeC4Tag,
   MarkdownWithRefs,
   METADATA_SEARCH_PREFIX,
   useDiagramCompareLayout,
@@ -528,23 +529,21 @@ function Relationships({
   )
 }
 
-export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'ul'>) {
+export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'div'>) {
   if (tags.length === 0) {
     return null
   }
   return (
-    <styled.ul
-      display="flex"
-      flexWrap="wrap"
+    <HStack
       gap="1"
+      flexWrap="wrap"
       marginTop="2"
       marginBottom="0"
       padding="0"
-      listStyleType="none"
       aria-label="Tags"
       {...props}>
-      {tags.map(tag => <Tag key={tag}>#{tag}</Tag>)}
-    </styled.ul>
+      {tags.map(tag => <LikeC4Tag key={tag} tag={tag} />)}
+    </HStack>
   )
 }
 
@@ -654,15 +653,6 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
     </Section>
   )
 }
-
-const Tag = styled('li', {
-  base: {
-    layerStyle: 'surface.sunken',
-    textStyle: 'caption',
-    borderRadius: 'sm',
-    paddingInline: '1.5',
-  },
-})
 
 /** Row of an external link */
 const viewKinds = {
