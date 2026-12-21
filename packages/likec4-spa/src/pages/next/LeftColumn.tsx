@@ -1,9 +1,9 @@
 import { SequenceOutline } from '@likec4/diagram'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { Activity } from 'react'
-import { selectTabSnapshot, useTab, useTabSelector } from './ctx'
+import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from './ctx'
+import { selectLeftWidth } from './dock'
 import { DockResizeHandle } from './DockResizeHandle'
-import { useDockShellStore } from './hooks'
 import { selectIsWalkthrough, selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 import { SideDock } from './ui'
 import { ViewsNav } from './ViewsNav'
@@ -14,13 +14,15 @@ const selectDock = selectTabSnapshot(s => ({
   walkthrough: selectIsWalkthrough(s),
 }))
 
+const selectLeftWidthValue = selectDockShell(selectLeftWidth)
+
 /**
  * Left dock: the project's views, or the walkthrough outline while a walkthrough runs.
  * Whether it is open and what it shows are the active tab's (its `leftDock` region).
  * Its width is the same for all tabs (the layout's); the views filter too, it lives in this component.
  */
 export function LeftColumn() {
-  const width = useDockShellStore().use.leftWidth()
+  const width = useShellSelector(selectLeftWidthValue)
   const { open, mode, walkthrough } = useTabSelector(selectDock)
 
   return (

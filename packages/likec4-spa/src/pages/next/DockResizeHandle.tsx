@@ -1,7 +1,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { styled } from '@likec4/styles/jsx'
-import { useDockShellStore } from './hooks'
-import { LEFT_WIDTH, RIGHT_WIDTH } from './store'
+import { LEFT_WIDTH, RIGHT_WIDTH } from './dock'
+import { useDockShellActions } from './hooks'
 
 const limits = { left: LEFT_WIDTH, right: RIGHT_WIDTH } as const
 
@@ -11,7 +11,7 @@ const limits = { left: LEFT_WIDTH, right: RIGHT_WIDTH } as const
  * The width is the same for all tabs, and kept for the next visit.
  */
 export function DockResizeHandle({ side, width }: { side: 'left' | 'right'; width: number }) {
-  const { trigger } = useDockShellStore()
+  const trigger = useDockShellActions()
   const { min, max, default: defaultWidth } = limits[side]
   const resize = side === 'left'
     ? (next: number) => trigger.resizeLeft({ width: next })

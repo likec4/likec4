@@ -4,11 +4,21 @@ import type { SavedTab } from './tab.state'
 import {
   type DiagramActorInput,
   type useDiagramActorLogic,
-  type ViewPaddings,
   createDiagramActor,
 } from '@likec4/diagram'
-import { assertEvent, enqueueActions, setup } from 'xstate'
-import { type TabActorRef, selectLeftDockPreferredOpen, selectSavedTab, tabMachine } from './tab.machine'
+import { shallowEqual } from 'fast-equals'
+import { assertEvent, fromCallback, setup } from 'xstate'
+import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
+import {
+  type TabActorRef,
+  type TabSnapshot,
+  selectInspectorHidden,
+  selectIsWalkthrough,
+  selectLeftDockOpen,
+  selectLeftDockPreferredOpen,
+  selectSavedTab,
+  tabMachine,
+} from './tab.machine'
 
 /**
  * Logic of the diagram actors, with the editor of the page
@@ -26,14 +36,15 @@ export interface ShellInput {
    */
   readonly diagramLogic: DiagramLogic
   /**
-   * What the diagrams are created with: the features of the shell, the padding of the layout...
-   * The shell decides it once; only the padding changes later, with `fitPadding.changed`.
+   * What the diagrams are created with: the features of the shell...
+   * The shell decides it once; only the padding changes later, with the layout (see {@link selectFitPadding}).
    */
   readonly diagramInput: DiagramActorInput
   /**
-   * Whether the left dock of the first tab starts open; later tabs take it from the active one
+   * The layout to start with (as the last visit left it). The left dock of the first tab starts as it is;
+   * later tabs take it from the active one.
    */
-  readonly leftOpen: boolean
+  readonly dock: DockState
   /**
    * Tabs saved before (a reload): the shell starts with them, dormant
    */
@@ -62,6 +73,10 @@ export interface ShellContext extends Omit<ShellInput, 'saved'> {
    * The tab shown: a live one while `active`, `null` while `idle`
    */
   readonly activeTabId: string | null
+  /**
+   * The tab the layout follows, with {@link activeTabLink}: the active one, once it is live
+   */
+  readonly followedTabId: string | null
 }
 
 export type ShellEvents =
@@ -80,9 +95,38 @@ export type ShellEvents =
   }
   | { type: 'tab.close'; tabId: string }
   /**
-   * The area the diagrams fit into changed (the docks around them): for the open tabs and the ones to come
+   * The layout (see {@link DockState}): from the UI, and from the active tab through {@link activeTabLink}
    */
-  | { type: 'fitPadding.changed'; padding: ViewPaddings }
+  | DockEvent
+
+const selectTabLayout = (snapshot: TabSnapshot): TabLayout => ({
+  walkthrough: selectIsWalkthrough(snapshot),
+  leftOpen: selectLeftDockOpen(snapshot),
+  inspectorHidden: selectInspectorHidden(snapshot),
+})
+
+/**
+ * The layout follows the active tab: its walkthrough, its left dock, whether it hides the inspector,
+ * and what it asks of the layout (the inspector, the search). The shell runs one for the active tab.
+ */
+export const activeTabLink = fromCallback<DockEvent, { tab: TabActorRef }>(({ input: { tab }, sendBack }) => {
+  const follow = (layout: TabLayout) => sendBack({ type: 'dock.followTab', layout } satisfies DockEvent)
+  follow(selectTabLayout(tab.getSnapshot()))
+  const subscriptions = [
+    tab.select(selectTabLayout, shallowEqual).subscribe(follow),
+    tab.on('inspector.requested', () => sendBack({ type: 'dock.peekRight' } satisfies DockEvent)),
+    tab.on('inspector.dismissed', () => sendBack({ type: 'dock.dismissRight' } satisfies DockEvent)),
+    tab.on(
+      'search.requested',
+      ({ search }) => sendBack({ type: 'dock.openSearch', request: search } satisfies DockEvent),
+    ),
+  ]
+  return () => {
+    for (const subscription of subscriptions) {
+      subscription.unsubscribe()
+    }
+  }
+})
 
 const machine = setup({
   types: {
@@ -92,8 +136,60 @@ const machine = setup({
   },
   actors: {
     tab: tabMachine,
+    activeTabLink,
   },
 })
+
+const linkId = (tabId: string) => `activeTabLink:${tabId}`
+
+const isDockEvent = (event: ShellEvents): event is DockEvent => event.type.startsWith('dock.')
+
+/**
+ * Applies a `dock.*` event to the layout. If the area the diagrams fit into changes, the open tabs
+ * and the ones to come get the new padding.
+ */
+const updateDock = () =>
+  machine.enqueueActions(({ context, event, enqueue }) => {
+    if (!isDockEvent(event)) {
+      return
+    }
+    const dock = reduceDock(context.dock, event)
+    if (dock === context.dock) {
+      return
+    }
+    const padding = selectFitPadding(dock)
+    if (shallowEqual(padding, selectFitPadding(context.dock))) {
+      enqueue.assign({ dock })
+      return
+    }
+    enqueue.assign({ dock, diagramInput: { ...context.diagramInput, fitViewPadding: padding } })
+    for (const { actor } of context.tabs) {
+      if (actor) {
+        enqueue.sendTo(actor, { type: 'fitPadding.changed', padding })
+      }
+    }
+  })
+
+/**
+ * The layout follows the active tab (see {@link activeTabLink}); another tab: the inspector that floated
+ * over the one left goes
+ */
+const followActiveTab = () =>
+  machine.enqueueActions(({ context, enqueue }) => {
+    const tabId = findLiveTab(context, context.activeTabId)?.id ?? null
+    if (tabId === context.followedTabId) {
+      return
+    }
+    if (context.followedTabId !== null) {
+      enqueue.stopChild(linkId(context.followedTabId))
+      enqueue.raise({ type: 'dock.dismissRight' })
+    }
+    const tab = findLiveTab(context, tabId)
+    if (tab) {
+      enqueue.spawnChild('activeTabLink', { id: linkId(tab.id), input: { tab } })
+    }
+    enqueue.assign({ followedTabId: tabId })
+  })
 
 const findLiveTab = (context: ShellContext, tabId: string | null): TabActorRef | null =>
   context.tabs.find(t => t.id === tabId)?.actor ?? null
@@ -127,7 +223,7 @@ const showUrlTab = () =>
     if (!slot) {
       const active = findLiveTab(context, context.activeTabId)
       // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
-      const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.leftOpen
+      const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.dock.left.open
       const diagram = createDiagram()
       enqueue.assign(({ spawn }) => ({
         tabs: [
@@ -210,7 +306,7 @@ const closeTab = () =>
 
 /**
  * The docking shell: the tabs, each an actor of its own ({@link tabMachine}) with its diagram and left dock,
- * and the one shown.
+ * the one shown, and the layout around it (the docks, the search: {@link DockState}), which follows the tab shown.
  *
  * - `idle`: no tab shown;
  * - `active`: a tab is shown, always a live one.
@@ -224,19 +320,14 @@ export const shellMachine = machine.createMachine({
   id: 'shell',
   context: ({ input: { saved, ...input } }) => ({
     ...input,
+    diagramInput: { ...input.diagramInput, fitViewPadding: selectFitPadding(input.dock) },
     tabs: saved.map(dormant => ({ id: dormant.id, actor: null, dormant })),
     activeTabId: input.activeTabId && saved.some(t => t.id === input.activeTabId) ? input.activeTabId : null,
+    followedTabId: null,
   }),
   on: {
-    'fitPadding.changed': {
-      actions: enqueueActions(({ context, event, enqueue }) => {
-        enqueue.assign({ diagramInput: { ...context.diagramInput, fitViewPadding: event.padding } })
-        for (const { actor } of context.tabs) {
-          if (actor) {
-            enqueue.sendTo(actor, event)
-          }
-        }
-      }),
+    'dock.*': {
+      actions: updateDock(),
     },
   },
   initial: 'idle',
@@ -245,7 +336,7 @@ export const shellMachine = machine.createMachine({
       on: {
         'url.changed': {
           target: 'active',
-          actions: showUrlTab(),
+          actions: [showUrlTab(), followActiveTab()],
         },
         'tab.close': {
           actions: closeTab(),
@@ -255,7 +346,7 @@ export const shellMachine = machine.createMachine({
     active: {
       on: {
         'url.changed': {
-          actions: showUrlTab(),
+          actions: [showUrlTab(), followActiveTab()],
         },
         'tab.close': [
           {
@@ -263,10 +354,10 @@ export const shellMachine = machine.createMachine({
             guard: ({ context, event }) =>
               event.tabId === context.activeTabId && !tabAfterClose(context.tabs, event.tabId)?.actor,
             target: 'idle',
-            actions: closeTab(),
+            actions: [closeTab(), followActiveTab()],
           },
           {
-            actions: closeTab(),
+            actions: [closeTab(), followActiveTab()],
           },
         ],
       },

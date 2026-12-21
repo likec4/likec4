@@ -3,10 +3,10 @@ import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowLeft, IconPin, IconX } from '@tabler/icons-react'
 import { Activity, useEffect } from 'react'
-import { selectTabSnapshot, useTab, useTabSelector } from './ctx'
+import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from './ctx'
 import { DockResizeHandle } from './DockResizeHandle'
 import { EdgeInspector } from './EdgeInspector'
-import { useDockShellStore } from './hooks'
+import { useDockShellActions } from './hooks'
 import { ElementInspector, ViewInspector } from './Inspector'
 import { selectInspector } from './tab.machine'
 import { IconButton, SideDock } from './ui'
@@ -16,6 +16,11 @@ const selectRight = selectTabSnapshot(s => ({
   viewId: s.context.view.id,
 }))
 
+const selectRightDock = selectDockShell(d => ({
+  mode: d.right.mode,
+  width: d.right.width,
+}))
+
 /**
  * Right dock: the inspector of the tab shown. Shows what the tab's inspector picked:
  * an element, a relationship, or the view of the tab.
@@ -23,8 +28,8 @@ const selectRight = selectTabSnapshot(s => ({
  * (see `RightDockMode`), with a pin to keep it, and goes on Escape.
  */
 export function RightColumn() {
-  const { trigger, use } = useDockShellStore()
-  const { mode, width } = use.right()
+  const trigger = useDockShellActions()
+  const { mode, width } = useShellSelector(selectRightDock)
   const tab = useTab()
   const { subject, canGoBack, viewId } = useTabSelector(selectRight)
   const open = mode !== 'closed'

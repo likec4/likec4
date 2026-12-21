@@ -1,12 +1,10 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
-import type { DockShellState, DockShellStore } from './store'
+import type { Insets, LastSearch } from './dock'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { useSelector } from '@xstate/store-react'
-import { shallowEqual } from 'fast-equals'
-import { use, useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createActor } from 'xstate'
-import { DockShellContext } from './ctx'
+import { useShellActor } from './ctx'
 import { type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
 
 /**
@@ -97,40 +95,20 @@ export function useShellActorRef(input: () => ShellInput): ShellActorRef {
   return actor
 }
 
-const withSelectors = (store: DockShellStore) => Object.assign(store, {
-  use: {
-    gridColumns: () => useSelector(store.selectors.gridColumns),
-    fitPadding: () => useSelector(store.selectors.fitPadding),
-    left: () => useSelector(store.selectors.left),
-    leftWidth: () => useSelector(store.selectors.leftWidth),
-    right: () => useSelector(store.selectors.right),
-    resizing: () => useSelector(store.selectors.resizing),
-    searchRequest: () => useSelector(store.selectors.searchRequest),
-    lastSearch: () => useSelector(store.selectors.lastSearch),
-    openedState: () => useSelector(store.selectors.openedState),
-  },
-})
-
-export type DockShellStoreWithSelectors = ReturnType<typeof withSelectors>
-
-export function useDockShellStore(): DockShellStoreWithSelectors {
-  const store = use(DockShellContext)
-  if (!store) {
-    throw new Error('DockShellContext is missing')
-  }
-  return withSelectors(store)
-}
-
 /**
- * Selects from the shell state
+ * The `dock.*` events of the shell, as functions
  */
-export function useDockShell<T>(selector: (state: DockShellState) => T): T {
-  return useSelector(useDockShellStore(), s => selector(s.context), shallowEqual)
-}
-
-/**
- * Events of the shell state
- */
-export function useDockShellActions(): DockShellStore['trigger'] {
-  return useDockShellStore().trigger
+export function useDockShellActions() {
+  const shell = useShellActor()
+  return useMemo(() => ({
+    toggleRight: () => shell.send({ type: 'dock.toggleRight' }),
+    pinRight: () => shell.send({ type: 'dock.pinRight' }),
+    dismissRight: () => shell.send({ type: 'dock.dismissRight' }),
+    setResizing: ({ resizing }: { resizing: boolean }) => shell.send({ type: 'dock.setResizing', resizing }),
+    resizeLeft: ({ width }: { width: number }) => shell.send({ type: 'dock.resizeLeft', width }),
+    resizeRight: ({ width }: { width: number }) => shell.send({ type: 'dock.resizeRight', width }),
+    centerMeasured: ({ insets }: { insets: Insets }) => shell.send({ type: 'dock.centerMeasured', insets }),
+    openSearch: ({ request }: { request?: string } = {}) => shell.send({ type: 'dock.openSearch', request }),
+    closeSearch: ({ last }: { last?: LastSearch | null } = {}) => shell.send({ type: 'dock.closeSearch', last }),
+  }), [shell])
 }

@@ -26,8 +26,16 @@ import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu } from '../../components/view-page/SelectProject'
 import { useCurrentProject } from '../../hooks'
-import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector, useTab, useTabSelector } from './ctx'
-import { useDockShellActions, useDockShellStore, useNavigateToTab } from './hooks'
+import {
+  selectDockShell,
+  selectShellSnapshot,
+  selectTabSnapshot,
+  useShellActor,
+  useShellSelector,
+  useTab,
+  useTabSelector,
+} from './ctx'
+import { useDockShellActions, useNavigateToTab } from './hooks'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsWalkthrough } from './tab.machine'
@@ -375,12 +383,17 @@ const selectTabState = selectTabSnapshot(s => ({
   isInspectingView: selectInspector(s).subject.type === 'view',
 }))
 
+const selectDockPanelState = selectDockShell(d => ({
+  leftOpened: d.left.open,
+  rightOpened: d.right.mode !== 'closed',
+}))
+
 /**
  * Top bar: one row over the whole width, laid out on its own (not by the dock columns).
  * Left: views toggle and project; middle: tabs of open views; right: tools and the inspector toggle.
  */
 export function ShellHeader() {
-  const { leftOpened, rightOpened } = useDockShellStore().use.openedState()
+  const { leftOpened, rightOpened } = useShellSelector(selectDockPanelState)
   const trigger = useDockShellActions()
   const tab = useTab()
   // a walkthrough turns the tab bar into its controls

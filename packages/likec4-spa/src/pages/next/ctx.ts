@@ -1,8 +1,7 @@
+import type { DockState } from './dock'
 import type { ShellActorRef } from './shell.machine'
-import type { DockShellStore } from './store'
 import type { TabActorRef } from './tab.machine'
 import { createSafeContextForActor } from '@likec4/diagram/custom'
-import { createContext } from 'react'
 
 /*
  * Contexts of the shell actors. In a file of their own, as `context/safeCtx.ts`:
@@ -18,6 +17,11 @@ export const {
 } = createSafeContextForActor<ShellActorRef>('ShellActor')
 
 /**
+ * Selects from the layout of the shell (`ShellContext.dock`), for `useShellSelector`
+ */
+export const selectDockShell = <T>(fn: (dock: DockState) => T) => selectShellSnapshot(s => fn(s.context.dock))
+
+/**
  * The tab shown, set by `ActiveTab` while the shell is `active`: always defined below it
  */
 export const {
@@ -26,5 +30,3 @@ export const {
   selectSnapshot: selectTabSnapshot,
   useActorSelector: useTabSelector,
 } = createSafeContextForActor<TabActorRef>('TabActor')
-
-export const DockShellContext = createContext<DockShellStore | null>(null)

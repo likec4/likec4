@@ -1,27 +1,23 @@
 import type { ProjectId } from '@likec4/core'
 import type { LoadedViewContext } from '../../hooks'
-import type { TabActorRef } from './tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useSelector } from '@xstate/react'
-import { type PropsWithChildren, useCallback, useEffect, useMemo } from 'react'
-import { type Snapshot, type Subscription, createEmptyActor } from 'xstate'
+import { shallowEqual } from 'fast-equals'
+import { type PropsWithChildren, useCallback, useEffect } from 'react'
+import { type Snapshot, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
-import { DockShellContext, selectTabSnapshot, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
-import { useDockShellStore, useShellActorRef, useUrlTabId } from './hooks'
+import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
+import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
+import { useShellActorRef, useUrlTabId } from './hooks'
 import { LeftColumn } from './LeftColumn'
 import { RecentViewsStorage } from './recent'
 import { RightColumn } from './RightColumn'
 import { ModelSearch } from './search/ModelSearch'
-import { type ShellActorRef, type ShellSnapshot, selectActiveTab, selectSavedTabs } from './shell.machine'
+import { type ShellActorRef, type ShellSnapshot, selectSavedTabs } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram, ShellFeatures } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
-import {
-  type DockShellStore,
-  createDockStore,
-} from './store'
-import { selectInspectorHidden, selectIsWalkthrough, selectLeftDockOpen } from './tab.machine'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
@@ -30,68 +26,8 @@ const matchesActive = (s: ShellSnapshot) => s.matches('active')
  * The docking shell on the view of the URL, loaded
  */
 export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
-  const store = useMemo(() => createDockStore(), [])
   const tabId = useUrlTabId()
-  const shell = useShell(viewctx, store, tabId)
-
-  // The layout shows the left dock of the active tab, and opens the inspector when the tab asks:
-  // follows the tab, and moves to another when it changes.
-  // Subscriptions, not an effect per tab: the layout changes with the tab, in the same render
-  useEffect(() => {
-    let current: TabActorRef | null = null
-    let subscriptions: Subscription[] = []
-    const unsubscribe = () => {
-      for (const subscription of subscriptions) {
-        subscription.unsubscribe()
-      }
-      subscriptions = []
-    }
-    const follow = (tab: TabActorRef | null) => {
-      if (tab === current) {
-        return
-      }
-      unsubscribe()
-      // another tab: the inspector that floated over the one left goes
-      if (current) {
-        store.trigger.dismissRight()
-      }
-      current = tab
-      if (!tab) {
-        return
-      }
-      const sel = selectTabSnapshot(
-        s => ({
-          walkthrough: selectIsWalkthrough(s),
-          leftOpen: selectLeftDockOpen(s),
-          inspectorHidden: selectInspectorHidden(s),
-        }),
-        (a, b) =>
-          a.walkthrough === b.walkthrough && a.leftOpen === b.leftOpen && a.inspectorHidden === b.inspectorHidden,
-      )
-      const update = (s: typeof sel.Out) => {
-        store.trigger.setWalkthrough({ walkthrough: s.walkthrough })
-        store.trigger.setLeftOpen({ open: s.leftOpen })
-        // idempotent: puts back only what it hid
-        store.trigger.suspendRight({ state: s.inspectorHidden ? 'hide' : 'restore' })
-      }
-      update(sel[0](tab.getSnapshot()))
-      subscriptions = [
-        tab.select(sel[0], sel[1]).subscribe(update),
-        tab.on('inspector.requested', () => store.trigger.peekRight()),
-        tab.on('inspector.dismissed', () => store.trigger.dismissRight()),
-        tab.on('search.requested', ({ search }) => store.trigger.openSearch({ request: search })),
-        store.on('panelChanged', ({ panel, state }) => {
-          tab.send({ type: 'shell.panelChanged', panel, state })
-        }),
-      ]
-    }
-    follow(selectActiveTab(shell.getSnapshot()))
-    const shellSubscription = shell.subscribe(snapshot => follow(selectActiveTab(snapshot)))
-    return () => {
-      shellSubscription.unsubscribe()
-      unsubscribe()
-    }
-  }, [shell, store])
+  const shell = useShell(viewctx, tabId)
 
   const isActive = useSelector(shell, matchesActive)
 
@@ -100,19 +36,17 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
   }
 
   return (
-    <DockShellContext value={store}>
-      <ShellActorContext value={shell}>
-        <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
-          <ActiveTab viewctx={viewctx} tabId={tabId}>
-            <CompareModelProvider compareView={viewctx.compareView}>
-              <ShellDiagram>
-                <ShellLayout />
-              </ShellDiagram>
-            </CompareModelProvider>
-          </ActiveTab>
-        </styled.div>
-      </ShellActorContext>
-    </DockShellContext>
+    <ShellActorContext value={shell}>
+      <styled.div data-likec4-vignette position="relative" width="full" height="full" overflow="hidden">
+        <ActiveTab viewctx={viewctx} tabId={tabId}>
+          <CompareModelProvider compareView={viewctx.compareView}>
+            <ShellDiagram>
+              <ShellLayout />
+            </ShellDiagram>
+          </CompareModelProvider>
+        </ActiveTab>
+      </styled.div>
+    </ShellActorContext>
   )
 }
 
@@ -123,7 +57,6 @@ export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
  */
 function useShell(
   { view, projectId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
-  store: DockShellStore,
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
@@ -139,7 +72,7 @@ function useShell(
         'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
       },
     }),
-    leftOpen: store.getSnapshot().context.left.open,
+    dock: DockStorage.read(),
     saved: SavedTabsStorage.read(),
     diagramInput: {
       features: ShellFeatures,
@@ -148,7 +81,6 @@ function useShell(
       fitView: true,
       nodesDraggable: true,
       nodesSelectable: true,
-      fitViewPadding: store.selectors.fitPadding.get(),
     },
     activeTabId: tabId,
   }))
@@ -174,14 +106,15 @@ function useShell(
     shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
   }, [shell, tabId, projectId, view, dynamicViewVariant])
 
+  // Keeps the docks for the next visit, as they change
   useEffect(() => {
-    const subscription = store.selectors.fitPadding.subscribe(padding => {
-      shell.send({ type: 'fitPadding.changed', padding })
-    })
+    const subscription = shell
+      .select(s => selectStoredDock(s.context.dock), shallowEqual)
+      .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock))
     return () => {
       subscription.unsubscribe()
     }
-  }, [shell, store])
+  }, [shell])
 
   // The views shown, for the workspace overview ("Recently opened")
   useEffect(() => {
@@ -219,10 +152,13 @@ function ActiveTab(
   return <TabActorContext value={tabActor}>{children}</TabActorContext>
 }
 
+const selectGridLayout = selectDockShell(d => ({
+  columns: selectGridColumns(d),
+  resizing: d.resizing,
+}))
+
 function ShellLayout() {
-  const { use } = useDockShellStore()
-  const columns = use.gridColumns()
-  const resizing = use.resizing()
+  const { columns, resizing } = useShellSelector(selectGridLayout)
   return (
     <ShellGrid style={{ gridTemplateColumns: columns }} {...resizing && { 'data-resizing': true }}>
       <ShellHeader />

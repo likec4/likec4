@@ -453,16 +453,29 @@ describe('tabMachine', () => {
       expect(inspector(tab)).toEqual({ subject: element('b'), canGoBack: true })
       expect(requested).toHaveBeenCalledOnce()
 
-      // shown already: no step back to itself, the inspector is asked for still (it may be closed)
-      openDetails({ type: 'element', element: 'b' })
       tab.send({ type: 'inspector.back' })
       expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
-      expect(requested).toHaveBeenCalledTimes(2)
 
       // a deployment node: its details stay in the overlay of the diagram
       openDetails({ type: 'deployment', deployment: 'prod' })
       expect(inspector(tab).subject).toEqual(element('a'))
-      expect(requested).toHaveBeenCalledTimes(2)
+      expect(requested).toHaveBeenCalledOnce()
+    })
+
+    it('toggles the details of the element shown: the inspector shows the view again, and lets it go', () => {
+      const { tab, diagram } = createTab(false)
+      const dismissed = vi.fn<() => void>()
+      const openDetails = (element: string) =>
+        diagram.send({
+          type: 'emit',
+          event: { type: 'openElementDetails', subject: { type: 'element', element }, viewId: 'index' },
+        })
+      tab.on('inspector.dismissed', dismissed)
+
+      openDetails('b')
+      openDetails('b')
+      expect(inspector(tab)).toEqual({ subject: { type: 'view' }, canGoBack: false })
+      expect(dismissed).toHaveBeenCalledOnce()
     })
 
     it('asks for the inspector when an element or a relationship is clicked, lets it go on a click on the pane', () => {

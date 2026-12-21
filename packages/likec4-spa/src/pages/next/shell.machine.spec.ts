@@ -2,7 +2,8 @@ import type { DiagramView, Fqn, ProjectId } from '@likec4/core/types'
 import type { SavedTab } from './tab.state'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
-import { asFake, fakeDiagramLogic, startWalkthrough } from './fakeDiagram'
+import { initialDock, selectFitPadding } from './dock'
+import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import { selectActiveTab, selectSavedTabs, shellMachine } from './shell.machine'
 import { selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 
@@ -13,7 +14,12 @@ const projectB = 'b' as ProjectId
 
 function createShell(leftOpen = false, saved: SavedTab[] = []) {
   const shell = createActor(shellMachine, {
-    input: { diagramLogic: fakeDiagramLogic, leftOpen, diagramInput: {}, saved },
+    input: {
+      diagramLogic: fakeDiagramLogic,
+      dock: { ...initialDock, left: { ...initialDock.left, open: leftOpen } },
+      diagramInput: {},
+      saved,
+    },
   }).start()
   const activeTab = () => selectActiveTab(shell.getSnapshot())
   const slot = (id: string) => shell.getSnapshot().context.tabs.find(t => t.id === id)!
@@ -21,7 +27,8 @@ function createShell(leftOpen = false, saved: SavedTab[] = []) {
   const diagramOf = (id: string) => asFake(tab(id).getSnapshot().context.diagram)
   const url = (tabId: string, v = view, projectId = projectA) =>
     shell.send({ type: 'url.changed', tabId, projectId, view: v })
-  return { shell, activeTab, slot, tab, diagramOf, url }
+  const dock = () => shell.getSnapshot().context.dock
+  return { shell, activeTab, slot, tab, diagramOf, url, dock }
 }
 
 describe('shellMachine', () => {
@@ -32,7 +39,8 @@ describe('shellMachine', () => {
     url('t2', otherView)
 
     expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 't2'])
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 't2'])
+    // the tabs, and the link of the layout to the one shown
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 't2', 'activeTabLink:t2'])
     expect(activeTab()?.id).toBe('t2')
     expect(activeTab()?.getSnapshot().context).toMatchObject({ projectId: 'a', view: otherView })
   })
@@ -85,7 +93,8 @@ describe('shellMachine', () => {
 
     expect(closed.getSnapshot().status).toBe('stopped')
     expect(diagram.getSnapshot().status).toBe('stopped')
-    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main'])
+    // the layout follows the tab shown now
+    expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 'activeTabLink:main'])
     expect(activeTab()?.id).toBe('main')
     expect(shell.getSnapshot().value).toBe('active')
   })
@@ -140,9 +149,12 @@ describe('shellMachine', () => {
     url('main')
     url('t2', otherView)
     const sends = [vi.spyOn(diagramOf('main'), 'send'), vi.spyOn(diagramOf('t2'), 'send')]
-    const padding = { top: '10px', right: '10px', bottom: '10px', left: '10px' } as const
+    const insets = { top: 10, right: 10, bottom: 10, left: 10 }
+    const padding = selectFitPadding({ ...initialDock, center: insets })
 
-    shell.send({ type: 'fitPadding.changed', padding })
+    shell.send({ type: 'dock.centerMeasured', insets })
+    // the same center again: nothing to tell
+    shell.send({ type: 'dock.centerMeasured', insets: { ...insets } })
 
     for (const send of sends) {
       expect(send.mock.calls).toEqual([
@@ -151,6 +163,62 @@ describe('shellMachine', () => {
       ])
     }
     expect(shell.getSnapshot().context.diagramInput).toEqual({ fitViewPadding: padding })
+  })
+
+  describe('layout', () => {
+    const nodeClick = (diagram: ReturnType<ReturnType<typeof createShell>['diagramOf']>) =>
+      diagram.send({ type: 'emit', event: { type: 'nodeClick', node: { modelRef: 'cloud' } } })
+
+    it('follows the left dock of the tab shown', () => {
+      const { tab, url, dock } = createShell()
+      url('main')
+      url('t2', otherView)
+      tab('t2').send({ type: 'leftDock.toggle' })
+      expect(dock().left.open).toBe(true)
+
+      url('main')
+      expect(dock().left.open).toBe(false)
+      // a tab in the background does not move the layout
+      tab('t2').send({ type: 'leftDock.toggle' })
+      expect(dock().left.open).toBe(false)
+    })
+
+    it('opens the inspector over the diagram for what the tab shown picked, and lets it go on another tab', () => {
+      const { shell, diagramOf, url, dock } = createShell()
+      url('main')
+      url('t2', otherView)
+      shell.send({ type: 'dock.toggleRight' })
+      expect(dock().right.mode).toBe('closed')
+
+      nodeClick(diagramOf('main'))
+      expect(dock().right.mode).toBe('closed')
+      nodeClick(diagramOf('t2'))
+      expect(dock().right.mode).toBe('peek')
+
+      url('main')
+      expect(dock().right.mode).toBe('closed')
+    })
+
+    it('hides the inspector during a walkthrough of the tab shown, and puts it back on another tab', () => {
+      const { diagramOf, url, dock } = createShell()
+      url('main')
+      startWalkthrough(diagramOf('main'))
+      expect(dock()).toMatchObject({ walkthrough: true, right: { mode: 'closed' } })
+
+      url('t2', otherView)
+      expect(dock()).toMatchObject({ walkthrough: false, right: { mode: 'pinned' } })
+
+      url('main')
+      stopWalkthrough(diagramOf('main'))
+      expect(dock()).toMatchObject({ walkthrough: false, right: { mode: 'pinned' } })
+    })
+
+    it('opens the search the tab shown asks for', () => {
+      const { diagramOf, url, dock } = createShell()
+      url('main')
+      diagramOf('main').send({ type: 'emit', event: { type: 'openSearch', search: '#tag' } })
+      expect(dock()).toMatchObject({ search: true, searchRequest: '#tag' })
+    })
   })
 
   it('sets up a diagram it creates with the variant of the URL, and leaves it to the diagram later', () => {

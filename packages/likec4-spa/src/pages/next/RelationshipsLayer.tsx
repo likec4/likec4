@@ -10,8 +10,8 @@ import { styled } from '@likec4/styles/jsx'
 import { animate } from 'motion'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
-import { useTab, useTabSelector } from './ctx'
-import { useDockShell } from './hooks'
+import { pick } from 'remeda'
+import { selectDockShell, useShellSelector, useTab, useTabSelector } from './ctx'
 import { type TabActorRef, selectRelationshipDetails, selectRelationshipsBrowser } from './tab.machine'
 
 const ease = [0.2, 0, 0, 1] as const
@@ -70,6 +70,8 @@ function isPaneDoubleClick(e: MouseEvent<HTMLElement>) {
   return e.target instanceof Element && e.target.classList.contains('react-flow__pane')
 }
 
+const selectCenterAndSearch = selectDockShell(pick(['center', 'search']))
+
 /**
  * The relationships browser and the relationship details of the tab, over the whole diagram and with
  * no background of their own: the diagram recedes behind them, the dots stay. The details come over the browser,
@@ -82,12 +84,11 @@ export function RelationshipsLayer() {
   const details = useTabSelector(selectRelationshipDetails, Object.is)
   const reducedMotion = useReducedMotion() ?? false
   // the search recedes it too
-  const searching = useDockShell(s => s.search)
+  const { center, search: searching } = useShellSelector(selectCenterAndSearch)
   useRecedingDiagram(tab, browser !== null || details !== null || searching, reducedMotion)
 
   const browserRef = useRef<HTMLElement>(null)
   const detailsRef = useRef<HTMLElement>(null)
-  const center = useDockShell(s => s.center)
   // CSS variables for their bars (React's style has no type for them)
   useLayoutEffect(() => {
     for (const layer of [browserRef.current, detailsRef.current]) {

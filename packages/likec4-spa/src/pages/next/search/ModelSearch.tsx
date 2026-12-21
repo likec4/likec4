@@ -1,6 +1,6 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
-import type { LastSearch } from '../store'
+import type { LastSearch } from '../dock'
 import { ifind, ihead } from '@likec4/core/utils'
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
@@ -15,12 +15,10 @@ import { AnimatePresence, m } from 'motion/react'
 import { type ComponentProps, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { useLikeC4ProjectContext } from '../../../context/safeCtx'
 import { useCurrentViewId, useProjectModel } from '../../../hooks'
-import { useTab } from '../ctx'
+import { selectDockShell, useShellSelector, useTab } from '../ctx'
 import {
   newTabId,
-  useDockShell,
   useDockShellActions,
-  useDockShellStore,
   useNavigateToTab,
   useNavigateToView,
 } from '../hooks'
@@ -49,12 +47,14 @@ const SCOPE_LABELS: Record<SearchScope, string> = {
   relationships: 'Relationships',
 }
 
+const selectSearchOpen = selectDockShell(d => d.search)
+
 /**
  * The search of the model, over the shell: ⌘K or / opens it, as the search button does.
  * The diagram recedes behind it (see `RelationshipsLayer`).
  */
 export function ModelSearch() {
-  const open = useDockShell(s => s.search)
+  const open = useShellSelector(selectSearchOpen)
   const { openSearch, closeSearch } = useDockShellActions()
   useHotkeys(
     open ? [] : [
@@ -171,6 +171,14 @@ function useActions(hit: SearchHit | null, close: () => void): Action[] {
 const hitDomId = (index: number) => `likec4-search-hit-${index}`
 
 /**
+ * What the search opens with: the request of the diagram, or the search as it was left
+ */
+const selectSearchStart = selectDockShell(dock => ({
+  request: dock.search ? dock.searchRequest : '',
+  last: dock.lastSearch,
+}))
+
+/**
  * @param onClose closes the search: as it is left (`last`), or cancelled with Escape (`null`, forgotten)
  */
 function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) => void }) {
@@ -179,11 +187,9 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
   const actionsRef = useRef<HTMLDivElement>(null)
   const model = useProjectModel()
   const index = useMemo(() => createModelSearchIndex(model), [model])
-  const store = useDockShellStore()
   // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model,
   // else with the search as it was left in this project
-  const request = store.use.searchRequest()
-  const last = store.use.lastSearch()
+  const { request, last } = useShellSelector(selectSearchStart)
   const [initial] = useState((): Omit<LastSearch, 'projectId'> =>
     request === '' && last?.projectId === model.projectId
       ? last
