@@ -21,6 +21,7 @@ import { type ReactNode, Fragment, useId, useMemo, useState } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
 import { useTab } from './ctx'
+import { ElementStyle, useEditableNode } from './ElementStyle'
 import { useDockShellActions, useNavigateToView } from './hooks'
 import { LinkButton } from './LinkButton'
 import { StartWalkthrough } from './StartWalkthrough'
@@ -70,6 +71,8 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const refActions = useInspectorRefActions()
   const styles = useLikeC4Styles()
   const element = useProjectModel().findElement(fqn)
+  // while the diagram is edited, the style of the element in the view (the node toolbar of the diagram)
+  const editableNode = useEditableNode(fqn)
   if (!element) {
     return null
   }
@@ -129,6 +132,12 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
           </VStack>
         )}
       </styled.div>
+
+      {editableNode && (
+        <TitledSection title="Style in this view">
+          <ElementStyle key={editableNode.id} node={editableNode} />
+        </TitledSection>
+      )}
 
       {/* what the element is: links and metadata; below the line, its place in the model */}
       {element.links.length > 0 && (
@@ -240,7 +249,7 @@ function CollapsibleSection(
 function TitledSection(
   { title, count, divided = false, children }: {
     title: string
-    count: number
+    count?: number
     divided?: boolean
     children: ReactNode
   },
@@ -266,7 +275,7 @@ function TitledSection(
         color="text.heading"
       >
         {title}
-        <styled.span textStyle="count">{count}</styled.span>
+        {count !== undefined && <styled.span textStyle="count">{count}</styled.span>}
       </styled.h2>
       {children}
     </styled.section>

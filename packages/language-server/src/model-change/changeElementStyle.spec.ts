@@ -98,6 +98,56 @@ views {
 }"`)
   })
 
+  it('sets the sizes: inserts new properties, replaces existing ones', async ({ expect, testDoc }) => {
+    const { change, read } = await testDoc(
+      `
+specification {
+  element system
+}
+model {
+  user = system 'User'
+}
+views {
+  view index {
+    include *
+    style user {
+      size sm
+    }
+  }
+}`,
+    )
+
+    await change({
+      viewId: 'index' as ViewId,
+      change: {
+        op: 'change-element-style',
+        targets: ['user' as Fqn],
+        style: { size: 'lg', padding: 'xs', textSize: 'xl', iconSize: 'md' },
+      },
+    })
+
+    expect(read()).toMatchInlineSnapshot(`
+      "
+      specification {
+        element system
+      }
+      model {
+        user = system 'User'
+      }
+      views {
+        view index {
+          include *
+          style user {
+            size lg
+            padding xs
+            textSize xl
+            iconSize md
+          }
+        }
+      }"
+    `)
+  })
+
   it('inserts a style while preserving an existing style for another element', async ({ expect, testDoc }) => {
     const { change, read } = await testDoc(
       `
