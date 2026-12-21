@@ -153,7 +153,8 @@ export function ElementStyle({ node }: { node: EditableNode }) {
   // a compound with opacity is dashed, unless its border is set
   const border = node.style.border ?? (node.compound && opacity < 99 ? 'dashed' : 'none')
   return (
-    <FactList alignItems="center">
+    // the segmented controls lift their labels with a z-index: keep it inside, under the sticky head of the inspector
+    <FactList alignItems="center" isolation="isolate">
       <dt>Color</dt>
       <dd>
         <ColorSwatches
