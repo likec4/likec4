@@ -1,5 +1,4 @@
 import type { Types } from '../types'
-import { ensureSizes } from '@likec4/core'
 import { ifilter, imap, invariant, toArray } from '@likec4/core/utils'
 import { css, cx } from '@likec4/styles/css'
 import { elementNode } from '@likec4/styles/recipes'

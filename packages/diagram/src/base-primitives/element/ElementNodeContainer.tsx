@@ -1,6 +1,6 @@
+import type { Color, ComputedNodeStyle, ElementShape } from '@likec4/core/types'
 import type { MotionNodeLayoutOptions, MotionStyle, Variants } from 'motion/react'
 import type { BaseNodePropsWithData } from '../../base/types'
-import { type Color, type ComputedNodeStyle, type ElementShape, ensureSizes } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
 import { elementNode } from '@likec4/styles/recipes'
 import * as m from 'motion/react-m'
