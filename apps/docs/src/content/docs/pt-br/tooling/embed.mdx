@@ -20,6 +20,7 @@ e use o [plugin para Vite](/pt-br/tooling/vite-plugin/) em uma aplicação React
 | Componentes React gerados<br/>`likec4 gen react` | Uma aplicação React sem Vite, por exemplo webpack ou Next.js | Um módulo JavaScript e um `.d.ts` com `LikeC4View` e `ReactLikeC4`, tipados com os ids das suas visões | Qualquer bundler, React e `likec4` como dependência. Etapa de build: rode o comando de novo quando o modelo mudar | [React](/pt-br/tooling/react/) |
 | Componentes React<br/>`likec4/react` | Você monta o modelo em código, ou o carrega por conta própria | `LikeC4ModelProvider`, `LikeC4View`, `ReactLikeC4` e hooks. Você passa a eles um modelo com layout | Qualquer bundler e React. A etapa de build depende de como você obtém o modelo, por exemplo `likec4 gen model` | [React](/pt-br/tooling/react/) |
 | Plugin para MkDocs<br/>(comunidade) | Sua documentação é gerada com MkDocs | Visões em páginas Markdown, a partir de um bloco de código `likec4-view` | Python e pip, além de `likec4` e Graphviz na máquina de build. Sem React | [Plugin para MkDocs](/pt-br/tooling/community/mkdocs-plugin/) |
+| Extensão para Sphinx<br/>(comunidade) | Sua documentação é gerada com Sphinx | Visões em páginas reStructuredText ou MyST, a partir de uma diretiva `likec4-view`. Imagens estáticas em PDF e EPUB | Python e pip, além de Node.js na máquina de build. Sem React | [Extensão para Sphinx](/pt-br/tooling/community/sphinx-extension/) |
 
 O plugin para Vite também pode gerar web components.
 Chame `defineWebcomponent` do módulo `likec4:webcomponents/<project>`, e nenhum código React entra na sua aplicação.
@@ -38,6 +39,7 @@ Veja [Web Components](/pt-br/tooling/vite-plugin/#web-components) na página do 
 - **Você monta ou altera o modelo em código:** use os componentes de [`likec4/react`](/pt-br/tooling/react/) e passe o seu próprio modelo.
 - **Você quer cuidar dos estilos por conta própria:** use `@likec4/diagram` em vez de `likec4`. Veja [React](/pt-br/tooling/react/).
 - **MkDocs:** use o [plugin para MkDocs](/pt-br/tooling/community/mkdocs-plugin/).
+- **Sphinx:** use a [extensão para Sphinx](/pt-br/tooling/community/sphinx-extension/).
 
 ## Configurações compartilhadas
 
