@@ -72,7 +72,10 @@ export function ShellDiagram({ children }: PropsWithChildren) {
 
 const selectShown = selectDiagramSnapshot(s => ({
   viewId: s.context.view.id,
-  dynamic: s.context.dynamicViewVariant,
+  // what the URL should say: only a dynamic view drawn as a diagram, a sequence is the default
+  dynamic: s.context.view._type === 'dynamic' && s.context.dynamicViewVariant === 'diagram'
+    ? 'diagram' as const
+    : undefined,
 }))
 
 const { useNavigate, useSearch, useParams } = getRouteApi('/project/$projectId/next/$viewId')
@@ -83,12 +86,12 @@ const { useNavigate, useSearch, useParams } = getRouteApi('/project/$projectId/n
  * Waits while the URL is already on another tab or view: the diagram shown is still the one left.
  */
 function DynamicViewVariantInUrl() {
-  // from the route of the shell: `to: './'` stays on it
+  // from the route of the shell: without `to`, the URL stays on it
   const navigate = useNavigate()
   const tabId = useCurrentTabId()
   const { viewId, dynamic } = useDiagramSelector(selectShown)
   const url = useSearch({
-    select: s => ({ tab: s.tab, dynamic: s.dynamic ?? 'sequence' }),
+    select: s => ({ tab: s.tab, dynamic: s.dynamic === 'diagram' ? s.dynamic : undefined }),
     structuralSharing: true,
   })
   const urlViewId = useParams({

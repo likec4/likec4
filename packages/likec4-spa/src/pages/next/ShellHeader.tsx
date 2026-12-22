@@ -221,8 +221,14 @@ function ViewTabs() {
   const goTo = (tab: ShellTab) => {
     if (tab.actor) {
       const { id, projectId, view, diagram } = tab.actor.getSnapshot().context
+      // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
       const { dynamicViewVariant } = diagram.getSnapshot().context
-      navigateToTab({ id, projectId, viewId: view.id, dynamicViewVariant })
+      navigateToTab({
+        id,
+        projectId,
+        viewId: view.id,
+        ...view._type === 'dynamic' && { dynamicViewVariant },
+      })
     } else {
       const { id, projectId, viewId } = tab.dormant
       navigateToTab({ id, projectId, viewId })
@@ -241,7 +247,7 @@ function ViewTabs() {
   const close = (tab: ShellTab) => {
     const next = tabAfterClose(tabs, tab.id)
     shell.send({ type: 'tab.close', tabId: tab.id })
-    // leave the tab first: the URL would bring it back
+    // the URL still asks for the closed tab: move it to the tab the shell shows now
     if (tab.id === activeTabId && next) {
       goTo(next)
     }
@@ -252,6 +258,7 @@ function ViewTabs() {
       {hasWorkspace && (
         <WorkspaceTab
           selected={false}
+          inTabList={false}
           onActivate={() => {
             closeBrowser()
             void navigate({ to: '/next/' })

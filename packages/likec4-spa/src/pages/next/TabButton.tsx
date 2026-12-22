@@ -122,15 +122,22 @@ const TabClose = styled('button', {
 
 /**
  * The workspace tab: the workspace overview. Selected on the overview, where it is labeled;
- * an icon among the tabs of the shell.
+ * an icon in the top bar of the shell, before the tabs: there a plain button (`inTabList={false}`).
  */
-export function WorkspaceTab({ selected, onActivate }: { selected: boolean; onActivate?: () => void }) {
+export function WorkspaceTab({ selected, inTabList = true, onActivate }: {
+  selected: boolean
+  /**
+   * Whether it stands in a `tablist`: a tab then, else a button
+   * @default true
+   */
+  inTabList?: boolean
+  onActivate?: () => void
+}) {
   return (
     <TabGroup {...selected && { 'data-selected': '' }} minWidth="control.xs">
       <UnstyledButton
         type="button"
-        role="tab"
-        aria-selected={selected}
+        {...inTabList && { role: 'tab', 'aria-selected': selected }}
         {...!selected && { 'aria-label': 'Workspace', title: 'Workspace' }}
         onClick={onActivate}
         textStyle="control"

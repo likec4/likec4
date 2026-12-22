@@ -113,6 +113,8 @@ function useShell(
     }
   }, [shell])
 
+  // `dynamic` is not a dependency on purpose: it sets up a diagram as it is created,
+  // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
     shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
   }, [shell, tabId, projectId, view])

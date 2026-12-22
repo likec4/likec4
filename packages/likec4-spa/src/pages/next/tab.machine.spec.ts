@@ -20,11 +20,13 @@ import {
 
 const view = { id: 'index' } as DiagramView
 const otherView = { id: 'other' } as DiagramView
+/** The right dock of the shell, closed */
+const rightDockState = { mode: 'closed', width: 436 } as const
 
 function createTab(leftOpen: boolean, restore: DiagramTabState | null = null) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
-    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, restore },
+    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, restore, rightDockState },
   }).start()
   const diagram = asFake(diagramRef)
   return {
@@ -163,7 +165,7 @@ describe('tabMachine', () => {
         actors: { relationshipsBrowser: browserStub as unknown as typeof relationshipsBrowserLogic },
       })
       const tab = createActor(logic, {
-        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen },
+        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, rightDockState },
       }).start()
       return { tab, diagram: asFake(diagramRef) }
     }
@@ -245,6 +247,7 @@ describe('tabMachine', () => {
           view,
           diagram: createFakeDiagram(),
           leftOpen: false,
+          rightDockState,
           relationships: { subject: 'amazon' as Fqn, scope: 'global' },
         },
       }).start()
@@ -283,7 +286,7 @@ describe('tabMachine', () => {
         },
       })
       const tab = createActor(logic, {
-        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen: false },
+        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen: false, rightDockState },
       }).start()
       return { tab, diagram: asFake(diagramRef) }
     }
@@ -387,6 +390,7 @@ describe('tabMachine', () => {
           view,
           diagram: createFakeDiagram(),
           leftOpen: false,
+          rightDockState,
           relationshipDetails: { source: 'cloud' as Fqn, target: 'amazon' as Fqn },
         },
       }).start()
@@ -462,19 +466,39 @@ describe('tabMachine', () => {
       expect(requested).toHaveBeenCalledOnce()
     })
 
-    it('toggles the details of the element shown: the inspector shows the view again, and lets it go', () => {
-      const { tab, diagram } = createTab(false)
+    it('toggles the details of the element shown: lets the peeked inspector go, opens it again', () => {
+      const diagramRef = createFakeDiagram()
+      const tab = createActor(tabMachine, {
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: diagramRef,
+          leftOpen: false,
+          rightDockState: { mode: 'peek', width: 436 },
+        },
+      }).start()
+      const diagram = asFake(diagramRef)
+      const requested = vi.fn<() => void>()
       const dismissed = vi.fn<() => void>()
       const openDetails = (element: string) =>
         diagram.send({
           type: 'emit',
           event: { type: 'openElementDetails', subject: { type: 'element', element }, viewId: 'index' },
         })
+      tab.on('inspector.requested', requested)
       tab.on('inspector.dismissed', dismissed)
 
       openDetails('b')
+      expect(requested).toHaveBeenCalledOnce()
       openDetails('b')
-      expect(inspector(tab)).toEqual({ subject: { type: 'view' }, canGoBack: false })
+      expect(inspector(tab).subject).toEqual(element('b'))
+      expect(dismissed).toHaveBeenCalledOnce()
+
+      // with the inspector closed, the same element opens it
+      tab.send({ type: 'dock.right.changed', state: { mode: 'closed', width: 436 } })
+      openDetails('b')
+      expect(requested).toHaveBeenCalledTimes(2)
       expect(dismissed).toHaveBeenCalledOnce()
     })
 
@@ -487,29 +511,39 @@ describe('tabMachine', () => {
 
       nodeClick(diagram, 'a')
       expect(requested).toHaveBeenCalledOnce()
-      // a node with no element (a deployment node) shows the view: nothing to open the inspector for
+      // a node with no element (a deployment node) shows the view, in the inspector as well
       nodeClick(diagram, null)
-      expect(requested).toHaveBeenCalledOnce()
-      diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
       expect(requested).toHaveBeenCalledTimes(2)
+      diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
+      expect(requested).toHaveBeenCalledTimes(3)
       expect(dismissed).not.toHaveBeenCalled()
 
       paneClick(diagram)
       expect(dismissed).toHaveBeenCalledOnce()
     })
 
-    it('lets the inspector go on another view, unless the view was opened to show an element', () => {
-      const { tab } = createTab(false)
+    it('keeps the inspector on another view: the element revealed, or the one the diagram came from, else the view', () => {
+      const { tab, diagram } = createTab(false)
       const dismissed = vi.fn<() => void>()
       tab.on('inspector.dismissed', dismissed)
-      const target = { id: 'other', nodes: [{ id: 'n2', modelRef: 'b' }] } as unknown as DiagramView
+      const shown = { id: 'other', nodes: [{ id: 'n2', modelRef: 'b' }] } as unknown as DiagramView
 
       tab.send({ type: 'element.reveal', fqn: 'b' as Fqn, viewId: 'other' as ViewId })
-      tab.send({ type: 'view.changed', view: target })
-      expect(dismissed).not.toHaveBeenCalled()
+      tab.send({ type: 'view.changed', view: shown })
+      expect(inspector(tab).subject).toEqual(element('b'))
+
+      // navigated from the node of `b` to a view that has it too
+      diagram.send({ type: 'set', context: { lastOnNavigate: { fromView: 'other', toView: 'third', fromNode: 'n2' } } })
+      tab.send({
+        type: 'view.changed',
+        view: { id: 'third', nodes: [{ id: 'n3', modelRef: 'b' }] } as unknown as DiagramView,
+      })
+      expect(inspector(tab).subject).toEqual(element('b'))
 
       tab.send({ type: 'view.changed', view })
-      expect(dismissed).toHaveBeenCalledOnce()
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+      expect(dismissed).not.toHaveBeenCalled()
     })
 
     it('shows the relationships of an edge clicked, and the view again on a click on the pane', () => {
@@ -550,7 +584,14 @@ describe('tabMachine', () => {
       const diagramRef = createFakeDiagram()
       const shown = { id: 'index', nodes: [{ id: 'n1', modelRef: 'a' }] } as unknown as DiagramView
       const tab = createActor(tabMachine, {
-        input: { id: 'tab-1', projectId: 'a' as ProjectId, view: shown, diagram: diagramRef, leftOpen: false },
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view: shown,
+          diagram: diagramRef,
+          leftOpen: false,
+          rightDockState,
+        },
       }).start()
       const send = vi.spyOn(asFake(diagramRef), 'send')
       const requested = vi.fn<() => void>()
@@ -590,6 +631,7 @@ describe('tabMachine', () => {
           view,
           diagram,
           leftOpen: false,
+          rightDockState,
           inspector: element('x'),
         },
       }).start()

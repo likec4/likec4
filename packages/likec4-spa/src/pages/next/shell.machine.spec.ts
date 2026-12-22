@@ -144,11 +144,11 @@ describe('shellMachine', () => {
     expect(selectLeftDockOpen(tab('t2').getSnapshot())).toBe(false)
   })
 
-  it('gives the padding to fit into to the diagrams of all tabs, and keeps it for the next ones', () => {
+  it('gives the padding to fit into to the diagram of the active tab, and to another one once it is active', () => {
     const { shell, diagramOf, url } = createShell()
     url('main')
     url('t2', otherView)
-    const sends = [vi.spyOn(diagramOf('main'), 'send'), vi.spyOn(diagramOf('t2'), 'send')]
+    const [main, t2] = [vi.spyOn(diagramOf('main'), 'send'), vi.spyOn(diagramOf('t2'), 'send')]
     const insets = { top: 10, right: 10, bottom: 10, left: 10 }
     const padding = selectFitPadding({ ...initialDock, center: insets })
 
@@ -156,12 +156,17 @@ describe('shellMachine', () => {
     // the same center again: nothing to tell
     shell.send({ type: 'dock.centerMeasured', insets: { ...insets } })
 
-    for (const send of sends) {
-      expect(send.mock.calls).toEqual([
-        [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],
-        [{ type: 'xyflow.resized' }],
-      ])
-    }
+    expect(t2.mock.calls).toEqual([
+      [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],
+      [{ type: 'xyflow.resized' }],
+    ])
+    // a tab in the background gets it when shown, and fits at once
+    expect(main).not.toHaveBeenCalled()
+    url('main')
+    expect(main.mock.calls).toEqual(expect.arrayContaining([
+      [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],
+      [{ type: 'xyflow.fitDiagram', duration: 0 }],
+    ]))
     expect(shell.getSnapshot().context.diagramInput).toEqual({ fitViewPadding: padding })
   })
 

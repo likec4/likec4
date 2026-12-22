@@ -197,6 +197,10 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
                 to="./next/$viewId/"
                 params={{ viewId: v.id }}
                 onClick={e => {
+                  // with a modifier the link opens elsewhere, as links do
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                    return
+                  }
                   e.preventDefault()
                   tab.send({ type: 'element.reveal', fqn, viewId: v.id })
                 }}

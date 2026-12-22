@@ -8,7 +8,6 @@ import {
   createDiagramActor,
 } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
-import { find } from 'remeda'
 import { assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import {
@@ -241,12 +240,13 @@ const findLiveTab = (context: ShellContext, tabId: string | null): TabActorRef |
 const findActiveTab = (context: ShellContext): TabActorRef | null => findLiveTab(context, context.activeTabId)
 
 /**
- * The tab to show when `tabId` closes: the last live one of the others, else the last of them
+ * The tab to show when `tabId` closes: the nearest live one after it, else before it;
+ * with none live, the next tab (the previous one for the last)
  */
 export function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): ShellTab | null {
   const indexOfClosing = tabs.findIndex(t => t.id === tabId)
   if (indexOfClosing === -1) {
-    return find(tabs, t => t.actor !== null) ?? tabs.at(0) ?? null
+    return tabs.find(t => t.actor !== null) ?? tabs.at(0) ?? null
   }
   // Try to find a tab with actor
   // First tab after the closing tab

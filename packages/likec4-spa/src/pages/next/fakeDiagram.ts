@@ -13,6 +13,10 @@ const diagramState = {
   activeWalkthrough: null as null | { stepId: string },
   focusedNode: null as string | null,
   collapsedSequenceFlows: {} as Record<string, boolean>,
+  /**
+   * The last navigation, for the tab to keep the element navigated from
+   */
+  lastOnNavigate: null as null | { fromView: string; toView: string; fromNode: string | null },
 }
 
 type FakeDiagramContext = typeof diagramState & {

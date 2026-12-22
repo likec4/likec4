@@ -156,7 +156,8 @@ export interface TabContext {
     readonly restoreOpen: boolean
   }
   /**
-   * The initial state of the right dock
+   * The right dock as the shell has it now, while the tab is active (as it was when it last was, else):
+   * whether a click on what the inspector shows lets it go
    */
   readonly rightDockState: DockState['right']
   /**
@@ -327,12 +328,16 @@ const inspectOrDismiss = () => machine.enqueueActions(({ context, enqueue, event
     default:
       return
   }
-  enqueue(inspect(subject))
-  if (context.rightDockState.mode === 'peek' && shallowEqual(subject, context.inspector.subject)) {
-    enqueue(emitInspectorDismissed())
+  const shown = shallowEqual(subject, context.inspector.subject)
+  // a click on what the peeked inspector shows lets it go
+  const dismiss = shown && context.rightDockState.mode === 'peek'
+  if (event.type === 'diagram.openElementDetails' && !shown) {
+    // as a link in the inspector does: with a way back
+    enqueue.raise({ type: 'inspector.show', subject })
   } else {
-    enqueue(emitInspectorRequested())
+    enqueue(inspect(subject))
   }
+  enqueue(dismiss ? emitInspectorDismissed() : emitInspectorRequested())
 })
 
 const resetRelationships = () => machine.assign({ relationships: null })
@@ -582,16 +587,16 @@ const inspector = machine.createStateConfig({
     'diagram.paneDblClick': {
       actions: inspectOrDismiss(),
     },
-    'diagram.paneClick': [{
+    'diagram.paneClick': {
       actions: [
         inspect(InspectViewSubject),
         emitInspectorDismissed(),
       ],
-    }],
+    },
     'diagram.edgeClick': {
       actions: inspectOrDismiss(),
     },
-    // as a link in the inspector does (with a way back), unless the inspector shows the element already
+    // as a link in the inspector does (with a way back); lets the peeked inspector go if it shows the element
     'diagram.openElementDetails': {
       actions: inspectOrDismiss(),
     },

@@ -25,7 +25,7 @@ export function useNavigateToTab(): (
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
-      // `dynamic` set up the diagram of the tab left: not for this one
+      // `dynamic` was of the tab left: only how this tab draws its dynamic view, if it says
       search: prev => ({ ...prev, tab: id, dynamic: dynamicViewVariant }),
       viewTransition: false,
       resetScroll: false,
