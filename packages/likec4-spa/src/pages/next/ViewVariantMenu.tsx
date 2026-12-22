@@ -1,12 +1,8 @@
-import type { DynamicViewDisplayVariant } from '@likec4/core/types'
-import { selectDiagramContext, selectDiagramSnapshot, useDiagram, useDiagramSelector } from '@likec4/diagram'
+import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
-import { type Icon, createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
 import { menuRowClass } from '../../components/view-page/menu-styles'
-import { useTabSelector } from './ctx'
 import { Separator, TextButton } from './ui'
 
 /** A sequence diagram: two lifelines, a call and its response */
@@ -19,15 +15,10 @@ const IconSequence = createReactComponent('outline', 'likec4-sequence', 'Likec4S
   ['path', { d: 'M9 13l-3 3l3 3', key: 'svg-5' }],
 ])
 
-const variants: ReadonlyArray<{
-  value: DynamicViewDisplayVariant
-  label: string
-  hint: string
-  icon: Icon
-}> = [
+const variants = [
   { value: 'diagram', label: 'Diagram', hint: 'Elements and relationships', icon: IconSchema },
   { value: 'sequence', label: 'Sequence', hint: 'Steps as a sequence diagram', icon: IconSequence },
-]
+] as const
 
 const selectVariant = selectDiagramContext(
   s => s.view._type === 'dynamic' ? s.dynamicViewVariant : null,
@@ -100,7 +91,7 @@ export function ViewVariantMenu() {
   if (!current) {
     return null
   }
-  const active = variants.find(v => v.value === current) ?? variants[0]!
+  const active = variants.find(v => v.value === current) ?? variants[0]
 
   return (
     <>
@@ -143,51 +134,4 @@ export function ViewVariantMenu() {
       <Separator aria-hidden />
     </>
   )
-}
-
-const selectShown = selectDiagramSnapshot(s => ({
-  viewId: s.context.view.id,
-  variant: s.context.view._type === 'dynamic' ? s.context.dynamicViewVariant : null,
-}))
-
-/**
- * Keeps the `dynamic` search parameter as the tab on screen draws its dynamic view, whichever control switched it,
- * so the URL opens the view the same way (absent is a sequence, see the route); drops it for other views.
- * Waits while the URL is already on another tab or view: the diagram shown is still the one left.
- */
-export function DynamicViewVariantInUrl() {
-  // from the route of the shell: `to: './'` stays on it
-  const navigate = useNavigate({ from: '/project/$projectId/next/$viewId' })
-  const tabId = useTabSelector(s => s.context.id)
-  const { viewId, variant } = useDiagramSelector(selectShown)
-  const url = useSearch({
-    from: '/project/$projectId/next/$viewId',
-    select: s => ({ tab: s.tab, dynamic: s.dynamic }),
-  })
-  const urlViewId = useParams({
-    from: '/project/$projectId/next/$viewId',
-    select: p => p.viewId,
-    // a branded id is not JSON: the types of `select` ask for JSON unless structural sharing is off
-    structuralSharing: false,
-  })
-
-  // what the URL should say: `undefined` for a sequence (the default) and for other views
-  const dynamic = variant === 'diagram' ? variant : undefined
-  const upToDate = url.tab !== tabId || urlViewId !== viewId || url.dynamic === dynamic
-    || (variant === 'sequence' && url.dynamic === 'sequence')
-
-  useEffect(() => {
-    if (upToDate) {
-      return
-    }
-    void navigate({
-      to: './',
-      search: prev => ({ ...prev, dynamic }),
-      replace: true,
-      viewTransition: false,
-      resetScroll: false,
-    })
-  }, [navigate, upToDate, dynamic])
-
-  return null
 }

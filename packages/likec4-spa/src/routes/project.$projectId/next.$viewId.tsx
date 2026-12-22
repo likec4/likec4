@@ -58,11 +58,12 @@ function NextViewPage() {
  * The shell, once the view of the URL is there
  */
 function LoadedView() {
+  const tabId = Route.useSearch({ select: s => s.tab })
   const viewctx = useViewContext()
   if (!isLoadedViewContext(viewctx)) {
     return <ViewNotFoundOrDiffPanel viewId={viewctx.viewId} />
   }
-  return <DockShell viewctx={viewctx} />
+  return <DockShell viewctx={viewctx} tabId={tabId} />
 }
 
 function WithEditorContext({ children }: { children: React.ReactNode }) {

@@ -10,7 +10,7 @@ import { CompareModelProvider } from '../../components/model-diff/CompareModelPr
 import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
 import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
 import { useShellFeatures } from './features'
-import { useShellActorRef, useUrlTabId } from './hooks'
+import { useShellActorRef } from './hooks'
 import { LeftColumn } from './LeftColumn'
 import { RecentViewsStorage } from './recent'
 import { RightColumn } from './RightColumn'
@@ -26,8 +26,7 @@ const matchesActive = (s: ShellSnapshot) => s.matches('active')
 /**
  * The docking shell on the view of the URL, loaded
  */
-export function DockShell({ viewctx }: { viewctx: LoadedViewContext }) {
-  const tabId = useUrlTabId()
+export function DockShell({ viewctx, tabId }: { viewctx: LoadedViewContext; tabId: string }) {
   const shell = useShell(viewctx, tabId)
 
   const isActive = useSelector(shell, matchesActive)
@@ -86,8 +85,9 @@ function useShell(
       zoomable: true,
       pannable: true,
       fitView: true,
-      nodesDraggable: true,
+      nodesDraggable: features.enableEditor,
       nodesSelectable: true,
+      dynamicViewVariant,
       // By default, diagram is read-only (can be enabled)
       toggledFeatures: {
         enableReadOnly: true,
@@ -115,7 +115,7 @@ function useShell(
 
   useEffect(() => {
     shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
-  }, [shell, tabId, projectId, view, dynamicViewVariant])
+  }, [shell, tabId, projectId, view])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {

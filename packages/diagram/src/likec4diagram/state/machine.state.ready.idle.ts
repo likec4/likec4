@@ -4,10 +4,12 @@ import { and, not, or } from 'xstate/guards'
 import {
   assignFocusedNode,
   assignLastClickedNode,
+  cancelFitDiagram,
   emitEdgeClick,
   emitNodeClick,
   emitOpenSourceOfView,
   emitPaneClick,
+  emitPaneDblClick,
   openNodeDetails,
   openSourceOfFocusedOrLastClickedNode,
   raiseFitDiagram,
@@ -105,9 +107,10 @@ export const idle = machine.createStateConfig({
       actions: [
         resetLastClickedNode(),
         resetSelection(),
+        cancelFitDiagram(),
         raiseFitDiagram(),
         emitOpenSourceOfView(),
-        emitPaneClick(),
+        emitPaneDblClick(),
       ],
     },
     'focus.node': [

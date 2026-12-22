@@ -220,8 +220,9 @@ function ViewTabs() {
 
   const goTo = (tab: ShellTab) => {
     if (tab.actor) {
-      const { id, projectId, view } = tab.actor.getSnapshot().context
-      navigateToTab({ id, projectId, viewId: view.id })
+      const { id, projectId, view, diagram } = tab.actor.getSnapshot().context
+      const { dynamicViewVariant } = diagram.getSnapshot().context
+      navigateToTab({ id, projectId, viewId: view.id, dynamicViewVariant })
     } else {
       const { id, projectId, viewId } = tab.dormant
       navigateToTab({ id, projectId, viewId })
@@ -239,17 +240,26 @@ function ViewTabs() {
 
   const close = (tab: ShellTab) => {
     const next = tabAfterClose(tabs, tab.id)
+    shell.send({ type: 'tab.close', tabId: tab.id })
     // leave the tab first: the URL would bring it back
     if (tab.id === activeTabId && next) {
       goTo(next)
     }
-    shell.send({ type: 'tab.close', tabId: tab.id })
   }
 
   return (
     <TabsRow>
+      {hasWorkspace && (
+        <WorkspaceTab
+          selected={false}
+          onActivate={() => {
+            closeBrowser()
+            void navigate({ to: '/next/' })
+          }}
+        />
+      )}
       <HistoryButtons />
-      <Separator aria-hidden />
+      <Separator aria-hidden marginInlineEnd={'1'} />
       <Popover
         opened={browser !== null}
         onChange={opened => !opened && closeBrowser()}
@@ -262,15 +272,6 @@ function ViewTabs() {
       >
         <PopoverTarget>
           <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
-            {hasWorkspace && (
-              <WorkspaceTab
-                selected={false}
-                onActivate={() => {
-                  closeBrowser()
-                  void navigate({ to: '/next/' })
-                }}
-              />
-            )}
             {tabs.map(tab => {
               const props = {
                 selected: tab.id === activeTabId,

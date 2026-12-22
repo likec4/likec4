@@ -25,7 +25,7 @@ import {
   cancelFitDiagram,
   collapseOrExpandSequenceFlow,
   emitEdgeClick,
-  emitPaneClick,
+  emitPaneDblClick,
   fitFocusedBounds,
   resetLastClickedNode,
   resetSelection,
@@ -483,7 +483,7 @@ export const walkthrough = machine.createStateConfig({
     'xyflow.paneDblClick': {
       actions: [
         resetLastClickedNode(),
-        emitPaneClick(),
+        emitPaneDblClick(),
       ],
       ...to.idle,
     },

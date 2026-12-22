@@ -196,6 +196,10 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
                 from="/project/$projectId"
                 to="./next/$viewId/"
                 params={{ viewId: v.id }}
+                onClick={e => {
+                  e.preventDefault()
+                  tab.send({ type: 'element.reveal', fqn, viewId: v.id })
+                }}
                 search>
                 <ViewIcon view={v} colored size={15} />
                 <RowText flex="1">

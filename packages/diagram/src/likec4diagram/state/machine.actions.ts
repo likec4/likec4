@@ -343,6 +343,11 @@ export const emitPaneClick = () =>
     type: 'paneClick',
   }))
 
+export const emitPaneDblClick = () =>
+  machine.emit(() => ({
+    type: 'paneDblClick',
+  }))
+
 export const emitOpenSource = (params?: OpenSourceParams) =>
   machine.emit(({ event }) => {
     if (params) {

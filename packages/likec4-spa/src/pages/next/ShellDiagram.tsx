@@ -6,13 +6,15 @@ import {
   LikeC4DiagramCanvas,
   LikeC4DiagramContainer,
   LikeC4DiagramUI,
+  selectDiagramSnapshot,
+  useDiagramSelector,
 } from '@likec4/diagram'
-import { type PropsWithChildren, useId, useMemo } from 'react'
+import { getRouteApi } from '@tanstack/react-router'
+import { type PropsWithChildren, useEffect, useEffectEvent, useId, useMemo } from 'react'
 import { useViewContext } from '../../hooks'
-import { selectShellSnapshot, selectTabSnapshot, useShellSelector, useTabSelector } from './ctx'
+import { selectShellSnapshot, selectTabSnapshot, useCurrentTabId, useShellSelector, useTabSelector } from './ctx'
 import { useNavigateToView } from './hooks'
 import { RelationshipsLayer } from './RelationshipsLayer'
-import { DynamicViewVariantInUrl } from './ViewVariantMenu'
 
 const selectTabDiagram = selectTabSnapshot(s => ({
   diagram: s.context.diagram,
@@ -66,4 +68,52 @@ export function ShellDiagram({ children }: PropsWithChildren) {
       </DiagramActorProvider>
     </LikeC4DiagramContainer>
   )
+}
+
+const selectShown = selectDiagramSnapshot(s => ({
+  viewId: s.context.view.id,
+  dynamic: s.context.dynamicViewVariant,
+}))
+
+const { useNavigate, useSearch, useParams } = getRouteApi('/project/$projectId/next/$viewId')
+
+/**
+ * Keeps the `dynamic` search parameter as the tab on screen draws its dynamic view, whichever control switched it,
+ * so the URL opens the view the same way (absent is a sequence, see the route); drops it for other views.
+ * Waits while the URL is already on another tab or view: the diagram shown is still the one left.
+ */
+function DynamicViewVariantInUrl() {
+  // from the route of the shell: `to: './'` stays on it
+  const navigate = useNavigate()
+  const tabId = useCurrentTabId()
+  const { viewId, dynamic } = useDiagramSelector(selectShown)
+  const url = useSearch({
+    select: s => ({ tab: s.tab, dynamic: s.dynamic ?? 'sequence' }),
+    structuralSharing: true,
+  })
+  const urlViewId = useParams({
+    select: p => p.viewId,
+    // a branded id is not JSON: the types of `select` ask for JSON unless structural sharing is off
+    structuralSharing: false,
+  })
+
+  const tabInSync = url.tab === tabId && urlViewId === viewId
+  const upToDate = url.dynamic === dynamic
+
+  const updateUrl = useEffectEvent(() => {
+    void navigate({
+      search: prev => ({ ...prev, dynamic }),
+      replace: true,
+      viewTransition: false,
+      resetScroll: false,
+    })
+  })
+
+  useEffect(() => {
+    if (tabInSync && !upToDate) {
+      updateUrl()
+    }
+  }, [tabInSync, upToDate])
+
+  return null
 }

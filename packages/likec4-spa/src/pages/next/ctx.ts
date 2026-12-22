@@ -30,3 +30,9 @@ export const {
   selectSnapshot: selectTabSnapshot,
   useActorSelector: useTabSelector,
 } = createSafeContextForActor<TabActorRef>('TabActor')
+
+const selectTabId = selectTabSnapshot(s => s.context.id, Object.is)
+
+export function useCurrentTabId() {
+  return useTabSelector(selectTabId)
+}

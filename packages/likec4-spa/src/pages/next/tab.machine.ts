@@ -1,4 +1,4 @@
-import type { DiagramView, EdgeId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramEdge, DiagramNode, DiagramView, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type {
   DiagramActorRef,
   RelationshipDetailsActorRef,
@@ -7,7 +7,8 @@ import type {
   RelationshipsBrowserRequest,
   ViewPaddings,
 } from '@likec4/diagram'
-import type { ActorRefFrom, AnyEventObject, SnapshotFrom } from 'xstate'
+import type { ActorRefFrom, SnapshotFrom } from 'xstate'
+import type { DockState } from './dock'
 import type {
   DiagramTabState,
   InspectorSubject,
@@ -17,6 +18,7 @@ import type {
 } from './tab.state'
 import { nonNullable } from '@likec4/core/utils'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
+import { shallowEqual } from 'fast-equals'
 import { assertEvent, assign, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
 import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
 
@@ -46,16 +48,23 @@ import { captureDiagramState, InspectViewSubject, replayDiagramState } from './t
 /**
  * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
  */
-export const diagramLink = fromCallback<AnyEventObject, { diagram: DiagramActorRef }>(
-  ({ input: { diagram }, sendBack }) => {
+export const diagramLink = fromCallback(
+  ({ input: { diagram }, sendBack }: {
+    input: { diagram: DiagramActorRef }
+    sendBack: (event: TabEvents) => void
+  }) => {
     const subscriptions = [
       diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
       diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
       diagram.on('initialized', () => sendBack({ type: 'diagram.initialized' })),
       // a node of a deployment view may stand for no element: then the inspector shows the view
-      diagram.on('nodeClick', ({ node }) => sendBack({ type: 'diagram.nodeClick', fqn: node.modelRef ?? null })),
+      diagram.on(
+        'nodeClick',
+        ({ node }) => sendBack({ type: 'diagram.nodeClick', node }),
+      ),
       diagram.on('paneClick', () => sendBack({ type: 'diagram.paneClick' })),
-      diagram.on('edgeClick', ({ edge }) => sendBack({ type: 'diagram.edgeClick', edgeId: edge.id })),
+      diagram.on('paneDblClick', () => sendBack({ type: 'diagram.paneDblClick' })),
+      diagram.on('edgeClick', ({ edge }) => sendBack({ type: 'diagram.edgeClick', edge })),
       diagram.on(
         'openRelationshipsBrowser',
         ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
@@ -97,6 +106,12 @@ export interface TabInput {
    * Whether the left dock starts open
    */
   readonly leftOpen: boolean
+
+  /**
+   * The initial state of the right dock
+   */
+  readonly rightDockState: DockState['right']
+
   /**
    * A saved state to put back on the diagram once it is ready (a tab woken from the saved ones)
    */
@@ -113,6 +128,7 @@ export interface TabInput {
    * The relationship details to open with
    */
   readonly relationshipDetails?: RelationshipDetailsState | null | undefined
+
 }
 
 export interface TabContext {
@@ -140,6 +156,10 @@ export interface TabContext {
     readonly restoreOpen: boolean
   }
   /**
+   * The initial state of the right dock
+   */
+  readonly rightDockState: DockState['right']
+  /**
    * The saved state still to put back, until the diagram is ready
    */
   readonly restore: DiagramTabState | null
@@ -152,6 +172,7 @@ export interface TabContext {
     readonly subject: InspectorSubject
     readonly back: ReadonlyArray<InspectorSubject>
   }
+
   /**
    * The relationships browser the tab opens (or opened): what it shows from then on is in the browser actor
    */
@@ -174,7 +195,7 @@ export type TabEvents =
   /**
    * The area the diagram fits into changed (the docks around it)
    */
-  | { type: 'fitPadding.changed'; padding: ViewPaddings }
+  | { type: 'fitPadding.changed'; padding: ViewPaddings; immediate?: true }
   /**
    * The tab moved to another project: a new diagram, created by the shell, replaces the old one
    */
@@ -185,12 +206,13 @@ export type TabEvents =
   | { type: 'diagram.walkthroughStarted' }
   | { type: 'diagram.walkthroughStopped' }
   | { type: 'diagram.initialized' }
-  | { type: 'diagram.nodeClick'; fqn: Fqn | null }
+  | { type: 'diagram.nodeClick'; node: DiagramNode }
   | { type: 'diagram.paneClick' }
+  | { type: 'diagram.paneDblClick' }
   /**
    * An edge clicked: the inspector shows its relationships
    */
-  | { type: 'diagram.edgeClick'; edgeId: EdgeId }
+  | { type: 'diagram.edgeClick'; edge: DiagramEdge }
   /**
    * The diagram asks for the relationships browser: the tab shows it, over the diagram
    */
@@ -227,7 +249,6 @@ export type TabEvents =
    */
   | { type: 'inspector.show'; subject: InspectorSubject }
   | { type: 'inspector.back' }
-  | { type: 'shell.panelChanged'; panel: 'left' | 'right'; state: 'open' | 'closed' }
   /**
    * The search shows an element on a view: the tab goes to the view (if it is another one),
    * focuses the element there and shows it in the inspector
@@ -242,6 +263,10 @@ export type TabEvents =
    */
   | { type: 'leftDock.showViews' }
   | { type: 'leftDock.showOutline' }
+  /**
+   * When the right dock state changes
+   */
+  | { type: 'dock.right.changed'; state: DockState['right'] }
 
 export type TabEmitted =
   /**
@@ -282,6 +307,33 @@ const machine = setup({
  * The inspector shows `subject`, with no history: what the diagram picked, or the view
  */
 const inspect = (subject: InspectorSubject) => machine.assign({ inspector: { subject, back: [] } })
+
+const inspectOrDismiss = () => machine.enqueueActions(({ context, enqueue, event }) => {
+  let subject: InspectorSubject
+  switch (event.type) {
+    case 'diagram.openElementDetails':
+      subject = { type: 'element', fqn: event.fqn }
+      break
+    case 'diagram.edgeClick':
+      subject = { type: 'edge', id: event.edge.id }
+      break
+    case 'diagram.nodeClick':
+      subject = event.node.modelRef ? { type: 'element', fqn: event.node.modelRef } : InspectViewSubject
+      break
+    case 'diagram.paneDblClick':
+    case 'diagram.paneClick':
+      subject = InspectViewSubject
+      break
+    default:
+      return
+  }
+  enqueue(inspect(subject))
+  if (context.rightDockState.mode === 'peek' && shallowEqual(subject, context.inspector.subject)) {
+    enqueue(emitInspectorDismissed())
+  } else {
+    enqueue(emitInspectorRequested())
+  }
+})
 
 const resetRelationships = () => machine.assign({ relationships: null })
 
@@ -519,40 +571,29 @@ const relationships = machine.createStateConfig({
 })
 const inspector = machine.createStateConfig({
   on: {
-    'diagram.nodeClick': {
-      actions: enqueueActions(({ event, enqueue }) => {
-        enqueue(inspect(event.fqn ? { type: 'element', fqn: event.fqn } : InspectViewSubject))
-        if (event.fqn) {
-          enqueue(emitInspectorRequested())
-        }
-      }),
+    'dock.right.changed': {
+      actions: assign(({ event }) => ({
+        rightDockState: event.state,
+      })),
     },
-    'diagram.paneClick': {
+    'diagram.nodeClick': {
+      actions: inspectOrDismiss(),
+    },
+    'diagram.paneDblClick': {
+      actions: inspectOrDismiss(),
+    },
+    'diagram.paneClick': [{
       actions: [
         inspect(InspectViewSubject),
         emitInspectorDismissed(),
       ],
-    },
+    }],
     'diagram.edgeClick': {
-      actions: enqueueActions(({ event, enqueue }) => {
-        enqueue(inspect({ type: 'edge', id: event.edgeId }))
-        enqueue(emitInspectorRequested())
-      }),
+      actions: inspectOrDismiss(),
     },
     // as a link in the inspector does (with a way back), unless the inspector shows the element already
     'diagram.openElementDetails': {
-      actions: enqueueActions(({ context, event, enqueue }) => {
-        const { subject } = context.inspector
-        if (subject.type === 'element' && subject.fqn == event.fqn) {
-          enqueue(inspect(InspectViewSubject))
-          enqueue(emitInspectorDismissed())
-          return
-        }
-        if (subject.type !== 'element' || subject.fqn !== event.fqn) {
-          enqueue.raise({ type: 'inspector.show', subject: { type: 'element', fqn: event.fqn } })
-        }
-        enqueue(emitInspectorRequested())
-      }),
+      actions: inspectOrDismiss(),
     },
     'diagram.openSearch': {
       actions: enqueueActions(({ event, enqueue }) => {
@@ -655,6 +696,7 @@ export const tabMachine = machine.createMachine({
     inspector: { subject: input.inspector ?? InspectViewSubject, back: [] },
     relationships: input.relationships ?? null,
     relationshipDetails: input.relationshipDetails ?? null,
+    rightDockState: input.rightDockState,
     reveal: null,
   }),
   on: {
@@ -666,11 +708,22 @@ export const tabMachine = machine.createMachine({
         // another view (not the same in another layout): what the inspector showed was of the old one,
         // unless the tab came here to show an element of it
         if (context.view.id !== event.view.id) {
-          const reveal = context.reveal
-          const revealed = reveal !== null && event.view.nodes.some(n => n.modelRef === reveal)
-          enqueue(inspect(revealed ? { type: 'element', fqn: reveal } : InspectViewSubject))
-          if (!revealed) {
-            enqueue.emit({ type: 'inspector.dismissed' })
+
+          const nextViewHasNode = (fqn: string) => event.view.nodes.some(n => n.modelRef === fqn)
+
+          if (context.reveal && nextViewHasNode(context.reveal)) {
+            enqueue(inspect({ type: 'element', fqn: context.reveal }))
+          } else {
+            const lastOnNavigate = context.diagram.getSnapshot().context.lastOnNavigate
+            const fromNode = lastOnNavigate && lastOnNavigate.toView === event.view.id && lastOnNavigate.fromNode
+              ? context.view.nodes.find(n => n.id === lastOnNavigate.fromNode)?.modelRef
+              : null
+
+            if (fromNode && nextViewHasNode(fromNode)) {
+              enqueue(inspect({ type: 'element', fqn: fromNode }))
+            } else {
+              enqueue(inspect(InspectViewSubject))
+            }
           }
           enqueue.raise({ type: 'relationships.close' })
           enqueue.raise({ type: 'relationshipDetails.close' })
@@ -707,8 +760,19 @@ export const tabMachine = machine.createMachine({
         if (snapshot.matches({ relationships: 'opened' })) {
           return
         }
+        // only if the padding actually changed
+        const { fitViewPadding, viewportChangedManually } = context.diagram.getSnapshot().context
+        if (shallowEqual(fitViewPadding, event.padding)) {
+          return
+        }
         context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } })
-        context.diagram.send({ type: 'xyflow.resized' })
+        // If the viewport was not changed manually and the fit should be immediate, we can skip the resize event
+        // and just fit the diagram immediately without animation
+        if (!viewportChangedManually && event.immediate) {
+          context.diagram.send({ type: 'xyflow.fitDiagram', duration: 0 })
+        } else {
+          context.diagram.send({ type: 'xyflow.resized' })
+        }
       },
     },
   },

@@ -1,14 +1,14 @@
 import type { LikeC4Model, LikeC4ViewModel, LikeC4ViewsFolder } from '@likec4/core/model'
 import type { FocusEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import { VIEW_FOLDERS_SEPARATOR } from '@likec4/core/model'
-import { ViewIcon } from '@likec4/diagram'
+import { createFuzzySearch, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { ScrollAreaAutosize } from '@mantine/core'
 import { useStore } from '@nanostores/react'
 import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useViewContext } from '../../hooks'
 import { newTabId, useNavigateToTab } from './hooks'
 import { RowButton, RowCaption, RowLink, RowText } from './ui'
@@ -50,6 +50,25 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
 }) {
   const { projectId, viewId, $likec4model } = useViewContext()
   const model = useStore($likec4model)
+
+  const search = useMemo(() => {
+    return createFuzzySearch(
+      [...model.views()],
+      [
+        { name: 'title', weight: 8, getFn: e => e.titleOrId },
+        { name: 'id', weight: 6, getFn: e => e.id },
+        {
+          name: 'path',
+          weight: 4,
+          getFn: e => e.folder.isRoot ? null : e.folder.path,
+        },
+        { name: 'tags', weight: 3, getFn: e => e.tags.map(tag => `#${tag}`) },
+        { name: 'type', weight: 2, getFn: e => e._type },
+        { name: 'description', weight: 1, getFn: e => e.description.text },
+      ],
+    )
+  }, [model])
+
   const navigateToTab = useNavigateToTab()
   const [query, setQuery] = useState('')
   const [folderPath, setFolderPath] = useState(() => model.findView(viewId)?.folder.path ?? '')
@@ -67,8 +86,8 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     }
     onPicked()
   }
-  const q = query.trim().toLowerCase()
-  const results = q === '' ? null : searchViews(model, q)
+  const q = query.trim()
+  const results = q.length < 2 ? null : search(q)
   const folders = folderChain(model, folderPath)
   const nav: NavColumns = results
     ? { columns: [{ path: '', rows: results.map(() => ({ folder: null })) }], visible: 1, follow: false }
@@ -259,14 +278,6 @@ const navColumn = (folder: LikeC4ViewsFolder): NavColumn => ({
     ...folder.views.map(() => ({ folder: null })),
   ],
 })
-
-/** Views whose folder path and title, or id, contain the query (lower case) */
-function searchViews(model: LikeC4Model, query: string): LikeC4ViewModel[] {
-  return [...model.views()].filter(v =>
-    v.id.toLowerCase().includes(query)
-    || `${folderPath(v.folder)} / ${lastSegment(v)}`.toLowerCase().includes(query)
-  )
-}
 
 /** The row a keyboard event is on, by its position attributes */
 function navRow(target: EventTarget): { element: HTMLElement; position: NavPosition } | null {

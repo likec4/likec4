@@ -1,4 +1,5 @@
 import { invariant } from '@likec4/core/utils'
+import { shallowEqual } from 'fast-equals'
 import { assign, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
@@ -15,6 +16,7 @@ import {
   emitOpenSource,
   emitOpenSourceOfView,
   emitPaneClick,
+  emitPaneDblClick,
   ensureAllActors,
   ensureEditorActor,
   ensureOverlaysActor,
@@ -306,8 +308,21 @@ export const ready = machine.createStateConfig({
         cancelFitDiagram(),
         raiseFitDiagram(),
         emitOpenSourceOfView(),
-        emitPaneClick(),
+        emitPaneDblClick(),
       ],
+    },
+    'xyflow.viewportMoved': {
+      actions: assign(({ context, event }) => {
+        const isSameViewport = shallowEqual(context.viewport, event.viewport)
+        // if viewport is the same - most probably it's a first event on mouseUp from DoubleClick
+        if (isSameViewport && event.manually) {
+          return {}
+        }
+        return {
+          viewport: { ...event.viewport },
+          viewportChangedManually: event.manually || context.viewportChangedManually,
+        }
+      }),
     },
     'xyflow.resized': {
       guard: ({ context }) => context.features.enableFitView && !context.viewportChangedManually,

@@ -9,7 +9,7 @@ import type {
   Events as DiagramEvents,
 } from './machine.setup'
 import { applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
-import { assign, log, stopChild } from 'xstate/actions'
+import { assign, stopChild } from 'xstate/actions'
 import {
   updateEdgeData,
   updateNodeData,
@@ -110,14 +110,9 @@ const _diagramMachine = machine.createMachine({
       }),
     },
     'xyflow.viewportMoved': {
-      actions: [
-        // Only a user move sets the flag: programmatic moves (fits, restores) report `manually: false`
-        // and keep it, every fit clears it explicitly
-        assign(({ context, event }) => ({
-          viewportChangedManually: event.manually || context.viewportChangedManually,
-          viewport: { ...event.viewport },
-        })),
-      ],
+      actions: assign(({ event }) => ({
+        viewport: event.viewport,
+      })),
     },
     'destroy': {
       target: '.final',

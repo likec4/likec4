@@ -1,19 +1,11 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
 import type { Insets, LastSearch } from './dock'
 import { useCallbackRef } from '@likec4/diagram'
-import { useNavigate, useSearch } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { useShellActor } from './ctx'
 import { type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
-
-/**
- * Id of the tab the URL asks for. Only for the shell to follow the URL (see `DockShell`):
- * the UI shows the tab of the shell (`useTab`)
- */
-export function useUrlTabId(): string {
-  return useSearch({ from: '/project/$projectId/next/$viewId', select: s => s.tab })
-}
 
 /**
  * Id for a new tab
@@ -25,14 +17,16 @@ export function newTabId(): string {
 /**
  * Moves the URL to a tab: the tab is shown, and created if there is none with this id
  */
-export function useNavigateToTab(): (tab: { id: string; projectId: ProjectId; viewId: ViewId }) => void {
+export function useNavigateToTab(): (
+  tab: { id: string; projectId: ProjectId; viewId: ViewId; dynamicViewVariant?: DynamicViewDisplayVariant },
+) => void {
   const navigate = useNavigate()
-  return useCallbackRef(({ id, projectId, viewId }) => {
+  return useCallbackRef(({ id, projectId, viewId, dynamicViewVariant }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
       // `dynamic` set up the diagram of the tab left: not for this one
-      search: prev => ({ ...prev, tab: id, dynamic: undefined }),
+      search: prev => ({ ...prev, tab: id, dynamic: dynamicViewVariant }),
       viewTransition: false,
       resetScroll: false,
     })

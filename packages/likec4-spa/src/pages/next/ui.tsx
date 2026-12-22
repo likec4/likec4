@@ -109,8 +109,8 @@ export const IconButton = styled('button', {
     alignItems: 'center',
     justifyContent: 'center',
     flex: 'none',
-    width: '[28px]',
-    height: '[28px]',
+    width: 'control.xs',
+    height: 'control.xs',
     borderRadius: 'sm',
     _active: {
       transform: 'translateY(1px)',

@@ -364,6 +364,7 @@ export type EmittedEvents =
   | { type: 'navigateTo'; viewId: ViewId; projectId: ProjectId }
   | { type: 'openSource'; params: OpenSourceParams }
   | { type: 'paneClick' }
+  | { type: 'paneDblClick' }
   | { type: 'nodeClick'; node: DiagramNode; xynode: Types.Node }
   | { type: 'edgeClick'; edge: DiagramEdge; xyedge: Types.Edge }
   | { type: 'edgeMouseEnter'; edge: Types.Edge; event: MouseEvent }

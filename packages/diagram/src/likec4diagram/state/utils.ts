@@ -1,6 +1,5 @@
 import type { ActorSystem } from 'xstate'
 import type { EditorActorRef } from '../../editor/actor/machine'
-import type { XYFlowInstance, XYStoreApi } from '../../hooks'
 import type { XYStoreState } from '../../hooks/useXYFlow'
 import type { NavigationPanelActorRef } from '../../navigationpanel/actor'
 import type { OverlaysActorRef } from '../../overlays/overlaysActor'
@@ -200,10 +199,14 @@ export function getEdgeBounds(edge: Types.Edge, store: XYStoreState): BBox | nul
     return edge.data.labelBBox ?? null
   }
 
-  return BBox.fromPoints([
+  const bbox = BBox.fromPoints([
     [edgePosition.sourceX, edgePosition.sourceY],
     [edgePosition.targetX, edgePosition.targetY],
   ])
+  if (edge.data.labelBBox) {
+    return BBox.merge(bbox, edge.data.labelBBox)
+  }
+  return bbox
 }
 
 export function nodeRef(node: Types.Node): Fqn | DeploymentFqn | null {
@@ -253,7 +256,7 @@ export function calcViewportForBounds(
     height,
     transform,
   } = context.xystore.getState()
-  const maxZoom = Math.max(transform[2], 1)
+  const maxZoom = Math.max(transform[2], 1.1)
   return getViewportForBounds(
     bounds,
     width,

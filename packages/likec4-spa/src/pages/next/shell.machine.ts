@@ -4,9 +4,11 @@ import type { SavedTab } from './tab.state'
 import {
   type DiagramActorInput,
   type useDiagramActorLogic,
+  type ViewPaddings,
   createDiagramActor,
 } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
+import { find } from 'remeda'
 import { assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import {
@@ -105,22 +107,41 @@ const selectTabLayout = (snapshot: TabSnapshot): TabLayout => ({
   inspectorHidden: selectInspectorHidden(snapshot),
 })
 
+type ActiveTabLinkInput = {
+  tab: TabActorRef
+  fitViewPadding: ViewPaddings
+  rightDock: DockState['right']
+}
+
 /**
  * The layout follows the active tab: its walkthrough, its left dock, whether it hides the inspector,
  * and what it asks of the layout (the inspector, the search). The shell runs one for the active tab.
  */
-export const activeTabLink = fromCallback<DockEvent, { tab: TabActorRef }>(({ input: { tab }, sendBack }) => {
-  const follow = (layout: TabLayout) => sendBack({ type: 'dock.followTab', layout } satisfies DockEvent)
-  follow(selectTabLayout(tab.getSnapshot()))
+export const activeTabLink = fromCallback(({ input, sendBack }: {
+  input: ActiveTabLinkInput
+  sendBack: (event: DockEvent) => void
+}) => {
+  const tab = input.tab
+  const snapshot = tab.getSnapshot()
+  const follow = (layout: TabLayout) => sendBack({ type: 'dock.followTab', layout })
+  follow(selectTabLayout(snapshot))
   const subscriptions = [
     tab.select(selectTabLayout, shallowEqual).subscribe(follow),
-    tab.on('inspector.requested', () => sendBack({ type: 'dock.peekRight' } satisfies DockEvent)),
-    tab.on('inspector.dismissed', () => sendBack({ type: 'dock.dismissRight' } satisfies DockEvent)),
+    tab.on('inspector.requested', () => sendBack({ type: 'dock.peekRight' })),
+    tab.on('inspector.dismissed', () => sendBack({ type: 'dock.dismissRight' })),
     tab.on(
       'search.requested',
-      ({ search }) => sendBack({ type: 'dock.openSearch', request: search } satisfies DockEvent),
+      ({ search }) => sendBack({ type: 'dock.openSearch', request: search }),
     ),
   ]
+
+  if (!shallowEqual(snapshot.context.rightDockState, input.rightDock)) {
+    tab.send({ type: 'dock.right.changed', state: input.rightDock })
+  }
+  // We opened a new tab, so the diagram needs to be resized to fit the new content
+  // Immediately fit the diagram with the new padding
+  tab.send({ type: 'fitPadding.changed', padding: input.fitViewPadding, immediate: true })
+
   return () => {
     for (const subscription of subscriptions) {
       subscription.unsubscribe()
@@ -133,14 +154,20 @@ const machine = setup({
     context: {} as ShellContext,
     input: {} as ShellInput,
     events: {} as ShellEvents,
+    children: {} as {
+      [K in `activeTabLink:${string}`]: 'activeTabLink'
+    },
   },
   actors: {
     tab: tabMachine,
     activeTabLink,
   },
+  guards: {
+    'hasActiveTab': ({ context }) => findActiveTab(context) != null,
+  },
 })
 
-const linkId = (tabId: string) => `activeTabLink:${tabId}`
+const linkId = (tabId: string) => `activeTabLink:${tabId}` as const
 
 const isDockEvent = (event: ShellEvents): event is DockEvent => event.type.startsWith('dock.')
 
@@ -157,16 +184,24 @@ const updateDock = () =>
     if (dock === context.dock) {
       return
     }
+
+    const activeTab = findActiveTab(context)
+
+    // Send dock right state to the active tab if it exists and the state has changed
+    if (activeTab && !shallowEqual(context.dock.right, dock.right)) {
+      enqueue.sendTo(activeTab, { type: 'dock.right.changed', state: dock.right })
+    }
+
     const padding = selectFitPadding(dock)
     if (shallowEqual(padding, selectFitPadding(context.dock))) {
       enqueue.assign({ dock })
       return
     }
     enqueue.assign({ dock, diagramInput: { ...context.diagramInput, fitViewPadding: padding } })
-    for (const { actor } of context.tabs) {
-      if (actor) {
-        enqueue.sendTo(actor, { type: 'fitPadding.changed', padding })
-      }
+
+    // Send fit padding to the active tab if it exists
+    if (activeTab) {
+      enqueue.sendTo(activeTab, { type: 'fitPadding.changed', padding })
     }
   })
 
@@ -176,7 +211,8 @@ const updateDock = () =>
  */
 const followActiveTab = () =>
   machine.enqueueActions(({ context, enqueue }) => {
-    const tabId = findLiveTab(context, context.activeTabId)?.id ?? null
+    const activeTab = findActiveTab(context)
+    const tabId = activeTab?.id ?? null
     if (tabId === context.followedTabId) {
       return
     }
@@ -184,22 +220,50 @@ const followActiveTab = () =>
       enqueue.stopChild(linkId(context.followedTabId))
       enqueue.raise({ type: 'dock.dismissRight' })
     }
-    const tab = findLiveTab(context, tabId)
-    if (tab) {
-      enqueue.spawnChild('activeTabLink', { id: linkId(tab.id), input: { tab } })
+    if (activeTab) {
+      enqueue.spawnChild('activeTabLink', {
+        id: linkId(activeTab.id),
+        input: {
+          tab: activeTab,
+          fitViewPadding: context.diagramInput.fitViewPadding ?? selectFitPadding(context.dock),
+          rightDock: context.dock.right,
+        } satisfies ActiveTabLinkInput,
+      })
     }
     enqueue.assign({ followedTabId: tabId })
   })
+const findTab = (context: ShellContext, tabId: string | null): ShellTab | null =>
+  tabId ? context.tabs.find(t => t.id === tabId) ?? null : null
 
 const findLiveTab = (context: ShellContext, tabId: string | null): TabActorRef | null =>
-  context.tabs.find(t => t.id === tabId)?.actor ?? null
+  findTab(context, tabId)?.actor ?? null
+
+const findActiveTab = (context: ShellContext): TabActorRef | null => findLiveTab(context, context.activeTabId)
 
 /**
  * The tab to show when `tabId` closes: the last live one of the others, else the last of them
  */
 export function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): ShellTab | null {
-  const others = tabs.filter(t => t.id !== tabId)
-  return others.findLast(t => t.actor !== null) ?? others.at(-1) ?? null
+  const indexOfClosing = tabs.findIndex(t => t.id === tabId)
+  if (indexOfClosing === -1) {
+    return find(tabs, t => t.actor !== null) ?? tabs.at(0) ?? null
+  }
+  // Try to find a tab with actor
+  // First tab after the closing tab
+  for (let i = indexOfClosing + 1; i < tabs.length; i++) {
+    if (tabs[i]!.actor !== null) {
+      return tabs[i]!
+    }
+  }
+  // Previous tab before the closing tab
+  for (let i = indexOfClosing - 1; i >= 0; i--) {
+    if (tabs[i]!.actor !== null) {
+      return tabs[i]!
+    }
+  }
+  // Fallback: return the next or previous tab
+  const nextIndex = indexOfClosing < tabs.length - 1 ? indexOfClosing + 1 : indexOfClosing - 1
+  return tabs.at(nextIndex) ?? null
 }
 
 /**
@@ -210,7 +274,7 @@ const showUrlTab = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'url.changed')
     const { tabId, projectId, view } = event
-    const slot = context.tabs.find(t => t.id === tabId)
+    const slot = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = (dynamicViewVariant = event.dynamicViewVariant) =>
       createDiagramActor({
@@ -221,7 +285,7 @@ const showUrlTab = () =>
       })
 
     if (!slot) {
-      const active = findLiveTab(context, context.activeTabId)
+      const active = findActiveTab(context)
       // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
       const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.dock.left.open
       const diagram = createDiagram()
@@ -230,11 +294,25 @@ const showUrlTab = () =>
           ...context.tabs,
           {
             id: tabId,
-            actor: spawn('tab', { id: tabId, input: { id: tabId, projectId, view, diagram, leftOpen } }),
+            actor: spawn('tab', {
+              id: tabId,
+              input: {
+                id: tabId,
+                projectId,
+                view,
+                diagram,
+                leftOpen,
+                rightDockState: context.dock.right,
+              },
+            }),
             dormant: null,
           },
         ],
       }))
+      // Peek right dock if this is a new tab
+      if (active && context.dock.right.mode === 'closed') {
+        enqueue.raise({ type: 'dock.peekRight' }, { delay: 50 })
+      }
     } else if (slot.dormant) {
       // Wakes up where it was saved, or where the URL moved it (then its saved diagram state does not apply)
       const saved = slot.dormant
@@ -260,6 +338,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
+                  rightDockState: context.dock.right,
                 },
               }),
               dormant: null,
@@ -270,9 +349,6 @@ const showUrlTab = () =>
     } else if (slot.actor.getSnapshot().context.projectId !== projectId) {
       const diagram = createDiagram()
       enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diagram })
-      if (event.dynamicViewVariant) {
-        enqueue.sendTo(diagram, { type: 'switch.dynamicViewVariant', variant: event.dynamicViewVariant })
-      }
     } else {
       enqueue.sendTo(slot.actor, { type: 'view.changed', view })
     }
@@ -296,7 +372,7 @@ const closeTab = () =>
       enqueue.stopChild(slot.actor)
     }
     const activeTabId = context.activeTabId === slot.id
-      ? (tabAfterClose(context.tabs, slot.id)?.actor?.id ?? null)
+      ? (tabAfterClose(context.tabs, slot.id)?.id ?? null)
       : context.activeTabId
     enqueue.assign({
       tabs: context.tabs.filter(t => t !== slot),
@@ -330,13 +406,31 @@ export const shellMachine = machine.createMachine({
       actions: updateDock(),
     },
   },
-  initial: 'idle',
+  initial: 'decide',
   states: {
+    decide: {
+      always: [
+        {
+          guard: 'hasActiveTab',
+          actions: followActiveTab(),
+          target: 'active',
+        },
+        {
+          target: 'idle',
+        },
+      ],
+    },
     idle: {
+      entry: machine.enqueueActions(({ context, enqueue }) => {
+        if (context.followedTabId !== null) {
+          enqueue.stopChild(linkId(context.followedTabId))
+        }
+        enqueue.assign({ followedTabId: null })
+      }),
       on: {
         'url.changed': {
-          target: 'active',
-          actions: [showUrlTab(), followActiveTab()],
+          actions: showUrlTab(),
+          target: 'decide',
         },
         'tab.close': {
           actions: closeTab(),
@@ -346,20 +440,13 @@ export const shellMachine = machine.createMachine({
     active: {
       on: {
         'url.changed': {
-          actions: [showUrlTab(), followActiveTab()],
+          actions: showUrlTab(),
+          target: 'decide',
         },
-        'tab.close': [
-          {
-            // The active tab closes and no live tab is left to show
-            guard: ({ context, event }) =>
-              event.tabId === context.activeTabId && !tabAfterClose(context.tabs, event.tabId)?.actor,
-            target: 'idle',
-            actions: [closeTab(), followActiveTab()],
-          },
-          {
-            actions: [closeTab(), followActiveTab()],
-          },
-        ],
+        'tab.close': {
+          actions: closeTab(),
+          target: 'decide',
+        },
       },
     },
   },
@@ -372,7 +459,7 @@ export type ShellSnapshot = SnapshotFrom<typeof shellMachine>
  * The tab shown, `null` while the shell is `idle`
  */
 export function selectActiveTab(snapshot: ShellSnapshot): TabActorRef | null {
-  return snapshot.matches('active') ? findLiveTab(snapshot.context, snapshot.context.activeTabId) : null
+  return snapshot.matches('active') ? findActiveTab(snapshot.context) : null
 }
 
 /**
