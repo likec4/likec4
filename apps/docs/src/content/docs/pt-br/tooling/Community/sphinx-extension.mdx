@@ -1,0 +1,74 @@
+---
+title: Extensão para Sphinx
+description: Extensão para incorporar visões LikeC4 à documentação do Sphinx, como diagramas interativos ou imagens estáticas.
+---
+
+import { LinkCard, CardGrid, LinkButton } from '@astrojs/starlight/components';
+
+O `sphinx-likec4` incorpora visões LikeC4 à documentação criada com [Sphinx](https://www.sphinx-doc.org/): interativas em HTML, imagens estáticas em PDF e EPUB.
+
+:::note[Projeto da comunidade]
+O sphinx-likec4 é mantido pela comunidade e não é um pacote oficial do LikeC4.
+:::
+
+<LinkButton
+  href="https://github.com/ckeller42/sphinx-likec4"
+  variant="minimal"
+  icon="external"
+  iconPlacement="start"
+>
+  {'https://github.com/ckeller42/sphinx-likec4'}
+</LinkButton>
+
+<CardGrid>
+  <LinkCard title="Documentação" href="https://ckeller42.github.io/sphinx-likec4/" />
+  <LinkCard title="Pacote PyPI" href="https://pypi.org/project/sphinx-likec4/" />
+</CardGrid>
+
+## Início rápido
+
+1. Certifique-se de que Python 3.10+ e Node.js 22.24+ estejam disponíveis no ambiente de build da documentação. A extensão executa a CLI do LikeC4 por meio do `npx`.
+
+2. Instale a extensão:
+   ```shell
+   pip install sphinx-likec4
+   ```
+
+3. Ative-a no `conf.py` e indique o diretório com seus arquivos LikeC4, relativo ao `conf.py`:
+   ```python
+   extensions = ["sphinx_likec4"]
+   likec4_source_dir = "model"
+   ```
+
+4. Incorpore uma visão pelo seu id:
+   ```rst
+   .. likec4-view:: index
+   ```
+
+   Ou em Markdown, com o [MyST](https://myst-parser.readthedocs.io/) ativado (`myst_parser` em `extensions`):
+   ````markdown
+   ```{likec4-view} index
+   ```
+   ````
+
+Um id de visão desconhecido faz o build da documentação falhar.
+
+## Diagramas de sequência
+
+Defina `mode` como `sequence` para abrir uma [visão dinâmica](/pt-br/dsl/views/dynamic/) como diagrama de sequência:
+
+```rst
+.. likec4-view:: <your-dynamic-view-id>
+   :mode: sequence
+```
+
+## Imagens estáticas e PDF
+
+Builds em PDF e EPUB incorporam as visões como imagens automaticamente. Defina `render` para usar uma imagem em uma página HTML:
+
+```rst
+.. likec4-view:: index
+   :render: png
+```
+
+A exportação de imagens usa o Chromium. Se ele não estiver disponível, a extensão o baixa no primeiro uso (cerca de 150 MB). Consulte a [referência de configuração](https://ckeller42.github.io/sphinx-likec4/configuration.html) para imagens mínimas de CI e para desativar a exportação de imagens.
