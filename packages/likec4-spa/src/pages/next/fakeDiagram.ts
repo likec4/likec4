@@ -77,3 +77,7 @@ export const startWalkthrough = (diagram: FakeDiagram) =>
   diagram.send({ type: 'emit', event: { type: 'walkthroughStarted' } })
 export const stopWalkthrough = (diagram: FakeDiagram) =>
   diagram.send({ type: 'emit', event: { type: 'walkthroughStopped' } })
+export const startComparing = (diagram: FakeDiagram) =>
+  diagram.send({ type: 'emit', event: { type: 'comparingStarted' } })
+export const stopComparing = (diagram: FakeDiagram) =>
+  diagram.send({ type: 'emit', event: { type: 'comparingStopped' } })

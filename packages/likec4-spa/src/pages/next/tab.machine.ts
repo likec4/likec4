@@ -56,6 +56,8 @@ export const diagramLink = fromCallback(
     const subscriptions = [
       diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
       diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
+      diagram.on('comparingStarted', () => sendBack({ type: 'diagram.comparingStarted' })),
+      diagram.on('comparingStopped', () => sendBack({ type: 'diagram.comparingStopped' })),
       diagram.on('initialized', () => sendBack({ type: 'diagram.initialized' })),
       // a node of a deployment view may stand for no element: then the inspector shows the view
       diagram.on(
@@ -206,6 +208,11 @@ export type TabEvents =
    */
   | { type: 'diagram.walkthroughStarted' }
   | { type: 'diagram.walkthroughStopped' }
+  /**
+   * The diagram compares its manual layout with the latest auto layout: the left dock shows the drifts
+   */
+  | { type: 'diagram.comparingStarted' }
+  | { type: 'diagram.comparingStopped' }
   | { type: 'diagram.initialized' }
   | { type: 'diagram.nodeClick'; node: DiagramNode }
   | { type: 'diagram.paneClick' }
@@ -260,10 +267,11 @@ export type TabEvents =
    */
   | { type: 'leftDock.toggle' }
   /**
-   * During a walkthrough: the left dock shows the views, or the steps again
+   * During a walkthrough or a comparison: the left dock shows the views, or the steps (the drifts) again
    */
   | { type: 'leftDock.showViews' }
   | { type: 'leftDock.showOutline' }
+  | { type: 'leftDock.showDrifts' }
   /**
    * When the right dock state changes
    */
@@ -393,8 +401,9 @@ const diagram = machine.createStateConfig({
           // saved for the old diagram
           restore: null,
         })),
-        // the walkthrough of the old diagram is gone with it
+        // the walkthrough (the comparison) of the old diagram is gone with it
         raise({ type: 'diagram.walkthroughStopped' }),
+        raise({ type: 'diagram.comparingStopped' }),
         inspect(InspectViewSubject),
         raise({ type: 'relationships.close' }),
         raise({ type: 'relationshipDetails.close' }),
@@ -626,6 +635,22 @@ const inspector = machine.createStateConfig({
 })
 
 /**
+ * Opens the left dock for what the diagram does (a walkthrough, a comparison), keeping how it was
+ */
+const openLeftDock = () =>
+  machine.assign({
+    leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
+  })
+
+/**
+ * Puts the left dock back as it was before {@link openLeftDock}
+ */
+const restoreLeftDock = () =>
+  machine.assign({
+    leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
+  })
+
+/**
  * The left dock state configuration
  */
 const leftDock = machine.createStateConfig({
@@ -641,19 +666,12 @@ const leftDock = machine.createStateConfig({
     views: {
       on: {
         'diagram.walkthroughStarted': 'walkthrough',
+        'diagram.comparingStarted': 'comparing',
       },
     },
     walkthrough: {
-      entry: [
-        assign({
-          leftDock: ({ context }) => ({ open: true, restoreOpen: context.leftDock.open }),
-        }),
-      ],
-      exit: [
-        assign({
-          leftDock: ({ context }) => ({ ...context.leftDock, open: context.leftDock.restoreOpen }),
-        }),
-      ],
+      entry: openLeftDock(),
+      exit: restoreLeftDock(),
       on: {
         'diagram.walkthroughStopped': 'views',
       },
@@ -671,6 +689,27 @@ const leftDock = machine.createStateConfig({
         },
       },
     },
+    // the diagram has no walkthrough while it compares
+    comparing: {
+      entry: openLeftDock(),
+      exit: restoreLeftDock(),
+      on: {
+        'diagram.comparingStopped': 'views',
+      },
+      initial: 'drifts',
+      states: {
+        drifts: {
+          on: {
+            'leftDock.showViews': 'views',
+          },
+        },
+        views: {
+          on: {
+            'leftDock.showDrifts': 'drifts',
+          },
+        },
+      },
+    },
   },
 })
 
@@ -679,8 +718,9 @@ const leftDock = machine.createStateConfig({
  *
  * Four regions:
  * - `diagram`: hears the diagram ({@link diagramLink});
- * - `leftDock`: whether the left dock is open and what it shows, the views or the steps of a walkthrough.
- *   A walkthrough opens the dock and shows its steps; the user may switch to the views and back while it runs.
+ * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough
+ *   or the drifts of a comparison of layouts. A walkthrough (a comparison) opens the dock and shows its steps
+ *   (the drifts); the user may switch to the views and back while it runs.
  *   When it ends the dock shows the views and is put back as it was before.
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
  *   links in the inspector go further, with a way back, as the details the diagram asks for do (the tab emits
@@ -809,20 +849,34 @@ export function selectLeftDockOpen(snapshot: TabSnapshot): boolean {
 }
 
 /**
- * Whether the user wants the left dock open, leaving out what a running walkthrough did to it.
+ * Whether the user wants the left dock open, leaving out what a running walkthrough (comparison) did to it.
  * A new tab starts with this.
  */
 export function selectLeftDockPreferredOpen(snapshot: TabSnapshot): boolean {
-  return snapshot.matches({ leftDock: 'walkthrough' })
-    ? snapshot.context.leftDock.restoreOpen
-    : snapshot.context.leftDock.open
+  return snapshot.matches({ leftDock: 'views' })
+    ? snapshot.context.leftDock.open
+    : snapshot.context.leftDock.restoreOpen
 }
 
 /**
- * What the left dock shows
+ * What the left dock shows: the views, the steps of a walkthrough, or the drifts of a comparison
  */
-export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' {
-  return snapshot.matches({ leftDock: { walkthrough: 'outline' } }) ? 'outline' : 'views'
+export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' | 'drifts' {
+  switch (true) {
+    case snapshot.matches({ leftDock: { walkthrough: 'outline' } }):
+      return 'outline'
+    case snapshot.matches({ leftDock: { comparing: 'drifts' } }):
+      return 'drifts'
+    default:
+      return 'views'
+  }
+}
+
+/**
+ * The diagram of the tab compares its manual layout with the latest auto layout
+ */
+export function selectIsComparing(snapshot: TabSnapshot): boolean {
+  return snapshot.matches({ leftDock: 'comparing' })
 }
 
 /**

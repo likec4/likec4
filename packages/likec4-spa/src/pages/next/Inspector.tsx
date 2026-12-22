@@ -624,10 +624,11 @@ const driftReasons: Record<LayoutedViewDriftReason, string> = {
 
 /**
  * The view was laid out by hand, and the model changed since: what changed, and a way to compare
- * (when the diagram of the tab shows this view and can compare)
+ * (when the diagram of the tab shows this view and can compare); while it compares, the top bar has its controls
+ * and the left dock the drifts
  */
 function DriftWarning({ view }: { view: LikeC4ViewModel }) {
-  const [compare, { toggleCompare }] = useDiagramCompareLayout()
+  const [compare, compareOps] = useDiagramCompareLayout()
   const drifts = (view.isLayouted() ? view.$manual?.drifts : null) ?? []
   const canCompare = compare.isEnabled && compare.viewId === view.id
   const comparing = canCompare && compare.state === 'comparing'
@@ -661,7 +662,7 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
             marginInlineStart="-2"
             color="inherit"
             aria-pressed={comparing}
-            onClick={() => toggleCompare()}
+            onClick={() => compareOps.toggleCompare()}
           >
             {comparing ? 'Stop comparing' : 'Compare with the current model'}
           </RecipeButton>

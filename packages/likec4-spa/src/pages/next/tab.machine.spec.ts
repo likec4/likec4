@@ -3,10 +3,18 @@ import type { DiagramTabState } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { assign, createActor, setup } from 'xstate'
-import { asFake, createFakeDiagram, startWalkthrough, stopWalkthrough } from './fakeDiagram'
+import {
+  asFake,
+  createFakeDiagram,
+  startComparing,
+  startWalkthrough,
+  stopComparing,
+  stopWalkthrough,
+} from './fakeDiagram'
 import {
   selectInspector,
   selectInspectorHidden,
+  selectIsComparing,
   selectIsWalkthrough,
   selectLeftDockMode,
   selectLeftDockOpen,
@@ -732,6 +740,38 @@ describe('tabMachine', () => {
 
       expect(mode()).toBe('views')
       expect(open()).toBe(true)
+    })
+
+    it('opens for a comparison of layouts with its drifts, switches to the views and back, then is put back', () => {
+      const { tab, diagram, open, mode } = createTab(false)
+
+      startComparing(diagram)
+      expect(selectIsComparing(tab.getSnapshot())).toBe(true)
+      expect(mode()).toBe('drifts')
+      expect(open()).toBe(true)
+      expect(selectLeftDockPreferredOpen(tab.getSnapshot())).toBe(false)
+      // the inspector stays: it has the controls of the comparison
+      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
+
+      tab.send({ type: 'leftDock.showViews' })
+      expect(mode()).toBe('views')
+      tab.send({ type: 'leftDock.showDrifts' })
+      expect(mode()).toBe('drifts')
+
+      stopComparing(diagram)
+      expect(selectIsComparing(tab.getSnapshot())).toBe(false)
+      expect(mode()).toBe('views')
+      expect(open()).toBe(false)
+    })
+
+    it('ends the comparison of the old diagram when the tab moves to another project', () => {
+      const { tab, diagram, open } = createTab(false)
+      startComparing(diagram)
+
+      tab.send({ type: 'project.changed', projectId: 'b' as ProjectId, view, diagram: createFakeDiagram() })
+
+      expect(selectIsComparing(tab.getSnapshot())).toBe(false)
+      expect(open()).toBe(false)
     })
 
     it('stops listening to the diagram when stopped', () => {

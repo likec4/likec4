@@ -165,6 +165,24 @@ describe('ready.comparing', () => {
     actor.stop()
   })
 
+  it('emits comparingStarted and comparingStopped, not for a canvas detach and its return', () => {
+    const view = mockView()
+    const { actor } = createTestActor(view)
+    const emitted: string[] = []
+    actor.on('comparingStarted', () => emitted.push('started'))
+    actor.on('comparingStopped', () => emitted.push('stopped'))
+
+    actor.send({ type: 'compare.start' })
+    actor.send({ type: 'canvas.detach' })
+    actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore: mockXYStore([], view) })
+    expect(isComparing(actor)).toBe(true)
+    expect(emitted).toEqual(['started'])
+
+    actor.send({ type: 'compare.end' })
+    expect(emitted).toEqual(['started', 'stopped'])
+    actor.stop()
+  })
+
   it('ignores compare.start, if view has no drifts', () => {
     const { actor } = createTestActor(mockView({ drifts: null }))
 

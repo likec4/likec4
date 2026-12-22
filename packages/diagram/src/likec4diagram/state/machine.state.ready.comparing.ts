@@ -31,10 +31,17 @@ export const comparing = machine.createStateConfig({
     guard: not('can compare layouts'),
     ...to.idle,
   },
-  // Comparing survives a canvas detach: it comes back through the history of `ready`
+  // Comparing survives a canvas detach: it comes back through the history of `ready`,
+  // so it starts and stops only on `compare.start` and on a leave of another kind
+  entry: enqueueActions(({ event, enqueue }) => {
+    if (event.type === 'compare.start') {
+      enqueue.emit({ type: 'comparingStarted' })
+    }
+  }),
   exit: enqueueActions(({ event, enqueue }) => {
     if (!isCanvasDetach(event)) {
       enqueue(exitComparingLayouts())
+      enqueue.emit({ type: 'comparingStopped' })
     }
   }),
   on: {

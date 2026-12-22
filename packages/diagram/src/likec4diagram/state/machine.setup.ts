@@ -372,6 +372,15 @@ export type EmittedEvents =
   | { type: 'walkthroughStarted'; edge: Types.Edge }
   | { type: 'walkthroughStep'; edge: Types.Edge; stepId: StepPath }
   | { type: 'walkthroughStopped' }
+  /**
+   * The diagram started to compare its manual layout with the latest auto layout
+   * (not again when it comes back to comparing after a canvas detach)
+   */
+  | { type: 'comparingStarted' }
+  /**
+   * The diagram stopped comparing layouts (not when it leaves comparing for a canvas detach)
+   */
+  | { type: 'comparingStopped' }
   | { type: 'onLayoutTypeChange'; layoutType: LayoutType }
   /**
    * The relationships browser is asked for. It opens in the overlay as well, unless the host shows it

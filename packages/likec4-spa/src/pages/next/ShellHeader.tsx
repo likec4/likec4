@@ -26,6 +26,7 @@ import { ExportMenu } from '../../components/view-page/ExportMenu'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu } from '../../components/view-page/SelectProject'
 import { useCurrentProject } from '../../hooks'
+import { CompareBar } from './CompareBar'
 import {
   selectDockShell,
   selectShellSnapshot,
@@ -39,7 +40,7 @@ import { EditToggle } from './EditToggle'
 import { useDockShellActions, useNavigateToTab } from './hooks'
 import { tabAfterClose } from './shell.machine'
 import { StartWalkthrough } from './StartWalkthrough'
-import { selectInspector, selectIsWalkthrough } from './tab.machine'
+import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
 import { IconButton, LikeC4Mark, Separator, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
@@ -389,6 +390,7 @@ const CenterPanel = styled('div', {
 
 const selectTabState = selectTabSnapshot(s => ({
   isWalkthrough: selectIsWalkthrough(s),
+  isComparing: selectIsComparing(s),
   isInspectingView: selectInspector(s).subject.type === 'view',
 }))
 
@@ -405,8 +407,8 @@ export function ShellHeader() {
   const { leftOpened, rightOpened } = useShellSelector(selectDockPanelState)
   const trigger = useDockShellActions()
   const tab = useTab()
-  // a walkthrough turns the tab bar into its controls
-  const { isWalkthrough, isInspectingView } = useTabSelector(selectTabState)
+  // a walkthrough (a comparison of layouts) turns the tab bar into its controls
+  const { isWalkthrough, isComparing, isInspectingView } = useTabSelector(selectTabState)
   // the inspector of the view has the tools of the view: the top bar leaves them out meanwhile
   const inspectingView = isInspectingView && rightOpened
 
@@ -423,7 +425,11 @@ export function ShellHeader() {
         <ProjectPicker />
       </TopBarStack>
 
-      {isWalkthrough ? <WalkthroughBar /> : <ViewTabs />}
+      {isWalkthrough
+        ? <WalkthroughBar />
+        : isComparing
+        ? <CompareBar />
+        : <ViewTabs />}
 
       <TopBarStack>
         {!inspectingView && (
