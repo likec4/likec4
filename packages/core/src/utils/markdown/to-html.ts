@@ -10,6 +10,7 @@ import { remarkAlert } from 'remark-github-blockquote-alert'
 import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
+import { mathToHast, remarkLikeC4Math } from './math'
 import { type LikeC4RefNode, remarkLikeC4Refs } from './refs'
 import { remarkResolveLikeC4Refs } from './resolve-refs'
 
@@ -47,11 +48,19 @@ const likec4RefAttributes: NonNullable<SanitizeSchema['attributes']>[string] = [
   'dataLikec4RefLabel',
 ]
 
+/**
+ * Allowed attributes of code: the language, and classes of formulas, see {@link mathToHast}
+ */
+const codeAttributes: NonNullable<SanitizeSchema['attributes']>[string] = [
+  ['className', /^language-./, 'math-inline', 'math-display'],
+]
+
 function parser(resolve?: MarkdownRefTitleResolver) {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
     .use(remarkAlert)
+    .use(remarkLikeC4Math)
     .use(remarkLikeC4Refs)
   if (resolve) {
     processor.use(remarkResolveLikeC4Refs, resolve)
@@ -61,6 +70,7 @@ function parser(resolve?: MarkdownRefTitleResolver) {
       allowDangerousHtml: true,
       handlers: {
         likec4Ref: likec4RefToHast,
+        likec4Math: mathToHast,
       },
     })
     .use(rehypePrism, { ignoreMissing: true })
@@ -73,6 +83,7 @@ function parser(resolve?: MarkdownRefTitleResolver) {
               'className',
             ],
             'a': likec4RefAttributes,
+            'code': codeAttributes,
             'svg': [
               'width',
               'height',
@@ -103,6 +114,7 @@ function parser(resolve?: MarkdownRefTitleResolver) {
 /**
  * Converts markdown to sanitized HTML.
  * Refs become anchors, see {@link likec4RefToHast}.
+ * Formulas become code with their TeX source, see {@link mathToHast}.
  * @param markdown - The markdown to convert.
  * @param resolve - Optional resolver of ref titles (e.g. from the model), used for the anchor text.
  */

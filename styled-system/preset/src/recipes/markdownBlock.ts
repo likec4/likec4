@@ -204,6 +204,12 @@ export const markdownBlock = defineRecipe({
       color: 'inherit',
       border: '0',
     },
+    // Display formulas, wide ones are scrolled
+    '& :where(.katex-display)': {
+      maxWidth: '100%',
+      overflowX: 'auto',
+      overflowY: 'hidden',
+    },
     '& :where(pre .code-line)': {
       display: 'block',
       minWidth: 'max-content',

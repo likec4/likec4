@@ -283,6 +283,8 @@ Truth card:
 - Missing element/view or unknown `prefix:` → **warning**, not error. `likec4 validate` lists it under `warnings` but stays `valid: true` unless `--max-warnings` is given (`--max-warnings 0` fails on any warning); editors show it as an LSP diagnostic.
 - Exports and MCP replace links with the title (or label); the DSL generator keeps `[[…]]`.
 
+TeX formulas also work in Markdown values: `$x^2$` inline, `$$…$$` display. Double every TeX backslash in DSL strings (`$\\frac{1}{2}$`), but not in a `descriptionFile`.
+
 Agent guidance: in descriptions prefer `[[fqn]]` over retyping an element's name (title stays in sync, readers can click it); link only FQNs that exist in the model; use `\\|` in tables.
 
 ## LikeC4 Project Configuration

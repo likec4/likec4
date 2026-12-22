@@ -372,6 +372,34 @@ model {
 
 Markdown can link other elements and views with `[[cloud.api]]` or `[[view:index]]`, see [Links in Markdown](/dsl/markdown-links).
 
+### Math formulas
+
+Markdown can contain [TeX formulas](https://katex.org/docs/supported): `$…$` for inline formulas, and `$$…$$` for display
+formulas, on one line or as a block:
+
+```likec4 copy
+model {
+  solver = component {
+    description '''
+      Total energy is $E = mc^2$, and the kinetic part is
+
+      $$
+      T = \\frac{1}{2} m v^2
+      $$
+    '''
+  }
+}
+```
+
+LikeC4 strings are unescaped before Markdown sees them, so write a TeX backslash twice (`\\frac`), and a TeX line break as
+`\\\\`. In a [`descriptionFile`](/dsl/model#description-from-a-file) write TeX as is (`\frac`).
+
+Dollars in regular text, such as `$5 and $10` or `$HOME/$USER`, are not formulas: there must be no space inside
+`$…$` next to the dollars, and no letter or digit next to them outside. To keep a dollar that would start a formula,
+escape it for Markdown: `\\$` (or `\$` in a file).
+
+Formulas are rendered with [KaTeX](https://katex.org), loaded together with its fonts when the first formula is shown.
+
 ### Description from a file
 
 With `descriptionFile` the markdown lives in its own file, and the element, relation or view

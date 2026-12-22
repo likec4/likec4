@@ -151,6 +151,11 @@ export async function captureView(
     await waitAllImages(page, timeout)
   }
 
+  // Formulas are TeX source until their renderer is loaded; if that fails, export the source
+  await exportPage.locator('code.language-math').first()
+    .waitFor({ state: 'detached', timeout })
+    .catch(() => undefined)
+
   await exportPage.screenshot({
     animations: 'disabled',
     path: task.path,
