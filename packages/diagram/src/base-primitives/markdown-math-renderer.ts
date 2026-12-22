@@ -29,6 +29,13 @@ function appendStyle(target: Node, id: 'fonts' | 'rules', css: string, nonce: st
 }
 
 /**
+ * Not `instanceof ShadowRoot`: an element inside an iframe has the constructors of that iframe
+ */
+function isShadowRoot(node: Node): boolean {
+  return node.nodeType === node.DOCUMENT_FRAGMENT_NODE && 'host' in node
+}
+
+/**
  * Adds styles of formulas, once per document and per shadow root.
  * Fonts go to the document, as `@font-face` is ignored inside a shadow root.
  */
@@ -38,7 +45,7 @@ export function injectMathStyles(element: Element, nonce?: string | undefined): 
     appendStyle(head, 'fonts', katexFontsCss, nonce)
   }
   const root = element.getRootNode()
-  const target = root instanceof ShadowRoot ? root : head
+  const target = isShadowRoot(root) ? root as ShadowRoot : head
   if (!target.querySelector('style[data-likec4-math="rules"]')) {
     appendStyle(target, 'rules', katexRulesCss, nonce)
   }

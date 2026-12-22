@@ -378,6 +378,10 @@ Markdown can contain [TeX formulas](https://katex.org/docs/supported): `$…$` f
 formulas, on one line or as a block:
 
 ```likec4 copy
+specification {
+  element component
+}
+
 model {
   solver = component {
     description '''
@@ -395,10 +399,8 @@ LikeC4 strings are unescaped before Markdown sees them, so write a TeX backslash
 `\\\\`. In a [`descriptionFile`](/dsl/model#description-from-a-file) write TeX as is (`\frac`).
 
 Dollars in regular text, such as `$5 and $10` or `$HOME/$USER`, are not formulas: there must be no space inside
-`$…$` next to the dollars, and no letter or digit next to them outside. To keep a dollar that would start a formula,
+`$…$` next to the dollars, and no ASCII letter or digit next to them outside. To keep a dollar that would start a formula,
 escape it for Markdown: `\\$` (or `\$` in a file).
-
-Formulas are rendered with [KaTeX](https://katex.org), loaded together with its fonts when the first formula is shown.
 
 ### Description from a file
 

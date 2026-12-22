@@ -432,6 +432,10 @@ Markdown pode conter [fórmulas TeX](https://katex.org/docs/supported): `$…$` 
 fórmulas em destaque, em uma única linha ou como bloco:
 
 ```likec4 copy
+specification {
+  element component
+}
+
 model {
   solver = component {
     description '''
@@ -449,11 +453,8 @@ As strings do LikeC4 são processadas antes do Markdown, então escreva cada bar
 quebra de linha do TeX como `\\\\`. Em um arquivo de `descriptionFile`, escreva o TeX normalmente (`\frac`).
 
 Cifrões em texto comum, como `$5 and $10` ou `$HOME/$USER`, não são fórmulas: não pode haver espaço dentro de `$…$`
-junto aos cifrões, nem letra ou dígito junto a eles do lado de fora. Para manter um cifrão que iniciaria uma fórmula,
+junto aos cifrões, nem letra ou dígito ASCII junto a eles do lado de fora. Para manter um cifrão que iniciaria uma fórmula,
 escape-o para o Markdown: `\\$` (ou `\$` em um arquivo).
-
-As fórmulas são renderizadas com o [KaTeX](https://katex.org), carregado junto com suas fontes quando a primeira fórmula é
-exibida.
 
 ## Estruturando o modelo
 

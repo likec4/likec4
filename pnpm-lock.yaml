@@ -2141,6 +2141,9 @@ importers:
       jiti:
         specifier: catalog:externals
         version: 2.7.0
+      katex:
+        specifier: ^0.19.1
+        version: 0.19.1
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2406,6 +2409,9 @@ importers:
       immer:
         specifier: catalog:utils
         version: 11.2.13
+      katex:
+        specifier: ^0.19.1
+        version: 0.19.1
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2872,6 +2878,9 @@ importers:
       immer:
         specifier: catalog:utils
         version: 11.2.13
+      katex:
+        specifier: ^0.19.1
+        version: 0.19.1
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

@@ -60,14 +60,14 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
   const rootRef = useRef<HTMLDivElement>(null)
   const mergedRef = useMergedRef(rootRef, ref)
 
-  if (isRichText(value) && value.isEmpty && hideIfEmpty) {
-    return null
-  }
-
   // We received html directly, so we assume it's markdown
   const isMarkdown = !isRichText(value) || (value.nonEmpty && value.isMarkdown)
 
   const html = useMarkdownMath(isMarkdown ? nonNullable(value.html, 'Markdown html is required') : '', rootRef)
+
+  if (isRichText(value) && value.isEmpty && hideIfEmpty) {
+    return null
+  }
 
   let content
   switch (true) {
