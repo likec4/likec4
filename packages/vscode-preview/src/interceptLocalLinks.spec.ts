@@ -1,12 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { handleLocalLinkClick, interceptLocalLinks } from './interceptLocalLinks'
 
-const resolved = 'file:///workspace/src/main.rs#L10-L30'
+const url = '../src/main.ts#L10-L30'
+const sourcePath = 'docs/architecture.c4'
 
-function mockAnchor(link: string | null) {
+function mockAnchor(link: string | null, source: string | null = sourcePath) {
   return {
     closest: vi.fn((selector: string) =>
-      selector === 'a[data-likec4-local-link]' && link !== null ? { getAttribute: () => link } : null
+      selector === 'a[data-likec4-local-link]' && link !== null
+        ? {
+          getAttribute: (name: string) => {
+            if (name === 'data-likec4-local-link') return link
+            if (name === 'data-likec4-local-source') return source
+            return null
+          },
+        }
+        : null
     ),
   }
 }
@@ -20,38 +29,48 @@ describe('handleLocalLinkClick', () => {
 
   afterEach(() => openLocal.mockClear())
 
-  it('intercepts local link anchors and opens the resolved target', () => {
-    const e = mockEvent(mockAnchor(resolved))
+  it('intercepts local link anchors and opens the raw link with its declaring source', () => {
+    const e = mockEvent(mockAnchor(url))
     handleLocalLinkClick(e, openLocal)
     expect(e.preventDefault).toHaveBeenCalled()
     expect(e.stopPropagation).toHaveBeenCalled()
-    expect(openLocal).toHaveBeenCalledWith(resolved)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
   })
 
   it('walks up to a parent anchor via closest()', () => {
     const nested = {
       closest: vi.fn((selector: string) => {
         if (selector === 'a[data-likec4-local-link]') {
-          return { getAttribute: () => resolved }
+          return {
+            getAttribute: (name: string) =>
+              name === 'data-likec4-local-link' ? url : name === 'data-likec4-local-source' ? sourcePath : null,
+          }
         }
         return null
       }),
     }
     handleLocalLinkClick(mockEvent(nested), openLocal)
-    expect(openLocal).toHaveBeenCalledWith(resolved)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
   })
 
-  it('does NOT intercept anchors without a local target', () => {
+  it('does NOT intercept anchors without a local link', () => {
     const e = mockEvent(mockAnchor(null))
     handleLocalLinkClick(e, openLocal)
     expect(openLocal).not.toHaveBeenCalled()
     expect(e.preventDefault).not.toHaveBeenCalled()
   })
 
-  it('does NOT open an empty local target', () => {
+  it('does NOT open an empty local link', () => {
     const e = mockEvent(mockAnchor(''))
     handleLocalLinkClick(e, openLocal)
     expect(openLocal).not.toHaveBeenCalled()
+  })
+
+  it('does NOT open without a declaring source', () => {
+    const e = mockEvent(mockAnchor(url, null))
+    handleLocalLinkClick(e, openLocal)
+    expect(openLocal).not.toHaveBeenCalled()
+    expect(e.preventDefault).not.toHaveBeenCalled()
   })
 
   it('does nothing when target has no closest method', () => {
@@ -78,7 +97,9 @@ describe('handleLocalLinkClick', () => {
           return { tagName: tag.toUpperCase() }
         }
         if (selector === 'a[data-likec4-local-link]') {
-          return { getAttribute: () => resolved }
+          return {
+            getAttribute: (name: string) => name === 'data-likec4-local-link' ? url : sourcePath,
+          }
         }
         return null
       }),
@@ -134,9 +155,9 @@ describe('interceptLocalLinks wiring', () => {
     expect(calls).toContainEqual({ type: 'click', capture: true, action: 'add' })
     expect(calls).toContainEqual({ type: 'auxclick', capture: false, action: 'add' })
 
-    const event = mockEvent(mockAnchor(resolved))
+    const event = mockEvent(mockAnchor(url))
     listeners['auxclick']?.[0]?.(event as unknown as Event)
-    expect(openLocal).toHaveBeenCalledWith(resolved)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
 
     cleanup()
     expect(listeners['click']).toHaveLength(0)

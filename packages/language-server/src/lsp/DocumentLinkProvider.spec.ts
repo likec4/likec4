@@ -69,6 +69,13 @@ describe('DocumentLinkProvider', () => {
       expect(documentLinkProvider.resolveLink(doc, link)).toBe(link)
       expect(documentLinkProvider.relativeLink(doc, link)).toBe('root/a/b/c/link?query=1#L1=22')
     })
+
+    it('should resolve a link by its declaring document source path', ({ expect }) => {
+      expect(documentLinkProvider.resolveLinkBySourcePath(undefined, 'src/dir1/doc.c4', './relative/link#fragment'))
+        .toBe('vscode-vfs://host/virtual/src/dir1/relative/link#fragment')
+      expect(documentLinkProvider.resolveLinkBySourcePath(undefined, 'src/dir1/missing.c4', './relative/link'))
+        .toBe(null)
+    })
   })
 
   describe('multi project', () => {

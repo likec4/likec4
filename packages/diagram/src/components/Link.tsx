@@ -83,7 +83,8 @@ export const Link = forwardRef<HTMLDivElement, Omit<BadgeProps, 'children' | 'cl
         <styled.a
           href={url}
           target="_blank"
-          data-likec4-local-link={value.resolved}
+          data-likec4-local-link={value.sourcePath ? value.url : undefined}
+          data-likec4-local-source={value.sourcePath}
           style={{
             color: 'var(--badge-color)',
             cursor: 'pointer',

@@ -81,8 +81,8 @@ export const ExtensionApi = {
   openExternalUrl: (url: string) => {
     messenger.sendNotification(WebviewMsgs.OpenExternalUrl, HOST_EXTENSION, { url })
   },
-  openLocalLink: (url: string) => {
-    messenger.sendNotification(WebviewMsgs.OpenLocalLink, HOST_EXTENSION, { url })
+  openLocalLink: (url: string, sourcePath: string) => {
+    messenger.sendNotification(WebviewMsgs.OpenLocalLink, HOST_EXTENSION, { url, sourcePath })
   },
   updateTitle: (title: string) => {
     messenger.sendNotification(WebviewMsgs.UpdateMyTitle, HOST_EXTENSION, { title })

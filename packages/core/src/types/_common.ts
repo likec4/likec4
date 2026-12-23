@@ -79,8 +79,9 @@ export interface Link {
   url: string
   // Relative to workspace root (if url is relative),
   relative?: string
-  // Absolute URI resolved by the language server (if url is relative)
-  resolved?: string
+  // Source file declaring this link, relative to the project root.
+  // Set when the language server resolves the link (relative or project-relative url).
+  sourcePath?: string
 }
 
 /**

@@ -739,7 +739,7 @@ describe('LikeC4ModelBuilder', () => {
     })
   })
 
-  it('resolves link targets from the declaring document', async ({ expect, create }) => {
+  it('records the declaring document as a project-relative source path for resolved links', async ({ expect, create }) => {
     const { addDocument, validateAll, buildModel } = create({ workspace: 'file:///test/workspace' })
     await addDocument(
       `
@@ -792,32 +792,37 @@ describe('LikeC4ModelBuilder', () => {
       {
         url: '../shared/app.ts#L10-L30',
         relative: 'src/shared/app.ts#L10-L30',
-        resolved: 'file:///test/workspace/src/shared/app.ts#L10-L30',
+        sourcePath: 'src/model/app.c4',
       },
-      { url: '@shared/util.ts', resolved: 'file:///test/workspace/@shared/util.ts' },
+      { url: '@shared/util.ts', sourcePath: 'src/model/app.c4' },
       { url: 'https://example.com' },
       { url: '/root/link', relative: 'root/link' },
       {
         url: './extended.ts',
         relative: 'src/extend/extended.ts',
-        resolved: 'file:///test/workspace/src/extend/extended.ts',
+        sourcePath: 'src/extend/extra.c4',
       },
     ])
     expect(model.elements['plain']?.links).toEqual([
-      { url: './kind.ts', relative: 'src/spec/kind.ts', resolved: 'file:///test/workspace/src/spec/kind.ts' },
+      { url: './kind.ts', relative: 'src/spec/kind.ts', sourcePath: 'src/spec/spec.c4' },
     ])
 
     const relationLinks = Object.values(model.relations).map(r => r.links)
     expect(relationLinks).toContainEqual([
-      { url: './rel.ts', relative: 'src/model/rel.ts', resolved: 'file:///test/workspace/src/model/rel.ts' },
+      { url: './rel.ts', relative: 'src/model/rel.ts', sourcePath: 'src/model/app.c4' },
     ])
     expect(relationLinks).toContainEqual([
       {
         url: '../shared/uses.ts',
         relative: 'src/shared/uses.ts',
-        resolved: 'file:///test/workspace/src/shared/uses.ts',
+        sourcePath: 'src/spec/spec.c4',
       },
     ])
+
+    // model data must not carry resolved absolute paths or machine-specific URIs
+    const serialized = JSON.stringify(model)
+    expect(serialized).not.toContain('file:///test/workspace')
+    expect(serialized).not.toContain('"resolved"')
   })
 
   it('builds model with relative links inside virtual workspace', async ({ expect, create }) => {

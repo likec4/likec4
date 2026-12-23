@@ -3,9 +3,10 @@
  * a callback instead of allowing default navigation.
  *
  * In VSCode webviews, a relative link resolves against the webview URL, so the
- * default navigation cannot open the file in the editor. The language server
- * resolves the target and the anchor carries it as `data-likec4-local-link`;
- * the extension host opens it.
+ * default navigation cannot open the file in the editor. Anchors that the
+ * language server can resolve carry the raw link as `data-likec4-local-link`
+ * and its declaring document path as `data-likec4-local-source`; the extension
+ * host resolves the target through the language server and opens it.
  *
  * Mirrors interceptExternalLinks: left-click uses capture phase so it fires
  * before React's event system can stop propagation, and interactive elements
@@ -17,7 +18,7 @@ const localLinkSelector = 'a[data-likec4-local-link]'
 
 export function handleLocalLinkClick(
   e: MouseEvent,
-  openLocalLink: (url: string) => void,
+  openLocalLink: (url: string, sourcePath: string) => void,
 ): void {
   const target = e.target
   if (!target || typeof (target as Element).closest !== 'function') return
@@ -34,14 +35,15 @@ export function handleLocalLinkClick(
   const anchor = el.closest(localLinkSelector)
   if (!anchor) return
   const url = anchor.getAttribute('data-likec4-local-link')
-  if (!url) return
+  const sourcePath = anchor.getAttribute('data-likec4-local-source')
+  if (!url || !sourcePath) return
   e.preventDefault()
   e.stopPropagation()
-  openLocalLink(url)
+  openLocalLink(url, sourcePath)
 }
 
 export function interceptLocalLinks(
-  openLocalLink: (url: string) => void,
+  openLocalLink: (url: string, sourcePath: string) => void,
   target: Pick<Document, 'addEventListener' | 'removeEventListener'> = document,
 ): () => void {
   const handler = (e: Event) => handleLocalLinkClick(e as MouseEvent, openLocalLink)

@@ -33,6 +33,7 @@ import {
   Locate,
   PreviewModelEdit,
   ReloadProjects,
+  ResolveLink,
   RollbackModelEdit,
   ValidateLayout,
 } from './protocol'
@@ -152,6 +153,16 @@ export class Rpc extends ADisposable {
         // Views are auto-layouted, manual layouts are in `manualLayouts`
         // (applied by `LikeC4Model.create(data).view(id).$layouted`)
         return { model: model.$data }
+      }),
+      // ----------
+      connection.onRequest(ResolveLink.req, ({ projectId, sourcePath, url }) => {
+        logger.debug`received request ${'resolveLink'} of ${sourcePath}: ${url}`
+        const resolved = this.services.lsp.DocumentLinkProvider.resolveLinkBySourcePath(
+          projectId as ProjectId | undefined,
+          sourcePath,
+          url,
+        )
+        return { resolved }
       }),
       // ----------
       connection.onRequest(LayoutView.req, async ({

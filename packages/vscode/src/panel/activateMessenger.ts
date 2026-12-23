@@ -126,7 +126,7 @@ export function activateMessenger() {
     }
   })
 
-  messenger.onWebviewOpenLocalLink(async ({ url }) => {
+  messenger.onWebviewOpenLocalLink(async ({ url, sourcePath }) => {
     const toParts = (uri: vscode.Uri): LocalLinkUri => ({
       scheme: uri.scheme,
       authority: uri.authority,
@@ -135,15 +135,32 @@ export function activateMessenger() {
       fragment: uri.fragment,
     })
     const warn = (message: string) => {
-      logger.warn(message, { url })
+      logger.warn(message, { url, sourcePath })
       void vscode.window.showWarningMessage(message)
+    }
+
+    let resolved: string | null
+    try {
+      resolved = await rpc.resolveLink({
+        projectId: toValue(preview.projectId),
+        sourcePath,
+        url,
+      })
+    } catch (err) {
+      logger.warn('Failed to resolve local link', { url, sourcePath, err })
+      void vscode.window.showWarningMessage(`LikeC4: Cannot open link: ${url}`)
+      return
+    }
+    if (!resolved) {
+      warn(`LikeC4: Cannot open link: ${url}`)
+      return
     }
 
     let parsed: vscode.Uri
     try {
-      parsed = vscode.Uri.parse(url, true)
+      parsed = vscode.Uri.parse(resolved, true)
     } catch (err) {
-      logger.warn('Failed to parse local link', { url, err })
+      logger.warn('Failed to parse local link', { url, sourcePath, resolved, err })
       void vscode.window.showWarningMessage(`LikeC4: Cannot open link: ${url}`)
       return
     }

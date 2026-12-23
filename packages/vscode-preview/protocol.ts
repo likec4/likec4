@@ -129,7 +129,10 @@ export const WebviewMsgs = {
     | { screen: 'projects' }
   >,
   OpenExternalUrl: { method: 'webview:open-external-url' } as NotificationType<{ url: string }>,
-  OpenLocalLink: { method: 'webview:open-local-link' } as NotificationType<{ url: string }>,
+  OpenLocalLink: { method: 'webview:open-local-link' } as NotificationType<{
+    url: string
+    sourcePath: string
+  }>,
   UpdateMyTitle: { method: 'webview:update-my-title' } as NotificationType<{ title: string }>,
   SemanticLayout: { method: 'webview:semantic-layout' } as NotificationType<{
     viewId: ViewId

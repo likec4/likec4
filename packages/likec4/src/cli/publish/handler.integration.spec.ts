@@ -8,6 +8,8 @@ import type { PublishPayload } from './payload'
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gunzipSync } from 'node:zlib'
@@ -217,6 +219,54 @@ describe('publish handler (real workspace)', () => {
       .toBeGreaterThanOrEqual(3)
     // the user's `file://` link survived untouched
     expect(references).toContain('file:///home/alice/spec.pdf')
+  })
+
+  // Relative links are resolved by the language server for the preview, but the published
+  // model must carry only portable source paths, never the publishing machine's checkout path.
+  it('publishes relative source links without machine paths', { timeout: 60_000 }, async () => {
+    const workspace = await realpath(await mkdtemp(join(tmpdir(), 'likec4-publish-links-')))
+    try {
+      await mkdir(join(workspace, 'docs'), { recursive: true })
+      await mkdir(join(workspace, 'src'), { recursive: true })
+      await writeFile(join(workspace, 'likec4.config.json'), '{"name":"links"}\n')
+      await writeFile(join(workspace, 'src/main.ts'), 'export const main = 1\n')
+      await writeFile(
+        join(workspace, 'docs/architecture.c4'),
+        `
+        specification {
+          element component
+        }
+        model {
+          service = component 'Service' {
+            link ../src/main.ts#L10-L30
+          }
+        }
+        views {
+          view index {
+            include *
+          }
+        }
+        `,
+      )
+      createGitRunner.mockReturnValue(gitRunnerFor(workspace))
+
+      await publishHandler({ ...baseArgs, path: workspace })
+
+      const payload = sentPayload()
+      const model = payload.projects['.']!
+      expect(model.elements['service']?.links).toEqual([
+        {
+          url: '../src/main.ts#L10-L30',
+          relative: 'src/main.ts#L10-L30',
+          sourcePath: 'docs/architecture.c4',
+        },
+      ])
+      const json = JSON.stringify(payload)
+      expect(json).not.toContain(workspace)
+      expect(json).not.toContain('"resolved"')
+    } finally {
+      await rm(workspace, { recursive: true, force: true })
+    }
   })
 
   // `wrapper` owns no `.c4` file - its sources come from `include.paths`, so it never appears
