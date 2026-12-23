@@ -67,7 +67,8 @@ export function pngCmd(yargs: Argv) {
           'seq': {
             alias: ['sequence'],
             type: 'boolean',
-            desc: 'use sequence layout for dynamic views',
+            desc:
+              'use sequence layout for all dynamic views, --no-seq for diagram; defaults to the variant of each view',
           },
           'flat': {
             alias: ['flatten'],

@@ -30,6 +30,7 @@ import {
   createExportViewUrl,
   DEFAULT_NOTATION_POSITION,
   DEFAULT_NOTATION_TEXT,
+  dynamicVariantOf,
   EXPORT_PADDING,
   NotationPositions,
   NotationTexts,
@@ -58,7 +59,7 @@ export type ImageExportArgs = {
   filter?: string[] | undefined
   /** Enable/disable chromium sandbox (see Playwright docs). */
   chromiumSandbox?: boolean
-  /** Use sequence layout for dynamic views. */
+  /** Layout of dynamic views: sequence or diagram, defaults to the `variant` of each view. */
   sequence?: boolean | undefined
   /** Image format: 'png' or 'jpeg'. Defaults to 'png'. */
   format?: 'png' | 'jpeg'
@@ -150,7 +151,7 @@ type ScreenshotPipelineOptions = {
   maxAttempts: number
   concurrency: number
   chromiumSandbox: boolean
-  sequence: boolean
+  sequence?: boolean | undefined
   format: 'png' | 'jpeg'
   quality?: number | undefined
   notation: boolean
@@ -172,7 +173,6 @@ type ProjectScreenshotTask = ScreenshotTask & {
  */
 function createScreenshotPipeline(options: ScreenshotPipelineOptions) {
   const { logger, maxAttempts, concurrency, outputType, format, quality, timeoutMs } = options
-  const dynamicVariant = options.sequence ? 'sequence' as const : 'diagram' as const
 
   const browser = new ScreenshotBrowser({
     logger,
@@ -190,7 +190,7 @@ function createScreenshotPipeline(options: ScreenshotPipelineOptions) {
     newPage: () => browser.newPage(),
     closePage: page => browser.discardPage(page),
     run: async (page, task) => {
-      await captureView(page, task, { timeout: timeoutMs, dynamicVariant, format, quality })
+      await captureView(page, task, { timeout: timeoutMs, format, quality })
       logger.info(label(task) + k.dim(` -> ${relative(task.output, task.path)}`))
     },
     onRetry: (task, attempt, delayMs) => {
@@ -214,6 +214,7 @@ function createScreenshotPipeline(options: ScreenshotPipelineOptions) {
             k.yellow('Drift detected, manual layout can not be applied, view may be invalid: ') + k.red(view.id),
           )
         }
+        const dynamicVariant = dynamicVariantOf(view, options.sequence)
         const exportUrl = createExportViewUrl({
           viewId: view.id,
           padding: EXPORT_PADDING,
@@ -229,6 +230,7 @@ function createScreenshotPipeline(options: ScreenshotPipelineOptions) {
           projectId,
           output,
           view,
+          dynamicVariant,
           url: new URL(exportUrl, withTrailingSlash(baseUrl)).href,
           path: resolveScreenshotPath({ view, output, outputType, format }),
         })
@@ -254,7 +256,7 @@ export async function runExport(args: ImageExportArgs, logger: ViteLogger): Prom
     maxAttempts = 3,
     concurrency = DEFAULT_EXPORT_CONCURRENCY,
     filter,
-    sequence = false,
+    sequence,
     chromiumSandbox = false,
     format = 'png',
     quality,
