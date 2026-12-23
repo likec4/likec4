@@ -57,10 +57,13 @@ export function parseLineSelection(fragment: string | undefined): LineSelection 
 const windowsDrivePath = /^\/?[a-zA-Z]:([\\/]|$)/
 
 function usesWindowsPaths(...uris: LocalLinkUri[]): boolean {
-  return uris.some(uri =>
-    windowsDrivePath.test(uri.path) ||
-    (uri.scheme.toLowerCase() === 'file' && uri.authority !== '' && uri.authority.toLowerCase() !== 'localhost')
-  )
+  return uris.some(uri => {
+    if (uri.scheme.toLowerCase() !== 'file') {
+      return false
+    }
+    const authority = uri.authority.toLowerCase()
+    return windowsDrivePath.test(uri.path) || (authority !== '' && authority !== 'localhost')
+  })
 }
 
 function normalizePath(path: string, windows: boolean): string {

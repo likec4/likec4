@@ -190,5 +190,37 @@ describe('DocumentLinkProvider', () => {
       expect(provider.resolveLinkBySourcePath(ProjectId('consumer'), 'model.c4', './a.ts'))
         .toBe('file:///test/workspace/src/consumer/a.ts')
     })
+
+    it('should not fall back to another project when the declared project has no matching document', async ({ expect }) => {
+      await using test = await createMultiProjectTestServices({
+        owner: {
+          'moved/model.c4': `
+            specification {
+              element component
+            }
+          `,
+        },
+        consumer: {
+          'model.c4': `
+            specification {
+              element component
+            }
+            model {
+              app = component 'App' {
+                link ./a.ts
+              }
+            }
+          `,
+        },
+      })
+      const { errors } = await test.validateAll()
+      expect(errors).toHaveLength(0)
+      const provider = test.services.lsp.DocumentLinkProvider
+      expect(provider.resolveLinkBySourcePath(ProjectId('owner'), 'model.c4', './a.ts')).toBe(null)
+      expect(provider.resolveLinkBySourcePath(ProjectId('consumer'), 'model.c4', './a.ts'))
+        .toBe('file:///test/workspace/src/consumer/a.ts')
+      expect(provider.resolveLinkBySourcePath(undefined, 'model.c4', './a.ts'))
+        .toBe('file:///test/workspace/src/consumer/a.ts')
+    })
   })
 })

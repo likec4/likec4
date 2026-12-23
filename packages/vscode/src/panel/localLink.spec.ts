@@ -9,6 +9,7 @@ import {
 const posixFolder: LocalLinkUri = { scheme: 'file', authority: '', path: '/home/me/project' }
 const windowsFolder: LocalLinkUri = { scheme: 'file', authority: '', path: '/c:/Users/me/project' }
 const vfsFolder: LocalLinkUri = { scheme: 'vscode-vfs', authority: 'host', path: '/virtual' }
+const vfsDriveFolder: LocalLinkUri = { scheme: 'vscode-vfs', authority: 'host', path: '/c:/project' }
 const remoteFolder: LocalLinkUri = { scheme: 'vscode-remote', authority: 'ssh-remote+box', path: '/home/me/proj' }
 
 describe('parseLineSelection', () => {
@@ -206,6 +207,28 @@ describe('resolveLocalLinkTarget', () => {
       authority: 'other',
       path: '/virtual/src/main.rs',
     }, [vfsFolder])).toEqual({ ok: false, reason: 'outside-workspace' })
+  })
+
+  it('rejects a different-case drive-shaped path on a case-sensitive vscode-vfs provider', () => {
+    expect(resolveLocalLinkTarget({
+      scheme: 'vscode-vfs',
+      authority: 'host',
+      path: '/c:/PROJECT/secret.ts',
+    }, [vfsDriveFolder])).toEqual({ ok: false, reason: 'outside-workspace' })
+  })
+
+  it('keeps backslashes literal in drive-shaped vscode-vfs paths', () => {
+    expect(resolveLocalLinkTarget({
+      scheme: 'vscode-vfs',
+      authority: 'host',
+      path: '/c:/project/src/a\\b.ts',
+    }, [vfsDriveFolder])).toEqual({
+      ok: true,
+      target: {
+        uri: { scheme: 'vscode-vfs', authority: 'host', path: '/c:/project/src/a\\b.ts' },
+        selection: null,
+      },
+    })
   })
 
   it('accepts vscode-remote targets inside a remote workspace', () => {

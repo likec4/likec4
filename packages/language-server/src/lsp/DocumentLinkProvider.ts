@@ -72,7 +72,8 @@ export class LikeC4DocumentLinkProvider implements DocumentLinkProvider {
   /**
    * Resolves a link declared in a document identified by its declaring project id
    * and project-relative path (`Link.sourceProjectId` and `Link.sourcePath`).
-   * Returns null when no such document is loaded.
+   * When `projectId` is given, only a document in that project matches; otherwise
+   * the first document at `sourcePath` is used. Returns null when no such document is loaded.
    */
   resolveLinkBySourcePath(projectId: ProjectId | undefined, sourcePath: string, link: string): string | null {
     const projectsManager = this.services.shared.workspace.ProjectsManager
@@ -80,7 +81,9 @@ export class LikeC4DocumentLinkProvider implements DocumentLinkProvider {
     const matches = this.services.shared.workspace.LangiumDocuments.userDocuments
       .filter(doc => sourcePathOf(doc) === sourcePath)
       .toArray()
-    const doc = matches.find(doc => !projectId || projectsManager.getProject(doc).id === projectId) ?? matches[0]
+    const doc = projectId
+      ? matches.find(doc => projectsManager.getProject(doc).id === projectId)
+      : matches[0]
     return doc ? this.resolveLink(doc, link) : null
   }
 
