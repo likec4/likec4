@@ -1,7 +1,7 @@
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { LikeC4Styles } from '@likec4/core/styles'
 import type { aux, Color, NodeId, ProcessedView as AnyView, RelationshipLineType } from '@likec4/core/types'
-import type { SequenceSyntax, SequenceView } from '../sequence/print-sequence'
+import type { SequenceMessage, SequenceSyntax, SequenceView } from '../sequence/print-sequence'
 import { nonexhaustive } from '@likec4/core'
 import { CompositeGeneratorNode, joinToNode } from 'langium/generate'
 import { groupBy, isNullish as isNil } from 'remeda'
@@ -176,6 +176,12 @@ const toSequenceText = (value: string): string =>
     .replace(/[#;<>]/g, char => `#${char.charCodeAt(0)};`)
     .replace(/\s*\n\s*/g, '<br/>')
 
+/**
+ * Mermaid 11 fails on `A->>B:` at the end of the diagram, so a message without text gets a space.
+ */
+const toMessageText = ({ label, technology }: SequenceMessage['edge']): string =>
+  toSequenceText(label || technology || '') || '#32;'
+
 const mermaidLine = (keyword: string, text: string): string => text ? `${keyword} ${toSequenceText(text)}` : keyword
 
 const mermaidSequence: SequenceSyntax = {
@@ -186,7 +192,7 @@ const mermaidSequence: SequenceSyntax = {
   participant: ({ shape, title }, name) =>
     `${shape === 'person' ? 'actor' : 'participant'} ${name} as ${toSequenceText(title)}`,
   message: ({ source, target, edge, isDashed }) =>
-    `${source}${isDashed ? '-->>' : '->>'}${target}: ${toSequenceText(edge.label || edge.technology || '')}`,
+    `${source}${isDashed ? '-->>' : '->>'}${target}: ${toMessageText(edge)}`,
   openBlock: (type, title) =>
     // Mermaid has no `try`, `critical` is its block with branches for failures
     type === 'try'

@@ -68,7 +68,7 @@ describe('sequence export', () => {
           participant ShopJobs as Jobs
           Customer->>ShopWeb: pays
           ShopWeb->>ShopApi: REST
-          ShopApi->>ShopApi: 
+          ShopApi->>ShopApi: #32;
           ShopApi-->>ShopWeb: returns the order
           ShopApi-->>ShopJobs: sends the email later
           ShopWeb->>Customer: asks for feedback
@@ -298,6 +298,16 @@ describe('sequence export', () => {
         "
       `)
     })
+  })
+
+  it('ends a Mermaid message without a label with a space that is not trimmed', () => {
+    const view = sequenceView({
+      nodes,
+      edges: [step('step-01', 'shop.web', 'shop.api', { label: null })],
+      flow: ['step-01'],
+    })
+
+    expect(generateMermaid(view).trimEnd()).toMatch(/ShopWeb->>ShopApi: #32;$/)
   })
 
   it('renames elements that are commands or keywords', () => {
