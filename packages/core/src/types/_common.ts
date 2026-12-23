@@ -79,6 +79,8 @@ export interface Link {
   url: string
   // Relative to workspace root (if url is relative),
   relative?: string
+  // Absolute URI resolved by the language server (if url is relative)
+  resolved?: string
 }
 
 /**

@@ -6,14 +6,19 @@ import ReactDOM from 'react-dom/client'
 import { App } from './App'
 import { IconsProvider } from './IconRenderer'
 import { interceptExternalLinks } from './interceptExternalLinks'
+import { interceptLocalLinks } from './interceptLocalLinks'
 import { queryClient } from './queries'
 import { QueryErrorBoundary } from './QueryErrorBoundary'
 import { useShowSpinner } from './state'
 import { ExtensionApi } from './vscode'
 
-const cleanupLinks = interceptExternalLinks(ExtensionApi.openExternalUrl)
+const cleanupExternalLinks = interceptExternalLinks(ExtensionApi.openExternalUrl)
+const cleanupLocalLinks = interceptLocalLinks(ExtensionApi.openLocalLink)
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => cleanupLinks())
+  import.meta.hot.dispose(() => {
+    cleanupExternalLinks()
+    cleanupLocalLinks()
+  })
 }
 
 const root = document.getElementById('root') as HTMLDivElement

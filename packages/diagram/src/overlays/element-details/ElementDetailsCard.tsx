@@ -430,6 +430,7 @@ export function ElementDetailsCard({
                       component="a"
                       href={defaultLink.url}
                       target="_blank"
+                      data-likec4-local-link={defaultLink.resolved}
                       size="lg"
                       variant="default"
                       radius="sm"
