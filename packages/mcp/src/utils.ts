@@ -129,7 +129,11 @@ export function likec4Tool(
           }
           if (hasStructuredOutput) {
             return {
-              content: [],
+              // MCP spec: also send serialized JSON for clients that only read `content`
+              content: [{
+                type: 'text',
+                text: JSON.stringify(result),
+              }],
               structuredContent: result,
             }
           }
