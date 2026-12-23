@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { handleExternalLinkClick } from './interceptExternalLinks'
 import { handleLocalLinkClick, interceptLocalLinks } from './interceptLocalLinks'
 
 const url = '../src/main.ts#L10-L30'
@@ -124,6 +125,31 @@ describe('handleLocalLinkClick', () => {
     handleLocalLinkClick(e, openLocal)
     expect(openLocal).not.toHaveBeenCalled()
     expect(e.preventDefault).not.toHaveBeenCalled()
+  })
+})
+
+describe('local and external link dispatch', () => {
+  it('ignores an https-origin local link in the external handler', () => {
+    const attrs: Record<string, string> = {
+      href: new URL(url, 'https://abc123.vscode-webview.net/index.html').toString(),
+      'data-likec4-local-link': url,
+      'data-likec4-local-source': sourcePath,
+    }
+    const anchor = { getAttribute: (name: string) => attrs[name] ?? null }
+    const target = {
+      closest: vi.fn((selector: string) =>
+        selector === 'a[data-likec4-local-link]' || selector === 'a[href]' ? anchor : null
+      ),
+    }
+    const openExternal = vi.fn()
+    const openLocal = vi.fn()
+    const e = mockEvent(target)
+    // Registration order from main.tsx: external first, local second.
+    handleExternalLinkClick(e, openExternal)
+    handleLocalLinkClick(e, openLocal)
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
+    expect(e.preventDefault).toHaveBeenCalled()
   })
 })
 
