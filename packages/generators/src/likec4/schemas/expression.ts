@@ -306,6 +306,7 @@ const customRelationProperties = z.object({
   line: common.line,
   head: common.arrow,
   tail: common.arrow,
+  multiple: z.boolean(),
 }).partial()
 
 export interface ZFqnExprCustom extends

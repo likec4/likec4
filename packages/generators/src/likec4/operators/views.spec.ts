@@ -5,6 +5,7 @@ import { schemas } from '../schemas'
 import { materialize } from './base'
 import {
   deploymentView as deploymentViewOp,
+  dynamicView as dynamicViewOp,
   elementView as elementViewOp,
   viewRuleAutoLayout,
   views as viewsOp,
@@ -569,6 +570,46 @@ describe('view', () => {
               -> cloud.backend.api
               -> cloud.frontend
           }
+        }"
+      `)
+    })
+
+    it('should print a backward step from its target', () => {
+      viExpect(materialize(dynamicViewOp(), {
+        id: 'test',
+        steps: [
+          { source: 'customer', target: 'cloud' },
+          { source: 'cloud', target: 'customer', title: 'Reply', color: 'gray', isBackward: true },
+        ],
+      })).toMatchInlineSnapshot(`
+        "dynamic view test {
+          customer -> cloud
+          customer <- cloud 'Reply' {
+            color gray
+          }
+        }"
+      `)
+    })
+
+    it('should print backward steps of a series as chained steps', () => {
+      viExpect(materialize(dynamicViewOp(), {
+        id: 'test',
+        steps: [{
+          _type: 'series',
+          steps: [
+            { source: 'customer', target: 'cloud' },
+            { source: 'cloud', target: 'email', kind: 'uses' },
+            { source: 'email', target: 'cloud', title: 'Sent', isBackward: true },
+            { source: 'cloud', target: 'customer', kind: 'likes', isBackward: true },
+          ],
+        }],
+      })).toMatchInlineSnapshot(`
+        "dynamic view test {
+          customer
+            -> cloud
+            -[uses]-> email
+            -> cloud 'Sent'
+            -[likes]-> customer
         }"
       `)
     })
