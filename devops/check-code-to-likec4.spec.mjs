@@ -1153,4 +1153,73 @@ void describe('code-to-likec4 skill', () => {
       'POST /orders/common/Delete',
     ])
   })
+
+  void it('follows overrides of generic C# bases, nameof action names, [NonAction] and global usings', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const project of ['Api', 'Core', 'Legacy', 'Zeta']) {
+      mkdirSync(path.join(root, project))
+      writeFileSync(path.join(root, project, `${project}.csproj`), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+    }
+    // Two decoys around `Core`, so that the listing order cannot pick the right base by luck.
+    for (const project of ['Core', 'Legacy', 'Zeta']) {
+      writeFileSync(
+        path.join(root, project, 'CrudController.cs'),
+        [
+          `namespace ${project}.Web;`,
+          '',
+          `[Route("${project.toLowerCase()}/[controller]")]`,
+          'public abstract class CrudController<TEntity, TKey> : ControllerBase',
+          '{',
+          '    [HttpGet("{id}")]',
+          '    public virtual Task<ActionResult<TEntity>> Get(TKey id) => null;',
+          '',
+          '    [HttpGet("by-name/{name}")]',
+          '    public virtual Task<ActionResult<TEntity>> Get(string name) => null;',
+          '',
+          '    [HttpPost]',
+          '    public virtual Task<IActionResult> Create([FromBody] TEntity entity, CancellationToken ct = default) => null;',
+          '',
+          '    [HttpDelete("{id}")]',
+          '    public virtual Task<IActionResult> Delete(TKey id) => null;',
+          '}',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(path.join(root, 'Api', 'GlobalUsings.cs'), 'global using Core.Web;\n')
+    writeFileSync(
+      path.join(root, 'Api', 'OrdersController.cs'),
+      [
+        'namespace Api.Controllers;',
+        '',
+        'public class OrdersController : CrudController<Order, Guid>',
+        '{',
+        '    [HttpGet("find/{name}")]',
+        '    public override Task<ActionResult<Order>> Get(string? name) => null;',
+        '',
+        '    [HttpPost("submit")]',
+        '    public override Task<IActionResult> Create([FromBody] Models.Order order, CancellationToken ct) => null;',
+        '',
+        '    [NonAction]',
+        '    public override Task<IActionResult> Delete(Guid id) => null;',
+        '',
+        '    [HttpGet("[action]"), ActionName(nameof(ExportAsync))]',
+        '    public Task<IActionResult> ExportAsync() => null;',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => e.route).sort(), [
+      'GET /core/Orders/ExportAsync',
+      'GET /core/Orders/find/{name}',
+      'GET /core/Orders/{id}',
+      'POST /core/Orders/submit',
+    ])
+  })
 })

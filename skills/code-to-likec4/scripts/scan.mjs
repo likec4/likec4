@@ -886,6 +886,9 @@ function csQualifiedBaseTypes(header) {
 /** Base type names without their namespace: `: Api.V1.OrdersController` → `OrdersController`. */
 const csBaseTypes = (header) => csQualifiedBaseTypes(header).map((b) => b.split('.').pop())
 
+/** Names of the type parameters a type header declares: `<TEntity, TKey>` → both. */
+const csTypeParameters = (header) => /^\s*<([^<>]*)>/.exec(header)?.[1].match(/\w+/g) ?? []
+
 /** Top-level types of each namespace (nested types belong to their outer type). */
 function csTypes(cs, namespaces) {
   const { bare, depth, at, blockEnd } = cs
@@ -916,7 +919,7 @@ function csTypes(cs, namespaces) {
       extends: csBaseTypes(bare.slice(index + m[2].length, end)),
       bases: csQualifiedBaseTypes(bare.slice(index + m[2].length, end)),
       abstract: /\babstract\b/.test(csModifiersBefore(bare, keyword)),
-      generic: /^\s*</.test(bare.slice(index + m[2].length)),
+      typeParams: csTypeParameters(bare.slice(index + m[2].length, end)),
     })
   }
   return types
@@ -965,14 +968,17 @@ function csActionName(lead) {
   const m = /\bActionName(?:Attribute)?\s*\(/.exec(lead.bare)
   if (!m) return null
   const open = m.index + m[0].length - 1
-  return csLiteralArg(lead, open, closeParen(lead.bare, open))
+  const end = closeParen(lead.bare, open)
+  return csLiteralArg(lead, open, end) ?? csNameofArg(lead.bare.slice(open + 1, end))
 }
+
+/** The name `nameof(GetAsync)` or `nameof(OrdersController.GetAsync)` stands for. */
+const csNameofArg = (arg) => /^\s*nameof\s*\(\s*(?:[\w.]+\.)?(\w+)\s*\)\s*$/.exec(arg)?.[1] ?? null
 
 /** Parameter types of the method whose parameters open at `paren`, to tell an override from an overload. */
 function csParameterTypes(bare, paren) {
   return splitTopLevel(bare.slice(paren + 1, closeParen(bare, paren)))
     .map((p) => p.replace(/\[[^\]]+\]/g, ' ').split('=')[0].trim().replace(/\s*\w+$/, '').replace(/\s+/g, ' '))
-    .join(',')
 }
 
 /** What an action needs besides its routing attributes, from its declaration. */
@@ -1056,8 +1062,11 @@ function csConventionalActions(cs, types) {
     for (const mm of body.matchAll(methodRe)) {
       const index = t.brace + 1 + mm.index + mm[0].length - 1
       if (depth[index] !== depth[t.index] + 1 || t.actions.has(index)) continue
-      if (/\b(?:static|override)\b/.test(mm[2]) || mm[4] || mm[3] === t.name || /\bNonAction\b/.test(mm[1])) continue
-      t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true, ...csActionInfo(cs, index) })
+      const hidden = /\bNonAction\b/.test(mm[1])
+      const overrides = /\boverride\b/.test(mm[2])
+      // `[NonAction] override` is kept, to take the base action away.
+      if (/\bstatic\b/.test(mm[2]) || mm[4] || mm[3] === t.name || hidden !== overrides) continue
+      t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true, hidden, ...csActionInfo(cs, index) })
     }
   }
 }
@@ -1069,10 +1078,13 @@ function csControllers(types) {
     ns: t.ns,
     line: t.line,
     abstract: t.abstract,
-    generic: t.generic,
+    generic: t.typeParams.length > 0,
     extends: t.extends,
     prefixes: t.prefixes,
-    actions: [...t.actions.entries()].sort((a, b) => a[0] - b[0]).map(([, act]) => act),
+    actions: [...t.actions.entries()].sort((a, b) => a[0] - b[0]).map(([, act]) => ({
+      ...act,
+      typeParams: t.typeParams,
+    })),
   }))
 }
 
@@ -1202,8 +1214,21 @@ function csControllerIndex(parsed) {
   return { controllers, ...csTypeIndex(parsed) }
 }
 
+/** The `global using`s of each project (the nearest .csproj): they apply to all its files. */
+function csGlobalUsings(parsed) {
+  const globals = new Map()
+  for (const p of parsed) {
+    for (const u of p.usings.filter((x) => x.global)) {
+      if (!globals.has(p.project)) globals.set(p.project, [])
+      globals.get(p.project).push(u)
+    }
+  }
+  return globals
+}
+
 /** Every C# type by key with its namespace, project and base names; and the keys of each full name. */
 function csTypeIndex(parsed) {
+  const globals = csGlobalUsings(parsed)
   const types = new Map()
   const byFullName = new Map()
   for (const p of parsed) {
@@ -1212,7 +1237,8 @@ function csTypeIndex(parsed) {
       const fullName = t.ns ? `${t.ns}.${t.name}` : t.name
       if (!types.has(key)) types.set(key, { ns: t.ns, project: p.project, fullName, bases: [], imports: [] })
       types.get(key).bases.push(...t.bases)
-      types.get(key).imports.push(...p.usings.filter((u) => !u.alias && !u.isStatic).map((u) => u.name))
+      const usings = [...p.usings, ...(globals.get(p.project) ?? [])]
+      types.get(key).imports.push(...usings.filter((u) => !u.alias && !u.isStatic).map((u) => u.name))
       if (!byFullName.has(fullName)) byFullName.set(fullName, [])
       if (!byFullName.get(fullName).includes(key)) byFullName.get(fullName).push(key)
     }
@@ -1223,8 +1249,8 @@ function csTypeIndex(parsed) {
 /**
  * The key of the type a base name (`OrdersController` or `V1.OrdersController`) refers to from the type
  * `derived`: in its namespace or an enclosing one, then in a namespace its file imports, in its own project
- * first; else a scanned type whose full name ends with that name, again in its own project first. A type never derives from itself, so `V2.OrdersController :
- * V1.OrdersController` finds the other one.
+ * first; else a scanned type whose full name ends with that name, again in its own project first. A type
+ * never derives from itself, so `V2.OrdersController : V1.OrdersController` finds the other one.
  */
 function csResolveBase(index, derived, name) {
   const { ns, project, imports } = index.types.get(derived)
@@ -1267,27 +1293,40 @@ function csEffectivePrefixes(index, controller) {
   return []
 }
 
-/**
- * The action `base` declared again lower in the hierarchy as `act`: an override, whose own routing attributes
- * replace those of the base method, or the same name with the same routing attributes.
- */
-const csSameAction = (act, base) =>
-  act.name === base.name &&
-  ((act.overrides && act.params === base.params) || JSON.stringify(act.attrs) === JSON.stringify(base.attrs))
+/** Whether two actions have the same name and routing attributes, hence the same routes. */
+const csSameRoutes = (a, b) => a.name === b.name && JSON.stringify(a.attrs) === JSON.stringify(b.attrs)
+
+/** Whether type `type` can be `base` with its `typeParams` filled in, ignoring `?` and namespaces. */
+function csFitsType(type, base, typeParams) {
+  const loose = (t) => t.replace(/\?|\b\w+\./g, '')
+  const words = loose(base).split(/\b/)
+  const pattern = words.map((w) => typeParams.includes(w) ? '.+' : w.replace(/\W/g, '\\$&')).join('')
+  return new RegExp(`^${pattern}$`).test(loose(type))
+}
+
+/** The one of the `declared` base actions that `act` overrides: same parameter types, else the closest ones. */
+function csOverridden(act, declared) {
+  if (!act.overrides) return null
+  const candidates = declared.filter((b) => b.name === act.name && b.params.length === act.params.length)
+  const find = (fits) => candidates.find((b) => b.params.every((type, i) => fits(act.params[i], type, b.typeParams)))
+  return find((type, base) => type === base) ?? find((type, base) => csFitsType(type, base, [])) ?? find(csFitsType)
+}
 
 /**
  * A controller's own actions, then those it inherits from its bases (overloads included) that a class
- * closer to it doesn't declare again. Inherited actions are marked as such.
+ * closer to it doesn't declare again or override. Inherited actions are marked as such.
  */
 function csEffectiveActions(index, controller) {
   const actions = [...controller.actions]
   for (const base of csBaseChain(index, controller.key)) {
-    const closer = [...actions]
-    for (const act of index.controllers.get(base)?.actions ?? []) {
-      if (!closer.some((a) => csSameAction(a, act))) actions.push({ ...act, inherited: true })
+    const closer = actions.filter((act) => !act.hidden)
+    const declared = index.controllers.get(base)?.actions ?? []
+    const overridden = new Set(actions.map((act) => csOverridden(act, declared)))
+    for (const act of declared) {
+      if (!overridden.has(act) && !closer.some((a) => csSameRoutes(a, act))) actions.push({ ...act, inherited: true })
     }
   }
-  return actions
+  return actions.filter((act) => !act.hidden)
 }
 
 /**
@@ -1379,14 +1418,7 @@ function resolveCs(parsed) {
     if (files.includes(from)) return from
     return files.reduce((best, f) => closer(f, best, from) ? f : best)
   }
-  // `global using` applies to every file of the same project (the nearest .csproj).
-  const globals = new Map()
-  for (const p of parsed) {
-    for (const u of p.usings.filter((x) => x.global)) {
-      if (!globals.has(p.project)) globals.set(p.project, [])
-      globals.get(p.project).push(u)
-    }
-  }
+  const globals = csGlobalUsings(parsed)
   const out = new Map()
   for (const p of parsed) {
     const deps = new Set()
