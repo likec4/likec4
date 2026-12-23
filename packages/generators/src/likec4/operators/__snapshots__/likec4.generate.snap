@@ -30,12 +30,8 @@ specification {
     line dotted
   }
   
-  tag external {
-    color tomato
-  }
-  tag internal {
-    color grass
-  }
+  tag external
+  tag internal
 }
 
 model {
