@@ -953,6 +953,38 @@ function csAttributeOwner(cs, types, index) {
   )
 }
 
+/** The attributes and modifiers of the method whose parameters open at `paren`: the text since the previous member. */
+function csMemberLead({ code, bare }, paren) {
+  const lead = bare.slice(0, paren)
+  const start = Math.max(lead.lastIndexOf(';'), lead.lastIndexOf('{'), lead.lastIndexOf('}')) + 1
+  return { code: code.slice(start, paren), bare: bare.slice(start, paren) }
+}
+
+/** The name an action goes by in `[action]` and conventional routes, when `[ActionName("...")]` sets one. */
+function csActionName(lead) {
+  const m = /\bActionName(?:Attribute)?\s*\(/.exec(lead.bare)
+  if (!m) return null
+  const open = m.index + m[0].length - 1
+  return csLiteralArg(lead, open, closeParen(lead.bare, open))
+}
+
+/** Parameter types of the method whose parameters open at `paren`, to tell an override from an overload. */
+function csParameterTypes(bare, paren) {
+  return splitTopLevel(bare.slice(paren + 1, closeParen(bare, paren)))
+    .map((p) => p.replace(/\[[^\]]+\]/g, ' ').split('=')[0].trim().replace(/\s*\w+$/, '').replace(/\s+/g, ' '))
+    .join(',')
+}
+
+/** What an action needs besides its routing attributes, from its declaration. */
+function csActionInfo(cs, paren) {
+  const lead = csMemberLead(cs, paren)
+  return {
+    actionName: csActionName(lead),
+    overrides: /\boverride\b/.test(lead.bare),
+    params: csParameterTypes(cs.bare, paren),
+  }
+}
+
 /** Applies one routing attribute: a class `[Route]` adds a prefix, a method one adds to that action. */
 function csApplyRouteAttribute(cs, owner, sectionIndex, a, args, bareArgs) {
   if (sectionIndex < owner.index) {
@@ -963,7 +995,12 @@ function csApplyRouteAttribute(cs, owner, sectionIndex, a, args, bareArgs) {
   if (!method) return
   // Stacked sections ([HttpGet] [Route("x")]) all lead to the same method.
   if (!owner.actions.has(method.index)) {
-    owner.actions.set(method.index, { name: method.name, line: cs.at(sectionIndex), attrs: [] })
+    owner.actions.set(method.index, {
+      name: method.name,
+      line: cs.at(sectionIndex),
+      attrs: [],
+      ...csActionInfo(cs, method.index),
+    })
   }
   owner.actions.get(method.index).attrs.push({
     verbs: csAttributeVerbs(a[1], args, bareArgs),
@@ -1020,7 +1057,7 @@ function csConventionalActions(cs, types) {
       const index = t.brace + 1 + mm.index + mm[0].length - 1
       if (depth[index] !== depth[t.index] + 1 || t.actions.has(index)) continue
       if (/\b(?:static|override)\b/.test(mm[2]) || mm[4] || mm[3] === t.name || /\bNonAction\b/.test(mm[1])) continue
-      t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true })
+      t.actions.set(index, { name: mm[3], line: at(index), attrs: [], plain: true, ...csActionInfo(cs, index) })
     }
   }
 }
@@ -1173,8 +1210,9 @@ function csTypeIndex(parsed) {
     for (const t of p.types) {
       const key = csTypeKey(p.project, t.ns, t.name)
       const fullName = t.ns ? `${t.ns}.${t.name}` : t.name
-      if (!types.has(key)) types.set(key, { ns: t.ns, project: p.project, fullName, bases: [] })
+      if (!types.has(key)) types.set(key, { ns: t.ns, project: p.project, fullName, bases: [], imports: [] })
       types.get(key).bases.push(...t.bases)
+      types.get(key).imports.push(...p.usings.filter((u) => !u.alias && !u.isStatic).map((u) => u.name))
       if (!byFullName.has(fullName)) byFullName.set(fullName, [])
       if (!byFullName.get(fullName).includes(key)) byFullName.get(fullName).push(key)
     }
@@ -1184,24 +1222,26 @@ function csTypeIndex(parsed) {
 
 /**
  * The key of the type a base name (`OrdersController` or `V1.OrdersController`) refers to from the type
- * `derived`: in its namespace or an enclosing one, in its own project first, else any scanned type whose
- * full name ends with that name. A type never derives from itself, so `V2.OrdersController :
+ * `derived`: in its namespace or an enclosing one, then in a namespace its file imports, in its own project
+ * first; else a scanned type whose full name ends with that name, again in its own project first. A type never derives from itself, so `V2.OrdersController :
  * V1.OrdersController` finds the other one.
  */
 function csResolveBase(index, derived, name) {
-  const { ns, project } = index.types.get(derived)
+  const { ns, project, imports } = index.types.get(derived)
   const candidate = (key) => key !== derived && index.types.has(key)
-  for (let scope = ns;; scope = scope.slice(0, Math.max(0, scope.lastIndexOf('.')))) {
+  const scopes = [ns]
+  while (scopes.at(-1)) scopes.push(scopes.at(-1).slice(0, Math.max(0, scopes.at(-1).lastIndexOf('.'))))
+  for (const scope of [...scopes, ...imports]) {
     const fullName = scope ? `${scope}.${name}` : name
     const found = [csTypeKey(project, scope, name), ...(index.byFullName.get(fullName) ?? [])].find(candidate)
     if (found) return found
-    if (!scope) break
   }
   const endsWithName = (key) => {
     const { fullName } = index.types.get(key)
     return fullName === name || fullName.endsWith(`.${name}`)
   }
-  return [...index.types.keys()].find((key) => candidate(key) && endsWithName(key)) ?? null
+  const matches = [...index.types.keys()].filter((key) => candidate(key) && endsWithName(key))
+  return matches.find((key) => index.types.get(key).project === project) ?? matches[0] ?? null
 }
 
 /** The base types of `key`, nearest first, as keys of scanned types. */
@@ -1227,8 +1267,13 @@ function csEffectivePrefixes(index, controller) {
   return []
 }
 
-/** The same action declared again lower in the hierarchy: same name and same routing attributes. */
-const csSameAction = (a, b) => a.name === b.name && JSON.stringify(a.attrs) === JSON.stringify(b.attrs)
+/**
+ * The action `base` declared again lower in the hierarchy as `act`: an override, whose own routing attributes
+ * replace those of the base method, or the same name with the same routing attributes.
+ */
+const csSameAction = (act, base) =>
+  act.name === base.name &&
+  ((act.overrides && act.params === base.params) || JSON.stringify(act.attrs) === JSON.stringify(base.attrs))
 
 /**
  * A controller's own actions, then those it inherits from its bases (overloads included) that a class
@@ -1252,7 +1297,7 @@ function csEffectiveActions(index, controller) {
  */
 function csActionRoutes(controllerName, prefixes, act) {
   const controller = controllerName.replace(/Controller$/, '')
-  const action = act.name.replace(/(.)Async$/, '$1')
+  const action = act.actionName ?? act.name.replace(/(.)Async$/, '$1')
   const expand = (t) => t.replace(/\[controller\]/gi, controller).replace(/\[action\]/gi, action)
   // HTTP attributes without a template only restrict the verbs of the [Route] templates.
   const bareVerbs = [...new Set(act.attrs.filter((x) => x.template === null).flatMap((x) => x.verbs))]

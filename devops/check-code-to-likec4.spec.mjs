@@ -1015,20 +1015,20 @@ void describe('code-to-likec4 skill', () => {
     run('scan.mjs', ['--root', root, '--out', ir])
 
     const scanned = JSON.parse(readFileSync(ir, 'utf8'))
-    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
-      ['Index', 'ALL /Home/Index'],
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]).sort(), [
       ['AboutAsync', 'ALL /Home/About'],
-      ['Save', 'POST /Home/Save'],
-      ['Get', 'GET /api/Orders/{id}'],
       ['CreateAsync', 'POST /api/Orders/Create'],
-      ['Unrouted', 'ALL /api/Orders'],
+      ['GET /todos/{id}', 'GET /todos/{id}'],
+      ['Get', 'GET /api/Orders/{id}'],
       ['Health', 'GET /api/Orders/health'],
       ['Health_get', 'GET /api/Orders/health/{part}'],
-      ['GET /todos/{id}', 'GET /todos/{id}'],
-      ['List', 'GET /v2/items'],
-      ['List_get', 'GET /api/v2/items'],
+      ['Index', 'ALL /Home/Index'],
       ['List', 'GET /v1/items'],
+      ['List', 'GET /v2/items'],
       ['List_get', 'GET /api/v1/items'],
+      ['List_get', 'GET /api/v2/items'],
+      ['Save', 'POST /Home/Save'],
+      ['Unrouted', 'ALL /api/Orders'],
     ])
     const health = scanned.elements.find((e) => e.symbol === 'Health')
     assert.equal(health.file, 'OrdersController.cs')
@@ -1095,6 +1095,62 @@ void describe('code-to-likec4 skill', () => {
       ['orders/OrdersController.cs', 'GET /api/v2/orders'],
       ['orders/OrdersController.cs', 'GET /api/v2/orders/{id}'],
       ['payments/HealthController.cs', 'GET /payments/health'],
+    ])
+  })
+
+  void it('uses the routes of C# overrides, [ActionName] and the base controller the file refers to', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const service of ['catalog', 'orders']) {
+      mkdirSync(path.join(root, service))
+      writeFileSync(path.join(root, service, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      for (const area of ['Admin', 'Common']) {
+        writeFileSync(
+          path.join(root, service, `${area}Base.cs`),
+          [
+            `namespace ${service}.${area};`,
+            '',
+            `[Route("${service}/${area.toLowerCase()}")]`,
+            'public abstract class ApiBase : ControllerBase',
+            '{',
+            '    [HttpGet("old")]',
+            '    public virtual IActionResult Get() => Ok();',
+            '',
+            '    [HttpGet("old/{id}")]',
+            '    public virtual IActionResult Get(int id) => Ok();',
+            '}',
+            '',
+          ].join('\n'),
+        )
+      }
+    }
+    writeFileSync(
+      path.join(root, 'orders', 'OrdersController.cs'),
+      [
+        'using orders.Common;',
+        '',
+        'namespace orders.Controllers;',
+        '',
+        'public class OrdersController : ApiBase',
+        '{',
+        '    [HttpGet("new")]',
+        '    public override IActionResult Get() => Ok();',
+        '',
+        '    [HttpPost("[action]"), ActionName("Delete")]',
+        '    public IActionResult DeleteConfirmed(int id) => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => e.route).sort(), [
+      'GET /orders/common/new',
+      'GET /orders/common/old/{id}',
+      'POST /orders/common/Delete',
     ])
   })
 })
