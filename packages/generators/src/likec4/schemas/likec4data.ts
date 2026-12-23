@@ -134,8 +134,10 @@ function shortenRefs(value: unknown, instances: Record<string, string>): unknown
     return value
   }
   if (hasDeployedElement(value)) {
-    const prefix = `${instances[value.deployment]}.`
-    return value.element.startsWith(prefix) ? { ...value, element: value.element.slice(prefix.length) } : value
+    const instanceOf = instances[value.deployment]
+    return instanceOf && value.element.startsWith(`${instanceOf}.`)
+      ? { ...value, element: value.element.slice(instanceOf.length + 1) }
+      : value
   }
   return mapValues(value, item => shortenRefs(item, instances))
 }
