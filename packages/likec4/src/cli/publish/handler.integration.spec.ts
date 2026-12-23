@@ -259,6 +259,7 @@ describe('publish handler (real workspace)', () => {
           url: '../src/main.ts#L10-L30',
           relative: 'src/main.ts#L10-L30',
           sourcePath: 'docs/architecture.c4',
+          sourceProjectId: 'links',
         },
       ])
       const json = JSON.stringify(payload)

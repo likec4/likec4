@@ -230,6 +230,7 @@ export namespace BuildDocuments {
  */
 export namespace ResolveLink {
   export type Params = {
+    /** Project that declares the source document */
     projectId?: ProjectId | undefined
     /** Path of the declaring document, relative to its project root */
     sourcePath: string

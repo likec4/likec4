@@ -793,29 +793,37 @@ describe('LikeC4ModelBuilder', () => {
         url: '../shared/app.ts#L10-L30',
         relative: 'src/shared/app.ts#L10-L30',
         sourcePath: 'src/model/app.c4',
+        sourceProjectId: 'default',
       },
-      { url: '@shared/util.ts', sourcePath: 'src/model/app.c4' },
+      { url: '@shared/util.ts', sourcePath: 'src/model/app.c4', sourceProjectId: 'default' },
       { url: 'https://example.com' },
       { url: '/root/link', relative: 'root/link' },
       {
         url: './extended.ts',
         relative: 'src/extend/extended.ts',
         sourcePath: 'src/extend/extra.c4',
+        sourceProjectId: 'default',
       },
     ])
     expect(model.elements['plain']?.links).toEqual([
-      { url: './kind.ts', relative: 'src/spec/kind.ts', sourcePath: 'src/spec/spec.c4' },
+      { url: './kind.ts', relative: 'src/spec/kind.ts', sourcePath: 'src/spec/spec.c4', sourceProjectId: 'default' },
     ])
 
     const relationLinks = Object.values(model.relations).map(r => r.links)
     expect(relationLinks).toContainEqual([
-      { url: './rel.ts', relative: 'src/model/rel.ts', sourcePath: 'src/model/app.c4' },
+      {
+        url: './rel.ts',
+        relative: 'src/model/rel.ts',
+        sourcePath: 'src/model/app.c4',
+        sourceProjectId: 'default',
+      },
     ])
     expect(relationLinks).toContainEqual([
       {
         url: '../shared/uses.ts',
         relative: 'src/shared/uses.ts',
         sourcePath: 'src/spec/spec.c4',
+        sourceProjectId: 'default',
       },
     ])
 

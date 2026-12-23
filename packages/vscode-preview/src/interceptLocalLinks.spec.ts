@@ -4,8 +4,9 @@ import { handleLocalLinkClick, interceptLocalLinks } from './interceptLocalLinks
 
 const url = '../src/main.ts#L10-L30'
 const sourcePath = 'docs/architecture.c4'
+const projectId = 'default'
 
-function mockAnchor(link: string | null, source: string | null = sourcePath) {
+function mockAnchor(link: string | null, source: string | null = sourcePath, project: string | null = projectId) {
   return {
     closest: vi.fn((selector: string) =>
       selector === 'a[data-likec4-local-link]' && link !== null
@@ -13,6 +14,7 @@ function mockAnchor(link: string | null, source: string | null = sourcePath) {
           getAttribute: (name: string) => {
             if (name === 'data-likec4-local-link') return link
             if (name === 'data-likec4-local-source') return source
+            if (name === 'data-likec4-local-project') return project
             return null
           },
         }
@@ -21,8 +23,8 @@ function mockAnchor(link: string | null, source: string | null = sourcePath) {
   }
 }
 
-function mockEvent(target: unknown) {
-  return { target, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent
+function mockEvent(target: unknown, button = 0) {
+  return { target, button, preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as MouseEvent
 }
 
 describe('handleLocalLinkClick', () => {
@@ -35,7 +37,19 @@ describe('handleLocalLinkClick', () => {
     handleLocalLinkClick(e, openLocal)
     expect(e.preventDefault).toHaveBeenCalled()
     expect(e.stopPropagation).toHaveBeenCalled()
-    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, projectId)
+  })
+
+  it('forwards the declaring project id', () => {
+    const e = mockEvent(mockAnchor(url, sourcePath, 'owner'))
+    handleLocalLinkClick(e, openLocal)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, 'owner')
+  })
+
+  it('forwards no project id when the attribute is absent', () => {
+    const e = mockEvent(mockAnchor(url, sourcePath, null))
+    handleLocalLinkClick(e, openLocal)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, undefined)
   })
 
   it('walks up to a parent anchor via closest()', () => {
@@ -44,14 +58,20 @@ describe('handleLocalLinkClick', () => {
         if (selector === 'a[data-likec4-local-link]') {
           return {
             getAttribute: (name: string) =>
-              name === 'data-likec4-local-link' ? url : name === 'data-likec4-local-source' ? sourcePath : null,
+              name === 'data-likec4-local-link'
+                ? url
+                : name === 'data-likec4-local-source'
+                ? sourcePath
+                : name === 'data-likec4-local-project'
+                ? projectId
+                : null,
           }
         }
         return null
       }),
     }
     handleLocalLinkClick(mockEvent(nested), openLocal)
-    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, projectId)
   })
 
   it('does NOT intercept anchors without a local link', () => {
@@ -134,6 +154,7 @@ describe('local and external link dispatch', () => {
       href: new URL(url, 'https://abc123.vscode-webview.net/index.html').toString(),
       'data-likec4-local-link': url,
       'data-likec4-local-source': sourcePath,
+      'data-likec4-local-project': projectId,
     }
     const anchor = { getAttribute: (name: string) => attrs[name] ?? null }
     const target = {
@@ -148,13 +169,13 @@ describe('local and external link dispatch', () => {
     handleExternalLinkClick(e, openExternal)
     handleLocalLinkClick(e, openLocal)
     expect(openExternal).not.toHaveBeenCalled()
-    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, projectId)
     expect(e.preventDefault).toHaveBeenCalled()
   })
 })
 
 describe('interceptLocalLinks wiring', () => {
-  it('registers click (capture) and auxclick (bubble) listeners, cleanup removes them', () => {
+  it('opens on click or middle-button auxclick, ignores other auxclick buttons, cleanup removes both', () => {
     const openLocal = vi.fn()
     const calls: Array<{ type: string; capture: boolean; action: 'add' | 'remove' }> = []
     const listeners: Record<string, EventListener[]> = {}
@@ -181,9 +202,16 @@ describe('interceptLocalLinks wiring', () => {
     expect(calls).toContainEqual({ type: 'click', capture: true, action: 'add' })
     expect(calls).toContainEqual({ type: 'auxclick', capture: false, action: 'add' })
 
-    const event = mockEvent(mockAnchor(url))
-    listeners['auxclick']?.[0]?.(event as unknown as Event)
-    expect(openLocal).toHaveBeenCalledWith(url, sourcePath)
+    const event = (button: number) => mockEvent(mockAnchor(url), button) as unknown as Event
+    listeners['auxclick']?.[0]?.(event(2))
+    listeners['auxclick']?.[0]?.(event(0))
+    expect(openLocal).not.toHaveBeenCalled()
+    listeners['auxclick']?.[0]?.(event(1))
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, projectId)
+
+    openLocal.mockClear()
+    listeners['click']?.[0]?.(event(0))
+    expect(openLocal).toHaveBeenCalledWith(url, sourcePath, projectId)
 
     cleanup()
     expect(listeners['click']).toHaveLength(0)

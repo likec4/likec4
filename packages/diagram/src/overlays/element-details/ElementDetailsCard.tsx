@@ -432,6 +432,7 @@ export function ElementDetailsCard({
                       target="_blank"
                       data-likec4-local-link={defaultLink.sourcePath ? defaultLink.url : undefined}
                       data-likec4-local-source={defaultLink.sourcePath}
+                      data-likec4-local-project={defaultLink.sourceProjectId}
                       size="lg"
                       variant="default"
                       radius="sm"

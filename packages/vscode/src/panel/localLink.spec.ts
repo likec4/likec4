@@ -80,6 +80,45 @@ describe('resolveLocalLinkTarget', () => {
     }, [posixFolder])).toEqual({ ok: false, reason: 'outside-workspace' })
   })
 
+  it('treats backslashes as literal filename characters on POSIX', () => {
+    expect(resolveLocalLinkTarget({
+      scheme: 'file',
+      authority: '',
+      path: '/home/me/project/../other\\..\\project/secret.ts',
+    }, [posixFolder])).toEqual({ ok: false, reason: 'outside-workspace' })
+  })
+
+  it('accepts a POSIX filename containing backslashes inside the workspace', () => {
+    const result = resolveLocalLinkTarget({
+      scheme: 'file',
+      authority: '',
+      path: '/home/me/project/src/a\\b.ts',
+    }, [posixFolder])
+    expect(result).toEqual({
+      ok: true,
+      target: {
+        uri: { scheme: 'file', authority: '', path: '/home/me/project/src/a\\b.ts' },
+        selection: null,
+      },
+    })
+  })
+
+  it('returns the normalized path that containment was checked against', () => {
+    const result = resolveLocalLinkTarget({
+      scheme: 'file',
+      authority: '',
+      path: '/home/me/project/src/../main.ts',
+      fragment: '#L2',
+    }, [posixFolder])
+    expect(result).toEqual({
+      ok: true,
+      target: {
+        uri: { scheme: 'file', authority: '', path: '/home/me/project/main.ts' },
+        selection: { startLine: 1, endLine: 1 },
+      },
+    })
+  })
+
   it('rejects a sibling prefix that only starts with the workspace path', () => {
     expect(resolveLocalLinkTarget({
       scheme: 'file',
@@ -134,6 +173,15 @@ describe('resolveLocalLinkTarget', () => {
       authority: '',
       path: '/c:/Users/me/project\\..\\other\\main.ts',
     }, [windowsFolder])).toEqual({ ok: false, reason: 'outside-workspace' })
+  })
+
+  it('rejects backslash traversal in a Windows UNC share', () => {
+    expect(resolveLocalLinkTarget({
+      scheme: 'file',
+      authority: 'server',
+      path: '/share/project/..\\other\\main.ts',
+    }, [{ scheme: 'file', authority: 'server', path: '/share/project' }]))
+      .toEqual({ ok: false, reason: 'outside-workspace' })
   })
 
   it('accepts vscode-vfs targets inside a virtual workspace', () => {
@@ -218,6 +266,31 @@ describe('prepareLocalLink', () => {
       scheme: 'file',
       authority: '',
       path: '/home/me/project/src/main.rs',
+    })
+  })
+
+  it('checks existence of the normalized target inside the workspace', async () => {
+    const exists = vi.fn(async () => true)
+    const result = await prepareLocalLink(
+      {
+        scheme: 'file',
+        authority: '',
+        path: '/home/me/project/src/../main.rs',
+      },
+      [posixFolder],
+      exists,
+    )
+    expect(result).toEqual({
+      ok: true,
+      target: {
+        uri: { scheme: 'file', authority: '', path: '/home/me/project/main.rs' },
+        selection: null,
+      },
+    })
+    expect(exists).toHaveBeenCalledWith({
+      scheme: 'file',
+      authority: '',
+      path: '/home/me/project/main.rs',
     })
   })
 

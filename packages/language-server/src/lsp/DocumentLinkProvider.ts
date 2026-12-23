@@ -70,8 +70,9 @@ export class LikeC4DocumentLinkProvider implements DocumentLinkProvider {
   }
 
   /**
-   * Resolves a link declared in a document identified by its project-relative path
-   * (the `Link.sourcePath` value). Returns null when no such document is loaded.
+   * Resolves a link declared in a document identified by its declaring project id
+   * and project-relative path (`Link.sourceProjectId` and `Link.sourcePath`).
+   * Returns null when no such document is loaded.
    */
   resolveLinkBySourcePath(projectId: ProjectId | undefined, sourcePath: string, link: string): string | null {
     const projectsManager = this.services.shared.workspace.ProjectsManager

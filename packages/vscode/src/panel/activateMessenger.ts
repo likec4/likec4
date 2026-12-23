@@ -126,7 +126,7 @@ export function activateMessenger() {
     }
   })
 
-  messenger.onWebviewOpenLocalLink(async ({ url, sourcePath }) => {
+  messenger.onWebviewOpenLocalLink(async ({ url, sourcePath, projectId }) => {
     const toParts = (uri: vscode.Uri): LocalLinkUri => ({
       scheme: uri.scheme,
       authority: uri.authority,
@@ -142,7 +142,7 @@ export function activateMessenger() {
     let resolved: string | null
     try {
       resolved = await rpc.resolveLink({
-        projectId: toValue(preview.projectId),
+        projectId: projectId ?? toValue(preview.projectId),
         sourcePath,
         url,
       })
@@ -165,13 +165,12 @@ export function activateMessenger() {
       return
     }
 
-    const targetUri = parsed.with({ query: '', fragment: '' })
     const result = await prepareLocalLink(
       toParts(parsed),
       (vscode.workspace.workspaceFolders ?? []).map(folder => toParts(folder.uri)),
-      async () => {
+      async (uri) => {
         try {
-          await vscode.workspace.fs.stat(targetUri)
+          await vscode.workspace.fs.stat(vscode.Uri.from(uri))
           return true
         } catch {
           return false
@@ -180,6 +179,7 @@ export function activateMessenger() {
     )
 
     if (!result.ok) {
+      const requested = parsed.with({ query: '', fragment: '' })
       switch (result.reason) {
         case 'not-local':
           warn(`LikeC4: Cannot open link: ${url}`)
@@ -188,11 +188,12 @@ export function activateMessenger() {
           warn(`LikeC4: Cannot open link outside the workspace: ${url}`)
           return
         case 'not-found':
-          warn(`LikeC4: Cannot open link: file not found: ${targetUri.fsPath || targetUri.path}`)
+          warn(`LikeC4: Cannot open link: file not found: ${requested.fsPath || requested.path}`)
           return
       }
     }
 
+    const targetUri = vscode.Uri.from(result.target.uri)
     const selection = result.target.selection
     const range = selection
       ? new vscode.Range(selection.startLine, 0, selection.endLine, Number.MAX_SAFE_INTEGER)

@@ -54,9 +54,18 @@ export function parseLineSelection(fragment: string | undefined): LineSelection 
   }
 }
 
-function normalizePath(path: string): string {
+const windowsDrivePath = /^\/?[a-zA-Z]:([\\/]|$)/
+
+function usesWindowsPaths(...uris: LocalLinkUri[]): boolean {
+  return uris.some(uri =>
+    windowsDrivePath.test(uri.path) ||
+    (uri.scheme.toLowerCase() === 'file' && uri.authority !== '' && uri.authority.toLowerCase() !== 'localhost')
+  )
+}
+
+function normalizePath(path: string, windows: boolean): string {
   const segments: string[] = []
-  for (const segment of path.replaceAll('\\', '/').split('/')) {
+  for (const segment of (windows ? path.replaceAll('\\', '/') : path).split('/')) {
     if (!segment || segment === '.') {
       continue
     }
@@ -69,16 +78,16 @@ function normalizePath(path: string): string {
   return '/' + segments.join('/')
 }
 
-function isInsideFolder(target: LocalLinkUri, folder: LocalLinkUri): boolean {
+function isInsideFolder(target: LocalLinkUri, folder: LocalLinkUri, windows: boolean): boolean {
   if (target.scheme.toLowerCase() !== folder.scheme.toLowerCase()) {
     return false
   }
   if (target.authority.toLowerCase() !== folder.authority.toLowerCase()) {
     return false
   }
-  let targetPath = normalizePath(target.path)
-  let folderPath = normalizePath(folder.path)
-  if (/^\/[a-z]:\//i.test(targetPath) || /^\/[a-z]:\//i.test(folderPath)) {
+  let targetPath = normalizePath(target.path, windows)
+  let folderPath = normalizePath(folder.path, windows)
+  if (windows) {
     targetPath = targetPath.toLowerCase()
     folderPath = folderPath.toLowerCase()
   }
@@ -103,7 +112,8 @@ export function resolveLocalLinkTarget(
   if (!isLocalLink(link)) {
     return { ok: false, reason: 'not-local' }
   }
-  if (!workspaceFolders.some(folder => isInsideFolder(link, folder))) {
+  const folder = workspaceFolders.find(folder => isInsideFolder(link, folder, usesWindowsPaths(link, folder)))
+  if (!folder) {
     return { ok: false, reason: 'outside-workspace' }
   }
   return {
@@ -112,7 +122,7 @@ export function resolveLocalLinkTarget(
       uri: {
         scheme: link.scheme,
         authority: link.authority,
-        path: link.path,
+        path: normalizePath(link.path, usesWindowsPaths(link, folder)),
       },
       selection: parseLineSelection(link.fragment),
     },

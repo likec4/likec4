@@ -511,6 +511,7 @@ export class BaseParser {
           title,
           relative: relative && relative !== url ? relative : undefined,
           sourcePath: isResolved ? this.docPathInProject : undefined,
+          sourceProjectId: isResolved ? this.project.id : undefined,
         }) as c4.Link
       },
     )
