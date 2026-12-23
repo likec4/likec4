@@ -133,7 +133,10 @@ export function applySemanticLayoutTool(
       }
 
       return {
-        content: [],
+        content: [{
+          type: 'text',
+          text: JSON.stringify(structuredContent),
+        }],
         structuredContent,
       }
 
