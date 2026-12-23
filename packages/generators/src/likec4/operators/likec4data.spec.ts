@@ -211,4 +211,64 @@ describe('likec4data', () => {
     )
     await expect(output).toMatchFileSnapshot('__snapshots__/likec4.generate.snap')
   })
+  it('names elements inside deployed instances relative to the instance', ({ expect }) => {
+    const output = materialize(likec4data(), {
+      deployment: {
+        elements: [
+          { id: 'prod', kind: 'node' },
+          { id: 'prod.app', element: 'cloud.app' },
+          { id: 'prod.db', element: 'cloud.db' },
+        ],
+        relations: [{
+          source: { deployment: 'prod.app', element: 'cloud.app.api' },
+          target: { deployment: 'prod.db' },
+        }],
+      },
+      views: {
+        prod: {
+          _type: 'deployment',
+          id: 'prod',
+          rules: [
+            {
+              include: [
+                {
+                  source: { ref: { deployment: 'prod.app', element: 'cloud.app.api' } },
+                  target: { wildcard: true },
+                },
+                // already relative
+                { incoming: { ref: { deployment: 'prod.app', element: 'ui' } } },
+              ],
+            },
+            {
+              targets: [{ ref: { deployment: 'prod.app', element: 'cloud.app.api.v1' } }],
+              style: { color: 'red' },
+            },
+          ],
+        },
+      },
+    })
+    expect(output).toMatchInlineSnapshot(`
+      "deployment {
+        prod = node {
+          instanceOf cloud.app
+          
+          instanceOf cloud.db
+        }
+        
+        prod.app.api -> prod.db
+      }
+
+      views {
+        deployment view prod {
+          include
+            prod.app.api -> *,
+            -> prod.app.ui
+          
+          style prod.app.api.v1 {
+            color red
+          }
+        }
+      }"
+    `)
+  })
 })

@@ -336,6 +336,50 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.view('index').$view.autoLayout).toEqual(original.view('index').$view.autoLayout)
   })
 
+  it('round-trips references to elements inside deployed instances', async () => {
+    const source = `
+      specification {
+        element system
+        element component
+        deploymentNode node
+      }
+      model {
+        cloud = system {
+          app = component {
+            api = component {
+              v1 = component
+            }
+            ui = component
+          }
+        }
+      }
+      deployment {
+        node prod {
+          app = instanceOf cloud.app
+          cloud = instanceOf cloud
+          app.ui -> cloud.app.api 'calls'
+        }
+      }
+      views {
+        deployment view index {
+          include prod.**
+          style prod.app.api {
+            color red
+          }
+        }
+      }
+    `
+    const relationsOf = async (dsl: string) => {
+      const { $data } = await (await fromSource(dsl, { throwIfInvalid: true })).parsedModel()
+      return Object.values($data.deployments.relations).map(({ source, target, title }) => ({ source, target, title }))
+    }
+
+    const dsl = await (await fromSource(source)).toDSL()
+
+    expect(dsl).toContain('style prod.app.api {')
+    expect(await relationsOf(dsl)).toEqual(await relationsOf(source))
+  })
+
   describe('writeDSL', () => {
     beforeEach(() => {
       vol.reset()
