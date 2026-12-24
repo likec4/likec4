@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, before, describe, it } from 'node:test'
+import { csharpActionRules } from './code-to-likec4-csharp-rules.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const skillDir = path.join(repoRoot, 'skills/code-to-likec4')
@@ -740,7 +741,7 @@ void describe('code-to-likec4 skill', () => {
         'todos.MapGet("/", (AppDb db) => db.Todos);',
         'todos.MapPost("/{id}", (int id) => id);',
         'app.MapGroup("/api").MapGroup("v2").MapDelete("items/{id}", (int id) => id);',
-        'app.MapMethods("/check", [HttpMethods.Options, "HEAD"], () => "");',
+        'app.MapMethods("/check", [HttpMethods.Options, "HEAD"], () => "GET");',
         'app.MapGet(Handlers.Health);',
         'app.Run();',
         '',
@@ -994,6 +995,7 @@ void describe('code-to-likec4 skill', () => {
         '    public async Task<IActionResult> AboutAsync() => View();',
         '    [NonAction] public string Helper() => "";',
         '    [HttpPost] public IActionResult Save() => View();',
+        '    [AcceptVerbs(HttpVerbs.Get | HttpVerbs.Head)] public ActionResult Ping() => View();',
         '    public static void Tool() { }',
         '}',
         '',
@@ -1027,6 +1029,7 @@ void describe('code-to-likec4 skill', () => {
       ['List', 'GET /v2/items'],
       ['List_get', 'GET /api/v1/items'],
       ['List_get', 'GET /api/v2/items'],
+      ['Ping', 'GET,HEAD /Home/Ping'],
       ['Save', 'POST /Home/Save'],
       ['Unrouted', 'ALL /api/Orders'],
     ])
@@ -1098,114 +1101,71 @@ void describe('code-to-likec4 skill', () => {
     ])
   })
 
-  void it('uses the routes of C# overrides, [ActionName] and the base controller the file refers to', () => {
+  void it('finds the base of a C# controller through the usings of its file or project', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
     tempRoots.push(root)
-    for (const service of ['catalog', 'orders']) {
-      mkdirSync(path.join(root, service))
-      writeFileSync(path.join(root, service, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
-      for (const area of ['Admin', 'Common']) {
-        writeFileSync(
-          path.join(root, service, `${area}Base.cs`),
-          [
-            `namespace ${service}.${area};`,
-            '',
-            `[Route("${service}/${area.toLowerCase()}")]`,
-            'public abstract class ApiBase : ControllerBase',
-            '{',
-            '    [HttpGet("old")]',
-            '    public virtual IActionResult Get() => Ok();',
-            '',
-            '    [HttpGet("old/{id}")]',
-            '    public virtual IActionResult Get(int id) => Ok();',
-            '}',
-            '',
-          ].join('\n'),
-        )
-      }
+    const write = (file, ...lines) => {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      writeFileSync(path.join(root, file), `${lines.join('\n')}\n`)
     }
-    writeFileSync(
-      path.join(root, 'orders', 'OrdersController.cs'),
-      [
-        'using orders.Common;',
-        '',
-        'namespace orders.Controllers;',
-        '',
-        'public class OrdersController : ApiBase',
+    for (const project of ['Common', 'Core', 'Orders', 'Payments', 'Zeta']) {
+      write(`${project}/${project}.csproj`, '<Project Sdk="Microsoft.NET.Sdk.Web" />')
+    }
+    // Decoys in the same project and around `Core`, so that the listing order cannot pick the right base by luck.
+    for (
+      const [file, ns] of [['Common', 'Common'], ['Core', 'Core'], ['Orders/Admin', 'Orders.Admin'], ['Zeta', 'Zeta']]
+    ) {
+      write(
+        `${file}/ApiBase.cs`,
+        `namespace ${ns};`,
+        `[Route("${ns.toLowerCase()}/[controller]")]`,
+        'public abstract class ApiBase<TKey> : ControllerBase',
         '{',
-        '    [HttpGet("new")]',
-        '    public override IActionResult Get() => Ok();',
-        '',
-        '    [HttpPost("[action]"), ActionName("Delete")]',
-        '    public IActionResult DeleteConfirmed(int id) => Ok();',
+        '    [HttpGet("{id}")] public virtual IActionResult Get(TKey id) => Ok();',
+        '    [HttpGet("by-name/{name}")] public virtual IActionResult Get(string name) => Ok();',
         '}',
-        '',
-      ].join('\n'),
-    )
-
-    const ir = path.join(root, 'ir.json')
-    run('scan.mjs', ['--root', root, '--out', ir])
-
-    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
-    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => e.route).sort(), [
-      'GET /orders/common/new',
-      'GET /orders/common/old/{id}',
-      'POST /orders/common/Delete',
-    ])
-  })
-
-  void it('follows overrides of generic C# bases, nameof action names, [NonAction] and global usings', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
-    tempRoots.push(root)
-    for (const project of ['Api', 'Core', 'Legacy', 'Zeta']) {
-      mkdirSync(path.join(root, project))
-      writeFileSync(path.join(root, project, `${project}.csproj`), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
-    }
-    // Two decoys around `Core`, so that the listing order cannot pick the right base by luck.
-    for (const project of ['Core', 'Legacy', 'Zeta']) {
-      writeFileSync(
-        path.join(root, project, 'CrudController.cs'),
-        [
-          `namespace ${project}.Web;`,
-          '',
-          `[Route("${project.toLowerCase()}/[controller]")]`,
-          'public abstract class CrudController<TEntity, TKey> : ControllerBase',
-          '{',
-          '    [HttpGet("{id}")]',
-          '    public virtual Task<ActionResult<TEntity>> Get(TKey id) => null;',
-          '',
-          '    [HttpGet("by-name/{name}")]',
-          '    public virtual Task<ActionResult<TEntity>> Get(string name) => null;',
-          '',
-          '    [HttpPost]',
-          '    public virtual Task<IActionResult> Create([FromBody] TEntity entity, CancellationToken ct = default) => null;',
-          '',
-          '    [HttpDelete("{id}")]',
-          '    public virtual Task<IActionResult> Delete(TKey id) => null;',
-          '}',
-          '',
-        ].join('\n'),
       )
     }
-    writeFileSync(path.join(root, 'Api', 'GlobalUsings.cs'), 'global using Core.Web;\n')
-    writeFileSync(
-      path.join(root, 'Api', 'OrdersController.cs'),
-      [
-        'namespace Api.Controllers;',
-        '',
-        'public class OrdersController : CrudController<Order, Guid>',
+    write('Payments/GlobalUsings.cs', 'global using Core;')
+    for (const [name, using] of [['Orders', 'using Core;'], ['Payments', '']]) {
+      write(
+        `${name}/${name}Controller.cs`,
+        using,
+        `namespace ${name}.Controllers;`,
+        `public class ${name}Controller : ApiBase<Guid>`,
         '{',
-        '    [HttpGet("find/{name}")]',
-        '    public override Task<ActionResult<Order>> Get(string? name) => null;',
+        '    [HttpGet("find/{id}")] public override IActionResult Get(Guid id) => Ok();',
+        '}',
+      )
+    }
+
+    const { elements } = JSON.parse(run('scan.mjs', ['--root', root, '--out', '-']))
+    assert.deepEqual(elements.filter((e) => e.route).map((e) => [e.file, e.route]).sort(), [
+      ['Orders/OrdersController.cs', 'GET /core/Orders/by-name/{name}'],
+      ['Orders/OrdersController.cs', 'GET /core/Orders/find/{id}'],
+      ['Payments/PaymentsController.cs', 'GET /core/Payments/by-name/{name}'],
+      ['Payments/PaymentsController.cs', 'GET /core/Payments/find/{id}'],
+    ])
+  })
+
+  void it('shows C# route constants by name and reports actions where the controller declares them', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    writeFileSync(
+      path.join(root, 'OrdersController.cs'),
+      [
+        '[Route(Routes.Base + "/[controller]")]',
+        'public abstract class OrdersBase : ControllerBase',
+        '{',
+        '    [HttpGet(Routes.Item)] public virtual IActionResult Get() => Ok();',
+        '    [HttpGet("list")] public IActionResult List() => Ok();',
+        '}',
         '',
-        '    [HttpPost("submit")]',
-        '    public override Task<IActionResult> Create([FromBody] Models.Order order, CancellationToken ct) => null;',
-        '',
-        '    [NonAction]',
-        '    public override Task<IActionResult> Delete(Guid id) => null;',
-        '',
-        '    [HttpGet("[action]"), ActionName(nameof(ExportAsync))]',
-        '    public Task<IActionResult> ExportAsync() => null;',
+        '[Tags("orders")]',
+        'public class OrdersController : OrdersBase',
+        '{',
+        '    [HttpGet($"{Routes.Item}/lines"), ActionName("Lines")] public IActionResult Lines() => Ok();',
+        '    public override IActionResult Get() => Ok();',
         '}',
         '',
       ].join('\n'),
@@ -1215,11 +1175,35 @@ void describe('code-to-likec4 skill', () => {
     run('scan.mjs', ['--root', root, '--out', ir])
 
     const scanned = JSON.parse(readFileSync(ir, 'utf8'))
-    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => e.route).sort(), [
-      'GET /core/Orders/ExportAsync',
-      'GET /core/Orders/find/{name}',
-      'GET /core/Orders/{id}',
-      'POST /core/Orders/submit',
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route, e.line]), [
+      ['Lines', 'GET /<Routes.Base>/Orders/<Routes.Item>/lines', 11],
+      ['Get', 'GET /<Routes.Base>/Orders/<Routes.Item>', 12],
+      ['List', 'GET /<Routes.Base>/Orders/list', 9],
     ])
   })
+})
+
+void describe('code-to-likec4 finds the C# routes ASP.NET Core serves', () => {
+  const routes = new Map()
+
+  // One scan for all rules, each in a project of its own.
+  before(() => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const [i, { source }] of csharpActionRules.entries()) {
+      mkdirSync(path.join(root, `rule${i}`))
+      writeFileSync(path.join(root, `rule${i}`, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      writeFileSync(path.join(root, `rule${i}`, 'Api.cs'), `namespace Rules\n{\n${source}\n}\n`)
+    }
+    const { elements } = JSON.parse(run('scan.mjs', ['--root', root, '--out', '-']))
+    for (const { file, route } of elements.filter((e) => e.route)) {
+      routes.set(file, [...(routes.get(file) ?? []), route])
+    }
+  })
+
+  for (const [i, { rule, routes: served }] of csharpActionRules.entries()) {
+    void it(rule, () => {
+      assert.deepEqual(routes.get(`rule${i}/Api.cs`)?.sort(), served.toSorted())
+    })
+  }
 })
