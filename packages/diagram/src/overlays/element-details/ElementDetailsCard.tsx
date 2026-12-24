@@ -57,6 +57,7 @@ import { metadataSearchQuery } from '../../search/metadata-search'
 import { stopPropagation } from '../../utils'
 import * as styles from './ElementDetailsCard.css'
 import { CardFooter, CardFooterSection, ElementTitle } from './ElementDetailsCard.css'
+import { Mentions, useMentions } from './Mentions'
 import { MetadataList, MetadataProvider } from './MetadataValue'
 import { PropertiesSplit } from './PropertiesSplit'
 import { TabPanelDeployments } from './TabPanelDeployments'
@@ -316,10 +317,12 @@ export function ElementDetailsCard({
   const technologies = elementModel.technology
     ? elementModel.technology.split(',').map(t => t.trim()).filter(Boolean)
     : []
+  const mentions = useMentions(logicalElement)
   const hasFacts = technologies.length > 0
     || elementModel.links.length > 0
     || elementModel.hasMetadata()
     || !!deploymentElement?.isInstance()
+    || !!mentions
 
   return (
     <m.dialog
@@ -532,6 +535,11 @@ export function ElementDetailsCard({
                               <MetadataList
                                 entries={entries(elementModel.metadata).sort(([a], [b]) => a.localeCompare(b))}
                                 onSearch={(key, value) => diagram.openSearch(metadataSearchQuery(key, value))} />
+                            </Fact>
+                          )}
+                          {mentions && (
+                            <Fact label="mentioned in">
+                              <Mentions mentions={mentions} currentView={viewId} />
                             </Fact>
                           )}
                         </div>
