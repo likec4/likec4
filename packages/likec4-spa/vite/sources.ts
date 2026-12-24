@@ -37,6 +37,7 @@ export function appFromSources(): AppSource {
         conditions: ['sources', 'import', 'default'],
         alias: {
           // Virtual modules import `likec4/*`, tsconfig paths do not apply to them
+          'likec4/core/utils': resolve(spaRoot, 'shims/utils.ts'),
           'likec4/react': resolve(spaRoot, 'shims/react.ts'),
           'likec4/model': resolve(spaRoot, 'shims/model.ts'),
           'likec4/vite-plugin/internal': resolve(spaRoot, 'shims/vite-plugin.ts'),

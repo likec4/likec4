@@ -352,6 +352,9 @@ catalogs:
     playwright:
       specifier: 1.65.1
       version: 1.65.1
+    refractor:
+      specifier: 5.0.0
+      version: 5.0.0
     rehype-prism-plus:
       specifier: 2.0.2
       version: 2.0.2
@@ -1385,6 +1388,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.97.0(oxlint-tsgolint@7.0.2009)
+      refractor:
+        specifier: 'catalog:'
+        version: 5.0.0
       rehype-format:
         specifier: 5.0.1
         version: 5.0.1
