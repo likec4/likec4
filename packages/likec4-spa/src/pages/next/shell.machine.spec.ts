@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
 import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
-import { selectActiveTab, selectSavedTabs, shellMachine } from './shell.machine'
+import { type NavigateToParams, selectActiveTab, selectSavedTabs, shellMachine } from './shell.machine'
 import { selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 
 const view = { id: 'index' } as DiagramView
@@ -13,7 +13,14 @@ const projectA = 'a' as ProjectId
 const projectB = 'b' as ProjectId
 
 function createShell(leftOpen = false, saved: SavedTab[] = []) {
-  const shell = createActor(shellMachine, {
+  // changes the URL in the app: here the URL stays, unless the test changes it
+  const navigateTo = vi.fn<(params: NavigateToParams) => void>()
+  const machine = shellMachine.provide({
+    actions: {
+      navigateTo: (_, params) => navigateTo(params),
+    },
+  })
+  const shell = createActor(machine, {
     input: {
       diagramLogic: fakeDiagramLogic,
       dock: { ...initialDock, left: { ...initialDock.left, open: leftOpen } },
@@ -28,7 +35,7 @@ function createShell(leftOpen = false, saved: SavedTab[] = []) {
   const url = (tabId: string, v = view, projectId = projectA) =>
     shell.send({ type: 'url.changed', tabId, projectId, view: v })
   const dock = () => shell.getSnapshot().context.dock
-  return { shell, activeTab, slot, tab, diagramOf, url, dock }
+  return { shell, activeTab, slot, tab, diagramOf, url, dock, navigateTo }
 }
 
 describe('shellMachine', () => {
@@ -83,7 +90,7 @@ describe('shellMachine', () => {
   })
 
   it('stops a tab and its diagram when it closes', () => {
-    const { shell, activeTab, tab, diagramOf, url } = createShell()
+    const { shell, activeTab, tab, diagramOf, url, navigateTo } = createShell()
     url('main')
     url('t2')
     const closed = tab('t2')
@@ -97,10 +104,12 @@ describe('shellMachine', () => {
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 'activeTabLink:main'])
     expect(activeTab()?.id).toBe('main')
     expect(shell.getSnapshot().value).toBe('active')
+    // and so does the URL
+    expect(navigateTo.mock.calls).toEqual([[{ tabId: 'main', projectId: projectA, viewId: 'index' }]])
   })
 
   it('is idle with no tab, and shows the last of the others when the active tab closes', () => {
-    const { shell, activeTab, url } = createShell()
+    const { shell, activeTab, url, navigateTo } = createShell()
     expect(shell.getSnapshot().value).toBe('idle')
     expect(activeTab()).toBeNull()
 
@@ -111,9 +120,12 @@ describe('shellMachine', () => {
     shell.send({ type: 'tab.close', tabId: 't2' })
     expect(activeTab()?.id).toBe('t3')
 
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ tabId: 't3', projectId: projectA, viewId: 'index' })
+
     // a background tab closes: the active one stays
     shell.send({ type: 'tab.close', tabId: 'main' })
     expect(activeTab()?.id).toBe('t3')
+    expect(navigateTo).toHaveBeenCalledOnce()
 
     shell.send({ type: 'tab.close', tabId: 't3' })
     expect(shell.getSnapshot().value).toBe('idle')
@@ -315,7 +327,7 @@ describe('shellMachine', () => {
       expect(diagramOf('main').getSnapshot().context.input).not.toHaveProperty('dynamicViewVariant')
     })
 
-    it('saves a live tab as its diagram is now', () => {
+    it('saves a live tab as its diagram is now, the main tab first', () => {
       const { shell, diagramOf, url } = createShell(false, [saved('t2', 'other')])
       url('main')
       diagramOf('main').send({
@@ -327,7 +339,7 @@ describe('shellMachine', () => {
         },
       })
 
-      expect(selectSavedTabs(shell.getSnapshot())).toEqual([saved('t2', 'other'), {
+      expect(selectSavedTabs(shell.getSnapshot())).toEqual([{
         id: 'main',
         projectId: projectA,
         viewId: 'index',
@@ -345,11 +357,11 @@ describe('shellMachine', () => {
         inspector: { type: 'view' },
         relationships: null,
         relationshipDetails: null,
-      }])
+      }, saved('t2', 'other')])
     })
 
-    it('is idle when the active tab closes and only dormant ones are left', () => {
-      const { shell, activeTab, url } = createShell(false, [saved('t2', 'other')])
+    it('is idle when the active tab closes and only dormant ones are left, until the URL wakes one up', () => {
+      const { shell, activeTab, url, navigateTo } = createShell(false, [saved('t2', 'other')])
       url('main')
 
       shell.send({ type: 'tab.close', tabId: 'main' })
@@ -357,6 +369,10 @@ describe('shellMachine', () => {
       expect(shell.getSnapshot().value).toBe('idle')
       expect(activeTab()).toBeNull()
       expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['t2'])
+      expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ tabId: 't2', projectId: projectA, viewId: 'other' })
+
+      url('t2', otherView)
+      expect(activeTab()?.id).toBe('t2')
     })
   })
 })

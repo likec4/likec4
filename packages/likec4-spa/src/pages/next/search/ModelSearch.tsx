@@ -12,18 +12,17 @@ import { useHotkeys } from '@mantine/hooks'
 import { IconArrowRight, IconSearch, IconX } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { AnimatePresence, m } from 'motion/react'
-import { type ComponentProps, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { useLikeC4ProjectContext } from '../../../context/safeCtx'
 import { useCurrentViewId, useProjectModel } from '../../../hooks'
 import { selectDockShell, useShellSelector, useTab } from '../ctx'
 import {
   newTabId,
-  useDockShellActions,
   useNavigateToTab,
   useNavigateToView,
+  useShellActions,
 } from '../hooks'
 import { selectTabDiagram } from '../tab.machine'
-import { viewTitle } from '../ViewsBrowser'
 import { HitPreview } from './HitPreview'
 import {
   type SearchFilter,
@@ -55,7 +54,7 @@ const selectSearchOpen = selectDockShell(d => d.search)
  */
 export function ModelSearch() {
   const open = useShellSelector(selectSearchOpen)
-  const { openSearch, closeSearch } = useDockShellActions()
+  const { openSearch, closeSearch } = useShellActions()
   useHotkeys(
     open ? [] : [
       ['mod+k', () => openSearch(), { preventDefault: true }],
@@ -117,7 +116,7 @@ function useActions(hit: SearchHit | null, close: () => void): Action[] {
       return null
     }
     return {
-      label: view.id === viewId ? `Show on this view` : `Show on ${viewTitle(view.titleOrId)}`,
+      label: view.id === viewId ? `Show on this view` : `Show on ${view.titleOrId}`,
       keys: '↵',
       run: done(() => tab.send({ type: 'element.reveal', fqn, viewId: view.id })),
     }
@@ -199,7 +198,7 @@ function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) =
   const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>(initial.filters)
   const [scope, setScope] = useState<SearchScope>(initial.scope)
   /** Closes the search as it is now, to open with it again */
-  const onClose = () => close({ projectId: model.projectId, text: query, filters, scope })
+  const onClose = useEffectEvent(() => close({ projectId: model.projectId, text: query, filters, scope }))
   const [active, setActive] = useState(0)
   const deferredQuery = useDeferredValue(query, query)
   const { rows, counts, items } = useMemo(
@@ -826,7 +825,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
       case 'element':
         return [hit.title, hit.id]
       case 'view':
-        return [viewTitle(hit.title), hit.folder.length > 0 ? hit.folder.join(' / ') : `${hit.viewType} view`]
+        return [hit.title, hit.folder.length > 0 ? hit.folder.join(' / ') : `${hit.viewType} view`]
       case 'relationship':
         return hit.title
           ? [hit.title, `${hit.source.title} → ${hit.target.title}`]

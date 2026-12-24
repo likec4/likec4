@@ -2,6 +2,7 @@ import type { ThemeColor, ViewId } from '@likec4/core/types'
 import type { OmittedHTMLProps } from '@likec4/styles/types'
 import type { RecentView } from '../recent'
 import type { SavedTab } from '../tab.state'
+import { viewTitle } from '@likec4/core/model'
 import { defaultTheme } from '@likec4/core/styles'
 import { ViewIcon } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
@@ -32,7 +33,6 @@ import { WorkspaceSearchProvider } from '../../../components/workspace-search/Wo
 import { newTabId } from '../hooks'
 import { RecentViewsStorage } from '../recent'
 import { LikeC4Mark, RowButton, RowCaption, RowText } from '../ui'
-import { viewTitle } from '../ViewsBrowser'
 import {
   type HomeFilter,
   type HomeProject,

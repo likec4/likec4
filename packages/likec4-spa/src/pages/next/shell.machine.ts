@@ -1,17 +1,20 @@
-import type { DiagramView, DynamicViewDisplayVariant, ProjectId } from '@likec4/core/types'
+import type { DiagramView, DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import type { SavedTab } from './tab.state'
+import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
   type useDiagramActorLogic,
   type ViewPaddings,
-  createDiagramActor,
+  startDiagramActor,
 } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
-import { assertEvent, fromCallback, setup } from 'xstate'
+import { hasAtLeast, isString } from 'remeda'
+import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import {
   type TabActorRef,
+  type TabInput,
   type TabSnapshot,
   selectInspectorHidden,
   selectIsWalkthrough,
@@ -65,7 +68,7 @@ export type ShellTab =
   | { readonly id: string; readonly actor: TabActorRef; readonly dormant: null }
   | { readonly id: string; readonly actor: null; readonly dormant: SavedTab }
 
-export interface ShellContext extends Omit<ShellInput, 'saved'> {
+export interface ShellContext extends Omit<ShellInput, 'saved' | 'activeTabId'> {
   /**
    * The tabs, in the order of the tab bar. The live ones are children of the shell.
    */
@@ -96,6 +99,11 @@ export type ShellEvents =
   }
   | { type: 'tab.close'; tabId: string }
   /**
+   * Navigate and change the URL
+   */
+  | { type: 'navigateTo'; params: NavigateToParams; tab?: never }
+  | { type: 'navigateTo'; params?: never; tab: ShellTab | string }
+  /**
    * The layout (see {@link DockState}): from the UI, and from the active tab through {@link activeTabLink}
    */
   | DockEvent
@@ -118,7 +126,7 @@ type ActiveTabLinkInput = {
  */
 export const activeTabLink = fromCallback(({ input, sendBack }: {
   input: ActiveTabLinkInput
-  sendBack: (event: DockEvent) => void
+  sendBack: (event: ShellEvents) => void
 }) => {
   const tab = input.tab
   const snapshot = tab.getSnapshot()
@@ -132,6 +140,14 @@ export const activeTabLink = fromCallback(({ input, sendBack }: {
       'search.requested',
       ({ search }) => sendBack({ type: 'dock.openSearch', request: search }),
     ),
+    tab.on('navigateTo', ({ projectId, viewId, newTab }) => sendBack({
+      type: 'navigateTo',
+      params: {
+        tabId: newTab ? undefined : tab.id,
+        projectId,
+        viewId,
+      },
+    })),
   ]
 
   if (!shallowEqual(snapshot.context.rightDockState, input.rightDock)) {
@@ -148,6 +164,17 @@ export const activeTabLink = fromCallback(({ input, sendBack }: {
   }
 })
 
+export type NavigateToParams = {
+  /**
+   * If provided, switches to the tab with this ID.
+   * If not provided, creates a new tab.
+   */
+  tabId?: string | undefined
+  projectId: ProjectId
+  viewId: ViewId
+  dynamicViewVariant?: DynamicViewDisplayVariant
+}
+
 const machine = setup({
   types: {
     context: {} as ShellContext,
@@ -163,6 +190,11 @@ const machine = setup({
   },
   guards: {
     'hasActiveTab': ({ context }) => findActiveTab(context) != null,
+  },
+  actions: {
+    navigateTo: (_context, _params: NavigateToParams) => {
+      throw new Error('Must be provided')
+    },
   },
 })
 
@@ -243,7 +275,7 @@ const findActiveTab = (context: ShellContext): TabActorRef | null => findLiveTab
  * The tab to show when `tabId` closes: the nearest live one after it, else before it;
  * with none live, the next tab (the previous one for the last)
  */
-export function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): ShellTab | null {
+function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): ShellTab | null {
   const indexOfClosing = tabs.findIndex(t => t.id === tabId)
   if (indexOfClosing === -1) {
     return tabs.find(t => t.actor !== null) ?? tabs.at(0) ?? null
@@ -267,6 +299,23 @@ export function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): She
 }
 
 /**
+ * The layout follows the active tab (see {@link activeTabLink}); another tab: the inspector that floated
+ * over the one left goes
+ */
+const mainTabFirst = () =>
+  machine.assign(({ context: { tabs } }) => {
+    const mainIndex = tabs.findIndex(t => t.id === DEFAULT_TAB_ID)
+    if (mainIndex <= 0) {
+      return { tabs }
+    }
+    const nextTabs = [...tabs]
+    const mainTab = nextTabs.splice(mainIndex, 1)
+    return {
+      tabs: [...mainTab, ...nextTabs],
+    }
+  })
+
+/**
  * Shows the tab of the URL: creates it, wakes it up, moves it to its view,
  * or gives it a new diagram in another project
  */
@@ -277,7 +326,7 @@ const showUrlTab = () =>
     const slot = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = (dynamicViewVariant = event.dynamicViewVariant) =>
-      createDiagramActor({
+      startDiagramActor({
         logic: context.diagramLogic,
         projectId,
         view,
@@ -289,26 +338,27 @@ const showUrlTab = () =>
       // The dock as the user keeps it in the tab opened from, without what a walkthrough did to it
       const leftOpen = active ? selectLeftDockPreferredOpen(active.getSnapshot()) : context.dock.left.open
       const diagram = createDiagram()
-      enqueue.assign(({ spawn }) => ({
+      const tabInput: TabInput = {
+        id: tabId,
+        projectId,
+        view,
+        diagram,
+        leftOpen,
+        rightDockState: context.dock.right,
+      }
+      enqueue.assign(({ context, spawn }) => ({
         tabs: [
           ...context.tabs,
           {
             id: tabId,
-            actor: spawn('tab', {
-              id: tabId,
-              input: {
-                id: tabId,
-                projectId,
-                view,
-                diagram,
-                leftOpen,
-                rightDockState: context.dock.right,
-              },
-            }),
+            actor: spawn('tab', { id: tabId, input: tabInput }),
             dormant: null,
           },
         ],
       }))
+      if (tabId === DEFAULT_TAB_ID) {
+        enqueue(mainTabFirst())
+      }
       // Peek right dock if this is a new tab
       if (active && context.dock.right.mode === 'closed') {
         enqueue.raise({ type: 'dock.peekRight' }, { delay: 50 })
@@ -346,6 +396,9 @@ const showUrlTab = () =>
             : t
         ),
       }))
+      if (tabId === DEFAULT_TAB_ID) {
+        enqueue(mainTabFirst())
+      }
     } else if (slot.actor.getSnapshot().context.projectId !== projectId) {
       const diagram = createDiagram()
       enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diagram })
@@ -368,18 +421,76 @@ const closeTab = () =>
     if (!slot) {
       return
     }
+    enqueue.assign({
+      tabs: context.tabs.filter(t => t !== slot),
+    })
+
     if (slot.actor) {
       enqueue.stopChild(slot.actor)
     }
-    const activeTabId = context.activeTabId === slot.id
-      ? (tabAfterClose(context.tabs, slot.id)?.id ?? null)
-      : context.activeTabId
-    enqueue.assign({
-      tabs: context.tabs.filter(t => t !== slot),
-      activeTabId,
-    })
+
+    // If the closed tab was active, switch to the next tab
+    if (context.activeTabId === slot.id) {
+      const nextTab = tabAfterClose(context.tabs, slot.id)
+      if (!nextTab) {
+        console.error('No next tab found after closing tab', slot.id)
+        return
+      }
+      enqueue.assign({ activeTabId: nextTab.id })
+      enqueue.raise({
+        type: 'navigateTo',
+        tab: nextTab,
+      })
+    }
   })
 
+const navigateToParams = (tab: ShellTab): NavigateToParams => {
+  if (tab.actor) {
+    const { id, projectId, view, diagram } = tab.actor.getSnapshot().context
+    // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
+    const { dynamicViewVariant } = diagram.getSnapshot().context
+    return {
+      tabId: id,
+      projectId,
+      viewId: view.id,
+      ...view._type === 'dynamic' && { dynamicViewVariant },
+    }
+  }
+  return {
+    tabId: tab.id,
+    projectId: tab.dormant.projectId,
+    viewId: tab.dormant.viewId,
+  }
+}
+
+/**
+ * Shows the tab of the URL: creates it, wakes it up, moves it to its view,
+ * or gives it a new diagram in another project
+ */
+const navigateTo = () =>
+  machine.enqueueActions(({ context, event, enqueue }) => {
+    assertEvent(event, 'navigateTo')
+
+    let params: NavigateToParams
+    // Navigate to a specific tab
+    if ('tab' in event) {
+      const tab = isString(event.tab) ? findTab(context, event.tab) : event.tab
+      if (!tab) {
+        console.error('Tab not found', event.tab)
+        return
+      }
+      params = navigateToParams(tab)
+    } else if ('params' in event) {
+      params = event.params
+    } else {
+      return nonexhaustive(event)
+    }
+
+    enqueue({
+      type: 'navigateTo',
+      params,
+    })
+  })
 /**
  * The docking shell: the tabs, each an actor of its own ({@link tabMachine}) with its diagram and left dock,
  * the one shown, and the layout around it (the docks, the search: {@link DockState}), which follows the tab shown.
@@ -404,6 +515,9 @@ export const shellMachine = machine.createMachine({
   on: {
     'dock.*': {
       actions: updateDock(),
+    },
+    'navigateTo': {
+      actions: navigateTo(),
     },
   },
   initial: 'decide',

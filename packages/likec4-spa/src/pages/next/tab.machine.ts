@@ -16,10 +16,11 @@ import type {
   RelationshipsBrowserState,
   SavedTab,
 } from './tab.state'
+import { viewTitle } from '@likec4/core/model'
 import { nonNullable } from '@likec4/core/utils'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
-import { assertEvent, assign, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
+import { assertEvent, assign, emit, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
 import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
 
 // const selected = selectDiagramSnapshot(s => {
@@ -83,6 +84,7 @@ export const diagramLink = fromCallback(
           sendBack({ type: 'diagram.openElementDetails', fqn: subject.element })
         }
       }),
+      diagram.on('navigateTo', ({ viewId, projectId }) => sendBack({ type: 'diagram.navigateTo', viewId, projectId })),
     ]
     return () => {
       for (const subscription of subscriptions) {
@@ -217,6 +219,7 @@ export type TabEvents =
   | { type: 'diagram.nodeClick'; node: DiagramNode }
   | { type: 'diagram.paneClick' }
   | { type: 'diagram.paneDblClick' }
+  | { type: 'diagram.navigateTo'; viewId: ViewId; projectId?: ProjectId; newTab?: boolean }
   /**
    * An edge clicked: the inspector shows its relationships
    */
@@ -292,6 +295,10 @@ export type TabEmitted =
    * The diagram asked for the search, with what to search
    */
   | { type: 'search.requested'; search: string }
+  /**
+   * The diagram asked to navigate to a view
+   */
+  | { type: 'navigateTo'; projectId: ProjectId; viewId: ViewId; newTab?: boolean }
 
 const machine = setup({
   types: {
@@ -323,9 +330,14 @@ const inspectOrDismiss = () => machine.enqueueActions(({ context, enqueue, event
     case 'diagram.openElementDetails':
       subject = { type: 'element', fqn: event.fqn }
       break
-    case 'diagram.edgeClick':
+    case 'diagram.edgeClick': {
+      // In walkthrough mode, edges are not clickable
+      if (context.diagram.getSnapshot().matches({ ready: 'walkthrough' })) {
+        return
+      }
       subject = { type: 'edge', id: event.edge.id }
       break
+    }
     case 'diagram.nodeClick':
       subject = event.node.modelRef ? { type: 'element', fqn: event.node.modelRef } : InspectViewSubject
       break
@@ -408,6 +420,89 @@ const diagram = machine.createStateConfig({
         raise({ type: 'relationships.close' }),
         raise({ type: 'relationshipDetails.close' }),
       ],
+    },
+    'view.changed': {
+      // another view, or the same in another layout
+      guard: ({ context, event }) => context.view !== event.view,
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        enqueue.assign({ view: event.view, reveal: null })
+        // another view (not the same in another layout): what the inspector showed was of the old one,
+        // unless the tab came here to show an element of it
+        if (context.view.id !== event.view.id) {
+
+          const nextViewHasNode = (fqn: string) => event.view.nodes.some(n => n.modelRef === fqn)
+
+          if (context.reveal && nextViewHasNode(context.reveal)) {
+            enqueue(inspect({ type: 'element', fqn: context.reveal }))
+          } else {
+            const lastOnNavigate = context.diagram.getSnapshot().context.lastOnNavigate
+            const fromNode = lastOnNavigate && lastOnNavigate.toView === event.view.id && lastOnNavigate.fromNode
+              ? context.view.nodes.find(n => n.id === lastOnNavigate.fromNode)?.modelRef
+              : null
+
+            if (fromNode && nextViewHasNode(fromNode)) {
+              enqueue(inspect({ type: 'element', fqn: fromNode }))
+            } else {
+              enqueue(inspect(InspectViewSubject))
+            }
+          }
+          enqueue.raise({ type: 'relationships.close' })
+          enqueue.raise({ type: 'relationshipDetails.close' })
+        }
+        // Nothing else feeds the diagram: the tab owns it
+        context.diagram.send({
+          type: 'update.view',
+          view: event.view,
+          projectId: context.projectId,
+          source: 'external',
+        })
+      }),
+    },
+    'element.reveal': {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        if (context.view.id === event.viewId) {
+          const node = context.view.nodes.find(n => n.modelRef === event.fqn)
+          if (node) {
+            context.diagram.send({ type: 'focus.node', nodeId: node.id as NodeId, autoUnfocus: true })
+          }
+          enqueue(inspect({ type: 'element', fqn: event.fqn }))
+        } else {
+          // the diagram goes there (and focuses the element), the URL follows, then the tab (`view.changed`)
+          enqueue.assign({ reveal: event.fqn })
+          context.diagram.send({ type: 'navigate.to', viewId: event.viewId, focusOnElement: event.fqn })
+        }
+        enqueue.emit({ type: 'inspector.requested' })
+      }),
+    },
+    'fitPadding.changed': {
+      actions: ({ context, event, self }) => {
+        // not while the relationships browser or the details cover the diagram
+        const snapshot = self.getSnapshot()
+        if (snapshot.matches({ relationships: 'opened' })) {
+          return
+        }
+        // only if the padding actually changed
+        const { fitViewPadding, viewportChangedManually } = context.diagram.getSnapshot().context
+        if (shallowEqual(fitViewPadding, event.padding)) {
+          return
+        }
+        context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } })
+        // If the viewport was not changed manually and the fit should be immediate, we can skip the resize event
+        // and just fit the diagram immediately without animation
+        if (!viewportChangedManually && event.immediate) {
+          context.diagram.send({ type: 'xyflow.fitDiagram', duration: 0 })
+        } else {
+          context.diagram.send({ type: 'xyflow.resized' })
+        }
+      },
+    },
+    'diagram.navigateTo': {
+      actions: emit(({ context, event }) => ({
+        type: 'navigateTo',
+        projectId: event.projectId ?? context.projectId,
+        viewId: event.viewId,
+        ...(event.newTab ? { newTab: true } : {}),
+      })),
     },
   },
 })
@@ -593,9 +688,12 @@ const inspector = machine.createStateConfig({
     'diagram.nodeClick': {
       actions: inspectOrDismiss(),
     },
-    'diagram.paneDblClick': {
-      actions: inspectOrDismiss(),
-    },
+    // 'diagram.paneDblClick': {
+    //   actions: [
+    //     inspect(InspectViewSubject),
+    //     emitInspectorDismissed(),
+    //   ],
+    // },
     'diagram.paneClick': {
       actions: [
         inspect(InspectViewSubject),
@@ -744,83 +842,6 @@ export const tabMachine = machine.createMachine({
     rightDockState: input.rightDockState,
     reveal: null,
   }),
-  on: {
-    'view.changed': {
-      // another view, or the same in another layout
-      guard: ({ context, event }) => context.view !== event.view,
-      actions: enqueueActions(({ context, event, enqueue }) => {
-        enqueue.assign({ view: event.view, reveal: null })
-        // another view (not the same in another layout): what the inspector showed was of the old one,
-        // unless the tab came here to show an element of it
-        if (context.view.id !== event.view.id) {
-
-          const nextViewHasNode = (fqn: string) => event.view.nodes.some(n => n.modelRef === fqn)
-
-          if (context.reveal && nextViewHasNode(context.reveal)) {
-            enqueue(inspect({ type: 'element', fqn: context.reveal }))
-          } else {
-            const lastOnNavigate = context.diagram.getSnapshot().context.lastOnNavigate
-            const fromNode = lastOnNavigate && lastOnNavigate.toView === event.view.id && lastOnNavigate.fromNode
-              ? context.view.nodes.find(n => n.id === lastOnNavigate.fromNode)?.modelRef
-              : null
-
-            if (fromNode && nextViewHasNode(fromNode)) {
-              enqueue(inspect({ type: 'element', fqn: fromNode }))
-            } else {
-              enqueue(inspect(InspectViewSubject))
-            }
-          }
-          enqueue.raise({ type: 'relationships.close' })
-          enqueue.raise({ type: 'relationshipDetails.close' })
-        }
-        // Nothing else feeds the diagram: the tab owns it
-        context.diagram.send({
-          type: 'update.view',
-          view: event.view,
-          projectId: context.projectId,
-          source: 'external',
-        })
-      }),
-    },
-    'element.reveal': {
-      actions: enqueueActions(({ context, event, enqueue }) => {
-        if (context.view.id === event.viewId) {
-          const node = context.view.nodes.find(n => n.modelRef === event.fqn)
-          if (node) {
-            context.diagram.send({ type: 'focus.node', nodeId: node.id as NodeId, autoUnfocus: true })
-          }
-          enqueue(inspect({ type: 'element', fqn: event.fqn }))
-        } else {
-          // the diagram goes there (and focuses the element), the URL follows, then the tab (`view.changed`)
-          enqueue.assign({ reveal: event.fqn })
-          context.diagram.send({ type: 'navigate.to', viewId: event.viewId, focusOnElement: event.fqn })
-        }
-        enqueue.emit({ type: 'inspector.requested' })
-      }),
-    },
-    'fitPadding.changed': {
-      actions: ({ context, event, self }) => {
-        // not while the relationships browser or the details cover the diagram
-        const snapshot = self.getSnapshot()
-        if (snapshot.matches({ relationships: 'opened' })) {
-          return
-        }
-        // only if the padding actually changed
-        const { fitViewPadding, viewportChangedManually } = context.diagram.getSnapshot().context
-        if (shallowEqual(fitViewPadding, event.padding)) {
-          return
-        }
-        context.diagram.send({ type: 'update.inputs', inputs: { fitViewPadding: event.padding } })
-        // If the viewport was not changed manually and the fit should be immediate, we can skip the resize event
-        // and just fit the diagram immediately without animation
-        if (!viewportChangedManually && event.immediate) {
-          context.diagram.send({ type: 'xyflow.fitDiagram', duration: 0 })
-        } else {
-          context.diagram.send({ type: 'xyflow.resized' })
-        }
-      },
-    },
-  },
   type: 'parallel',
   states: {
     diagram,
@@ -904,7 +925,7 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
     id,
     projectId,
     viewId: view.id,
-    title: view.title ?? view.id,
+    title: viewTitle(view),
     viewType: view._type,
     leftOpen: selectLeftDockPreferredOpen(snapshot),
     diagram: restore ?? captureDiagramState(diagram),

@@ -1,11 +1,12 @@
 import type { DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
 import type { Insets, LastSearch } from './dock'
 import { useCallbackRef } from '@likec4/diagram'
+import { useSyncedRef } from '@react-hookz/web'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { useShellActor } from './ctx'
-import { type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
+import { type NavigateToParams, type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
 
 /**
  * Id for a new tab
@@ -52,47 +53,9 @@ export function useNavigateToView(): (viewId: ViewId) => void {
 }
 
 /**
- * Creates the shell actor for the lifetime of the component.
- *
- * Not `useActorRef`: on unmount (StrictMode included) it stops the actor and rehydrates it
- * from a persisted snapshot, and the diagram actors referenced in the context would not survive that.
- * Here the actor is created once, started on mount, and destroyed (diagrams stopped) only
- * if the component does not mount again right away.
- *
- * @param input read once, when the actor is created
+ * The events of the shell, as functions
  */
-export function useShellActorRef(input: () => ShellInput): ShellActorRef {
-  // Created on every first render (twice in StrictMode), started only once: creating does nothing
-  const [actor] = useState(() => createActor(shellMachine, { input: input() }))
-  const started = useRef(false)
-  const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
-    if (pendingStop.current) {
-      clearTimeout(pendingStop.current)
-      pendingStop.current = null
-    }
-    if (!started.current) {
-      started.current = true
-      actor.start()
-    }
-    return () => {
-      pendingStop.current = setTimeout(() => {
-        pendingStop.current = null
-        started.current = false
-        // stops the tabs, and their diagrams
-        actor.stop()
-      }, 0)
-    }
-  }, [actor])
-
-  return actor
-}
-
-/**
- * The `dock.*` events of the shell, as functions
- */
-export function useDockShellActions() {
+export function useShellActions() {
   const shell = useShellActor()
   return useMemo(() => ({
     toggleRight: () => shell.send({ type: 'dock.toggleRight' }),
@@ -104,5 +67,6 @@ export function useDockShellActions() {
     centerMeasured: ({ insets }: { insets: Insets }) => shell.send({ type: 'dock.centerMeasured', insets }),
     openSearch: ({ request }: { request?: string } = {}) => shell.send({ type: 'dock.openSearch', request }),
     closeSearch: ({ last }: { last?: LastSearch | null } = {}) => shell.send({ type: 'dock.closeSearch', last }),
+    navigateTo: (params: NavigateToParams) => shell.send({ type: 'navigateTo', params }),
   }), [shell])
 }

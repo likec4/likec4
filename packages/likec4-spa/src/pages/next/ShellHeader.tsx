@@ -37,8 +37,7 @@ import {
   useTabSelector,
 } from './ctx'
 import { EditToggle } from './EditToggle'
-import { useDockShellActions, useNavigateToTab } from './hooks'
-import { tabAfterClose } from './shell.machine'
+import { useNavigateToTab, useShellActions } from './hooks'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
@@ -196,7 +195,6 @@ const selectTabs = selectShellSnapshot(s => {
 function ViewTabs() {
   const shell = useShellActor()
   const { tabs, activeTabId } = useShellSelector(selectTabs)
-  const navigateToTab = useNavigateToTab()
   const navigate = useNavigate()
   // the workspace overview, with more than one project
   const hasWorkspace = !isSingleProject
@@ -219,39 +217,17 @@ function ViewTabs() {
     setSearching(false)
   }
 
-  const goTo = (tab: ShellTab) => {
-    if (tab.actor) {
-      const { id, projectId, view, diagram } = tab.actor.getSnapshot().context
-      // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
-      const { dynamicViewVariant } = diagram.getSnapshot().context
-      navigateToTab({
-        id,
-        projectId,
-        viewId: view.id,
-        ...view._type === 'dynamic' && { dynamicViewVariant },
-      })
-    } else {
-      const { id, projectId, viewId } = tab.dormant
-      navigateToTab({ id, projectId, viewId })
-    }
-  }
-
   const activate = (tab: ShellTab) => {
     if (tab.id !== activeTabId) {
       closeBrowser()
-      goTo(tab)
+      shell.send({ type: 'navigateTo', tab })
     } else {
       toggleBrowser('tab')
     }
   }
 
   const close = (tab: ShellTab) => {
-    const next = tabAfterClose(tabs, tab.id)
     shell.send({ type: 'tab.close', tabId: tab.id })
-    // the URL still asks for the closed tab: move it to the tab the shell shows now
-    if (tab.id === activeTabId && next) {
-      goTo(next)
-    }
   }
 
   return (
@@ -261,7 +237,6 @@ function ViewTabs() {
           selected={false}
           inTabList={false}
           onActivate={() => {
-            closeBrowser()
             void navigate({ to: '/next/' })
           }}
         />
@@ -405,7 +380,7 @@ const selectDockPanelState = selectDockShell(d => ({
  */
 export function ShellHeader() {
   const { leftOpened, rightOpened } = useShellSelector(selectDockPanelState)
-  const trigger = useDockShellActions()
+  const trigger = useShellActions()
   const tab = useTab()
   // a walkthrough (a comparison of layouts) turns the tab bar into its controls
   const { isWalkthrough, isComparing, isInspectingView } = useTabSelector(selectTabState)

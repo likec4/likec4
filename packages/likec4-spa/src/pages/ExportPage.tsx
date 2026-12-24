@@ -7,7 +7,7 @@
 
 import type { NodeNotation, RichTextOrEmpty } from '@likec4/core'
 import type { CSSProperties } from 'react'
-import { LikeC4Diagram, pickViewBounds, useLikeC4Styles } from '@likec4/diagram'
+import { LikeC4Diagram, LikeC4ModelProvider, pickViewBounds, useLikeC4Styles } from '@likec4/diagram'
 import { ElementShape, Markdown } from '@likec4/diagram/custom'
 import { Box } from '@likec4/styles/jsx'
 import { LoadingOverlay } from '@mantine/core'
@@ -202,7 +202,7 @@ export function ExportPage() {
       <Box
         data-testid="export-diagram-area"
         style={grid.diagram}>
-        <LikeC4ModelContext>
+        <LikeC4ModelProvider likec4model={viewmodel.$model}>
           <LikeC4Diagram
             view={diagram}
             fitView={false}
@@ -246,7 +246,7 @@ export function ExportPage() {
               }
             }}
           />
-        </LikeC4ModelContext>
+        </LikeC4ModelProvider>
       </Box>
       {grid.description && (
         <ExportDescriptionPanel

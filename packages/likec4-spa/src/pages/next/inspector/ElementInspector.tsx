@@ -1,66 +1,25 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
-import type { Fqn, LayoutedViewDriftReason, ViewId } from '@likec4/core/types'
+import type { Fqn } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
-import {
-  type MarkdownRefActions,
-  IconRenderer,
-  LikeC4Tag,
-  MarkdownWithRefs,
-  METADATA_SEARCH_PREFIX,
-  useDiagramCompareLayout,
-  useLikeC4Styles,
-  ViewIcon,
-} from '@likec4/diagram'
+import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import { button } from '@likec4/styles/recipes'
 import { Collapse } from '@mantine/core'
-import { IconAlertTriangle, IconArrowRight, IconFolder } from '@tabler/icons-react'
-import { type ReactNode, Fragment, useId, useMemo, useState } from 'react'
+import { IconArrowRight } from '@tabler/icons-react'
+import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries, sortBy } from 'remeda'
-import { useProjectModel } from '../../hooks'
-import { useTab } from './ctx'
-import { ElementStyle, useEditableNode } from './ElementStyle'
-import { useDockShellActions, useNavigateToView } from './hooks'
-import { LinkButton } from './LinkButton'
-import { StartWalkthrough } from './StartWalkthrough'
-import {
-  DockBody,
-  RowButton,
-  RowCaption,
-  RowLink,
-  RowMeta,
-  RowText,
-  Section,
-  SectionTitle,
-  StickyHead,
-} from './ui'
-import { viewTitle } from './ViewsBrowser'
-import { ViewVariantSwitch } from './ViewVariantMenu'
-
-const Stat = styled('div', {
-  base: {
-    layerStyle: 'surface.sunken',
-    borderRadius: 'sm',
-    padding: '2',
-  },
-})
+import { useCurrentViewModel } from '../../../hooks'
+import { useTab } from '../ctx'
+import { useShellActions } from '../hooks'
+import { LinkButton } from '../LinkButton'
+import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, StickyHead } from '../ui'
+import { ElementStyle } from './ElementStyle'
+import { useEditableNode, useInspectorRefActions } from './hooks'
+import { ElementMark, FactList, RecipeButton, RowList, Swatch, Tags } from './parts'
 
 /** How many relationships a list shows before "show more" */
 const RELATIONSHIPS_LIMIT = 8
-
-/**
- * Links in the Markdown of the inspector: an element shows in the inspector (with a way back), a view in the tab
- */
-export function useInspectorRefActions(): MarkdownRefActions {
-  const tab = useTab()
-  const navigateToView = useNavigateToView()
-  return useMemo(() => ({
-    openElement: (fqn: Fqn) => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn } }),
-    openView: navigateToView,
-  }), [tab, navigateToView])
-}
 
 /**
  * Inspector of the selected element: what it is, what it is about, what it relates to, where it is shown.
@@ -69,8 +28,8 @@ export function useInspectorRefActions(): MarkdownRefActions {
 export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const tab = useTab()
   const refActions = useInspectorRefActions()
-  const styles = useLikeC4Styles()
-  const element = useProjectModel().findElement(fqn)
+  const viewModel = useCurrentViewModel()
+  const element = viewModel.$model.findElement(fqn)
   // while the diagram is edited, the style of the element in the view (the node toolbar of the diagram)
   const editableNode = useEditableNode(fqn)
   if (!element) {
@@ -79,7 +38,10 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const show = (target: LikeC4Model.Element) => {
     tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
   }
-  const fill = (target: LikeC4Model.Element) => styles.colors(target.color).elements.fill
+  const fill = (target: LikeC4Model.Element) => {
+    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
+    return viewModel.$model.$styles.colors(color).elements.fill
+  }
 
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const children = [...element.children()]
@@ -197,17 +159,22 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
                 to="./next/$viewId/"
                 params={{ viewId: v.id }}
                 onClick={e => {
-                  // with a modifier the link opens elsewhere, as links do
-                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                  // only left mouse button
+                  if (e.button !== 0) {
                     return
                   }
                   e.preventDefault()
+                  // with a modifier the link opens in a new tab
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                    tab.send({ type: 'diagram.navigateTo', viewId: v.id, newTab: true })
+                    return
+                  }
                   tab.send({ type: 'element.reveal', fqn, viewId: v.id })
                 }}
                 search>
                 <ViewIcon view={v} colored size={15} />
                 <RowText flex="1">
-                  <span>{viewTitle(v.titleOrId)}</span>
+                  <span>{v.titleOrId}</span>
                 </RowText>
                 {isOwnView(v) && <RowMeta>of this element</RowMeta>}
               </RowLink>
@@ -313,7 +280,7 @@ const MetadataValue = styled('button', {
 
 /** Metadata of the element: each value opens the search, filtered by it */
 function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
-  const { openSearch } = useDockShellActions()
+  const { openSearch } = useShellActions()
   return (
     <FactList>
       {metadata.map(([key, value]) => (
@@ -338,46 +305,6 @@ function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | Read
     </FactList>
   )
 }
-
-/**
- * The element's mark: its icon, or a square of its color with the first letter of its title
- */
-export function ElementMark({ element, fill }: { element: LikeC4Model.Element; fill: string }) {
-  if (element.icon && element.icon !== 'none') {
-    return (
-      <styled.span flex="none" boxSize="[32px]" display="flex" alignItems="center" justifyContent="center">
-        <IconRenderer
-          element={{ id: element.id, title: element.title, icon: element.icon }}
-          className={elementMarkIconClass} />
-      </styled.span>
-    )
-  }
-  return (
-    <styled.span
-      aria-hidden="true"
-      flex="none"
-      boxSize="[32px]"
-      borderRadius="sm"
-      display="flex"
-      alignItems="center"
-      justifyContent="center"
-      fontWeight="semibold"
-      color="white"
-      style={{ backgroundColor: fill }}
-    >
-      {element.title.trim().charAt(0).toUpperCase()}
-    </styled.span>
-  )
-}
-
-const elementMarkIconClass = css({
-  boxSize: '[28px]',
-  display: 'flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  '& :where(svg, img)': { width: '100%', height: 'auto', maxHeight: '100%' },
-  '& img': { objectFit: 'contain' },
-})
 
 /**
  * The identifier of the element as a path: each ancestor in it, underlined with dots, shows that ancestor in the inspector
@@ -429,41 +356,6 @@ const FqnSegment = styled('button', {
   }),
 })
 
-export const FactList = styled('dl', {
-  base: {
-    margin: '0',
-    display: 'grid',
-    gridTemplateColumns: '[minmax(64px, max-content) minmax(0, 1fr)]',
-    columnGap: '3',
-    rowGap: '1.5',
-    alignItems: 'baseline',
-    '& dd': { margin: '0', minWidth: '0' },
-  },
-})
-
-/** An external link among the facts */
-const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
-const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
-
-/**
- * Rows of a section: they stand out of it by their own padding, so their text is on the edge of the titles
- */
-export const RowList = styled('div', {
-  base: {
-    marginInline: '-2',
-  },
-})
-
-/** A square of an element's color */
-export function Swatch({ fill }: { fill: string }) {
-  return (
-    // on the line of the name: rows with a caption are aligned to the top
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flex: 'none', marginTop: 5 }}>
-      <rect width="10" height="10" rx="2.5" fill={fill} />
-    </svg>
-  )
-}
-
 /** Row of another element: shows it in the inspector */
 function ElementRow(
   { element, fill, onClick }: { element: LikeC4Model.Element; fill: string; onClick: () => void },
@@ -479,6 +371,9 @@ function ElementRow(
     </RowButton>
   )
 }
+
+const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
+const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
 
 /**
  * Relationships of the element in one direction, as rows of the element on the other side.
@@ -543,203 +438,5 @@ function Relationships({
         </RowButton>
       )}
     </RowList>
-  )
-}
-
-export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLStyledProps<'div'>) {
-  if (tags.length === 0) {
-    return null
-  }
-  return (
-    <HStack
-      gap="1"
-      flexWrap="wrap"
-      marginTop="2"
-      marginBottom="0"
-      padding="0"
-      aria-label="Tags"
-      {...props}>
-      {tags.map(tag => <LikeC4Tag key={tag} tag={tag} />)}
-    </HStack>
-  )
-}
-
-/** Links of an element or a view, open in a new browser tab */
-function Links({ links }: { links: LikeC4ViewModel['links'] }) {
-  if (links.length === 0) {
-    return null
-  }
-  return (
-    <Section>
-      <SectionTitle>Links</SectionTitle>
-      <styled.div display="flex" flexWrap="wrap" gap="1.5">
-        {links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-      </styled.div>
-    </Section>
-  )
-}
-
-/**
- * The folders of a view, as the path of the views browser shows them (not links here)
- */
-function FolderPath({ folder }: { folder: LikeC4ViewModel['folder'] }) {
-  return (
-    <styled.nav
-      aria-label="Folder"
-      display="flex"
-      flexWrap="wrap"
-      alignItems="center"
-      gap="1"
-      marginTop="1.5"
-      marginInlineStart="-1.5"
-      textStyle="caption"
-      color="text.dimmed"
-    >
-      {folder.breadcrumbs.filter(f => !f.isRoot).map((f, i) => (
-        <styled.span key={f.path} display="contents">
-          {i > 0 && <span aria-hidden="true">/</span>}
-          <styled.span display="inline-flex" alignItems="center" gap="1" paddingInline="1.5" paddingBlock="0.5">
-            {i === 0 && <IconFolder size={12} stroke={1.5} aria-hidden="true" />}
-            {f.title}
-          </styled.span>
-        </styled.span>
-      ))}
-    </styled.nav>
-  )
-}
-
-/** A button of the `button` recipe */
-const RecipeButton = styled('button', button)
-
-const driftReasons: Record<LayoutedViewDriftReason, string> = {
-  'removed': 'the view was removed',
-  'type-changed': 'the view type changed',
-  'nodes-added': 'elements were added',
-  'nodes-removed': 'elements were removed',
-  'nodes-drift': 'elements changed',
-  'edges-added': 'relationships were added',
-  'edges-removed': 'relationships were removed',
-  'edges-drift': 'relationships changed',
-}
-
-/**
- * The view was laid out by hand, and the model changed since: what changed, and a way to compare
- * (when the diagram of the tab shows this view and can compare); while it compares, the top bar has its controls
- * and the left dock the drifts
- */
-function DriftWarning({ view }: { view: LikeC4ViewModel }) {
-  const [compare, compareOps] = useDiagramCompareLayout()
-  const drifts = (view.isLayouted() ? view.$manual?.drifts : null) ?? []
-  const canCompare = compare.isEnabled && compare.viewId === view.id
-  const comparing = canCompare && compare.state === 'comparing'
-
-  return (
-    <Section
-      role="status"
-      display="flex"
-      gap="2"
-      padding="2.5"
-      borderRadius="sm"
-      backgroundColor="status.warning.light"
-      color="status.warning.light.text"
-    >
-      <styled.span flex="none" display="inline-flex" paddingTop="0.5">
-        <IconAlertTriangle size={16} stroke={1.5} aria-hidden="true" />
-      </styled.span>
-      <styled.div minWidth="0" display="flex" flexDirection="column" alignItems="flex-start" gap="1">
-        <styled.div textStyle="control" fontWeight="medium">Out of sync with the model</styled.div>
-        <styled.p textStyle="caption" color="inherit" margin="0">
-          The view was laid out by hand, and since then {drifts.length > 0
-            ? drifts.map(d => driftReasons[d]).join(', ')
-            : 'the model changed'}.
-        </styled.p>
-        {canCompare && (
-          <RecipeButton
-            type="button"
-            variant="default"
-            size="sm"
-            marginTop="1"
-            marginInlineStart="-2"
-            color="inherit"
-            aria-pressed={comparing}
-            onClick={() => compareOps.toggleCompare()}
-          >
-            {comparing ? 'Stop comparing' : 'Compare with the current model'}
-          </RecipeButton>
-        )}
-      </styled.div>
-    </Section>
-  )
-}
-
-/** Row of an external link */
-const viewKinds = {
-  element: 'Element view',
-  deployment: 'Deployment view',
-  dynamic: 'Dynamic view',
-} as const
-
-/**
- * Inspector of a view: the tab's, while no element is picked
- */
-export function ViewInspector({ viewId }: { viewId: ViewId }) {
-  const refActions = useInspectorRefActions()
-  const view = useProjectModel().findView(viewId)
-  if (!view) {
-    return null
-  }
-  const description = view.description
-  const nodes = [...view.nodes()].length
-  const edges = [...view.edges()].length
-  const viewOf = view.viewOf
-
-  return (
-    <DockBody padding="4" paddingTop="3">
-      <styled.header paddingInlineEnd="[var(--inspector-actions, 32px)]" marginBottom="4">
-        <styled.div textStyle="caption" color="text.dimmed">{viewKinds[view._type]}</styled.div>
-        <styled.h1 textStyle="sectionTitle" color="text.heading">{view.titleOrUntitled}</styled.h1>
-        {viewOf && (
-          <styled.div textStyle="caption" color="text.subtle" marginTop="1">
-            View of {viewOf.title}
-          </styled.div>
-        )}
-        {!view.folder.isRoot && <FolderPath folder={view.folder} />}
-        <Tags tags={view.tags} />
-      </styled.header>
-
-      {view._type === 'dynamic' && (
-        <Section display="flex" flexWrap="wrap" alignItems="center" gap="3">
-          <StartWalkthrough placement="inspector" />
-          <ViewVariantSwitch />
-        </Section>
-      )}
-
-      {view.hasLayoutDrifts && <DriftWarning view={view} />}
-
-      {description.nonEmpty && (
-        <Section>
-          <SectionTitle>Description</SectionTitle>
-          <MarkdownWithRefs value={description} refActions={refActions} />
-        </Section>
-      )}
-
-      <Links links={view.links} />
-
-      <Section>
-        <SectionTitle>Identifier</SectionTitle>
-        <styled.code textStyle="caption" color="text" fontFamily="mono">{view.id}</styled.code>
-      </Section>
-
-      <Section display="grid" gridTemplateColumns="1fr 1fr" gap="2" marginBottom="0">
-        <Stat>
-          <SectionTitle marginBottom="0">Nodes</SectionTitle>
-          <styled.div textStyle="count" color="text.heading">{nodes}</styled.div>
-        </Stat>
-        <Stat>
-          <SectionTitle marginBottom="0">Relationships</SectionTitle>
-          <styled.div textStyle="count" color="text.heading">{edges}</styled.div>
-        </Stat>
-      </Section>
-    </DockBody>
   )
 }

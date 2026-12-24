@@ -1,4 +1,4 @@
-import { extractViewTitleFromPath } from '@likec4/core/model'
+import { viewTitle } from '@likec4/core/model'
 import { selectDiagramContext, useDiagramCompareLayout, useDiagramSelector, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
@@ -22,7 +22,7 @@ const isLayout = (value: string): value is 'manual' | 'auto' => value === 'manua
 const selectView = selectDiagramContext(s => ({
   id: s.view.id,
   _type: s.view._type,
-  title: extractViewTitleFromPath(s.view.title ?? s.view.id),
+  title: viewTitle(s.view),
 }), deepEqual)
 
 // the layout shown in its compare color, the text on it as on the matching status fill

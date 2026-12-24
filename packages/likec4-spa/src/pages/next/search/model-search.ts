@@ -5,7 +5,7 @@ import { parentFqn } from '@likec4/core'
 import { isLikeC4ViewsFolder } from '@likec4/core/model'
 import { compareNatural } from '@likec4/core/utils'
 import { createFuzzySearch, matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
-import { sort } from 'remeda'
+import { entries, sort } from 'remeda'
 
 export type SearchScope = 'all' | 'elements' | 'views' | 'relationships'
 
@@ -20,7 +20,8 @@ export interface ElementHit {
   readonly name: string
   readonly title: string
   readonly kind: string
-  readonly summary: string
+  readonly summary: string | null
+  readonly technology: string | null
   readonly color: Color
   readonly tags: ReadonlyArray<string>
   readonly metadata: Metadata
@@ -33,9 +34,10 @@ export interface ViewHit {
   readonly id: ViewId
   readonly title: string
   readonly viewType: LikeC4Model.View['_type']
+  readonly viewOf: Fqn | null
   /** Folders of the view, from the top */
   readonly folder: ReadonlyArray<string>
-  readonly description: string
+  readonly description: string | null
   readonly tags: ReadonlyArray<string>
 }
 
@@ -46,6 +48,7 @@ export interface RelationshipHit {
   readonly title: string
   readonly technology: string
   readonly kind: string
+  readonly description: string | null
   readonly source: { readonly id: Fqn; readonly title: string }
   readonly target: { readonly id: Fqn; readonly title: string }
   readonly tags: ReadonlyArray<string>
@@ -136,7 +139,7 @@ function collectFacets(hits: ReadonlyArray<SearchHit>): Facet[] {
       if (hit.kind) {
         add({ type: 'kind', kind: hit.kind })
       }
-      for (const [key, value] of Object.entries(hit.metadata)) {
+      for (const [key, value] of entries(hit.metadata)) {
         metadataValues(value).forEach(v => add({ type: 'metadata', key, value: v }))
       }
     }
@@ -163,7 +166,8 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       title: element.title,
       kind: element.kind,
       color: element.color,
-      summary: element.summary.text ?? '',
+      summary: element.summary.text,
+      technology: element.technology,
       tags: element.tags,
       metadata: element.metadata,
       path: [...element.ancestors()].reverse().map(a => a.title),
@@ -177,8 +181,9 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       title: view.titleOrId,
       viewType: view._type,
       folder: [...view.breadcrumbs].filter(isLikeC4ViewsFolder).map(f => f.title),
-      description: view.description.text ?? '',
+      description: view.description.text,
       tags: view.tags,
+      viewOf: view.viewOf?.id ?? null,
     })
   }
   const relationships: RelationshipHit[] = []
@@ -193,6 +198,7 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       target: { id: relation.target.id, title: relation.target.title },
       tags: relation.tags,
       metadata: relation.metadata,
+      description: relation.description.text,
     })
   }
   return {
@@ -204,21 +210,26 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       { name: 'name', weight: 8, getFn: e => e.name },
       { name: 'title', weight: 4, getFn: e => e.title },
       { name: 'id', weight: 3, getFn: e => e.id },
-      { name: 'summary', weight: 1, getFn: e => e.summary },
+      { name: 'summary', weight: 2, getFn: e => e.summary },
+      { name: 'technology', weight: 1, getFn: e => e.technology },
       { name: 'kind', getFn: e => e.kind },
       { name: 'tags', getFn: e => e.tags },
     ]),
     fuzzyViews: createFuzzySearch(views, [
       { name: 'id', weight: 8, getFn: v => v.id },
       { name: 'title', weight: 4, getFn: v => v.title },
-      { name: 'description', weight: 1, getFn: v => v.description },
+      { name: 'description', weight: 2, getFn: v => v.description },
+      { name: 'viewOf', weight: 1, getFn: v => v.viewOf },
       { name: 'tags', getFn: v => v.tags },
     ]),
     fuzzyRelationships: createFuzzySearch(relationships, [
       { name: 'title', weight: 4, getFn: r => r.title },
-      { name: 'source', weight: 3, getFn: r => r.source.title },
-      { name: 'target', weight: 3, getFn: r => r.target.title },
-      { name: 'technology', weight: 2, getFn: r => r.technology },
+      { name: 'sourceId', weight: 3, getFn: r => r.source.id },
+      { name: 'targetId', weight: 3, getFn: r => r.target.id },
+      { name: 'sourceTitle', weight: 2, getFn: r => r.source.title },
+      { name: 'targetTitle', weight: 2, getFn: r => r.target.title },
+      { name: 'technology', weight: 1, getFn: r => r.technology },
+      { name: 'description', getFn: r => r.description },
       { name: 'kind', getFn: r => r.kind },
       { name: 'tags', getFn: r => r.tags },
     ]),
@@ -344,17 +355,17 @@ function find<T extends SearchHit>(
   all: ReadonlyArray<T>,
   fuzzy: (text: string) => T[],
   words: string,
-  conditions: ReadonlyArray<Condition>,
-): T[] {
+  filter: (hits: ReadonlyArray<T>) => ReadonlyArray<T>,
+): ReadonlyArray<T> {
   let found: T[]
   if (words === '') {
-    found = [...all]
+    found = all as T[]
   } else {
     const exact = all.filter(hit => hasWords(hit, words))
     // fuzzy only when nothing has the words (a typo): otherwise it brings back what typing left out
     found = rankByTitle(exact.length > 0 ? exact : fuzzy(words), words)
   }
-  return conditions.length === 0 ? found : found.filter(hit => conditions.every(c => matches(hit, c)))
+  return filter(found)
 }
 
 function group<T extends SearchHit>(
@@ -384,11 +395,15 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
   ]
   const browsing = words === '' && conditions.length === 0
 
-  const elements = find(index.elements, index.fuzzyElements, words, conditions)
-  const views = find(index.views, index.fuzzyViews, words, conditions)
+  const filterByConditions = (hits: ReadonlyArray<SearchHit>) => {
+    return conditions.length === 0 ? hits : hits.filter(hit => conditions.every(c => matches(hit, c)))
+  }
+
+  const elements = find(index.elements, index.fuzzyElements, words, filterByConditions)
+  const views = find(index.views, index.fuzzyViews, words, filterByConditions)
   const relationships = browsing
     ? index.relationships
-    : find(index.relationships, index.fuzzyRelationships, words, conditions)
+    : find(index.relationships, index.fuzzyRelationships, words, filterByConditions)
   // browsing, all the scopes but their own leave the relationships out
   const relationshipsShown = browsing && scope !== 'relationships' ? [] : relationships
 

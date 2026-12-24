@@ -1,9 +1,9 @@
+import { viewTitle } from '@likec4/core/model'
 import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { IconChevronDown, IconHome, IconX } from '@tabler/icons-react'
-import { viewTitle } from './ViewsBrowser'
 
 /*
  * Tabs of the top bar: the tabs of the shell, and the workspace tab (the workspace overview).

@@ -1,4 +1,5 @@
 import type { BorderStyle, ComputedNodeStyle, Fqn, NodeId, Size, ThemeColor, ViewChange } from '@likec4/core/types'
+import type { EditableNode } from './hooks'
 import { type ElementShape, ElementShapes, Sizes } from '@likec4/core/styles'
 import {
   selectDiagramSnapshot,
@@ -14,8 +15,8 @@ import { IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { Fragment, useState } from 'react'
 import { keys } from 'remeda'
-import { FactList } from './Inspector'
-import { TextButton } from './ui'
+import { TextButton } from '../ui'
+import { FactList } from './parts'
 
 /**
  * Copy of the node toolbar of the diagram (`custom/nodes/toolbar`), laid out for the inspector:
@@ -23,59 +24,6 @@ import { TextButton } from './ui'
  */
 
 type StyleChange = ViewChange.ChangeElementStyle['style']
-
-/** A node of a model element, whose style can be changed */
-type EditableNode = {
-  id: NodeId
-  fqn: Fqn
-  compound: boolean
-  color: ThemeColor
-  shape: ElementShape
-  hasIcon: boolean
-  style: ComputedNodeStyle
-}
-
-/**
- * The nodes of the model elements, while the diagram is edited (none otherwise)
- */
-const selectEditableNodes = selectDiagramSnapshot((snapshot): EditableNode[] => {
-  const { available, disabled, editing } = selectEditToggle(snapshot)
-  if (!available || disabled || !editing) {
-    return []
-  }
-  return snapshot.context.xynodes.flatMap((node): EditableNode[] => {
-    switch (node.type) {
-      case 'element':
-      case 'compound-element':
-      case 'seq-actor': {
-        const { data } = node
-        if (!data.modelFqn) {
-          return []
-        }
-        return [{
-          id: data.id,
-          fqn: data.modelFqn,
-          compound: node.type === 'compound-element',
-          // a node of a model element has a color of the theme
-          color: data.color as ThemeColor,
-          shape: data.shape,
-          hasIcon: !!data.icon && data.icon !== 'none',
-          style: data.style ?? {},
-        }]
-      }
-      default:
-        return []
-    }
-  })
-}, deepEqual)
-
-/**
- * The node of the element in the view, while the diagram is edited: null when it is not edited,
- * or the element is not a node of the view
- */
-export function useEditableNode(fqn: Fqn): EditableNode | null {
-  return useDiagramSelector(selectEditableNodes).find(n => n.fqn === fqn) ?? null
-}
 
 /**
  * Previews a color on the node while it is picked, and changes the style:

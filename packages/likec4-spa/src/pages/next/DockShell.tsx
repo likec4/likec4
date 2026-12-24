@@ -1,21 +1,21 @@
-import type { ProjectId } from '@likec4/core'
+import type { LayoutedView, ProjectId } from '@likec4/core'
 import type { LoadedViewContext } from '../../hooks'
 import { useDiagramActorLogic } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useSelector } from '@xstate/react'
-import { shallowEqual } from 'fast-equals'
-import { type PropsWithChildren, useCallback, useEffect } from 'react'
-import { type Snapshot, createEmptyActor } from 'xstate'
+import { deepEqual, shallowEqual } from 'fast-equals'
+import { type PropsWithChildren, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type Snapshot, createActor, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
 import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
 import { useShellFeatures } from './features'
-import { useShellActorRef } from './hooks'
+import { newTabId, useNavigateToTab } from './hooks'
 import { LeftColumn } from './LeftColumn'
 import { RecentViewsStorage } from './recent'
 import { RightColumn } from './RightColumn'
 import { ModelSearch } from './search/ModelSearch'
-import { type ShellActorRef, type ShellSnapshot, selectSavedTabs } from './shell.machine'
+import { type ShellActorRef, type ShellInput, type ShellSnapshot, selectSavedTabs, shellMachine } from './shell.machine'
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
@@ -48,6 +48,59 @@ export function DockShell({ viewctx, tabId }: { viewctx: LoadedViewContext; tabI
       </styled.div>
     </ShellActorContext>
   )
+}
+
+/**
+ * Creates the shell actor for the lifetime of the component.
+ *
+ * Not `useActorRef`: on unmount (StrictMode included) it stops the actor and rehydrates it
+ * from a persisted snapshot, and the diagram actors referenced in the context would not survive that.
+ * Here the actor is created once, started on mount, and destroyed (diagrams stopped) only
+ * if the component does not mount again right away.
+ *
+ * @param input read once, when the actor is created
+ */
+function useShellActorRef(input: () => ShellInput): ShellActorRef {
+  const navigate = useNavigateToTab()
+  // Created on every first render (twice in StrictMode), started only once: creating does nothing
+  const [actor] = useState(() =>
+    createActor(
+      shellMachine.provide({
+        actions: {
+          navigateTo: (_, { tabId, ...params }) => {
+            navigate({
+              ...params,
+              id: tabId ?? newTabId(),
+            })
+          },
+        },
+      }),
+      { input: input() },
+    )
+  )
+  const started = useRef(false)
+  const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (pendingStop.current) {
+      clearTimeout(pendingStop.current)
+      pendingStop.current = null
+    }
+    if (!started.current) {
+      started.current = true
+      actor.start()
+    }
+    return () => {
+      pendingStop.current = setTimeout(() => {
+        pendingStop.current = null
+        started.current = false
+        // stops the tabs, and their diagrams
+        actor.stop()
+      }, 0)
+    }
+  }, [actor])
+
+  return actor
 }
 
 /**
@@ -113,16 +166,20 @@ function useShell(
     }
   }, [shell])
 
+  const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
+    shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
+  })
+
   // `dynamic` is not a dependency on purpose: it sets up a diagram as it is created,
   // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
-    shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
-  }, [shell, tabId, projectId, view])
+    sendUrlChanged(tabId, projectId, view)
+  }, [tabId, projectId, view])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {
     const subscription = shell
-      .select(s => selectStoredDock(s.context.dock), shallowEqual)
+      .select(s => selectStoredDock(s.context.dock), deepEqual)
       .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock))
     return () => {
       subscription.unsubscribe()

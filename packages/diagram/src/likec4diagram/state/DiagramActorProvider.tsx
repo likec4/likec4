@@ -54,7 +54,7 @@ export type DiagramActorSyncProps = {
 
 /**
  * Logic of the diagram actor, with the editor wired to the `LikeC4EditorProvider` above, if any.
- * Pass it to {@link createDiagramActor} to create an actor that outlives the diagram components.
+ * Pass it to {@link startDiagramActor} to create an actor that outlives the diagram components.
  */
 export function useDiagramActorLogic(): DiagramMachineLogic {
   const editor = useEditorActorLogic()
@@ -74,7 +74,7 @@ export type DiagramActorInput = Partial<Omit<Input, 'view' | 'projectId'>>
  *
  * @param input what differs from the defaults: features, padding, zoom...
  */
-export function createDiagramActor({ logic, view, projectId = 'default' as ProjectId, input }: {
+export function startDiagramActor({ logic, view, projectId = 'default' as ProjectId, input }: {
   logic: DiagramMachineLogic
   view: DiagramView
   projectId?: ProjectId | undefined

@@ -4,7 +4,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import { pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
+import { LikeC4ModelProvider, pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
 import { useSearch } from '@tanstack/react-router'
 import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
 import { useCurrentViewModel, useTransparentBackground } from '../hooks'
@@ -17,8 +17,9 @@ export function EmbedPage() {
   } = useSearch({
     strict: false,
   })
+  const viewModel = useCurrentViewModel()
   const [relationshipBrowserScope] = useRelationshipBrowserScope()
-  const diagram = useCurrentViewModel().$layouted
+  const diagram = viewModel.$layouted
 
   useTransparentBackground(!!diagram)
 
@@ -40,7 +41,7 @@ export function EmbedPage() {
         maxHeight: '100vh',
       }}
     >
-      <LikeC4ModelContext>
+      <LikeC4ModelProvider likec4model={viewModel.$model}>
         <StaticLikeC4Diagram
           view={diagram}
           fitView={true}
@@ -52,7 +53,7 @@ export function EmbedPage() {
           relationshipBrowserScope={relationshipBrowserScope}
           initialWidth={bounds.width}
           initialHeight={bounds.height} />
-      </LikeC4ModelContext>
+      </LikeC4ModelProvider>
     </div>
   )
 }

@@ -2,7 +2,7 @@ import { EditorPanel } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useRafCallback, useResizeObserver } from '@react-hookz/web'
 import { useRef } from 'react'
-import { useDockShellActions } from './hooks'
+import { useShellActions } from './hooks'
 import { Center } from './ui'
 
 /**
@@ -12,7 +12,7 @@ import { Center } from './ui'
  */
 export function ShellCenter() {
   const ref = useRef<HTMLDivElement>(null)
-  const trigger = useDockShellActions()
+  const trigger = useShellActions()
 
   const [measure] = useRafCallback(
     (_entry: ResizeObserverEntry) => {

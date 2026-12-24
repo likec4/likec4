@@ -37,15 +37,13 @@ const isBigDiagram = (view: DiagramView) =>
 export function ShellDiagram({ children }: PropsWithChildren) {
   const { setLayoutType } = useViewContext()
   const id = useId()
-  const navigateToView = useNavigateToView()
 
   const { diagram, isReducedGraphicsMode } = useTabSelector(selectTabDiagram)
   const features = useShellSelector(selectShellFeatures)
 
   const handlers = useMemo(() => ({
-    onNavigateTo: (target: string) => navigateToView(target as ViewId),
     onLayoutTypeChange: setLayoutType,
-  }), [navigateToView, setLayoutType])
+  }), [setLayoutType])
 
   return (
     <LikeC4DiagramContainer

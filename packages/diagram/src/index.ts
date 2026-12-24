@@ -21,10 +21,13 @@ export {
   type LikeC4DiagramProviderProps,
 } from './LikeC4Diagram'
 export { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
+
+export { LikeC4ViewThumbnail } from './LikeC4ViewThumbnail'
+
 export {
-  createDiagramActor,
   type DiagramActorInput,
   DiagramActorProvider,
+  startDiagramActor,
   useDiagramActorLogic,
 } from './likec4diagram/state/DiagramActorProvider'
 export { selectEditToggle } from './likec4diagram/state/machine.setup'

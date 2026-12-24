@@ -18,6 +18,7 @@ import {
 } from '@likec4/core/types'
 import { invariant, nonexhaustive, nonNullable } from '@likec4/core/utils'
 import { type Viewport, getEdgePosition, getNodesBounds, getViewportForBounds } from '@xyflow/system'
+import { roundDpr } from '../../utils'
 import { pickViewBounds } from '../../utils/view-bounds'
 
 export const findNodeByModelFqn = <T extends NodeWithData>(
@@ -199,14 +200,10 @@ export function getEdgeBounds(edge: Types.Edge, store: XYStoreState): BBox | nul
     return edge.data.labelBBox ?? null
   }
 
-  const bbox = BBox.fromPoints([
-    [edgePosition.sourceX, edgePosition.sourceY],
-    [edgePosition.targetX, edgePosition.targetY],
+  return BBox.fromPoints([
+    [roundDpr(edgePosition.sourceX), roundDpr(edgePosition.sourceY)],
+    [roundDpr(edgePosition.targetX), roundDpr(edgePosition.targetY)],
   ])
-  if (edge.data.labelBBox) {
-    return BBox.merge(bbox, edge.data.labelBBox)
-  }
-  return bbox
 }
 
 export function nodeRef(node: Types.Node): Fqn | DeploymentFqn | null {

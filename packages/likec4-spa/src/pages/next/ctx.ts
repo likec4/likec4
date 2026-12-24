@@ -19,7 +19,9 @@ export const {
 /**
  * Selects from the layout of the shell (`ShellContext.dock`), for `useShellSelector`
  */
-export const selectDockShell = <T>(fn: (dock: DockState) => T) => selectShellSnapshot(s => fn(s.context.dock))
+export function selectDockShell<T>(fn: (dock: DockState) => T) {
+  return selectShellSnapshot(s => fn(s.context.dock))
+}
 
 /**
  * The tab shown, set by `ActiveTab` while the shell is `active`: always defined below it

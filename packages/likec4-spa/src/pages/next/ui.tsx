@@ -28,12 +28,12 @@ export const ShellGrid = styled('div', {
     transitionDuration: '[300ms]',
     transitionTimingFunction: '[cubic-bezier(0.2, 0, 0, 1)]',
     _motionReduce: {
-      transitionDuration: '[0ms]',
+      transitionDuration: '0',
     },
     // the columns follow the edge being dragged at once
     '&[data-resizing]': {
-      transitionDuration: '[0ms]',
-      cursor: '[ew-resize]',
+      transitionDuration: '0',
+      cursor: 'ew-resize',
       userSelect: 'none',
     },
   },
@@ -56,7 +56,7 @@ export const SideDock = styled('aside', {
     transitionDuration: '[200ms]',
     transitionTimingFunction: '[cubic-bezier(0.2, 0, 0, 1)]',
     '&[data-open=false]': {
-      opacity: '[0]',
+      opacity: '0',
       pointerEvents: 'none',
     },
   },
@@ -86,22 +86,6 @@ export const Center = styled('div', {
 })
 
 /** Square icon button in the top bar */
-// export function IconButton(props: UnstyledButtonProps) {
-//   return (
-//     <UnstyledButton
-//       type="button"
-//       layerStyle="button.default"
-//       display="inline-flex"
-//       alignItems="center"
-//       justifyContent="center"
-//       flex="none"
-//       width="[28px]"
-//       height="[28px]"
-//       borderRadius="sm"
-//       {...props}
-//     />
-//   )
-// }
 export const IconButton = styled('button', {
   base: unstyledButton.raw({
     layerStyle: 'button.default',

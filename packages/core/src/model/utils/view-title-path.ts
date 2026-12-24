@@ -95,9 +95,11 @@ export const extractViewTitleFromPath = (title: string): string => {
  * viewTitle({ id: 'One' }) === 'One'
  * ```
  */
-export function viewTitle(title: string | { id: string; title?: string }): string {
-  if (typeof title === 'string') {
-    return extractViewTitleFromPath(title)
+export function viewTitle(
+  view: string | { id: string; title?: string } | { id: string; title: string | null },
+): string {
+  if (typeof view === 'string') {
+    return extractViewTitleFromPath(view)
   }
-  return extractViewTitleFromPath(title.title ?? title.id)
+  return extractViewTitleFromPath(view.title ?? view.id)
 }

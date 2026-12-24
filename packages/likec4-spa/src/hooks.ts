@@ -5,6 +5,8 @@ import type { SetNonNullable, Simplify } from 'type-fest'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
 import { notFound, useSearch } from '@tanstack/react-router'
+import { shallowEqual } from 'fast-equals'
+import { computed } from 'nanostores'
 import { useMemo } from 'react'
 import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
@@ -67,36 +69,41 @@ export function useViewContext() {
   const { projectId, $model, $compareView } = useLikeC4ProjectContext()
   const { viewId, $view, setLayoutType } = useLikeC4ViewContext()
 
-  const layoutedView = useStore($view)
-  const compareView = useStore($compareView(viewId))
+  const $compareViewAtom = $compareView(viewId)
+
+  const $viewAtom = useMemo(() => {
+    const result = computed([$view, $compareViewAtom], (view, compareView) => {
+      return compareView ?
+        {
+          compareView,
+          view: compareView,
+          isComparing: true,
+        } as const :
+        {
+          view,
+          compareView: null,
+          isComparing: false,
+        } as const
+    })
+    result.eq = shallowEqual
+    return result
+  }, [$view, $compareViewAtom])
+
+  const viewState = useStore($viewAtom)
 
   const dynamicViewVariant = useSearch({
     select: s => s.dynamic ?? false,
     strict: false,
   }) || undefined
 
-  const base = {
+  return {
     projectId,
     viewId,
     setLayoutType,
     $likec4model: $model,
     dynamicViewVariant,
+    ...viewState,
   }
-
-  if (compareView) {
-    return {
-      ...base,
-      view: compareView,
-      compareView,
-      isComparing: true,
-    } as const
-  }
-  return {
-    ...base,
-    view: layoutedView,
-    compareView: null,
-    isComparing: false,
-  } as const
 }
 export type ViewContext = ReturnType<typeof useViewContext>
 

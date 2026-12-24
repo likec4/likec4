@@ -1,33 +1,37 @@
-import type {
-  DiagramEdge,
-  DiagramNode,
-  ElementColorValues,
-  LayoutedView,
-  RelationshipColorValues,
+import {
+  type ColorLiteral,
+  type DiagramEdge,
+  type DiagramNode,
+  type ElementColorValues,
+  type LayoutedView,
+  type RelationshipColorValues,
+  isGroupElementKind,
 } from '@likec4/core/types'
-import { useLikeC4Styles } from '@likec4/diagram'
-import { useId } from 'react'
-import { partition } from 'remeda'
+import { memo, useId } from 'react'
+import { partition, unique } from 'remeda'
+import { useLikeC4Styles } from './hooks/useLikeC4Styles'
 
 /** Room around the diagram, in its own units */
 const PAD = 16
 /** The size of the titles on the nodes, in diagram units, as the diagram draws them */
 const TITLE_SIZE = 19
-
+type LikeC4ViewThumbnailProps = {
+  view: LayoutedView
+  className?: string
+}
 /**
- * The diagram of a view drawn as a plain SVG from its layout: shapes, compounds, edges and titles,
- * no React Flow, no interaction. Rough, but it costs nothing to draw while ↑ ↓ go through the results.
- * After the static snapshot of the VSCode preview (a contribution in packages/vscode/src/markdown/staticSvg.ts).
+ * The view drawn as a plain SVG from its layout: shapes, compounds, edges and titles,
+ * no React Flow, no interaction. Rough, but it costs nothing to draw.
  */
-export function ViewThumbnail({ view }: { view: LayoutedView }) {
+export const LikeC4ViewThumbnail = memo<LikeC4ViewThumbnailProps>(function LikeC4ViewThumbnail({ view, className }) {
   const styles = useLikeC4Styles()
   const markerPrefix = useId().replace(/:/g, '')
   const { x, y, width, height } = view.bounds
   // compounds under their children, outer ones first
   const nodes = view.nodes.toSorted((a, b) => a.level - b.level)
-  const [compounds, leaves] = partition(nodes, n => n.children.length > 0)
-  const lineColors: string[] = [...new Set(view.edges.map(e => styles.colors(e.color).relationships.line))]
-  const markerId = (line: string) => `${markerPrefix}-${lineColors.indexOf(line)}`
+  const [compounds, leaves] = partition(nodes, n => n.children.length > 0 || isGroupElementKind(n))
+  const lineColors = unique(view.edges.map(e => styles.colors(e.color).relationships.line))
+  const markerId = (line: ColorLiteral) => `${markerPrefix}-${lineColors.indexOf(line)}`
 
   return (
     <svg
@@ -37,6 +41,7 @@ export function ViewThumbnail({ view }: { view: LayoutedView }) {
       height="100%"
       fontFamily="var(--likec4-app-font, system-ui, sans-serif)"
       aria-hidden="true"
+      className={className}
     >
       <defs>
         {lineColors.map(line => (
@@ -54,14 +59,24 @@ export function ViewThumbnail({ view }: { view: LayoutedView }) {
           </marker>
         ))}
       </defs>
-      {compounds.map(node => <Compound key={node.id} node={node} colors={styles.colors(node.color).elements} />)}
+      {compounds.map(node => {
+        const colors = styles.colors(node.color).elements
+        let compoundColors = styles.colorsForCompounds(colors)[node.level] ?? colors
+        return (
+          <Compound
+            key={node.id}
+            node={node}
+            colors={compoundColors}
+          />
+        )
+      })}
       {view.edges.map(edge => (
         <Edge key={edge.id} edge={edge} colors={styles.colors(edge.color).relationships} markerId={markerId} />
       ))}
       {leaves.map(node => <Leaf key={node.id} node={node} colors={styles.colors(node.color).elements} />)}
     </svg>
   )
-}
+})
 
 function Compound({ node, colors }: { node: DiagramNode; colors: ElementColorValues }) {
   const opacity = Math.min(1, Math.max(0, (node.style.opacity ?? 15) / 100))
@@ -151,7 +166,7 @@ function Edge(
   { edge, colors, markerId }: {
     edge: DiagramEdge
     colors: RelationshipColorValues
-    markerId: (line: string) => string
+    markerId: (line: ColorLiteral) => string
   },
 ) {
   const marker = `url(#${markerId(colors.line)})`

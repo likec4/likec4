@@ -81,6 +81,7 @@ export const cursor = defineTokens.cursor({
   grabbing: { value: 'grabbing', description: 'active drag' },
   move: { value: 'move' },
   'zoom-out': { value: 'zoom-out' },
+  'ew-resize': { value: 'ew-resize' },
 })
 
 export const blurs = defineTokens.blurs({

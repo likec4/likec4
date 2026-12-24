@@ -1,18 +1,16 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
-import type { ViewId } from '@likec4/core/types'
+import type { AnyLayouted, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
-import { MarkdownWithRefs, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
+import { LikeC4ViewThumbnail, MarkdownWithRefs, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
-import { useProjectModel } from '../../../hooks'
+import { useCurrentViewModel, useProjectModel } from '../../../hooks'
 import { useNavigateToView } from '../hooks'
-import { ElementMark, FactList, RowList, Swatch, Tags } from '../Inspector'
+import { ElementMark, FactList, RowList, Swatch, Tags } from '../inspector/parts'
 import { RowButton, RowCaption, RowMeta, RowText, Section, SectionTitle } from '../ui'
-import { viewTitle } from '../ViewsBrowser'
-import { ViewThumbnail } from './ViewThumbnail'
 
 /** How many relationships of each direction the preview lists, the inspector has them all */
 const RELATIONSHIPS_LIMIT = 5
@@ -53,8 +51,11 @@ function ElementPreview({ element, actions, onClose }: {
   actions: ReactNode
   onClose: () => void
 }) {
-  const styles = useLikeC4Styles()
-  const fill = (target: LikeC4Model.Element) => styles.colors(target.color).elements.fill
+  const viewModel = useCurrentViewModel()
+  const fill = (target: LikeC4Model.Element) => {
+    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
+    return viewModel.$model.$styles.colors(color).elements.fill
+  }
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const incoming = [...element.incoming()]
   const outgoing = [...element.outgoing()]
@@ -110,7 +111,7 @@ function ElementPreview({ element, actions, onClose }: {
   )
 }
 
-function ViewPreview({ view, actions }: { view: LikeC4Model.View; actions: ReactNode }) {
+function ViewPreview({ view, actions }: { view: LikeC4Model.View<AnyLayouted>; actions: ReactNode }) {
   const folder = view.folder.isRoot ? [] : view.folder.breadcrumbs.map(f => f.title)
   return (
     <>
@@ -118,7 +119,7 @@ function ViewPreview({ view, actions }: { view: LikeC4Model.View; actions: React
         <styled.div display="flex" alignItems="center" gap="3">
           <ViewIcon view={view} colored size={24} />
           <styled.h2 margin="0" minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
-            {viewTitle(view.titleOrId)}
+            {view.titleOrId}
           </styled.h2>
         </styled.div>
         <Caption>{[`${view._type} view`, ...folder].join(' · ')}</Caption>
@@ -143,8 +144,11 @@ function RelationshipPreview({ relation, actions, onClose }: {
   actions: ReactNode
   onClose: () => void
 }) {
-  const styles = useLikeC4Styles()
-  const fill = (target: LikeC4Model.Element) => styles.colors(target.color).elements.fill
+  const viewModel = useCurrentViewModel()
+  const fill = (target: LikeC4Model.Element) => {
+    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
+    return viewModel.$model.$styles.colors(color).elements.fill
+  }
   const facts: Array<[string, string | ReadonlyArray<string>]> = [
     ...(relation.kind ? [['kind', relation.kind] as [string, string]] : []),
     ...(relation.technology ? [['technology', relation.technology] as [string, string]] : []),
@@ -284,7 +288,7 @@ function ViewRows({ views, meta, onClose }: {
           <RowButton key={v.id} tabIndex={-1} onClick={() => open(v.id)}>
             <ViewIcon view={v} colored size={15} />
             <RowText flex="1">
-              <span>{viewTitle(v.titleOrId)}</span>
+              <span>{v.titleOrId}</span>
             </RowText>
             {meta(v) && <RowMeta>{meta(v)}</RowMeta>}
           </RowButton>
@@ -300,10 +304,14 @@ function ViewRows({ views, meta, onClose }: {
 }
 
 /** The diagram of the view, as a plain SVG of its layout */
-function Thumbnail({ view }: { view: LikeC4Model.View }) {
+function Thumbnail({ view }: { view: LikeC4Model.View<AnyLayouted> }) {
   // the project model is layouted: its views have their diagrams
-  const layouted = useProjectModel().findView(view.id)?.$view
-  return <ThumbnailBox aria-hidden="true">{layouted && <ViewThumbnail view={layouted} />}</ThumbnailBox>
+  const layouted = view.$layouted
+  return (
+    <ThumbnailBox aria-hidden="true">
+      <LikeC4ViewThumbnail view={layouted} />
+    </ThumbnailBox>
+  )
 }
 
 const Caption = styled('div', {

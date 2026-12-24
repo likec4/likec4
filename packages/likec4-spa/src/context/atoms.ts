@@ -9,6 +9,10 @@ import { atom, computed } from 'nanostores'
 import { createProjectDiffsState } from '../components/model-diff/state'
 
 const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layouted>) => {
+
+  const $styles = computed($model, (model) => model.$styles)
+  $styles.eq = (a, b) => !!a && a.fingerprint === b.fingerprint
+
   const viewAtoms = new DefaultMap((viewId: ViewId) => {
     const $viewmodel = computed($model, (model) => model.findView(viewId))
     const $layoutType = atom<LayoutType>('manual')
@@ -21,12 +25,10 @@ const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layo
       $viewmodel,
       $layoutType: $layoutType as ReadableAtom<LayoutType>,
       $view,
+      $model,
       setLayoutType: (layoutType: LayoutType) => $layoutType.set(layoutType),
     } as const
   })
-
-  const $styles = computed($model, (model) => model.$styles)
-  $styles.eq = (a, b) => a === b || a?.fingerprint === b?.fingerprint
 
   return {
     $styles,

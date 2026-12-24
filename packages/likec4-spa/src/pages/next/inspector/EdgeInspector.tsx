@@ -6,11 +6,13 @@ import { button } from '@likec4/styles/recipes'
 import { useStore } from '@nanostores/react'
 import { IconArrowRight } from '@tabler/icons-react'
 import { partition } from 'remeda'
-import { useLikeC4ProjectContext } from '../../context/safeCtx'
-import { useNavigateToView } from './hooks'
-import { Swatch, Tags, useInspectorRefActions, ViewInspector } from './Inspector'
-import { LinkButton } from './LinkButton'
-import { DockBody, Section, SectionTitle } from './ui'
+import { useLikeC4ProjectContext } from '../../../context/safeCtx'
+import { useNavigateToView } from '../hooks'
+import { LinkButton } from '../LinkButton'
+import { DockBody, Section, SectionTitle } from '../ui'
+import { useInspectorRefActions } from './hooks'
+import { Swatch, Tags } from './parts'
+import { ViewInspector } from './ViewInspector'
 
 /** A button of the `button` recipe */
 const OutlineButton = styled('button', button, {

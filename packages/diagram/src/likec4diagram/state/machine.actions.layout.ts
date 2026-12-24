@@ -29,7 +29,7 @@ import {
 const calcMaxZoom = (context: Context, transform: [number, number, number] = [0, 0, 1]) => {
   const [, , zoom] = transform
   if (isActiveWalkthrough(context) && context.dynamicViewVariant === 'sequence') {
-    return Math.max(zoom, 1.4)
+    return Math.max(zoom, 1.3)
   }
   return Math.max(zoom, 1)
 }

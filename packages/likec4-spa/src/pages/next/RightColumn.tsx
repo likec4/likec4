@@ -5,9 +5,10 @@ import { IconArrowLeft, IconPin, IconX } from '@tabler/icons-react'
 import { Activity, useEffect } from 'react'
 import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from './ctx'
 import { DockResizeHandle } from './DockResizeHandle'
-import { EdgeInspector } from './EdgeInspector'
-import { useDockShellActions } from './hooks'
-import { ElementInspector, ViewInspector } from './Inspector'
+import { useShellActions } from './hooks'
+import { EdgeInspector } from './inspector/EdgeInspector'
+import { ElementInspector } from './inspector/ElementInspector'
+import { ViewInspector } from './inspector/ViewInspector'
 import { selectInspector } from './tab.machine'
 import { IconButton, SideDock } from './ui'
 
@@ -28,7 +29,7 @@ const selectRightDock = selectDockShell(d => ({
  * (see `RightDockMode`), with a pin to keep it, and goes on Escape.
  */
 export function RightColumn() {
-  const trigger = useDockShellActions()
+  const trigger = useShellActions()
   const { mode, width } = useShellSelector(selectRightDock)
   const tab = useTab()
   const { subject, canGoBack, viewId } = useTabSelector(selectRight)
@@ -51,27 +52,27 @@ export function RightColumn() {
       data-mode={mode}
       style={style}
     >
-      {open && <DockResizeHandle side="right" width={width} />}
       <DockActions>
-        {canGoBack && (
-          <IconButton aria-label="Back" onClick={() => tab.send({ type: 'inspector.back' })}>
-            <IconArrowLeft size={16} stroke={1.5} />
-          </IconButton>
-        )}
-        {peek && (
-          <IconButton aria-label="Keep inspector open" title="Keep open" onClick={() => trigger.pinRight()}>
-            <IconPin size={16} stroke={1.5} />
-          </IconButton>
-        )}
         <IconButton aria-label="Hide inspector" onClick={() => trigger.toggleRight()}>
           <IconX size={16} stroke={1.5} />
         </IconButton>
+        {peek && (
+          <IconButton key="pin" aria-label="Keep inspector open" title="Keep open" onClick={() => trigger.pinRight()}>
+            <IconPin size={16} stroke={1.5} />
+          </IconButton>
+        )}
+        {canGoBack && (
+          <IconButton key="back" aria-label="Back" onClick={() => tab.send({ type: 'inspector.back' })}>
+            <IconArrowLeft size={16} stroke={1.5} />
+          </IconButton>
+        )}
       </DockActions>
       <Activity mode={open ? 'visible' : 'hidden'}>
         {subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
         {subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
         {subject.type === 'view' && <ViewInspector viewId={viewId} />}
       </Activity>
+      {open && <DockResizeHandle side="right" width={width} />}
     </SideDock>
   )
 }
@@ -113,6 +114,7 @@ const DockActions = styled('div', {
     // over the head of the inspector, which sticks at the top
     zIndex: '[3]',
     display: 'flex',
-    gap: '1',
+    flexDirection: 'row-reverse',
+    gap: '0.5',
   },
 })

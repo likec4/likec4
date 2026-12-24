@@ -80,6 +80,10 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
   const focusRequest = useRef<NavPosition | null>(null)
 
   const pick: Pick = view => e => {
+    // only left mouse button
+    if (e.button !== 0) {
+      return
+    }
     if (mode === 'newTab' || e.metaKey || e.ctrlKey) {
       e.preventDefault()
       navigateToTab({ id: newTabId(), projectId, viewId: view.id })
@@ -511,21 +515,11 @@ const folderIconClass = css({
 
 const chevronClass = css({ flex: 'none' })
 
-/** Title of a view without its folders */
-const lastSegment = (view: LikeC4ViewModel) => viewTitle(view.titleOrId)
-
-/**
- * Title of a view without its folders: the last part of its title path
- */
-export function viewTitle(title: string): string {
-  return title.split(VIEW_FOLDERS_SEPARATOR).at(-1)?.trim() || title
-}
-
 /**
  * A view in a column: its title over its description, marked when its layout drifted
  */
 function ViewRow({ view, ...props }: ViewLinkProps & { view: LikeC4ViewModel }) {
-  const label = lastSegment(view)
+  const label = view.titleOrId
   const description = view.description.nonEmpty ? view.description.text : null
   return (
     <ViewLink view={view} {...props}>
@@ -551,7 +545,15 @@ function Drifted() {
       fontWeight="medium"
       color="status.warning.light.text"
     >
-      <styled.span width="[6px]" height="[6px]" borderRadius="[50%]" backgroundColor="status.warning.filled" />
+      <styled.span
+        backgroundColor="status.warning.filled"
+        style={{
+          display: 'inline-block',
+          width: 6,
+          height: 6,
+          borderRadius: 3,
+        }}
+      />
       drifted
     </styled.span>
   )
@@ -581,7 +583,7 @@ function SearchResults({ found, query, rowProps, ...props }: RowsProps & {
         {found.map((view, i) => (
           <Item key={view.id}>
             <ViewLink view={view} nav={rowProps(0, i)} {...props}>
-              <span>{lastSegment(view)}</span>
+              <span>{view.titleOrId}</span>
               {!view.folder.isRoot && (
                 <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
                   {folderPath(view.folder)}

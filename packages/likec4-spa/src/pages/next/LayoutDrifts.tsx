@@ -15,7 +15,7 @@ import { useDebouncedCallback } from '@mantine/hooks'
 import { IconArrowNarrowRight } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { difference, filter, hasAtLeast, map, pipe } from 'remeda'
-import { RowList } from './Inspector'
+import { RowList } from './inspector/parts'
 import { DockBody, RowButton, Section, SectionTitle } from './ui'
 
 type DriftKind = 'added' | 'removed' | 'changed'
