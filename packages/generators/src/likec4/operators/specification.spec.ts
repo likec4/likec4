@@ -1,5 +1,6 @@
-import type { Tag } from '@likec4/core/types'
+import type { CustomColor, Tag } from '@likec4/core/types'
 import type { schemas } from '../schemas'
+import { assignTagColors } from '@likec4/core/styles'
 import { describe, expect, it } from 'vitest'
 import { fresh, materialize } from './base'
 import { specification } from './specification'
@@ -166,6 +167,40 @@ describe('printSpecification', () => {
     `)
   })
 
+  it('prints relationship kinds with tags, texts, links and multiple', () => {
+    expect(
+      render({
+        relationships: {
+          async: {
+            tags: ['internal'],
+            title: 'publishes to',
+            description: { md: 'Uses **Kafka**' },
+            technology: 'Kafka',
+            notation: 'Event',
+            links: [{ url: 'https://kafka.apache.org', title: 'Kafka' }],
+            line: 'dotted',
+            multiple: true,
+          },
+        },
+      }),
+    ).toMatchInlineSnapshot(`
+      "specification {
+        relationship async {
+          #internal
+          title 'publishes to'
+          description '''
+            Uses **Kafka**
+          '''
+          technology 'Kafka'
+          notation 'Event'
+          link https://kafka.apache.org 'Kafka'
+          line dotted
+          multiple true
+        }
+      }"
+    `)
+  })
+
   it('prints element kind with tags and links', () => {
     const output = render({
       elements: {
@@ -214,6 +249,64 @@ describe('printSpecification', () => {
         tag deprecated
         tag experimental {
           color #FFC107
+        }
+      }"
+    `)
+  })
+
+  it('omits tag colors assigned by default', () => {
+    const tags = assignTagColors({
+      v10: {},
+      v2: {},
+      v1: {},
+      blue: { color: 'blue' },
+      v3: {},
+      brand: { color: '#FFC107' },
+    })
+    const output = render({ tags })
+    expect(output).toMatchInlineSnapshot(`
+      "specification {
+        tag blue {
+          color blue
+        }
+        tag brand {
+          color #FFC107
+        }
+        tag v1
+        tag v2
+        tag v3
+        tag v10
+      }"
+    `)
+  })
+
+  it('never prints assigned colors that DSL has no name for', () => {
+    const loaded = assignTagColors({ internal: {}, external: {} })
+    const output = render({ tags: assignTagColors({ ...loaded, added: {} }) })
+    expect(output).not.toContain('color')
+  })
+
+  it('keeps tag colors named like an assigned one when they are custom colors', () => {
+    const tags = assignTagColors({ hot: { color: 'pink' as CustomColor }, cold: {} })
+    const output = render({ tags, customColors: { pink: {} } })
+    expect(output).toMatchInlineSnapshot(`
+      "specification {
+        tag cold
+        tag hot {
+          color pink
+        }
+      }"
+    `)
+  })
+
+  it('keeps all tag colors when some tags have none', () => {
+    const output = render({ tags: { api: {}, beta: {}, critical: { color: 'blue' } } })
+    expect(output).toMatchInlineSnapshot(`
+      "specification {
+        tag api
+        tag beta
+        tag critical {
+          color blue
         }
       }"
     `)
