@@ -11,6 +11,7 @@ import type { LikeC4DiagramProperties } from './LikeC4Diagram.props'
 import { cx } from '@likec4/styles/css'
 import { Controls } from '@xyflow/react'
 import { LikeC4Diagram } from './LikeC4Diagram'
+import { useNormalizedViewPadding } from './LikeC4Diagram.props'
 
 export type StaticLikeC4DiagramProps<A extends Any> = Pick<
   LikeC4DiagramProperties<A>,
@@ -57,6 +58,7 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
   className,
   ...rest
 }: StaticLikeC4DiagramProps<A>): JSX.Element {
+  const controlsPadding = useNormalizedViewPadding(fitViewPadding)
   return (
     <LikeC4Diagram
       view={view}
@@ -82,7 +84,9 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
       enableNotes={false}
       {...rest}
     >
-      {zoomable && <Controls showInteractive={false} fitViewOptions={{ maxZoom: 1, duration: 350 }} />}
+      {zoomable && (
+        <Controls showInteractive={false} fitViewOptions={{ padding: controlsPadding, maxZoom: 1, duration: 350 }} />
+      )}
     </LikeC4Diagram>
   )
 }

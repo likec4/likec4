@@ -26,7 +26,13 @@ test('embedded view can be opened in full screen and closed again (#3101)', asyn
   await embed.getByRole('button', { name: 'View full screen' }).click()
   await expect.poll(() => isFullscreen(page)).toBe(true)
   await expect(viewport).not.toHaveAttribute('style', embeddedTransform!)
+
+  const fullSize = /scale\(1\)/
+  await expect(viewport).toHaveAttribute('style', fullSize)
   await embed.getByRole('button', { name: 'Zoom In' }).click()
+  await expect(viewport).not.toHaveAttribute('style', fullSize)
+  await embed.getByRole('button', { name: 'Fit View' }).click()
+  await expect(viewport).toHaveAttribute('style', fullSize)
 
   await embed.getByRole('button', { name: 'Exit full screen' }).click()
   await expect.poll(() => isFullscreen(page)).toBe(false)
