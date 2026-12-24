@@ -41,8 +41,13 @@ const edgeTypes = {
 
 export type RelationshipDetailsProps = {
   actorRef: RelationshipDetailsActorRef
+  /**
+   * `transparent` to show them over what is behind (a host drawing them over its diagram)
+   * @default 'dots'
+   */
+  background?: 'transparent' | 'dots' | undefined
 }
-export function RelationshipDetails({ actorRef }: RelationshipDetailsProps) {
+export function RelationshipDetails({ actorRef, background = 'dots' }: RelationshipDetailsProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -64,7 +69,7 @@ export function RelationshipDetails({ actorRef }: RelationshipDetailsProps) {
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipDetailsInner key="xyflow" />
+            <RelationshipDetailsInner key="xyflow" background={background} />
             <SyncRelationshipDetailsXYFlow key="sync" />
           </AnimatePresence>
         </LayoutGroup>
@@ -140,7 +145,7 @@ const selector = ({ context }: RelationshipDetailsSnapshot) => ({
   edges: context.xyedges,
 })
 
-const RelationshipDetailsInner = memo(() => {
+const RelationshipDetailsInner = memo(({ background }: { background: 'transparent' | 'dots' }) => {
   const browser = useRelationshipDetails()
   const {
     initialized,
@@ -201,6 +206,7 @@ const RelationshipDetailsInner = memo(() => {
       fitView={false}
       pannable
       zoomable
+      background={background}
     >
       <TopLeftPanel />
       <Panel position="top-right">

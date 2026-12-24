@@ -18,13 +18,15 @@ import { type TabActorRef, selectRelationshipDetails, selectRelationshipsBrowser
 const ease = [0.2, 0, 0, 1] as const
 
 /**
- * The browser comes forward, out of the screen, and goes back quicker
+ * A layer comes from the front, out of the screen, and leaves the same way, quicker.
+ * Covered by another one it goes back, as the diagram does, and waits there hidden
  */
-const browserMotion = {
+const layerMotion = {
   initial: { opacity: 0, transformPerspective: 1600, z: 80 },
   animate: {
     opacity: 1,
     z: 0,
+    visibility: 'visible',
     transition: {
       z: { duration: 0.4, ease, delay: 0.06 },
       opacity: { duration: 0.3, ease: 'easeOut', delay: 0.06 },
@@ -35,16 +37,31 @@ const browserMotion = {
     z: 80,
     transition: { duration: 0.15, ease: 'easeOut' } satisfies Transition,
   },
-}
+  covered: {
+    opacity: 0,
+    z: -80,
+    transition: { duration: 0.15, ease: 'easeOut' } satisfies Transition,
+    transitionEnd: { visibility: 'hidden' },
+  },
+} as const
 
 /**
  * With reduced motion it only fades
  */
-const browserFade = {
+const layerFade = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition },
+  animate: {
+    opacity: 1,
+    visibility: 'visible',
+    transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition,
+  },
   exit: { opacity: 0, transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition },
-}
+  covered: {
+    opacity: 0,
+    transition: { duration: 0.2, ease: 'easeOut' } satisfies Transition,
+    transitionEnd: { visibility: 'hidden' },
+  },
+} as const
 
 const Layer = styled('section', {
   base: {
@@ -125,7 +142,7 @@ export function RelationshipsLayer() {
     }
   }, [tab, closeOnEscape])
 
-  const motion = reducedMotion ? browserFade : browserMotion
+  const { covered, ...motion } = reducedMotion ? layerFade : layerMotion
   return (
     // Another tab is shown as it is, nothing animates: the presence starts over with it
     // (the layers of the tab before go at once, the ones of this tab are there already)
@@ -136,13 +153,13 @@ export function RelationshipsLayer() {
           key={browser.sessionId}
           aria-label="Relationships"
           // under the details: hidden, it keeps its canvas for when they close
-          {...details && { 'aria-hidden': true, inert: true, style: { visibility: 'hidden' } }}
+          {...details && { 'aria-hidden': true, inert: true }}
           onDoubleClick={e => {
             if (isPaneDoubleClick(e)) {
               tab.send({ type: 'relationships.close' })
             }
           }}>
-          <m.div {...motion} style={{ width: '100%', height: '100%' }}>
+          <m.div {...motion} {...details && { animate: covered }} style={{ width: '100%', height: '100%' }}>
             {/* A browser that fails (a subject not in the model...) is closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationships.close' })}>
               <RelationshipsBrowser actorRef={browser} background="transparent" />
@@ -164,7 +181,7 @@ export function RelationshipsLayer() {
             {/* Details that fail (an edge not in the view...) are closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationshipDetails.close' })}>
               <OverrideDiagramFeatures>
-                <RelationshipDetails actorRef={details} />
+                <RelationshipDetails actorRef={details} background="transparent" />
               </OverrideDiagramFeatures>
             </ErrorBoundary>
           </m.div>
