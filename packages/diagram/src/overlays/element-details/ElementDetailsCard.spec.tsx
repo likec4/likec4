@@ -1,9 +1,12 @@
+import type { ElementDetailsActorRef } from './actor'
 import type { DetailsSubject } from './subject'
 import { scalar } from '@likec4/core'
 import { Builder } from '@likec4/core/builder'
+import { unsafePartial } from '@likec4/core/utils'
 import { MantineProvider } from '@mantine/core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { ElementDetailsActorContext } from './actorContext'
 import { ElementDetailsCard, fqnPathSegments } from './ElementDetailsCard'
 
 const model = Builder.specification({
@@ -13,11 +16,15 @@ const model = Builder.specification({
   metadataKeys: ['owner'],
 })
   .model((m, _) =>
-    _(m.app('api', {
-      title: 'Logical API',
-      description: 'Logical description',
-      metadata: { owner: 'Logical owner' },
-    }))
+    _(
+      m.app('api', {
+        title: 'Logical API',
+        description: 'Logical description',
+        metadata: { owner: 'Logical owner' },
+      }),
+      m.app('web', { title: 'Web app', description: { md: 'Calls [[api]]' } }),
+      m.app('worker', { title: 'Worker' }),
+    )
   )
   .deployment((d, _) =>
     _(
@@ -30,7 +37,7 @@ const model = Builder.specification({
         links: [{ url: 'https://example.com/production', title: 'Production docs' }],
         metadata: { owner: 'Platform team' },
       }).with(
-        d.server('server', { description: 'Server description' }).with(
+        d.server('server', { description: { md: 'Runs [[api]]' } }).with(
           d.instanceOf('api', 'api', {
             title: 'Production API',
             description: 'Instance description',
@@ -61,12 +68,14 @@ vi.mock('@mantine/hooks', async importOriginal => ({
 function render(subject: DetailsSubject) {
   return renderToStaticMarkup(
     <MantineProvider>
-      <ElementDetailsCard
-        subject={subject}
-        viewId={scalar.ViewId('production')}
-        fromNode={null}
-        rectFromNode={null}
-        onClose={() => {}} />
+      <ElementDetailsActorContext.Provider value={unsafePartial<ElementDetailsActorRef>({ id: 'details' })}>
+        <ElementDetailsCard
+          subject={subject}
+          viewId={scalar.ViewId('production')}
+          fromNode={null}
+          rectFromNode={null}
+          onClose={() => {}} />
+      </ElementDetailsActorContext.Provider>
     </MantineProvider>,
   )
 }
@@ -115,6 +124,25 @@ describe('deployment details card', () => {
     expect(html).toContain('Logical owner')
     expect(html).toContain('Relationships')
     expect(html).toContain('Deployments')
+  })
+})
+
+describe('mentioned in', () => {
+  it('lists the elements and deployment nodes that link to the element', () => {
+    const html = render({ type: 'element', element: scalar.Fqn('api') })
+
+    expect(html).toContain('mentioned in')
+    expect(html).toMatch(/<button [^>]*title="web"[^>]*>.*Web app/)
+    expect(html).toMatch(/<button [^>]*title="prod\.server"[^>]*>/)
+  })
+
+  it('is hidden when nothing links to the element', () => {
+    expect(render({ type: 'element', element: scalar.Fqn('worker') })).not.toContain('mentioned in')
+  })
+
+  it('is hidden for deployed instances', () => {
+    expect(render({ type: 'deployment', deployment: scalar.DeploymentFqn('prod.server.api') }))
+      .not.toContain('mentioned in')
   })
 })
 
