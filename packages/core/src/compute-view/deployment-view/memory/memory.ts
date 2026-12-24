@@ -26,6 +26,7 @@ export interface Ctx extends
     explicits: Set<Elem>
     final: Set<Elem>
     connections: DeploymentConnectionModel<AnyAux>[]
+    explicitConnections: DeploymentConnectionModel<AnyAux>[]
     groups: ComputedNodesGroup[]
     explicitFirstSeenIn: Map<Elem, NodeId>
     lastSeenIn: Map<Elem, NodeId>
@@ -39,6 +40,7 @@ export class Memory extends AbstractMemory<Ctx> {
       explicits: new Set(),
       final: new Set(),
       connections: [],
+      explicitConnections: [],
       groups: [],
       explicitFirstSeenIn: new Map(),
       lastSeenIn: new Map(),
@@ -62,6 +64,13 @@ export class Memory extends AbstractMemory<Ctx> {
 
   get lastSeenIn(): ReadonlyMap<Elem, NodeId> {
     return this.state.lastSeenIn
+  }
+
+  /**
+   * Connections included by their exact endpoints (`a -> b`)
+   */
+  get explicitConnections(): ReadonlyArray<DeploymentConnectionModel<AnyAux>> {
+    return this.state.explicitConnections
   }
 
   enterGroup(rule: DeploymentViewRuleGroup<AnyAux>): Memory {
@@ -89,6 +98,7 @@ export class Memory extends AbstractMemory<Ctx> {
       explicits: new Set(this.state.explicits),
       final: new Set(this.state.final),
       connections: [...this.state.connections],
+      explicitConnections: [...this.state.explicitConnections],
       groups: [...this.state.groups],
       explicitFirstSeenIn: new Map(this.state.explicitFirstSeenIn),
       lastSeenIn: new Map(this.state.lastSeenIn),

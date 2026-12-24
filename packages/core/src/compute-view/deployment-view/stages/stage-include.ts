@@ -1,6 +1,7 @@
 import type { NodeId } from '../../../types'
 import type { Ctx } from '../memory/memory'
 import { dropWhile, forEach, pipe, take, zip } from 'remeda'
+import { mergeConnections } from '../../../model'
 import { difference, isIterable } from '../../../utils'
 import { toArray } from '../../../utils/iterable'
 import { type CtxConnection, type CtxElement, AbstractStageInclude } from '../../memory'
@@ -11,7 +12,27 @@ type Elem = CtxElement<Ctx>
 type Connection = CtxConnection<Ctx>
 
 export class StageInclude extends AbstractStageInclude<Ctx> {
+  // Connections from this stage, included by their exact endpoints
+  private explicitConnections: Connection[] = []
+
+  /**
+   * Adds connections to instances included by their exact endpoints (`a -> b`),
+   * they are kept even if the same relationship is shown deeper in the hierarchy
+   */
+  public addExplicitConnections(connections: Iterable<Connection>): this {
+    for (const connection of connections) {
+      this.explicitConnections.push(connection)
+      this.addConnections(connection)
+    }
+    return this
+  }
+
+  private allExplicitConnections(): Connection[] {
+    return mergeConnections([...this.memory.explicitConnections, ...this.explicitConnections])
+  }
+
   protected override postcommit(state: Ctx['MutableState']) {
+    state.explicitConnections = this.allExplicitConnections()
     for (const element of difference(state.explicits, this.memory.explicits)) {
       state.explicitFirstSeenIn.set(element, this.memory.activeGroupId ?? '@root' as NodeId)
     }
@@ -69,7 +90,7 @@ export class StageInclude extends AbstractStageInclude<Ctx> {
   protected override processConnections(connections: Connection[]) {
     const clean = pipe(
       connections,
-      cleanCrossBoundary,
+      connections => cleanCrossBoundary(connections, this.allExplicitConnections()),
       cleanRedundantRelationships,
     )
 
