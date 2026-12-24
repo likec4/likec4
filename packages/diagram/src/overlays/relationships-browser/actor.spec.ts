@@ -85,14 +85,16 @@ describe('relationships browser', () => {
     expect(dimmedNodes()).toEqual([])
   })
 
-  it('does not move the viewport for a navigation replaced by a newer one', async () => {
+  it.each([
+    { replacedAfter: 60, when: 'before the camera moves' },
+    { replacedAfter: 200, when: 'while the camera moves' },
+  ])('does not move the viewport for a navigation replaced $when', async ({ replacedAfter }) => {
     const { browser, xyflow } = openBrowser()
     await vi.runAllTimersAsync()
 
     browser.send({ type: 'navigate.to', subject: model.element('db').id, fromNode: 'outgoers-db' })
     browser.send({ type: 'update.view', layouted: relationshipsOf('db') })
-    await vi.advanceTimersByTimeAsync(200)
-    expect(xyflow.setCenter).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(replacedAfter)
 
     browser.send({ type: 'navigate.to', subject: model.element('api').id })
     browser.send({ type: 'update.view', layouted: relationshipsOf('api') })
