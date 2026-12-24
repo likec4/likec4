@@ -21,7 +21,7 @@ const variants = [
 ] as const
 
 const selectVariant = selectDiagramContext(
-  s => s.view._type === 'dynamic' ? s.dynamicViewVariant : null,
+  s => s.dynamicViewVariant,
 )
 
 /**
@@ -31,9 +31,6 @@ const selectVariant = selectDiagramContext(
 export function ViewVariantSwitch() {
   const diagram = useDiagram()
   const current = useDiagramSelector(selectVariant)
-  if (!current) {
-    return null
-  }
   return (
     <VariantGroup role="group" aria-label="Show the view as">
       {variants.map(v => (
@@ -88,9 +85,6 @@ const VariantButton = styled('button', {
 export function ViewVariantMenu() {
   const diagram = useDiagram()
   const current = useDiagramSelector(selectVariant)
-  if (!current) {
-    return null
-  }
   const active = variants.find(v => v.value === current) ?? variants[0]
 
   return (

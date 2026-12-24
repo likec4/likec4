@@ -2,17 +2,9 @@ import { useDiagram } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import { IconPlayerPlayFilled } from '@tabler/icons-react'
-import { selectTabSnapshot, useTabSelector } from './ctx'
-import { selectIsComparing, selectIsWalkthrough } from './tab.machine'
 
 /** A button of the `button` recipe */
 const RecipeButton = styled('button', button)
-
-const selectCanStart = selectTabSnapshot(s => {
-  const view = s.context.view
-  // the diagram has no walkthrough while it compares layouts
-  return view._type === 'dynamic' && view.edges.length > 0 && !selectIsWalkthrough(s) && !selectIsComparing(s)
-})
 
 /**
  * Starts the walkthrough of the tab's dynamic view; nothing for other views,
@@ -23,10 +15,6 @@ const selectCanStart = selectTabSnapshot(s => {
  */
 export function StartWalkthrough({ placement }: { placement: 'inspector' | 'toolbar' }) {
   const diagram = useDiagram()
-  const canStart = useTabSelector(selectCanStart)
-  if (!canStart) {
-    return null
-  }
   const inspector = placement === 'inspector'
   return (
     <RecipeButton

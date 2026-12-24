@@ -18,7 +18,7 @@ import type {
 } from './tab.state'
 import { viewTitle } from '@likec4/core/model'
 import { nonNullable } from '@likec4/core/utils'
-import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
+import { relationshipDetailsLogic, relationshipsBrowserLogic, selectEditToggle } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
 import { assertEvent, assign, emit, enqueueActions, fromCallback, raise, sendTo, setup } from 'xstate'
 import { captureDiagramState, InspectViewSubject, replayDiagramState } from './tab.state'
@@ -331,10 +331,6 @@ const inspectOrDismiss = () => machine.enqueueActions(({ context, enqueue, event
       subject = { type: 'element', fqn: event.fqn }
       break
     case 'diagram.edgeClick': {
-      // In walkthrough mode, edges are not clickable
-      if (context.diagram.getSnapshot().matches({ ready: 'walkthrough' })) {
-        return
-      }
       subject = { type: 'edge', id: event.edge.id }
       break
     }
@@ -688,12 +684,6 @@ const inspector = machine.createStateConfig({
     'diagram.nodeClick': {
       actions: inspectOrDismiss(),
     },
-    // 'diagram.paneDblClick': {
-    //   actions: [
-    //     inspect(InspectViewSubject),
-    //     emitInspectorDismissed(),
-    //   ],
-    // },
     'diagram.paneClick': {
       actions: [
         inspect(InspectViewSubject),
@@ -701,6 +691,16 @@ const inspector = machine.createStateConfig({
       ],
     },
     'diagram.edgeClick': {
+      guard: ({ context }) => {
+        const diagramSnapshot = context.diagram.getSnapshot()
+        // In walkthrough mode, edges are not clickable
+        if (diagramSnapshot.matches({ ready: 'walkthrough' })) {
+          return false
+        }
+        // In edit mode, edges are not clickable
+        const { editing, available } = selectEditToggle(diagramSnapshot)
+        return !(editing && available)
+      },
       actions: inspectOrDismiss(),
     },
     // as a link in the inspector does (with a way back); lets the peeked inspector go if it shows the element

@@ -366,6 +366,7 @@ const CenterPanel = styled('div', {
 const selectTabState = selectTabSnapshot(s => ({
   isWalkthrough: selectIsWalkthrough(s),
   isComparing: selectIsComparing(s),
+  isDynamicView: s.context.view._type === 'dynamic',
   isInspectingView: selectInspector(s).subject.type === 'view',
 }))
 
@@ -383,7 +384,7 @@ export function ShellHeader() {
   const trigger = useShellActions()
   const tab = useTab()
   // a walkthrough (a comparison of layouts) turns the tab bar into its controls
-  const { isWalkthrough, isComparing, isInspectingView } = useTabSelector(selectTabState)
+  const { isWalkthrough, isComparing, isDynamicView, isInspectingView } = useTabSelector(selectTabState)
   // the inspector of the view has the tools of the view: the top bar leaves them out meanwhile
   const inspectingView = isInspectingView && rightOpened
 
@@ -407,7 +408,7 @@ export function ShellHeader() {
         : <ViewTabs />}
 
       <TopBarStack>
-        {!inspectingView && (
+        {!inspectingView && isDynamicView && (
           <>
             <StartWalkthrough placement="toolbar" />
             <ViewVariantMenu />
