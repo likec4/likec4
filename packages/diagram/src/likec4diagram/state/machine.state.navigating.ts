@@ -2,7 +2,6 @@ import type { NodeId } from '@likec4/core/types'
 import type { Viewport } from '@xyflow/system'
 import { BBox } from '@likec4/core/geometry'
 import { invariant } from '@likec4/core/utils'
-import { isTruthy } from 'remeda'
 import { assertEvent } from 'xstate'
 import { enqueueActions } from 'xstate/actions'
 import { roundDpr } from '../../utils/roundDpr'
@@ -17,7 +16,7 @@ import { machine, targetState, to } from './machine.setup'
 import {
   calcViewportForBounds,
   findCorrespondingNode,
-  findNodeByModelFqn,
+  findNodeToFocus,
   nodeRef,
   typedSystem,
   viewBounds,
@@ -288,10 +287,7 @@ export const navigating = machine.createStateConfig({
         })
 
         // Check if we need to focus on a specific element after navigation (from search)
-        const focusOnElement = context.lastOnNavigate?.focusOnElement
-        const nodeToFocus = isTruthy(focusOnElement)
-          ? findNodeByModelFqn(eventWithXYData.xynodes, focusOnElement)
-          : null
+        const nodeToFocus = findNodeToFocus(eventWithXYData.xynodes, context.lastOnNavigate)
 
         enqueue.assign({
           ...mergeXYNodesEdges(context, eventWithXYData),

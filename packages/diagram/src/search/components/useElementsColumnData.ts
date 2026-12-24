@@ -6,27 +6,32 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4Model } from '@likec4/core/model'
-import type { ElementShape, Fqn, NonEmptyArray, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, ElementShape, Fqn, NonEmptyArray, ViewId } from '@likec4/core/types'
 import type { TreeNodeData } from '@mantine/core'
-import {
-  ifilter,
-  ihead,
-  imap,
-  toArray,
-} from '@likec4/core/utils'
+import { isDeploymentNodeModel } from '@likec4/core/model'
+import { ifilter } from '@likec4/core/utils'
 import { useMemo } from 'react'
-import { filter, hasAtLeast, pipe } from 'remeda'
+import { filter, hasAtLeast, only } from 'remeda'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { createFuzzySearch } from '../fuzzy'
 import { useNormalizedSearch } from '../hooks'
 import { matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '../metadata-search'
 
+type SearchableElement = LikeC4Model.Element | LikeC4Model.DeploymentNode
+
+type TreeNodeKey = string
+
+/** A model element and a deployment node may have the same id */
+const treeNodeKey = (element: SearchableElement): TreeNodeKey =>
+  isDeploymentNodeModel(element) ? `deployment:${element.id}` : element.id
+
 export interface LikeC4ModelTreeNodeData extends TreeNodeData {
   label: string
-  value: Fqn
+  value: TreeNodeKey
+  parent: TreeNodeKey | null
   element: {
-    id: Fqn
-    parent: Fqn | null
+    id: Fqn | DeploymentFqn
+    isDeployment: boolean
     name: string
     kind: string
     icon: string | null
@@ -42,17 +47,28 @@ export interface LikeC4ModelTreeNodeData extends TreeNodeData {
   hasChildren: boolean
 }
 
-function dfs(model: LikeC4Model) {
+const notImported = (element: LikeC4Model.Element) => !element.imported
+
+/** Deployed instances are left out, the search finds their model elements */
+function searchableChildren(element: SearchableElement): SearchableElement[] {
+  return isDeploymentNodeModel(element)
+    ? [...element.children()].filter(isDeploymentNodeModel)
+    : [...element.children()].filter(notImported)
+}
+
+function buildElementsTree(model: LikeC4Model) {
   const empty: LikeC4ModelTreeNodeData[] = []
   const allNodes: LikeC4ModelTreeNodeData[] = []
-  const index = new Map<Fqn, LikeC4ModelTreeNodeData>()
-  function buildNode(element: LikeC4Model.Element): LikeC4ModelTreeNodeData {
+  const index = new Map<TreeNodeKey, LikeC4ModelTreeNodeData>()
+  function buildNode(element: SearchableElement): LikeC4ModelTreeNodeData {
+    const views = [...element.views()]
     const nd: LikeC4ModelTreeNodeData = {
       label: element.title || element.id,
-      value: element.id,
+      value: treeNodeKey(element),
+      parent: element.parent && treeNodeKey(element.parent),
       element: {
         id: element.id,
-        parent: element.parent?.id ?? null,
+        isDeployment: isDeploymentNodeModel(element),
         name: element.name,
         kind: element.kind,
         icon: element.icon,
@@ -60,36 +76,29 @@ function dfs(model: LikeC4Model) {
         title: element.title,
         summary: element.summary.nonEmpty ? element.summary.text : '',
         tags: [...element.tags],
-        viewsCount: element.views().size,
-        navigateTo: element.views().size === 1 ? (ihead(element.views())?.id ?? null) : null,
+        viewsCount: views.length,
+        navigateTo: only(views)?.id ?? null,
         metadata: structuredClone(element.metadata),
       },
       children: [],
       hasChildren: false,
     }
-    index.set(element.id, nd)
+    index.set(nd.value, nd)
     allNodes.push(nd)
 
-    const children = pipe(
-      element.children(),
-      ifilter(i => !i.imported),
-      imap(buildNode),
-      toArray(),
-    )
+    const children = searchableChildren(element).map(buildNode)
     nd.children = children
     nd.hasChildren = children.length > 0
 
     return nd
   }
 
-  const treeData = pipe(
-    model.roots(),
-    ifilter(i => !i.imported),
-    imap(buildNode),
-    toArray(),
-  )
+  const treeData = [
+    ...ifilter(model.roots(), notImported),
+    ...model.deployment.roots(),
+  ].map(buildNode)
 
-  const lookup = (id: Fqn) => index.get(id)!
+  const lookup = (key: TreeNodeKey) => index.get(key)!
 
   return {
     treeData,
@@ -109,31 +118,30 @@ function dfs(model: LikeC4Model) {
         return {
           treeData,
           lookup,
-          expanded: allNodes.filter(node => node.children.length > 0).map(node => node.element.id),
+          expanded: allNodes.filter(node => node.children.length > 0).map(node => node.value),
         }
       }
-      const parents = new Set<Fqn>()
-      const newTree = new Map<Fqn, LikeC4ModelTreeNodeData>()
+      const parents = new Set<TreeNodeKey>()
+      const newTree = new Map<TreeNodeKey, LikeC4ModelTreeNodeData>()
       const roots: LikeC4ModelTreeNodeData[] = []
       function buildNode(node: LikeC4ModelTreeNodeData): LikeC4ModelTreeNodeData {
-        if (newTree.has(node.element.id)) {
-          return newTree.get(node.element.id)!
+        if (newTree.has(node.value)) {
+          return newTree.get(node.value)!
         }
         const nd: LikeC4ModelTreeNodeData = {
           ...node,
           children: [],
           hasChildren: false,
         }
-        const parentFqn = node.element.parent
-        if (parentFqn) {
-          const parent = buildNode(index.get(parentFqn)!)
-          parents.add(parentFqn)
+        if (node.parent) {
+          const parent = buildNode(index.get(node.parent)!)
+          parents.add(node.parent)
           parent.children.push(nd)
           parent.hasChildren = true
         } else {
           roots.push(nd)
         }
-        newTree.set(nd.element.id, nd)
+        newTree.set(nd.value, nd)
         return nd
       }
 
@@ -143,28 +151,27 @@ function dfs(model: LikeC4Model) {
       return {
         treeData: roots,
         expanded: Array.from(parents),
-        lookup: (id: Fqn) => newTree.get(id)!,
+        lookup: (key: TreeNodeKey) => newTree.get(key)!,
       }
     },
   }
 }
 
-export function useElementsColumnData() {
-  const model = useLikeC4Model()
+/**
+ * Search over model elements and deployment nodes.
+ * Takes a normalized search (see `normalizeSearch`) and returns the tree of found elements with their parents.
+ */
+export function createElementsSearch(model: LikeC4Model) {
+  const { allNodes, filterTree } = buildElementsTree(model)
 
-  const { allNodes, filterTree } = useMemo(() => dfs(model), [model])
+  const fuzzy = createFuzzySearch(allNodes, [
+    { name: 'name', getFn: ({ element }) => element.name },
+    { name: 'title', getFn: ({ element }) => element.title },
+    { name: 'id', getFn: ({ element }) => element.id },
+    { name: 'summary', getFn: ({ element }) => element.summary },
+  ])
 
-  const fuzzy = useMemo(() =>
-    createFuzzySearch(allNodes, [
-      { name: 'name', getFn: ({ element }) => element.name },
-      { name: 'title', getFn: ({ element }) => element.title },
-      { name: 'id', getFn: ({ element }) => element.id },
-      { name: 'summary', getFn: ({ element }) => element.summary },
-    ]), [allNodes])
-
-  const search = useNormalizedSearch()
-
-  return useMemo(() => {
+  return (search: string) => {
     const searchTerms = search.split('.')
     let elements: LikeC4ModelTreeNodeData[]
     if (search === '' || search === 'kind:') {
@@ -208,6 +215,14 @@ export function useElementsColumnData() {
       ...filterTree(elements),
       searchTerms: hasAtLeast(searchTerms, 1) ? searchTerms : [search] as NonEmptyArray<string>,
     }
-  }, [allNodes, fuzzy, search, filterTree])
+  }
+}
+
+export function useElementsColumnData() {
+  const model = useLikeC4Model()
+  const searchElements = useMemo(() => createElementsSearch(model), [model])
+  const search = useNormalizedSearch()
+
+  return useMemo(() => searchElements(search), [searchElements, search])
 }
 export type ElementsColumnData = ReturnType<typeof useElementsColumnData>

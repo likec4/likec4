@@ -2,7 +2,7 @@
 //
 // Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
-import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, RelationId, ViewId } from '@likec4/core/types'
 import type { SearchActorRef, SearchActorSnapshot } from './searchActor'
 import { useSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'
@@ -14,6 +14,7 @@ import { type SearchContextValue, normalizeSearch, SearchContext } from './Searc
 const selectSearchValue = (s: SearchActorSnapshot) => ({
   searchValue: s.context.searchValue,
   pickViewFor: s.context.pickViewFor,
+  pickViewForDeployment: s.context.pickViewForDeployment,
   pickViewForRelationship: s.context.pickViewForRelationship,
   openedWithSearch: s.context.openedWithSearch,
 })
@@ -22,7 +23,7 @@ export function XStateSearchAdapter({
   searchActorRef,
   children,
 }: PropsWithChildren<{ searchActorRef: SearchActorRef }>) {
-  const { searchValue, pickViewFor, pickViewForRelationship, openedWithSearch } = useSelector(
+  const { searchValue, pickViewFor, pickViewForDeployment, pickViewForRelationship, openedWithSearch } = useSelector(
     searchActorRef,
     selectSearchValue,
     shallowEqual,
@@ -33,16 +34,21 @@ export function XStateSearchAdapter({
     searchActorRef.send({ type: 'change.search', search })
   })
 
-  const navigateTo = useCallbackRef((viewId: ViewId, focusOnElement?: Fqn) => {
+  const navigateTo = useCallbackRef((viewId: ViewId, focusOnElement?: Fqn, focusOnNode?: NodeId) => {
     searchActorRef.send({
       type: 'navigate.to',
       viewId,
       focusOnElement,
+      focusOnNode,
     })
   })
 
   const openPickView = useCallbackRef((elementFqn: Fqn) => {
     searchActorRef.send({ type: 'pickview.open', elementFqn })
+  })
+
+  const openPickViewForDeployment = useCallbackRef((deploymentFqn: DeploymentFqn) => {
+    searchActorRef.send({ type: 'pickview.open.deployment', deploymentFqn })
   })
 
   const openPickViewForRelationship = useCallbackRef((relationId: RelationId) => {
@@ -63,9 +69,11 @@ export function XStateSearchAdapter({
     normalizedSearch: normalizeSearch(searchValue),
     navigateTo,
     openPickView,
+    openPickViewForDeployment,
     openPickViewForRelationship,
     closePickView,
     pickViewFor,
+    pickViewForDeployment,
     pickViewForRelationship,
     close,
     currentViewId,
@@ -73,6 +81,7 @@ export function XStateSearchAdapter({
   }), [
     searchValue,
     pickViewFor,
+    pickViewForDeployment,
     pickViewForRelationship,
     currentViewId,
     openedWithSearch,
@@ -80,6 +89,7 @@ export function XStateSearchAdapter({
     setSearchValue,
     navigateTo,
     openPickView,
+    openPickViewForDeployment,
     openPickViewForRelationship,
     closePickView,
     close,

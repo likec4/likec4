@@ -6,7 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn, ViewId } from '@likec4/core/types'
+import type { Fqn, NodeId, ViewId } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
 import { Box, HStack } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
@@ -93,14 +93,15 @@ export const ViewsColumn = memo(({ scrollElement }: { scrollElement: HTMLDivElem
 const btn = searchOverlay()
 
 export function ViewButton(
-  { className, view, loop = false, search, focusOnElement, currentViewId, navigateTo, ...props }:
+  { className, view, loop = false, search, focusOnElement, focusOnNode, currentViewId, navigateTo, ...props }:
     & {
       view: LikeC4Model.View
       currentViewId: string
       search: string
       loop?: boolean
       focusOnElement?: Fqn
-      navigateTo: (viewId: ViewId, focusOnElement?: Fqn) => void
+      focusOnNode?: NodeId
+      navigateTo: (viewId: ViewId, focusOnElement?: Fqn, focusOnNode?: NodeId) => void
     }
     & UnstyledButtonProps
     & ElementProps<'button'>,
@@ -114,10 +115,10 @@ export function ViewButton(
       {...props}
       className={cx(btn.button, 'group', styles.focusable, styles.viewButton, className)}
       data-likec4-view={view.id}
-      {...(isCurrentView && !focusOnElement) && { 'data-disabled': true }}
+      {...(isCurrentView && !focusOnElement && !focusOnNode) && { 'data-disabled': true }}
       onClick={(e) => {
         e.stopPropagation()
-        navigateTo(nextViewId, focusOnElement)
+        navigateTo(nextViewId, focusOnElement, focusOnNode)
       }}
       onKeyDown={createScopedKeydownHandler({
         siblingSelector: '[data-likec4-view]',
@@ -128,7 +129,7 @@ export function ViewButton(
         onKeyDown: (e) => {
           if (e.nativeEvent.code === 'Space') {
             e.stopPropagation()
-            navigateTo(nextViewId, focusOnElement)
+            navigateTo(nextViewId, focusOnElement, focusOnNode)
           }
         },
       })}>

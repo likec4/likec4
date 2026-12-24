@@ -1,6 +1,6 @@
-import type { Fqn } from '@likec4/core/types'
+import type { Fqn, NodeId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
-import { findNodeByModelFqn } from './utils'
+import { findNodeByModelFqn, findNodeToFocus } from './utils'
 
 describe('findNodeByModelFqn', () => {
   it('returns null when xynodes array is empty', () => {
@@ -61,5 +61,28 @@ describe('findNodeByModelFqn', () => {
     ]
     const result = findNodeByModelFqn(xynodes, 'cloud.api' as Fqn)
     expect(result).toEqual({ id: 'node4', data: { modelFqn: 'cloud.api' as Fqn } })
+  })
+})
+
+describe('findNodeToFocus', () => {
+  const xynodes = [
+    { id: 'customer.instance', data: { modelFqn: 'customer' as Fqn } },
+    { id: 'customer', data: { modelFqn: null } },
+  ]
+
+  it('finds node by its id', () => {
+    const result = findNodeToFocus(xynodes, { focusOnNode: 'customer' as NodeId })
+    expect(result?.id).toBe('customer')
+  })
+
+  it('finds node by the model element', () => {
+    const result = findNodeToFocus(xynodes, { focusOnElement: 'customer' as Fqn })
+    expect(result?.id).toBe('customer.instance')
+  })
+
+  it('returns null when there is nothing to focus', () => {
+    expect(findNodeToFocus(xynodes, null)).toBeNull()
+    expect(findNodeToFocus(xynodes, { focusOnElement: null, focusOnNode: null })).toBeNull()
+    expect(findNodeToFocus(xynodes, { focusOnNode: 'prod' as NodeId })).toBeNull()
   })
 })

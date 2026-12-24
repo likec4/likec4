@@ -2,18 +2,20 @@
 //
 // Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
-import type { Fqn, RelationId, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, RelationId, ViewId } from '@likec4/core/types'
 import { createContext, useContext } from 'react'
 
 export interface SearchContextValue {
   searchValue: string
   setSearchValue: (value: string) => void
   normalizedSearch: string
-  navigateTo: (viewId: ViewId, focusOnElement?: Fqn) => void
+  navigateTo: (viewId: ViewId, focusOnElement?: Fqn, focusOnNode?: NodeId) => void
   openPickView: (elementFqn: Fqn) => void
+  openPickViewForDeployment: (deploymentFqn: DeploymentFqn) => void
   openPickViewForRelationship: (relationId: RelationId) => void
   closePickView: () => void
   pickViewFor: Fqn | null
+  pickViewForDeployment: DeploymentFqn | null
   pickViewForRelationship: RelationId | null
   close: () => void
   currentViewId: string | null

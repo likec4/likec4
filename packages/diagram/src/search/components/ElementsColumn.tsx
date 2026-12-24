@@ -5,7 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { NonEmptyArray } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, NonEmptyArray } from '@likec4/core/types'
 import {
   nameFromFqn,
 } from '@likec4/core/utils'
@@ -15,6 +15,7 @@ import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type RenderTreeNodePayload,
   ActionIcon,
+  Badge,
   flattenTreeData,
   FlatTreeNode,
   Highlight,
@@ -268,6 +269,7 @@ function ElementTreeNode(
             {element.summary || 'No description'}
           </Highlight>
         </Box>
+        {element.isDeployment && !node.parent && <Badge size="xs" fz={9} radius={'sm'} flex={'none'}>deployment</Badge>}
         <ElementViewCount viewsCount={viewsCount} />
       </button>
     </div>
@@ -277,13 +279,31 @@ function ElementTreeNode(
 function useHandleElementSelection() {
   const ctx = useSearchContext()
 
-  return useCallbackRef((node: LikeC4ModelTreeNodeData) => {
-    if (node.element.navigateTo) {
-      ctx.navigateTo(node.element.navigateTo, node.element.id)
+  const selectElement = ({ id, navigateTo, viewsCount }: LikeC4ModelTreeNodeData['element']) => {
+    if (navigateTo) {
+      ctx.navigateTo(navigateTo, id as Fqn)
       return
     }
-    if (node.element.viewsCount > 0) {
-      ctx.openPickView(node.element.id)
+    if (viewsCount > 0) {
+      ctx.openPickView(id as Fqn)
+    }
+  }
+
+  const selectDeploymentNode = ({ id, navigateTo, viewsCount }: LikeC4ModelTreeNodeData['element']) => {
+    if (navigateTo) {
+      ctx.navigateTo(navigateTo, undefined, id as string as NodeId)
+      return
+    }
+    if (viewsCount > 0) {
+      ctx.openPickViewForDeployment(id as DeploymentFqn)
+    }
+  }
+
+  return useCallbackRef(({ element }: LikeC4ModelTreeNodeData) => {
+    if (element.isDeployment) {
+      selectDeploymentNode(element)
+    } else {
+      selectElement(element)
     }
   })
 }

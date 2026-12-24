@@ -6,7 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4ViewModel } from '@likec4/core/model'
-import type { Fqn, RelationId } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, RelationId } from '@likec4/core/types'
 import { ActionIcon, FocusTrap, Group, ScrollAreaAutosize, Stack, Title } from '@mantine/core'
 import { useCallbackRef, useWindowEvent } from '@mantine/hooks'
 import { IconX } from '@tabler/icons-react'
@@ -44,6 +44,23 @@ export function PickView({
   )
 }
 
+export function PickDeploymentView({
+  deploymentFqn,
+}: {
+  deploymentFqn: DeploymentFqn
+}) {
+  const deploymentNode = useLikeC4Model().deployment.element(deploymentFqn)
+
+  return (
+    <PickViewDialog
+      focusOnNode={deploymentFqn as string as NodeId}
+      groups={[
+        { title: 'views including this deployment node', views: [...deploymentNode.views()] },
+      ]}
+    />
+  )
+}
+
 export function PickRelationshipView({
   relationId,
 }: {
@@ -63,9 +80,11 @@ export function PickRelationshipView({
 function PickViewDialog({
   groups,
   focusOnElement,
+  focusOnNode,
 }: {
   groups: ReadonlyArray<{ title: string; views: ReadonlyArray<LikeC4ViewModel> }>
   focusOnElement?: Fqn | undefined
+  focusOnNode?: NodeId | undefined
 }) {
   const ctx = useSearchContext()
   const currentViewId = ctx.currentViewId ?? ''
@@ -152,6 +171,7 @@ function PickViewDialog({
                       search={''}
                       loop
                       {...focusOnElement && { focusOnElement }}
+                      {...focusOnNode && { focusOnNode }}
                       mod={{
                         autofocus: groupIndex === autofocusGroup && i === 0,
                       }}

@@ -1187,6 +1187,7 @@ export const handleNavigate = () =>
             toView: event.viewId,
             fromNode: event.fromNode ?? null,
             focusOnElement: event.focusOnElement ?? null,
+            focusOnNode: event.focusOnNode ?? null,
           },
         })
         enqueue(emitNavigateTo())
