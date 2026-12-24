@@ -62,4 +62,17 @@ describe('MCP tool protocol round-trip', () => {
       expect(content[0]?.text).toMatch(/not found/i)
     })
   })
+
+  describe('input schemas', () => {
+    // Copilot Studio throws on a numeric exclusiveMinimum: https://learn.microsoft.com/microsoft-copilot-studio/mcp-troubleshooting
+    it('have no exclusive bounds', async ({ pair, expect }) => {
+      const { tools } = await pair.client.listTools()
+      const withExclusiveBounds = tools
+        .filter(tool => /"exclusive(Minimum|Maximum)"/.test(JSON.stringify(tool.inputSchema)))
+        .map(tool => tool.name)
+
+      expect(tools).not.toHaveLength(0)
+      expect(withExclusiveBounds).toEqual([])
+    })
+  })
 })
