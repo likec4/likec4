@@ -98,7 +98,7 @@ const chipButton = css({
 type OnSearch = (key: string, value?: string) => void
 
 function isWebUrl(value: string): boolean {
-  return /^https?:\/\/\S+$/i.test(value)
+  return /^https?:\/\/\S+$/i.test(value) && URL.canParse(value)
 }
 
 function SearchableValue({ name, value, onSearch }: { name: string; value: string; onSearch: OnSearch }) {

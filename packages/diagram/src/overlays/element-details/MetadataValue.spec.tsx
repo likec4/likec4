@@ -27,7 +27,13 @@ describe('MetadataList', () => {
     expect(html).toContain('title="Find elements with docs: team-a"')
   })
 
-  it.each(['team', 'javascript:alert(1)', 'see https://example.com', 'https://'])('keeps %s searchable', value => {
+  it.each([
+    'team',
+    'javascript:alert(1)',
+    'see https://example.com',
+    'https://',
+    'https://example.com:port/path',
+  ])('keeps %s searchable', value => {
     const html = render(value)
 
     expect(html).not.toContain('<a ')
