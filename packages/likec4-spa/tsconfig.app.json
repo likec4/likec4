@@ -29,6 +29,9 @@
       "likec4/core/compute-view": [
         "./shims/compute-view.ts"
       ],
+      "likec4/core/utils": [
+        "./shims/utils.ts"
+      ],
       "likec4/model": [
         "./shims/model.ts"
       ],

@@ -1,5 +1,7 @@
+import http from 'refractor/http'
+import turtle from 'refractor/turtle'
 import { describe, expect, it } from 'vitest'
-import { markdownToHtml } from './to-html'
+import { markdownToHtml, registerMarkdownSyntax } from './to-html'
 
 /** Strip HTML tags; loop until stable (CodeQL: js/incomplete-multi-character-sanitization). */
 function stripHtmlTags(html: string): string {
@@ -148,6 +150,20 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('```not-a-language\nvalue\n```')).toBe(
       '<pre><code class="language-not-a-language"><span class="code-line">value\n</span></code></pre>',
     )
+  })
+
+  it('should highlight syntaxes registered with registerMarkdownSyntax', () => {
+    registerMarkdownSyntax(http, turtle)
+
+    const httpHtml = markdownToHtml('```http\nGET /users HTTP/1.1\nHost: example.com\n```')
+    expect(httpHtml).toContain('<pre class="language-http"><code class="language-http">')
+    expect(httpHtml).toContain('<span class="token method property">GET</span>')
+    expect(httpHtml).toContain('<span class="token header-name keyword">Host</span>')
+
+    const turtleHtml = markdownToHtml('```turtle\n@prefix ex: <http://example.com/> .\n```')
+    expect(turtleHtml).toContain('<pre class="language-turtle"><code class="language-turtle">')
+    expect(turtleHtml).toContain('<span class="token keyword">@prefix</span>')
+    expect(turtleHtml).toContain('<span class="token function">')
   })
 
   it('should convert inline code to HTML code tags', () => {

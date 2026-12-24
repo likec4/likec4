@@ -84,6 +84,27 @@ With the CLI, the customization file is compiled together with the LikeC4 applic
   You do not need to install them next to the file, but you may want to, for types in your editor.
 - Other packages (like `roughjs` in the example below) are resolved from `node_modules` next to the file, as usual. Install them yourself.
 
+## Markdown syntax highlighting
+
+LikeC4 highlights fenced code blocks in Markdown values (for example `description`, `summary`, and dynamic view step `notes`) with a common set of Prism syntaxes.
+More languages can be registered from the customization file with `registerMarkdownSyntax` and [refractor](https://github.com/wooorm/refractor) language modules:
+
+```tsx
+// likec4.customization.tsx
+import { registerMarkdownSyntax } from 'likec4/core/utils'
+import { createCustomization } from 'likec4/react'
+import http from 'refractor/http'
+import turtle from 'refractor/turtle'
+
+registerMarkdownSyntax(http, turtle)
+
+export default createCustomization({})
+```
+
+Install `refractor` next to the file (`npm install refractor`). `likec4/core/utils` resolves to the copy used by the application. Call `registerMarkdownSyntax` at module scope, before LikeC4 renders Markdown.
+The registered syntaxes are bundled with the application and generated components, so they apply to `likec4 start`, `likec4 build`, `likec4 gen react`, `likec4 gen webcomponent`, and exported images.
+If you change them while the dev server is running, reload the page to re-render Markdown that was already rendered.
+
 ## Replace and wrap
 
 `customizeComponents` takes an object, or a function that receives the `wrap` helper:
