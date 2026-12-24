@@ -9,6 +9,7 @@ import type { Any, UnknownLayouted } from '@likec4/core/types'
 import type { JSX } from 'react/jsx-runtime'
 import type { LikeC4DiagramProperties } from './LikeC4Diagram.props'
 import { cx } from '@likec4/styles/css'
+import { Controls } from '@xyflow/react'
 import { LikeC4Diagram } from './LikeC4Diagram'
 
 export type StaticLikeC4DiagramProps<A extends Any> = Pick<
@@ -30,6 +31,8 @@ export type StaticLikeC4DiagramProps<A extends Any> = Pick<
   | 'initialZoom'
   | 'maxZoom'
   | 'minZoom'
+  | 'pannable'
+  | 'zoomable'
   | 'renderIcon'
   | 'renderNodes'
   | 'dynamicViewVariant'
@@ -50,6 +53,7 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
   enableRelationshipDetails = false,
   enableRelationshipBrowser = enableRelationshipDetails,
   background = 'transparent',
+  zoomable = false,
   className,
   ...rest
 }: StaticLikeC4DiagramProps<A>): JSX.Element {
@@ -61,7 +65,7 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
       fitView={fitView}
       fitViewPadding={fitViewPadding}
       pannable={false}
-      zoomable={false}
+      zoomable={zoomable}
       controls={false}
       background={background}
       enableNotations={false}
@@ -77,6 +81,8 @@ export function StaticLikeC4Diagram<A extends Any = UnknownLayouted>({
       enableElementTags={false}
       enableNotes={false}
       {...rest}
-    />
+    >
+      {zoomable && <Controls showInteractive={false} fitViewOptions={{ maxZoom: 1, duration: 350 }} />}
+    </LikeC4Diagram>
   )
 }
