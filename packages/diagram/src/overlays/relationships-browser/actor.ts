@@ -179,6 +179,10 @@ export const layouter = fromPromise<{
   const duration = 300
   xyflow.setCenter(currentSubjectCenter.x, currentSubjectCenter.y, { zoom, duration, interpolate: 'smooth' })
   await delay(duration)
+
+  if (signal.aborted) {
+    return updateXYData()
+  }
   await xyflow.setCenter(nextSubjectCenter.x, nextSubjectCenter.y, { zoom })
   return updateXYData()
 })

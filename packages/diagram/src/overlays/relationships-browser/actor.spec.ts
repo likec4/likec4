@@ -43,7 +43,7 @@ function openBrowser() {
   const xyflow = {
     getZoom: () => 1,
     getInternalNode: () => ({ internals: { positionAbsolute: { x: 0, y: 0 } }, measured: { width: 300, height: 200 } }),
-    setCenter: () => Promise.resolve(true),
+    setCenter: vi.fn<() => Promise<boolean>>(() => Promise.resolve(true)),
     setViewport: () => Promise.resolve(true),
   }
   const browser = createActor(relationshipsBrowserLogic, {
@@ -59,7 +59,7 @@ function openBrowser() {
     store: { getState: () => store } as unknown as InitEvent['store'],
   })
   browser.send({ type: 'update.view', layouted: relationshipsOf('api') })
-  return browser
+  return { browser, xyflow }
 }
 
 describe('relationships browser', () => {
@@ -71,7 +71,7 @@ describe('relationships browser', () => {
   })
 
   it('dims the other nodes only while navigating to the clicked one', async () => {
-    const browser = openBrowser()
+    const { browser } = openBrowser()
     await vi.runAllTimersAsync()
     const nodes = () => browser.getSnapshot().context.xynodes
     const dimmedNodes = () => nodes().filter(n => n.data.dimmed).map(n => n.id)
@@ -83,5 +83,21 @@ describe('relationships browser', () => {
     await vi.runAllTimersAsync()
     expect(nodes().map(n => n.id)).toContain('incomers-web')
     expect(dimmedNodes()).toEqual([])
+  })
+
+  it('does not move the viewport for a navigation replaced by a newer one', async () => {
+    const { browser, xyflow } = openBrowser()
+    await vi.runAllTimersAsync()
+
+    browser.send({ type: 'navigate.to', subject: model.element('db').id, fromNode: 'outgoers-db' })
+    browser.send({ type: 'update.view', layouted: relationshipsOf('db') })
+    await vi.advanceTimersByTimeAsync(200)
+    expect(xyflow.setCenter).toHaveBeenCalledOnce()
+
+    browser.send({ type: 'navigate.to', subject: model.element('api').id })
+    browser.send({ type: 'update.view', layouted: relationshipsOf('api') })
+    xyflow.setCenter.mockClear()
+    await vi.runAllTimersAsync()
+    expect(xyflow.setCenter).not.toHaveBeenCalled()
   })
 })
