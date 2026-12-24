@@ -66,6 +66,57 @@ describe('parseIconProperty', () => {
     expect(model.element('comp3').icon).toBe('ftp://ftp.example.com/icon.gif')
   })
 
+  it('should parse images embedded as data URIs', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
+    const base64 = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4//w=='
+    const encoded = 'data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%2F%3E'
+    const { errors } = await validate(`
+      specification {
+        element component
+        element queue {
+          style { icon ${base64} }
+        }
+      }
+      model {
+        comp1 = component { icon ${base64} }
+        comp2 = component {
+          style {
+            icon: ${encoded};
+            color red;
+          }
+        }
+        comp3 = queue 'Queue'
+      }
+      views {
+        view index {
+          include *
+          style comp1 { icon data:image/png;base64,iVBORw0KGgo= }
+        }
+      }
+    `)
+    expect(errors).toEqual([])
+
+    const model = await buildLikeC4Model()
+    expect(model.element('comp1').icon).toBe(base64)
+    expect(model.element('comp2').icon).toBe(encoded)
+    expect(model.element('comp2').color).toBe('red')
+    expect(model.element('comp3').icon).toBe(base64)
+    expect(model.view('index').node('comp1' as any).icon).toBe('data:image/png;base64,iVBORw0KGgo=')
+  })
+
+  it('should reject data URIs that are not images', async ({ expect, t }) => {
+    const { validate } = t
+    const { errors } = await validate(`
+      specification {
+        element component
+      }
+      model {
+        comp1 = component { icon data:text/html;base64,PHNjcmlwdD4= }
+      }
+    `)
+    expect(errors).not.toEqual([])
+  })
+
   it('should reject file:// URLs with validation error', async ({ expect, t }) => {
     const { validate } = t
     const result = await validate(`
@@ -78,22 +129,6 @@ describe('parseIconProperty', () => {
     `)
 
     expect(result.errors).toContain('Icon URI must not start with file://')
-  })
-
-  it('should cause parsing errors for data: URLs', async ({ expect, t }) => {
-    const { validate } = t
-    const result = await validate(`
-      specification {
-        element component
-      }
-      model {
-        comp1 = component { icon data:image/svg+xml;base64,PHN2Zy... }
-      }
-    `)
-
-    // data: URLs cause parsing errors
-    expect(result.errors.length).toBeGreaterThan(0)
-    expect(result.errors[0]).toContain('but found: \'data\'')
   })
 
   it('should resolve relative paths with workspace prefix', async ({ expect, t }) => {
