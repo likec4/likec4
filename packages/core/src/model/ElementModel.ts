@@ -25,6 +25,14 @@ import { ihead } from '../utils/iterable/head'
 import { memoizeProp } from '../utils/memoize-prop'
 import { memoizeDescription, memoizeSummary } from './utils/richtext'
 
+const AllIncomingTag = Symbol.for('allIncoming')
+const AllOutgoingTag = Symbol.for('allOutgoing')
+const DefaultViewTag = Symbol.for('defaultView')
+const ScopedViewsTag = Symbol.for('scopedViews')
+const StyleTag = Symbol.for('style')
+const TagsTag = Symbol.for('tags')
+const ViewsTag = Symbol.for('views')
+
 export type ElementsIterator<M extends AnyAux> = IteratorLike<ElementModel<M>>
 
 export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMetadata<A> {
@@ -90,7 +98,7 @@ export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMe
    * It includes tags from the element and its kind.
    */
   get tags(): aux.Tags<A> {
-    return memoizeProp(this, Symbol.for('tags'), () => {
+    return memoizeProp(this, TagsTag, () => {
       return unique([
         ...(this.$element.tags ?? []),
         ...(this.$model.specification.elements[this.$element.kind]?.tags ?? []),
@@ -138,7 +146,7 @@ export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMe
   }
 
   get defaultView(): LikeC4ViewModel.ScopedElementView<A> | null {
-    return memoizeProp(this, Symbol.for('defaultView'), () => ihead(this.scopedViews()) ?? null)
+    return memoizeProp(this, DefaultViewTag, () => ihead(this.scopedViews()) ?? null)
   }
 
   get isRoot(): boolean {
@@ -146,7 +154,7 @@ export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMe
   }
 
   get style(): SetRequired<ElementStyle, 'shape' | 'color' | 'size'> {
-    return memoizeProp(this, 'style', () =>
+    return memoizeProp(this, StyleTag, () =>
       exact({
         shape: this.$model.$styles.defaults.shape,
         color: this.$model.$styles.defaults.color,
@@ -264,18 +272,18 @@ export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMe
   }
 
   public get allOutgoing(): ReadonlySet<RelationshipModel<A>> {
-    return memoizeProp(this, Symbol.for('allOutgoing'), () => new Set(this.outgoing()))
+    return memoizeProp(this, AllOutgoingTag, () => new Set(this.outgoing()))
   }
 
   public get allIncoming(): ReadonlySet<RelationshipModel<A>> {
-    return memoizeProp(this, Symbol.for('allIncoming'), () => new Set(this.incoming()))
+    return memoizeProp(this, AllIncomingTag, () => new Set(this.incoming()))
   }
 
   /**
    * Iterate over all views that include this element.
    */
   public views(): ReadonlySet<LikeC4ViewModel<A>> {
-    return memoizeProp(this, Symbol.for('views'), () => {
+    return memoizeProp(this, ViewsTag, () => {
       const views = new Set<LikeC4ViewModel<A>>()
       for (const view of this.$model.views()) {
         if (view.includesElement(this.id)) {
@@ -291,7 +299,7 @@ export class ElementModel<A extends AnyAux = Any> implements WithTags<A>, WithMe
    * It is possible that element is not included in the view.
    */
   public scopedViews(): ReadonlySet<LikeC4ViewModel.ScopedElementView<A>> {
-    return memoizeProp(this, Symbol.for('scopedViews'), () => {
+    return memoizeProp(this, ScopedViewsTag, () => {
       const views = new Set<LikeC4ViewModel.ScopedElementView<A>>()
       for (const vm of this.$model.views()) {
         if (vm.isScopedElementView() && vm.viewOf.id === this.id) {

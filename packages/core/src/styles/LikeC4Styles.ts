@@ -36,6 +36,8 @@ import { styleDefaults } from './defaults'
 import { type FittedNodeContent, fitNodeContent } from './fitNodeContent'
 import { defaultTheme } from './theme'
 
+const DefaultGroupTag = Symbol.for('defaultGroup')
+
 export const defaultStyle: LikeC4StylesConfig = {
   theme: defaultTheme,
   defaults: styleDefaults,
@@ -145,7 +147,7 @@ export class LikeC4Styles {
     if (!this.isThemeColor(color)) {
       throw new Error(`Default group color not found in theme: ${color}`)
     }
-    return memoizeProp(this, 'defaultGroup', () => ({
+    return memoizeProp(this, DefaultGroupTag, () => ({
       ...this.elementColors,
       ...this.theme.colors[color].elements,
     }))

@@ -5,6 +5,10 @@ import { invariant, memoizeProp } from '../../utils'
 import { unescapeViewPathSegment } from '../utils'
 import { LikeC4ViewModel } from './LikeC4ViewModel'
 
+const BreadcrumbsTag = Symbol.for('breadcrumbs')
+const FoldersTag = Symbol.for('folders')
+const ViewsTag = Symbol.for('views')
+
 export class LikeC4ViewsFolder<A extends aux.Any = aux.Any> {
   public readonly $model: LikeC4Model<A>
 
@@ -86,7 +90,7 @@ export class LikeC4ViewsFolder<A extends aux.Any = aux.Any> {
    */
   get breadcrumbs(): [...LikeC4ViewsFolder<A>[], this] {
     invariant(!this.isRoot, 'Root view folder has no breadcrumbs')
-    return memoizeProp(this, 'breadcrumbs', () => {
+    return memoizeProp(this, BreadcrumbsTag, () => {
       const parent = this.parent
       if (parent) {
         if (parent.isRoot) {
@@ -124,7 +128,7 @@ export class LikeC4ViewsFolder<A extends aux.Any = aux.Any> {
    * Returns sorted array of children folders
    */
   get folders(): ReadonlyArray<LikeC4ViewsFolder<A>> {
-    return memoizeProp(this, 'folders', () => {
+    return memoizeProp(this, FoldersTag, () => {
       const folders: LikeC4ViewsFolder<A>[] = []
       for (const child of this.children) {
         if (child instanceof LikeC4ViewsFolder) {
@@ -139,7 +143,7 @@ export class LikeC4ViewsFolder<A extends aux.Any = aux.Any> {
    * Returns all views in this view folder.
    */
   get views(): ReadonlyArray<LikeC4ViewModel<A>> {
-    return memoizeProp(this, 'views', () => {
+    return memoizeProp(this, ViewsTag, () => {
       const views: LikeC4ViewModel<A>[] = []
       for (const child of this.children) {
         if (child instanceof LikeC4ViewModel) {

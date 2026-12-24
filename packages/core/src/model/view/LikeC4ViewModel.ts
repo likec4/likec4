@@ -35,6 +35,10 @@ import { memoizeDescription } from '../utils/richtext'
 import { type EdgesIterator, EdgeModel } from './EdgeModel'
 import { type NodesIterator, NodeModel } from './NodeModel'
 
+const BreadcrumbsTag = Symbol.for('breadcrumbs')
+const SnapshotWithManualLayoutTag = Symbol.for('snapshotWithManualLayout')
+const WithDriftReasonsTag = Symbol.for('withDriftReasons')
+
 export type ViewsIterator<A extends Any, V extends ProcessedView<A> = $View<A>> = IteratorLike<LikeC4ViewModel<A, V>>
 
 export class LikeC4ViewModel<A extends Any = Any, V extends ProcessedView<A> = $View<A>> implements WithTags<A> {
@@ -185,7 +189,7 @@ export class LikeC4ViewModel<A extends Any = Any, V extends ProcessedView<A> = $
    * ]
    */
   get breadcrumbs(): [...LikeC4ViewsFolder<A>[], this] {
-    return memoizeProp(this, 'breadcrumbs', () => {
+    return memoizeProp(this, BreadcrumbsTag, () => {
       if (!this.folder.isRoot) {
         return [...this.folder.breadcrumbs, this]
       }
@@ -243,7 +247,7 @@ export class LikeC4ViewModel<A extends Any = Any, V extends ProcessedView<A> = $
     }
     const snapshot = this.#manualLayoutSnapshot
     if (snapshot) {
-      return memoizeProp(this, 'withDriftReasons', () => {
+      return memoizeProp(this, WithDriftReasonsTag, () => {
         return calcDriftsFromSnapshot(latest, snapshot)
       })
     }
@@ -289,7 +293,7 @@ export class LikeC4ViewModel<A extends Any = Any, V extends ProcessedView<A> = $
       if (latest._layout === 'manual') {
         return latest
       }
-      return memoizeProp(this, 'snapshotWithManualLayout', () => {
+      return memoizeProp(this, SnapshotWithManualLayoutTag, () => {
         return applyManualLayout(latest, snapshot)
       })
     }

@@ -45,7 +45,9 @@ export const splitViewFolderPath = (path: string): NonEmptyArray<string> => spli
  * Normalizes view path by removing spaces from segments, removing empty segments,
  * and removing leading/trailing slashes
  * @example
+ * ```ts
  * normalizeViewPath('One / Tw o / Thre e') === 'One/Tw o/Thre e'
+ * ```
  */
 export const normalizeViewPath = (title: string): string => {
   return splitViewTitle(title).join(VIEW_FOLDERS_SEPARATOR)
@@ -55,8 +57,10 @@ export const normalizeViewPath = (title: string): string => {
  * Returns view group path if it is used as a path
  * Returns empty string if it is not a path
  * @example
+ * ```ts
  * getViewFolderPath('One / Tw o / Thre e') === 'One/Tw o'
  * getViewFolderPath('One') === ''
+ * ```
  */
 export const getViewFolderPath = (title: string): string | null => {
   const segments = splitViewTitle(title)
@@ -69,12 +73,31 @@ export const getViewFolderPath = (title: string): string | null => {
 /**
  * Returns view title if it is used as a path
  * @example
- * getViewTitleFromPath('One / Tw o / Thre e') === 'Thre e'
- * getViewTitleFromPath('One') === 'One'
+ * ```ts
+ * extractViewTitleFromPath('One / Tw o / Thre e') === 'Thre e'
+ * extractViewTitleFromPath('One') === 'One'
+ * ```
  */
 export const extractViewTitleFromPath = (title: string): string => {
   if (!UNESCAPED_SEPARATOR.test(title)) {
     return unescapeViewPathSegment(title.trim())
   }
   return unescapeViewPathSegment(splitViewTitle(title).at(-1) ?? title)
+}
+
+/**
+ * Returns view title from either a string or an object with id and optional title
+ * @example
+ * ```ts
+ * viewTitle('One / Tw o / Thre e') === 'Thre e'
+ * viewTitle('One') === 'One'
+ * viewTitle({ id: 'One', title: 'Path/ Two' }) === 'Two'
+ * viewTitle({ id: 'One' }) === 'One'
+ * ```
+ */
+export function viewTitle(title: string | { id: string; title?: string }): string {
+  if (typeof title === 'string') {
+    return extractViewTitleFromPath(title)
+  }
+  return extractViewTitleFromPath(title.title ?? title.id)
 }

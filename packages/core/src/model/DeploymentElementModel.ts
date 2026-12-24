@@ -31,6 +31,14 @@ import { memoizeProp } from '../utils/memoize-prop'
 import { difference, intersection, union } from '../utils/set'
 import { memoizeDescription, memoizeSummary } from './utils/richtext'
 
+const AllIncomingTag = Symbol.for('allIncoming')
+const AllOutgoingTag = Symbol.for('allOutgoing')
+const DescriptionTag = Symbol.for('description')
+const ParentTag = Symbol.for('parent')
+const StyleTag = Symbol.for('style')
+const SummaryTag = Symbol.for('summary')
+const TagsTag = Symbol.for('tags')
+
 export type DeploymentElementsIterator<A extends Any> = IteratorLike<DeploymentElementModel<A>>
 export type DeployedInstancesIterator<A extends Any> = IteratorLike<DeployedInstanceModel<A>>
 export type DeploymentNodesIterator<A extends Any> = IteratorLike<DeploymentNodeModel<A>>
@@ -54,7 +62,7 @@ export abstract class AbstractDeploymentElementModel<A extends Any> implements W
   abstract readonly tags: aux.Tags<A>
 
   get style(): SetRequired<ElementStyle, 'shape' | 'color' | 'size'> {
-    return memoizeProp(this, 'style', () =>
+    return memoizeProp(this, StyleTag, () =>
       exact({
         shape: this.$model.$styles.defaults.shape,
         color: this.$model.$styles.defaults.color,
@@ -226,7 +234,7 @@ export abstract class AbstractDeploymentElementModel<A extends Any> implements W
   public abstract incomingModelRelationships(): RelationshipsIterator<A>
 
   public get allOutgoing(): RelationshipsAccum<A> {
-    return memoizeProp(this, Symbol.for('allOutgoing'), () =>
+    return memoizeProp(this, AllOutgoingTag, () =>
       RelationshipsAccum.from(
         new Set(this.outgoingModelRelationships()),
         new Set(this.outgoing()),
@@ -234,7 +242,7 @@ export abstract class AbstractDeploymentElementModel<A extends Any> implements W
   }
 
   public get allIncoming(): RelationshipsAccum<A> {
-    return memoizeProp(this, Symbol.for('allIncoming'), () =>
+    return memoizeProp(this, AllIncomingTag, () =>
       RelationshipsAccum.from(
         new Set(this.incomingModelRelationships()),
         new Set(this.incoming()),
@@ -280,7 +288,7 @@ export class DeploymentNodeModel<A extends Any = Any> extends AbstractDeployment
   }
 
   get parent(): DeploymentNodeModel<A> | null {
-    return memoizeProp(this, Symbol.for('parent'), () => this.$model.parent(this))
+    return memoizeProp(this, ParentTag, () => this.$model.parent(this))
   }
 
   get kind(): aux.DeploymentKind<A> {
@@ -292,7 +300,7 @@ export class DeploymentNodeModel<A extends Any = Any> extends AbstractDeployment
   }
 
   override get tags(): aux.Tags<A> {
-    return memoizeProp(this, Symbol.for('tags'), () => {
+    return memoizeProp(this, TagsTag, () => {
       return unique([
         ...(this.$node.tags ?? []),
         ...(this.$model.$model.specification.deployments[this.kind]?.tags ?? []),
@@ -423,7 +431,7 @@ export class DeployedInstanceModel<A extends Any = Any> extends AbstractDeployme
   }
 
   override get style(): SetRequired<ElementStyle, 'shape' | 'color' | 'size'> {
-    return memoizeProp(this, 'style', () =>
+    return memoizeProp(this, StyleTag, () =>
       exact({
         shape: this.$model.$styles.defaults.shape,
         color: this.$model.$styles.defaults.color,
@@ -439,7 +447,7 @@ export class DeployedInstanceModel<A extends Any = Any> extends AbstractDeployme
   }
 
   override get tags(): aux.Tags<A> {
-    return memoizeProp(this, Symbol.for('tags'), () => {
+    return memoizeProp(this, TagsTag, () => {
       return unique([
         ...(this.$instance.tags ?? []),
         ...this.element.tags,
@@ -543,7 +551,7 @@ export class NestedElementOfDeployedInstanceModel<A extends Any = Any> {
   }
 
   get style(): SetRequired<ElementStyle, 'shape' | 'color'> {
-    return memoizeProp(this, 'style ', () => ({
+    return memoizeProp(this, StyleTag, () => ({
       shape: this.element.shape,
       color: this.element.color,
       ...this.element.$element.style,
@@ -638,7 +646,7 @@ export class DeploymentRelationModel<A extends Any = Any>
    * Falls back to description if summary is not provided.
    */
   get summary(): RichTextOrEmpty {
-    return RichText.memoize(this, 'summary', preferSummary(this.$relationship), this.$model.$model.resolveMarkdownRef)
+    return RichText.memoize(this, SummaryTag, preferSummary(this.$relationship), this.$model.$model.resolveMarkdownRef)
   }
 
   /**
@@ -648,7 +656,7 @@ export class DeploymentRelationModel<A extends Any = Any>
   get description(): RichTextOrEmpty {
     return RichText.memoize(
       this,
-      'description',
+      DescriptionTag,
       preferDescription(this.$relationship),
       this.$model.$model.resolveMarkdownRef,
     )

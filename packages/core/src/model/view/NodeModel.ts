@@ -23,6 +23,9 @@ import {
 import { memoizeProp } from '../../utils'
 import { memoizeDescription, memoizeRichText } from '../utils/richtext'
 
+const ChildrenTag = Symbol.for('children')
+const NotesTag = Symbol.for('notes')
+
 export type NodesIterator<M extends Any, V extends ProcessedView<M> = $View<M>> = IteratorLike<NodeModel<M, V>>
 
 export class NodeModel<A extends Any = Any, V extends ProcessedView<A> = $View<A>> implements WithTags<A> {
@@ -66,7 +69,7 @@ export class NodeModel<A extends Any = Any, V extends ProcessedView<A> = $View<A
   }
 
   get notes(): RichTextOrEmpty {
-    return memoizeRichText(this, 'notes', this.$node.notes)
+    return memoizeRichText(this, NotesTag, this.$node.notes)
   }
 
   get parent(): NodeModel<A, V> | null {
@@ -128,7 +131,11 @@ export class NodeModel<A extends Any = Any, V extends ProcessedView<A> = $View<A
   }
 
   public children(): ReadonlySet<NodeModel<A, V>> {
-    return memoizeProp(this, 'children', () => new Set(this.$node.children.map((child) => this.$viewModel.node(child))))
+    return memoizeProp(
+      this,
+      ChildrenTag,
+      () => new Set(this.$node.children.map((child) => this.$viewModel.node(child))),
+    )
   }
 
   /**

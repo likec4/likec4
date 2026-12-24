@@ -68,6 +68,13 @@ import { getId, getViewFolderPath, normalizeViewPath, splitViewFolderPath, VIEW_
 import { LikeC4ViewModel } from './view/LikeC4ViewModel'
 import { LikeC4ViewsFolder } from './view/LikeC4ViewsFolder'
 
+const GlobalsTag = Symbol.for('globals')
+const ProjectTag = Symbol.for('project')
+const StylesTag = Symbol.for('styles')
+const TagsFromSpecificationTag = Symbol.for('tagsFromSpecification')
+const TagsSortedByUsageTag = Symbol.for('tagsSortedByUsage')
+const TagsTag = Symbol.for('tags')
+
 export class LikeC4Model<A extends Any = Any> {
   /**
    * Don't use in runtime, only for type inference
@@ -354,7 +361,7 @@ export class LikeC4Model<A extends Any = Any> {
   get $styles(): LikeC4Styles {
     return memoizeProp(
       this,
-      'styles',
+      StylesTag,
       () =>
         LikeC4Styles.from(
           this.project.styles,
@@ -407,7 +414,7 @@ export class LikeC4Model<A extends Any = Any> {
    * If the project is not defined in the model, it returns a default project with the ID "default".
    */
   get project(): LikeC4Project {
-    return this.$data.project ?? memoizeProp(this, Symbol.for('project'), () => ({
+    return this.$data.project ?? memoizeProp(this, ProjectTag, () => ({
       id: this.projectId as unknown as scalar.ProjectId,
       styles: {},
       manualLayouts: {},
@@ -419,7 +426,7 @@ export class LikeC4Model<A extends Any = Any> {
   }
 
   get globals(): ModelGlobals<A> {
-    return memoizeProp(this, Symbol.for('globals'), (): ModelGlobals<A> => ({
+    return memoizeProp(this, GlobalsTag, (): ModelGlobals<A> => ({
       predicates: {
         ...this.$data.globals?.predicates,
       },
@@ -745,14 +752,14 @@ export class LikeC4Model<A extends Any = Any> {
    * Use {@link tagsFromSpecification} to get all defined tags
    */
   get tags(): aux.Tags<A> {
-    return memoizeProp(this, 'tags', () => sort([...this._allTags.keys()], compareNatural))
+    return memoizeProp(this, TagsTag, () => sort([...this._allTags.keys()], compareNatural))
   }
 
   /**
    * Returns all tags defined in the specification, sorted naturally.
    */
   get tagsFromSpecification(): aux.Tags<A> {
-    return memoizeProp(this, 'tagsFromSpecification', () =>
+    return memoizeProp(this, TagsFromSpecificationTag, () =>
       pipe(
         keys(this.specification.tags) as aux.Tag<A>[],
         sort(compareNatural),
@@ -767,7 +774,7 @@ export class LikeC4Model<A extends Any = Any> {
     count: number
     tagged: ReadonlySet<ElementModel<A> | RelationshipModel<A> | LikeC4ViewModel<A>>
   }> {
-    return memoizeProp(this, 'tagsSortedByUsage', () =>
+    return memoizeProp(this, TagsSortedByUsageTag, () =>
       pipe(
         [...this._allTags.entries()],
         map(([tag, tagged]) => ({
