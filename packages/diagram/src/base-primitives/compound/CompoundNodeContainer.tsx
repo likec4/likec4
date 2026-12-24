@@ -82,6 +82,7 @@ export function CompoundNodeContainer({
       style={style as MotionStyle}
       {...rest as any}
     >
+      {data.style.multiple && <div aria-hidden className="likec4-compound-multiple" />}
       {children}
     </m.div>
   )

@@ -33,8 +33,14 @@ const compoundColor = {
   ref: 'var(--_compound-color)',
 } as const
 
+const multipleOffset = {
+  var: '--_multiple-offset',
+  ref: 'var(--_multiple-offset)',
+} as const
+
 const parts = defineParts({
   root: { selector: '&' },
+  multiple: { selector: '& .likec4-compound-multiple' },
   titleContainer: { selector: '& .likec4-compound-title-container' },
   title: { selector: '& .likec4-compound-title' },
   icon: { selector: '& .likec4-compound-icon' },
@@ -99,6 +105,41 @@ export const compoundNode = defineRecipe({
       },
       [`&:has(.likec4-compound-navigation) .likec4-compound-title-container`]: {
         paddingLeft: '[24px]',
+      },
+    },
+    // Copy of the box behind it, shifted to the right and down
+    multiple: {
+      [multipleOffset.var]: '8px',
+      position: 'absolute',
+      top: `calc(${multipleOffset.ref} - ${borderWidth.ref})`,
+      left: `calc(${multipleOffset.ref} - ${borderWidth.ref})`,
+      width: `calc(100% + 2 * ${borderWidth.ref})`,
+      height: `calc(100% + 2 * ${borderWidth.ref})`,
+      boxSizing: 'border-box',
+      backgroundClip: 'inherit',
+      border: 'inherit',
+      borderRadius: 'inherit',
+      // Only the part next to the box: the box can be transparent, or below the copy while it is animated
+      clipPath: `polygon(${
+        [
+          `calc(100% - ${multipleOffset.ref}) 0`,
+          '100% 0',
+          '100% 100%',
+          '0 100%',
+          `0 calc(100% - ${multipleOffset.ref})`,
+          // Cut the corner, because the box has a rounded one
+          `calc(100% - ${multipleOffset.ref} - 4px) calc(100% - ${multipleOffset.ref})`,
+          `calc(100% - ${multipleOffset.ref}) calc(100% - ${multipleOffset.ref} - 4px)`,
+        ].join(', ')
+      })`,
+      filter: 'brightness(80%)',
+      pointerEvents: 'none',
+      zIndex: -1,
+      display: {
+        _smallZoom: 'none',
+        _reduceGraphicsOnPan: 'none',
+        _whenSelected: 'none',
+        _whenFocused: 'none',
       },
     },
     titleContainer: {
@@ -210,12 +251,18 @@ export const compoundNode = defineRecipe({
           borderColor: __v('palette.stroke'),
           [compoundColor.var]: alpha(__v('palette.hiContrast'), 90),
         },
+        multiple: {
+          backgroundColor: __v('palette.fill'),
+        },
       }),
       true: parts({
         root: {
           backgroundColor: alpha(__v('palette.fill'), compoundTransparency.ref),
           borderColor: alpha(__v('palette.stroke'), borderTransparency.ref),
           [compoundColor.var]: `color-mix(in oklch, ${__v('palette.hiContrast')}, ${__v('palette.stroke')} 10%)`,
+        },
+        multiple: {
+          backgroundColor: alpha(__v('palette.fill'), compoundTransparency.ref),
         },
       }),
     },
