@@ -86,6 +86,11 @@ export namespace schemas {
       export type Data = z.output<typeof schemas.views.dynamicView>
     }
 
+    export namespace dynamicStep {
+      export type Input = z.input<typeof schemas.views.dynamicStep>
+      export type Data = z.output<typeof schemas.views.dynamicStep>
+    }
+
     export namespace dynamicViewStep {
       export type Input = z.input<typeof schemas.views.dynamicViewStep>
       export type Data = z.output<typeof schemas.views.dynamicViewStep>
