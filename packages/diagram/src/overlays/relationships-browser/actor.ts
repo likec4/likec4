@@ -77,7 +77,8 @@ export const layouter = fromPromise<{
   const updateXYData = () => {
     const { nodes, edges } = xystore.getState()
     return {
-      xynodes: updateNodes(nodes, next.xynodes),
+      // updateNodes keeps the dimmed state, reset the one set by the animation
+      xynodes: updateNodes(nodes.map(Base.setDimmed(false)), next.xynodes),
       xyedges: updateEdges(edges, next.xyedges),
     }
   }
@@ -171,7 +172,6 @@ export const layouter = fromPromise<{
 
   // allow framer to render
   await delay(120)
-  next.xynodes = next.xynodes.map(Base.setDimmed(false))
 
   if (signal.aborted) {
     return updateXYData()
