@@ -6,7 +6,6 @@
 
 import { LikeC4ModelProvider, pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
 import { useSearch } from '@tanstack/react-router'
-import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
 import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import { useRelationshipBrowserScope } from '../relationship-browser/scope'
 

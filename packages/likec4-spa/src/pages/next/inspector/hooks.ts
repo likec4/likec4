@@ -1,5 +1,5 @@
+import type { ElementShape } from '@likec4/core/styles'
 import type { ComputedNodeStyle, Fqn, NodeId, ThemeColor, ViewId } from '@likec4/core/types'
-import { type ElementShape } from '@likec4/core/styles'
 import {
   type MarkdownRefActions,
   selectDiagramSnapshot,
@@ -9,7 +9,6 @@ import {
 import { deepEqual } from 'fast-equals'
 import { useMemo } from 'react'
 import { useTab } from '../ctx'
-import { useNavigateToView } from '../hooks'
 
 /**
  * Links in the Markdown of the inspector: an element shows in the inspector (with a way back), a view in the tab

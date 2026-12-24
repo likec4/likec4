@@ -75,7 +75,7 @@ export type LikeC4DiagramProviderProps<A extends t.Any = t.Any> =
   & Omit<LikeC4DiagramProps<A>, 'background' | 'reactFlowProps' | 'renderNodes'>
   & {
     /**
-     * Diagram actor owned by the host, from `createDiagramActor`.
+     * Diagram actor owned by the host, from `startDiagramActor`.
      * Then the props only set the container (features, handlers, icons...): the host feeds the actor.
      * It may change to another one: the canvas stays and shows it.
      * Without it the provider creates its own from the props, feeds it the props, and stops it on unmount.

@@ -9,8 +9,8 @@ import {
   startDiagramActor,
 } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
-import { hasAtLeast, isString } from 'remeda'
-import { assertEvent, enqueueActions, fromCallback, setup } from 'xstate'
+import { isString } from 'remeda'
+import { assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import {
   type TabActorRef,
@@ -299,8 +299,7 @@ function tabAfterClose(tabs: ReadonlyArray<ShellTab>, tabId: string): ShellTab |
 }
 
 /**
- * The layout follows the active tab (see {@link activeTabLink}); another tab: the inspector that floated
- * over the one left goes
+ * Keeps the main tab the first one, wherever it was opened
  */
 const mainTabFirst = () =>
   machine.assign(({ context: { tabs } }) => {
@@ -464,8 +463,8 @@ const navigateToParams = (tab: ShellTab): NavigateToParams => {
 }
 
 /**
- * Shows the tab of the URL: creates it, wakes it up, moves it to its view,
- * or gives it a new diagram in another project
+ * Changes the URL, through the `navigateTo` action the host provides: to a tab, as it is now,
+ * or to a view (in a new tab, unless the tab is given). The shell then follows the URL (see {@link showUrlTab})
  */
 const navigateTo = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {

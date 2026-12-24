@@ -37,7 +37,7 @@ import {
   useTabSelector,
 } from './ctx'
 import { EditToggle } from './EditToggle'
-import { useNavigateToTab, useShellActions } from './hooks'
+import { useShellActions } from './hooks'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'

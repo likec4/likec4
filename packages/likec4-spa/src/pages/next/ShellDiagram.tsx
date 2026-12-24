@@ -1,4 +1,3 @@
-import type { ViewId } from '@likec4/core'
 import type { DiagramView } from '@likec4/core/types'
 import {
   DefaultFeatures,
@@ -13,7 +12,6 @@ import { getRouteApi } from '@tanstack/react-router'
 import { type PropsWithChildren, useEffect, useEffectEvent, useId, useMemo } from 'react'
 import { useViewContext } from '../../hooks'
 import { selectShellSnapshot, selectTabSnapshot, useCurrentTabId, useShellSelector, useTabSelector } from './ctx'
-import { useNavigateToView } from './hooks'
 import { RelationshipsLayer } from './RelationshipsLayer'
 
 const selectTabDiagram = selectTabSnapshot(s => ({

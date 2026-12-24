@@ -1,18 +1,10 @@
-import type { BorderStyle, ComputedNodeStyle, Fqn, NodeId, Size, ThemeColor, ViewChange } from '@likec4/core/types'
+import type { BorderStyle, Size, ThemeColor, ViewChange } from '@likec4/core/types'
 import type { EditableNode } from './hooks'
 import { type ElementShape, ElementShapes, Sizes } from '@likec4/core/styles'
-import {
-  selectDiagramSnapshot,
-  selectEditToggle,
-  useCallbackRef,
-  useDiagram,
-  useDiagramSelector,
-  useLikeC4Styles,
-} from '@likec4/diagram'
+import { useCallbackRef, useDiagram, useLikeC4Styles } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { Menu, MenuDropdown, MenuItem, MenuTarget, SegmentedControl, Slider } from '@mantine/core'
 import { IconCheck, IconChevronDown } from '@tabler/icons-react'
-import { deepEqual } from 'fast-equals'
 import { Fragment, useState } from 'react'
 import { keys } from 'remeda'
 import { TextButton } from '../ui'

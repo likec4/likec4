@@ -1,12 +1,10 @@
 import type { DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
 import type { Insets, LastSearch } from './dock'
+import type { NavigateToParams } from './shell.machine'
 import { useCallbackRef } from '@likec4/diagram'
-import { useSyncedRef } from '@react-hookz/web'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createActor } from 'xstate'
+import { useMemo } from 'react'
 import { useShellActor } from './ctx'
-import { type NavigateToParams, type ShellActorRef, type ShellInput, shellMachine } from './shell.machine'
 
 /**
  * Id for a new tab

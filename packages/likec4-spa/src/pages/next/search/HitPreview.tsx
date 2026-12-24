@@ -1,7 +1,7 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { AnyLayouted, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
-import { LikeC4ViewThumbnail, MarkdownWithRefs, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
+import { LikeC4ViewThumbnail, MarkdownWithRefs, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowRight } from '@tabler/icons-react'

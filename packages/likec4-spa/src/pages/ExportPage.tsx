@@ -13,7 +13,6 @@ import { Box } from '@likec4/styles/jsx'
 import { LoadingOverlay } from '@mantine/core'
 import { useSearch } from '@tanstack/react-router'
 import { useRef } from 'react'
-import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
 import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import {
   type ExportNotationText,
