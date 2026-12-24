@@ -1,7 +1,9 @@
 import type { Element } from 'hast'
 import type { State } from 'mdast-util-to-hast'
+import type { Syntax } from 'refractor'
 import type { MarkdownRefTitleResolver } from './types'
 import defu from 'defu'
+import { refractor } from 'refractor'
 import rehypePrism from 'rehype-prism-plus/common'
 import rehypeSanitize, { type Options as SanitizeSchema, defaultSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
@@ -98,6 +100,18 @@ function parser(resolve?: MarkdownRefTitleResolver) {
     .use(rehypeStringify, {
       allowDangerousHtml: true,
     })
+}
+
+/**
+ * Registers additional Prism syntaxes used to highlight fenced code blocks in Markdown.
+ * Accepts refractor syntax functions, for example from `refractor/http` or `refractor/turtle`.
+ * Call at module scope before rendering, e.g. from a customization file.
+ * @param syntaxes - Refractor syntax functions to register.
+ */
+export function registerMarkdownSyntax(...syntaxes: Syntax[]): void {
+  for (const syntax of syntaxes) {
+    refractor.register(syntax)
+  }
 }
 
 /**

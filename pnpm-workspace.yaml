@@ -62,6 +62,7 @@ catalog:
   oxlint-tsgolint: 7.0.2009
   pako: ^2.2.0
   playwright: 1.65.1
+  refractor: 5.0.0
   rehype-prism-plus: 2.0.2
   skills-ref: 0.1.5
   tsrs: 7.1.0-beta.tsrs5

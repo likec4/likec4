@@ -16,6 +16,7 @@ export const reactDedupe = ['react', 'react-dom']
 export function viteAliases() {
   const pkg = findPkgRoot()
   return {
+    'likec4/core/utils': resolve(pkg, 'dist/core/utils.mjs'),
     'likec4/react': resolve(pkg, 'react/index.mjs'),
     'likec4/model': resolve(pkg, 'dist/model/index.mjs'),
     'likec4/vite-plugin/internal': resolve(pkg, 'dist/vite-plugin/internal/index.mjs'),
