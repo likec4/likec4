@@ -1,5 +1,5 @@
 import { produce } from 'immer'
-import { entries, isDeepEqual, isEmptyish, mapValues } from 'remeda'
+import { entries, isArray, isDeepEqual, isEmptyish, isPlainObject, isString, mapValues, values } from 'remeda'
 import * as z from 'zod/v4'
 import * as deployment from './deployment'
 import * as model from './model'
@@ -19,7 +19,9 @@ const likec4dataPreTransform = z
 export interface ZLikeC4Data extends z.ZodObject<typeof likec4dataPreTransform.shape> {
 }
 
-export const likec4data: ZLikeC4Data = likec4dataPreTransform.transform(normalizeStyles) as any
+export const likec4data: ZLikeC4Data = likec4dataPreTransform
+  .transform(normalizeStyles)
+  .transform(shortenInstanceRefs) as any
 
 type LikeC4Data = z.output<ZLikeC4Data>
 type ElementData = z.output<typeof model.element>
@@ -81,4 +83,65 @@ function normalizeElementStyles(element: ElementData, specs: Record<string, Elem
       }
     }
   })
+}
+
+type DeploymentData = z.output<typeof deployment.schema>
+
+/**
+ * A parsed reference to an element inside a deployed instance has the full id of the element.
+ * In DSL the element is named relative to the instance: `prod.app.api`, not `prod.app.cloud.api`
+ */
+function shortenInstanceRefs(data: LikeC4Data): LikeC4Data {
+  const instances = {
+    ...elementsOfInstances(data.deployment),
+    ...elementsOfInstances(data.deployments),
+  }
+  const shortenRelations = (deployment: DeploymentData): DeploymentData => ({
+    ...deployment,
+    ...(deployment.relations && {
+      relations: mapValues(deployment.relations, rel => ({
+        ...rel,
+        source: shortenRefs(rel.source, instances),
+        target: shortenRefs(rel.target, instances),
+      })),
+    }),
+  })
+  return {
+    ...data,
+    ...(data.deployment && { deployment: shortenRelations(data.deployment) }),
+    ...(data.deployments && { deployments: shortenRelations(data.deployments) }),
+    ...(data.views && { views: shortenRefs(data.views, instances) }),
+  }
+}
+
+/** Ids of deployed instances with the ids of their elements */
+function elementsOfInstances(deployment: DeploymentData | undefined): Record<string, string> {
+  const result: Record<string, string> = {}
+  for (const el of values(deployment?.elements ?? {})) {
+    if ('element' in el) {
+      result[el.id] = el.element
+    }
+  }
+  return result
+}
+
+function shortenRefs<T>(value: T, instances: Record<string, string>): T
+function shortenRefs(value: unknown, instances: Record<string, string>): unknown {
+  if (isArray(value)) {
+    return value.map(item => shortenRefs(item, instances))
+  }
+  if (!isPlainObject(value)) {
+    return value
+  }
+  if (hasDeployedElement(value)) {
+    const instanceOf = instances[value.deployment]
+    return instanceOf && value.element.startsWith(`${instanceOf}.`)
+      ? { ...value, element: value.element.slice(instanceOf.length + 1) }
+      : value
+  }
+  return mapValues(value, item => shortenRefs(item, instances))
+}
+
+function hasDeployedElement(value: object): value is { deployment: string; element: string } {
+  return 'deployment' in value && 'element' in value && isString(value.deployment) && isString(value.element)
 }
