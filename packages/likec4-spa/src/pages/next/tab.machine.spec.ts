@@ -564,6 +564,29 @@ describe('tabMachine', () => {
       expect(inspector(tab).subject).toEqual({ type: 'view' })
     })
 
+    it('leaves an edge clicked while the diagram is edited', () => {
+      const { tab, diagram } = createTab(false)
+      const requested = vi.fn<() => void>()
+      tab.on('inspector.requested', requested)
+      const edit = (editing: boolean) =>
+        diagram.send({
+          type: 'set',
+          context: { features: { enableEditor: true }, toggledFeatures: { enableReadOnly: !editing } },
+        })
+      const edgeClick = () => diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
+
+      edit(true)
+      edgeClick()
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+      expect(requested).not.toHaveBeenCalled()
+
+      // there is an editor, but the diagram is locked
+      edit(false)
+      edgeClick()
+      expect(inspector(tab).subject).toEqual({ type: 'edge', id: 'e1' })
+      expect(requested).toHaveBeenCalledOnce()
+    })
+
     it('asks the shell for its search with what the diagram asks to search', () => {
       const { tab, diagram } = createTab(false)
       const requested = vi.fn<(event: { search: string }) => void>()

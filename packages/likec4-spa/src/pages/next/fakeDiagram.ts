@@ -3,7 +3,7 @@ import type { DiagramLogic } from './shell.machine'
 import { type Actor, type AnyEventObject, assign, createActor, emit, setup } from 'xstate'
 
 /**
- * What the shell saves of a diagram, as a fresh one has it
+ * What the shell saves of a diagram and asks it for, as a fresh one has it
  */
 const diagramState = {
   viewport: { x: 0, y: 0, zoom: 1 },
@@ -17,6 +17,12 @@ const diagramState = {
    * The last navigation, for the tab to keep the element navigated from
    */
   lastOnNavigate: null as null | { fromView: string; toView: string; fromNode: string | null },
+  /**
+   * For the edit toggle (`selectEditToggle`): no editor, read-only
+   */
+  view: { _type: 'element' },
+  features: { enableEditor: false },
+  toggledFeatures: { enableReadOnly: true },
 }
 
 type FakeDiagramContext = typeof diagramState & {
