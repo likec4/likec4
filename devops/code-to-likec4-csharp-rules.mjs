@@ -62,6 +62,30 @@ export const csharpActionRules = [
     routes: ['POST /api/save'],
   },
   {
+    rule: 'the @ that lets a name be a keyword is not part of the name, but stays in strings',
+    source: `
+      public static class Routes { public const string @default = "x"; }
+      [@RouteAttribute("[controller]/[action]")]
+      public class @eventController : ControllerBase
+      {
+          public @eventController() { }
+          public IActionResult @new() => Ok();
+          public IActionResult @delegate(int @operator) => Ok();
+          public IActionResult @static() => Ok();
+          [ActionName(nameof(@static) + "2")] public IActionResult Again() => Ok();
+          [HttpGet("/user@home/{@id}")] public IActionResult Home(string id = "a@b") => Ok();
+          [HttpGet(@"/verbatim@")] public IActionResult Verbatim() => Ok();
+      }`,
+    routes: [
+      'ALL /event/delegate',
+      'ALL /event/new',
+      'ALL /event/static',
+      'ALL /event/static2',
+      'GET /user@home/{@id}',
+      'GET /verbatim@',
+    ],
+  },
+  {
     rule: 'code left out by #if false is not read, not even as prose',
     source: `
       [Route("api")]
@@ -135,6 +159,40 @@ export const csharpActionRules = [
           public IActionResult Index() => Ok();
       }`,
     routes: ['ALL /Disposable/Index', 'ALL /Framework/Index'],
+  },
+  {
+    rule: 'a Dispose() that cannot implement IDisposable is an action',
+    source: `
+      [Route("[controller]/[action]")] public class PlainController : ControllerBase
+      {
+          [HttpPost] public IActionResult Dispose() => Ok();
+          [HttpDelete] public void Dispose(int id) { }
+      }
+      [Route("[controller]/[action]")] public class HidingController : Controller
+      {
+          public new Task<string> Dispose() => Task.FromResult("");
+      }
+      [Route("[controller]/[action]")] public class ExplicitController : ControllerBase, IDisposable
+      {
+          void IDisposable.Dispose() { }
+          public IActionResult Dispose() => Ok();
+      }`,
+    routes: ['ALL /Explicit/Dispose', 'ALL /Hiding/Dispose', 'DELETE /Plain/Dispose', 'POST /Plain/Dispose'],
+  },
+  {
+    rule: 'Dispose() is not an action when IDisposable comes from an interface or a base class',
+    source: `
+      public interface IThing : IDisposable { }
+      [Route("[controller]/[action]")] public class ThingController : ControllerBase, IThing
+      {
+          public virtual void Dispose() { }
+          public string Get() => "";
+      }
+      public class ChildController : ThingController
+      {
+          public override void Dispose() { }
+      }`,
+    routes: ['ALL /Child/Get', 'ALL /Thing/Get'],
   },
   {
     rule: 'only methods are actions: not properties, fields, constructors, delegates or nested types',
@@ -286,6 +344,68 @@ export const csharpActionRules = [
           [HttpGet("d2")] public override IActionResult Get(System.DateTime since, CancellationToken t) => Ok();
       }`,
     routes: ['GET /a', 'GET /b2', 'GET /c2', 'GET /d2'],
+  },
+  {
+    rule: 'an override may name its types and parameters with an @, or not',
+    source: `
+      public class @event { }
+      public class Order { }
+      public abstract class @base<T> : ControllerBase
+      {
+          [HttpGet("a")] public virtual IActionResult Get(int x) => Ok();
+          [HttpGet("b")] public virtual IActionResult Get(string s) => Ok();
+          [HttpGet("c")] public virtual IActionResult Get(string s, int y) => Ok();
+          [HttpPost("d")] public virtual IActionResult Save(@event e) => Ok();
+          [HttpPost("e")] public virtual IActionResult Save(T e) => Ok();
+      }
+      public class VerbatimController : @base<Order>
+      {
+          [HttpGet("a2")] public override IActionResult Get(int @from) => Ok();
+          [HttpGet("c2")] public override IActionResult Get([FromQuery] string @event, int @class = 1) => Ok();
+          [HttpPost("d2")] public override IActionResult Save(@event e) => Ok();
+          [HttpPost("e2")] public override IActionResult Save(@Order e) => Ok();
+      }`,
+    routes: ['GET /a2', 'GET /b', 'GET /c2', 'POST /d2', 'POST /e2'],
+  },
+  {
+    rule: 'overloads whose parameter types differ only by namespace are told apart',
+    source: `
+      namespace A { public class Order { } }
+      namespace B { public class Order { } }
+      public abstract class QualifiedBase<T> : ControllerBase
+      {
+          [HttpPost("one-a")] public virtual IActionResult One(A.Order x) => Ok();
+          [HttpPost("one-b")] public virtual IActionResult One(B.Order x) => Ok();
+          [HttpPost("many-a")] public virtual IActionResult Many(List<A.Order> x) => Ok();
+          [HttpPost("many-b")] public virtual IActionResult Many(List<B.Order> x) => Ok();
+          [HttpPost("null-a")] public virtual IActionResult Null(A.Order? x) => Ok();
+          [HttpPost("null-b")] public virtual IActionResult Null(B.Order? x) => Ok();
+          [HttpPost("arg-a")] public virtual IActionResult Arg(T x) => Ok();
+          [HttpPost("arg-b")] public virtual IActionResult Arg(B.Order x) => Ok();
+          [HttpPost("system-a")] public virtual IActionResult Known(System.String x) => Ok();
+          [HttpPost("system-b")] public virtual IActionResult Known(global::System.Guid x) => Ok();
+      }
+      public class QualifiedController : QualifiedBase<A.Order>
+      {
+          [HttpPost("one")] public override IActionResult One(A.Order x) => Ok();
+          [HttpPost("many")] public override IActionResult Many(List<A.Order> x) => Ok();
+          [HttpPost("null")] public override IActionResult Null(A.Order x) => Ok();
+          [HttpPost("arg")] public override IActionResult Arg(A.Order x) => Ok();
+          [HttpPost("string")] public override IActionResult Known(string x) => Ok();
+          [HttpPost("guid")] public override IActionResult Known(Guid x) => Ok();
+      }`,
+    routes: [
+      'POST /arg',
+      'POST /arg-b',
+      'POST /guid',
+      'POST /many',
+      'POST /many-b',
+      'POST /null',
+      'POST /null-b',
+      'POST /one',
+      'POST /one-b',
+      'POST /string',
+    ],
   },
   {
     rule: 'type arguments are filled in through all generic bases before comparing overloads',

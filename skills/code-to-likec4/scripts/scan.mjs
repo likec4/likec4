@@ -634,7 +634,8 @@ function csHoleEnd(src, j) {
 
 /**
  * Blank C# comments (and, with `strings`, the contents of regular, verbatim, interpolated, raw string
- * and char literals) with spaces, keeping newlines so offsets and line numbers stay aligned with the source.
+ * and char literals) with spaces, keeping newlines so line numbers stay aligned with the source. The `@` of a
+ * verbatim identifier (`@event`) goes, as it is not part of the name.
  */
 function maskCs(src, strings) {
   const blank = (s) => s.replace(/[^\n]/g, ' ')
@@ -657,6 +658,8 @@ function maskCs(src, strings) {
       const body = src.slice(i + open, end - close)
       out += `${src.slice(i, i + open)}${strings ? blank(body) : body}${src.slice(end - close, end)}`
       i = end
+    } else if (c === '@' && /[A-Za-z_]/.test(src[i + 1] ?? '')) {
+      i++
     } else {
       out += c
       i++
@@ -798,7 +801,7 @@ function csBraceDepths(bare) {
 function csSource(src) {
   const code = maskCs(csFirstBranch(src), false)
   const bare = maskCs(csFirstBranch(src), true)
-  const offs = lineOffsets(src)
+  const offs = lineOffsets(code)
   const depth = csBraceDepths(bare)
   const at = (index) => lineOf(offs, index) + 1
   const blockEnd = (brace) => {
@@ -870,9 +873,9 @@ const CS_KEYWORD_TYPES = new Map(Object.entries({
   String: 'string',
 }))
 
-/** One spelling for a type, without namespaces: `Dictionary< Api.Order, String >` → `Dictionary<Order,string>`. */
+/** One spelling for a type: `Dictionary< Api.Order, String >` → `Dictionary<Api.Order,string>`. */
 function csTypeName(type) {
-  return type.replace(/\w+\s*(?:\.|::)\s*/g, '')
+  return type.replace(/\w+\s*::\s*/g, '')
     .replace(/\w+/g, (word) => CS_KEYWORD_TYPES.get(word) ?? word)
     .replace(/\s+/g, ' ')
     .replace(/ ?([^\w ]) ?/g, '$1')
@@ -968,10 +971,11 @@ function csParameterTypes(params) {
 /** The method whose parameters open at `paren`, when the text of its declaration so far reads as one. */
 function csMethodHead(bare, start, paren) {
   const head = bare.slice(start, paren)
-  const [, name, typeParams] = /(\w+)\s*(<[^()]*>)?\s*$/.exec(head) ?? []
-  // `public (int, string) Pair()`: the first parenthesis is a tuple return type.
-  if (!name || CS_MODIFIERS.has(name)) return null
-  const has = (word) => new RegExp(`\\b${word}\\b`).test(head)
+  const { 1: name, 2: typeParams, index } = /(\w+)\s*(<[^()]*>)?\s*$/.exec(head) ?? {}
+  // `public (int, string) Pair()`: the first parenthesis is a tuple return type, after modifiers only.
+  if (!name || head.match(/\w+/g).every((word) => CS_MODIFIERS.has(word))) return null
+  const beforeName = head.slice(0, index)
+  const has = (word) => new RegExp(`\\b${word}\\b`).test(beforeName)
   return {
     name,
     index: paren,
@@ -980,6 +984,7 @@ function csMethodHead(bare, start, paren) {
     candidate: has('public') && !typeParams && !has('(?:static|class|struct|record|delegate|operator)'),
     abstract: has('abstract'),
     overrides: has('override'),
+    returnsVoid: has('void'),
   }
 }
 
@@ -1021,9 +1026,9 @@ function csTypes(cs, namespaces) {
   const { bare, depth, at, blockEnd } = cs
   const types = []
   let prevClose = 0
-  const typeRe = /(?:^|[^\w@.])(class|interface|struct|enum|record(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)/g
+  const typeRe = /(?:^|[^\w.])(class|interface|struct|enum|record(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)/g
   for (const m of bare.matchAll(typeRe)) {
-    const keyword = m.index + (/^[^\w@.]/.test(m[0]) ? 1 : 0)
+    const keyword = m.index + (/^[^\w.]/.test(m[0]) ? 1 : 0)
     const index = m.index + m[0].length - m[2].length
     // `where T : class` constraints are not declarations; nested types belong to their outer type.
     if (m[2] === 'where' || depth[index] !== namespaces.enclosing(index).length || index < prevClose) continue
@@ -1121,8 +1126,8 @@ function csReferences(bare) {
   const body = bare.replace(/^[ \t]*(?:global\s+)?(?:using\s+(?:static\s+)?[\w.=\s<>,:]*|namespace\s+[\w.]+\s*);/gm, '')
     .replace(/(?:^|[^\w.])namespace\s+[\w.]+/g, ' ')
   // Identifiers in `a.B` position are members, not types; ALL_CAPS tokens are constants.
-  const refs = new Set((body.match(/(?<![\w@.])[A-Z]\w*/g) || []).filter((r) => !/^[A-Z][A-Z0-9_]+$/.test(r)))
-  const qualified = new Set(body.match(/(?<![\w@.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+/g) || [])
+  const refs = new Set((body.match(/(?<![\w.])[A-Z]\w*/g) || []).filter((r) => !/^[A-Z][A-Z0-9_]+$/.test(r)))
+  const qualified = new Set(body.match(/(?<![\w.])[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+/g) || [])
   return { refs, qualified }
 }
 
@@ -1270,9 +1275,20 @@ function csRouteOf({ name, args }) {
 
 const csRoutesOf = (method) => method.attributes.filter((a) => CS_ROUTING_VERBS.has(a.name)).map(csRouteOf)
 
+const csWithoutNamespaces = (type) => type.replace(/\w+\./g, '')
+const csWithoutNullable = (type) => type.replaceAll('?', '')
+
+/** How an override may spell the parameter types of the method it overrides, the closest spelling first. */
+const CS_SPELLINGS = [
+  (type) => type,
+  csWithoutNamespaces,
+  csWithoutNullable,
+  (type) => csWithoutNullable(csWithoutNamespaces(type)),
+]
+
 /**
  * The declarations of the method that `method` overrides, among the `inherited` ones: same parameter types, else the
- * same but for nullable references (`string?`), else the only overload with as many parameters.
+ * same but for namespaces or nullable references (`string?`), else the only overload with as many parameters.
  */
 function csOverridden(method, inherited) {
   if (!method.overrides) return null
@@ -1281,11 +1297,12 @@ function csOverridden(method, inherited) {
     const { name, params } = nearest(declarations)
     return name === method.name && params.length === method.params.length
   })
-  const signature = ({ params }) => params.join()
-  const loose = (m) => signature(m).replaceAll('?', '')
-  return candidates.findLast((x) => signature(nearest(x)) === signature(method))
-    ?? candidates.findLast((x) => loose(nearest(x)) === loose(method))
-    ?? (candidates.length === 1 ? candidates[0] : null)
+  for (const spell of CS_SPELLINGS) {
+    const signature = ({ params }) => spell(params.join())
+    const overridden = candidates.findLast((x) => signature(nearest(x)) === signature(method))
+    if (overridden) return overridden
+  }
+  return candidates.length === 1 ? candidates[0] : null
 }
 
 /**
@@ -1313,7 +1330,8 @@ function csAction(declarations) {
   const method = declarations.at(-1)
   const attributes = declarations.toReversed().flatMap((declaration) => declaration.attributes)
   if (method.abstract || attributes.some((a) => a.name === 'NonAction')) return null
-  if (method.name === 'Dispose' && !method.params.length) return null
+  // `void Dispose()` implements IDisposable, even when the interface that brings it in is not scanned.
+  if (method.name === 'Dispose' && method.returnsVoid && !method.params.length) return null
   const ownRoutes = csRoutesOf(method)
   const routes = ownRoutes.length ? ownRoutes : csRoutesOf(declarations[0])
   // The base of this override is not scanned: likely a framework method, such as `OnActionExecuting`.
