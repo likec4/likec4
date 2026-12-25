@@ -1,6 +1,8 @@
 import type {
+  Color,
   DiagramNode,
   DiagramNodeDriftReason,
+  ElementShape,
   LayoutedView,
   NodeId,
   NonEmptyReadonlyArray,
@@ -12,6 +14,9 @@ import { hasAtLeast } from 'remeda'
 export type ChangedNode<C> = {
   id: NodeId
   title: string
+  /** As the state shown draws it, or the other one if only that has it */
+  shape: ElementShape
+  color: Color
   change: C
   /** How deep it is under the other changed nodes */
   depth: number
@@ -78,6 +83,8 @@ export function changedTree<C>(
     changed.set(node.id, {
       id: node.id,
       title: node.title,
+      shape: node.shape,
+      color: node.color,
       change,
       isShown,
       lightUp: isShown ? node.id : containers.find(id => inShown.has(id)) ?? null,

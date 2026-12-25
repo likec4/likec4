@@ -1,8 +1,10 @@
-import { useDiagram } from '@likec4/diagram'
+import type { ChangedNode } from '../../context/drift-tree'
+import { useDiagram, useLikeC4Styles } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { token } from '@likec4/styles/tokens'
 import { useDebouncedCallback } from '@mantine/hooks'
 import { IconArrowNarrowRight } from '@tabler/icons-react'
+import { ElementLabel } from './inspector/ElementLabel'
 import { type HighlightTarget, highlight, useHighlightSelection } from './selection-highlight'
 
 /*
@@ -36,7 +38,20 @@ export function useLightUp() {
 /**
  * The inline padding of a row under its container, as deep as the dock has the room for
  */
-export const indentOf = (depth: number): string => `calc(${token.var('spacing.2')} + ${Math.min(depth, 5)} * 14px)`
+export const indentOf = (depth: number): string => `calc(${token.var('spacing.2')} + ${Math.min(depth, 5)} * 10px)`
+
+/** The title of an element row: its shape on the diagram and its name, faded if the diagram does not have it now */
+export function NodeLabel({ node }: { node: Pick<ChangedNode<unknown>, 'title' | 'shape' | 'color' | 'isShown'> }) {
+  const styles = useLikeC4Styles()
+  return (
+    <ElementLabel
+      look={{ shape: node.shape, fill: styles.colors(node.color).elements.fill }}
+      dimmed={!node.isShown}
+    >
+      <styled.span truncate>{node.title}</styled.span>
+    </ElementLabel>
+  )
+}
 
 /** The title of a relationship row */
 export function EdgeEnds({ source, target }: { source: string; target: string }) {
@@ -63,12 +78,18 @@ export const ChangeTag = styled('span', {
   base: {
     flex: 'none',
     paddingInline: '1.5',
-    borderRadius: 'xs',
+    borderRadius: 'sm',
     borderWidth: 'default',
     borderStyle: 'solid',
     textStyle: 'caption',
+    // smaller and medium: the tag must not outshout the title of its row, nor vanish beside it
+    fontSize: 'tiny',
     fontWeight: 'medium',
-    lineHeight: '[18px]',
+    // the text sits half a pixel above the middle: centered by its line box it reads low.
+    // By the padding, as the browser rounds the space that the line height adds
+    lineHeight: '[14px]',
+    paddingTop: '[0.5px]',
+    paddingBottom: '[1.5px]',
   },
   variants: {
     kind: {

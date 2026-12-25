@@ -3,13 +3,13 @@ import type { EdgeId, ViewId } from '@likec4/core/types'
 import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
-import { IconArrowRight } from '@tabler/icons-react'
 import { partition } from 'remeda'
 import { useNavigateToView } from '../hooks'
 import { LinkButton } from '../LinkButton'
 import { DockBody, Section, SectionTitle } from '../ui'
+import { RelationshipEnds } from './ElementLabel'
 import { useInspectorRefActions } from './hooks'
-import { Swatch, Tags } from './parts'
+import { Tags } from './parts'
 import { ViewInspector } from './ViewInspector'
 
 /** A button of the `button` recipe */
@@ -48,8 +48,10 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
       return r.source.id === source && r.target.id === target
     },
   )
-  const fill = styles.colors(edge.source.color).elements.fill
-  const targetFill = styles.colors(edge.target.color).elements.fill
+  const end = ({ title, shape, color }: typeof edge.source) => ({
+    title,
+    look: { shape, fill: styles.colors(color).elements.fill },
+  })
   const navigateTo = edge.navigateTo
 
   return (
@@ -69,13 +71,7 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
           columnGap="2"
           overflowWrap="anywhere"
         >
-          <Swatch fill={fill} />
-          {edge.source.title}
-          <styled.span color="text.dimmed" display="inline-flex" aria-label="to">
-            <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
-          </styled.span>
-          <Swatch fill={targetFill} />
-          {edge.target.title}
+          <RelationshipEnds source={end(edge.source)} target={end(edge.target)} />
         </styled.h1>
         {edge.label && <styled.div textStyle="control" marginTop="1">{edge.label}</styled.div>}
       </styled.header>

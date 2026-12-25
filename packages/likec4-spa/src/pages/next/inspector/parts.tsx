@@ -29,16 +29,6 @@ export function Tags({ tags, ...props }: { tags: ReadonlyArray<string> } & HTMLS
   )
 }
 
-/** A square of an element's color */
-export function Swatch({ fill }: { fill: string }) {
-  return (
-    // on the line of the name: rows with a caption are aligned to the top
-    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" style={{ flex: 'none', marginTop: 5 }}>
-      <rect width="10" height="10" rx="2.5" fill={fill} />
-    </svg>
-  )
-}
-
 /**
  * The element's mark: its icon, or a square of its color with the first letter of its title
  */

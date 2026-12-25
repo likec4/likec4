@@ -15,7 +15,16 @@ import { deepEqual } from 'fast-equals'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { filter, hasAtLeast, map, partition, pipe } from 'remeda'
 import { useLikeC4ViewContext } from '../../context/safeCtx'
-import { type ChangeKind, ChangeDot, ChangeTag, ChangeTags, EdgeEnds, indentOf, useLightUp } from './change-rows'
+import {
+  type ChangeKind,
+  ChangeDot,
+  ChangeTag,
+  ChangeTags,
+  EdgeEnds,
+  indentOf,
+  NodeLabel,
+  useLightUp,
+} from './change-rows'
 import { RowList } from './inspector/parts'
 import { DockBody, RowButton, Section, SectionTitle } from './ui'
 
@@ -192,7 +201,7 @@ export function LayoutDrifts() {
                 }}
                 {...node.lightUp && lightUp({ node: node.lightUp })}
               >
-                <span>{node.title}</span>
+                <NodeLabel node={node} />
                 <ChangeTags>
                   {node.drifts.map(d => <ChangeTag key={d} kind={nodeDrifts[d].kind}>{nodeDrifts[d].label}</ChangeTag>)}
                 </ChangeTags>

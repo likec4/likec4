@@ -17,21 +17,24 @@ export function EditToggle() {
   if (!available) {
     return null
   }
+  const isActive = editing && !disabled
   return (
     <TextButton
       aria-pressed={editing}
       disabled={disabled}
-      // editing writes to the sources: the warning surface, as the diagram's own toggle
-      {...editing && { layerStyle: 'surface.warning' }}
+      // editing writes to the sources: the warning surface, as the diagram's own toggle.
+      // Not while it is unavailable: nothing can be edited then, and the tint would hide that
+      {...isActive && { layerStyle: 'surface.warning' }}
       title={disabled
         ? 'Editing is not available in this mode'
         : editing
         ? 'Editing: changes are saved to the sources. Click to lock'
         : 'Edit the layout of this view'}
       css={{
+        _disabled: { cursor: '[not-allowed]' },
         smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' },
         // the light tint is lost on the light canvas: a solid fill there
-        ...editing && !disabled && {
+        ...isActive && {
           _light: {
             color: 'status.warning.filled.text',
             backgroundColor: {

@@ -140,6 +140,9 @@ because text styles live in the lower `compositions` layer.
 - Two weights: 400 by default; 500 for titles (a row's title over its caption included), buttons and the
   active item. Single-line list rows stay 400. No 600 in the shell.
 - No uppercase. Hierarchy comes from color and size, not from capitals.
+- 11px words are only for the change tags of the diff and drift lists (`ChangeTag`: "added", "removed", "label"):
+  `caption` with `fontSize: 'tiny'` at 500, in a bordered 18px box, the text half a pixel above the middle.
+  At 12px they outshout the 13px titles of their rows, at 400 they get lost.
 - A field is `caption` for the label and `body` for the value.
 - `h1`–`h6` are for markdown. The size-based and uppercase styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`,
   `eyebrow`, `likec4.panel*`) are deprecated.

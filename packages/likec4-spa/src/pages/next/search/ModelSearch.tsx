@@ -22,6 +22,7 @@ import {
   useNavigateToView,
   useShellActions,
 } from '../hooks'
+import { ShapeMark } from '../inspector/ShapeMark'
 import { selectTabDiagram } from '../tab.machine'
 import { HitPreview } from './HitPreview'
 import {
@@ -806,7 +807,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   const icon = (() => {
     switch (hit.type) {
       case 'element': {
-        return <Square style={{ backgroundColor: styles.colors(hit.color).elements.fill }} />
+        return <ShapeMark shape={hit.shape} fill={styles.colors(hit.color).elements.fill} />
       }
       case 'view': {
         const viewType = hit.id === 'index' ? 'index' : hit.viewType
@@ -849,7 +850,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
       <styled.span
         display="grid"
         gridTemplateColumns="[16px minmax(0, 1fr)]"
-        columnGap="2.5"
+        columnGap="1.5"
         alignItems="center"
         minWidth="0"
         flex="1">
@@ -1081,7 +1082,7 @@ const Row = styled('div', {
     cursor: 'pointer',
     color: 'text',
     // the selected row speaks in the accent, as an activated `listItem`: its text, its captions (`text.dimmed`),
-    // and its icon, mixed into the accent so that the color of the view or element still shows (see `Square`)
+    // and its icon, mixed into the accent so that the color of the view or element still shows
     '&[data-selected]': {
       backgroundColor: 'surface.selected',
       color: 'accent.light.text',
@@ -1089,6 +1090,9 @@ const Row = styled('div', {
       '& [data-row-icon] > svg': {
         // it keeps 35% of its own color
         color: '[color-mix(in oklab, {colors.likec4.view} 35%, {colors.accent.light.text})]',
+      },
+      '& [data-row-icon] > [data-likec4-shape]': {
+        color: '[color-mix(in oklab, var(--shape-fill) 35%, {colors.accent.light.text})]',
       },
     },
   },
@@ -1099,29 +1103,6 @@ const Mark = styled('mark', {
     backgroundColor: 'accent.light',
     color: 'inherit',
     borderRadius: '[2px]',
-  },
-})
-
-const Square = styled('span', {
-  base: {
-    display: 'inline-block',
-    flex: 'none',
-    width: '[12px]',
-    height: '[12px]',
-    borderRadius: '[3px]',
-    // the color of the element comes inline: in the selected row the accent is laid over it
-    position: 'relative',
-    overflow: 'hidden',
-    '[data-selected] &': {
-      _after: {
-        content: '""',
-        position: 'absolute',
-        inset: '0',
-        backgroundColor: 'accent.light.text',
-        // the element keeps 35% of its own color, as the icon of a view
-        opacity: '0.65',
-      },
-    },
   },
 })
 

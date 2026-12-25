@@ -2,14 +2,14 @@ import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { AnyLayouted, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
 import { LikeC4ViewThumbnail, MarkdownWithRefs, ViewIcon } from '@likec4/diagram'
-import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
-import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useCurrentViewModel, useProjectModel } from '../../../hooks'
 import { useNavigateToView } from '../hooks'
-import { ElementMark, FactList, RowList, Swatch, Tags } from '../inspector/parts'
+import { RelationshipEnds, RelationshipRowLabel } from '../inspector/ElementLabel'
+import { ElementMark, FactList, RowList, Tags } from '../inspector/parts'
+import { type ElementLook, elementLook } from '../inspector/ShapeMark'
 import { RowButton, RowCaption, RowMeta, RowText, Section, SectionTitle } from '../ui'
 
 /** How many relationships of each direction the preview lists, the inspector has them all */
@@ -52,10 +52,7 @@ function ElementPreview({ element, actions, onClose }: {
   onClose: () => void
 }) {
   const viewModel = useCurrentViewModel()
-  const fill = (target: LikeC4Model.Element) => {
-    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
-    return viewModel.$model.$styles.colors(color).elements.fill
-  }
+  const look = (target: LikeC4Model.Element) => elementLook(target, viewModel.$model, viewModel)
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const incoming = [...element.incoming()]
   const outgoing = [...element.outgoing()]
@@ -68,7 +65,7 @@ function ElementPreview({ element, actions, onClose }: {
     <>
       <header>
         <styled.div display="flex" alignItems="center" gap="3">
-          <ElementMark element={element} fill={fill(element)} />
+          <ElementMark element={element} fill={look(element).fill} />
           <styled.h2 margin="0" minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
             {element.title}
           </styled.h2>
@@ -96,8 +93,8 @@ function ElementPreview({ element, actions, onClose }: {
       {(incoming.length > 0 || outgoing.length > 0) && (
         <Section>
           <SectionTitle>Relationships · {incoming.length} in, {outgoing.length} out</SectionTitle>
-          <RelationshipRows element={element} relationships={incoming} direction="incoming" fill={fill} />
-          <RelationshipRows element={element} relationships={outgoing} direction="outgoing" fill={fill} />
+          <RelationshipRows element={element} relationships={incoming} direction="incoming" look={look} />
+          <RelationshipRows element={element} relationships={outgoing} direction="outgoing" look={look} />
         </Section>
       )}
 
@@ -145,10 +142,7 @@ function RelationshipPreview({ relation, actions, onClose }: {
   onClose: () => void
 }) {
   const viewModel = useCurrentViewModel()
-  const fill = (target: LikeC4Model.Element) => {
-    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
-    return viewModel.$model.$styles.colors(color).elements.fill
-  }
+  const look = (target: LikeC4Model.Element) => elementLook(target, viewModel.$model, viewModel)
   const facts: Array<[string, string | ReadonlyArray<string>]> = [
     ...(relation.kind ? [['kind', relation.kind] as [string, string]] : []),
     ...(relation.technology ? [['technology', relation.technology] as [string, string]] : []),
@@ -168,13 +162,9 @@ function RelationshipPreview({ relation, actions, onClose }: {
           flexWrap="wrap"
           alignItems="center"
           columnGap="2">
-          <Swatch fill={fill(relation.source)} />
-          {relation.source.title}
-          <styled.span color="text.dimmed" display="inline-flex" aria-label="to">
-            <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
-          </styled.span>
-          <Swatch fill={fill(relation.target)} />
-          {relation.target.title}
+          <RelationshipEnds
+            source={{ title: relation.source.title, look: look(relation.source) }}
+            target={{ title: relation.target.title, look: look(relation.target) }} />
         </styled.h2>
         {relation.title && <Caption color="text">{relation.title}</Caption>}
         <Tags tags={relation.tags} marginTop="2.5" />
@@ -217,11 +207,11 @@ function Facts({ entries }: { entries: ReadonlyArray<readonly [string, string | 
 /**
  * The first relationships of one direction, as the inspector lists them, but read only
  */
-function RelationshipRows({ element, relationships, direction, fill }: {
+function RelationshipRows({ element, relationships, direction, look }: {
   element: LikeC4Model.Element
   relationships: ReadonlyArray<LikeC4Model.Relationship>
   direction: 'incoming' | 'outgoing'
-  fill: (element: LikeC4Model.Element) => string
+  look: (element: LikeC4Model.Element) => ElementLook
 }) {
   if (relationships.length === 0) {
     return null
@@ -232,33 +222,11 @@ function RelationshipRows({ element, relationships, direction, fill }: {
       <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.dimmed">
         {direction === 'incoming' ? 'Incoming' : 'Outgoing'}
       </styled.h3>
-      {relationships.slice(0, RELATIONSHIPS_LIMIT).map(relation => {
-        const [other, own] = direction === 'incoming'
-          ? [relation.source, relation.target]
-          : [relation.target, relation.source]
-        const caption = [
-          own.id !== element.id && (direction === 'incoming' ? `to ${own.title}` : `from ${own.title}`),
-          relation.title,
-          relation.technology,
-        ].filter(Boolean).join(' · ')
-        return (
-          <StaticRow key={relation.id}>
-            {direction === 'outgoing' && (
-              <IconArrowRight size={14} stroke={2} aria-hidden="true" className={rowArrowClass} />
-            )}
-            <Swatch fill={fill(other)} />
-            <RowText wrap flex="1">
-              <styled.span fontWeight="medium">
-                {other.title}
-                {direction === 'incoming' && (
-                  <IconArrowRight size={14} stroke={2} aria-hidden="true" className={inlineArrowClass} />
-                )}
-              </styled.span>
-              {caption && <RowCaption>{caption}</RowCaption>}
-            </RowText>
-          </StaticRow>
-        )
-      })}
+      {relationships.slice(0, RELATIONSHIPS_LIMIT).map(relation => (
+        <StaticRow key={relation.id}>
+          <RelationshipRowLabel element={element} relation={relation} direction={direction} look={look} />
+        </StaticRow>
+      ))}
       {hidden > 0 && (
         <StaticRow>
           <RowCaption color="text.dimmed">and {hidden} more</RowCaption>
@@ -350,6 +318,3 @@ const ThumbnailBox = styled('div', {
     backgroundSize: '[16px 16px]',
   },
 })
-
-const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
-const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })

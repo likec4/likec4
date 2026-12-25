@@ -8,7 +8,7 @@ import { deepEqual } from 'fast-equals'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { useModelDiffState } from '../../components/model-diff/state'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
-import { ChangeTag, ChangeTags, EdgeEnds, indentOf, useLightUp } from './change-rows'
+import { ChangeTag, ChangeTags, EdgeEnds, indentOf, NodeLabel, useLightUp } from './change-rows'
 import { useTab } from './ctx'
 import { useInspectorRefActions } from './inspector/hooks'
 import { RecipeButton, RowList } from './inspector/parts'
@@ -145,7 +145,7 @@ function ChangesOfView({ diff }: { diff: DiffSummary }) {
                 onClick={() => pickRow({ node: node.id }, node.isShown)}
                 {...node.lightUp && lightUp({ node: node.lightUp })}
               >
-                <span>{node.title}</span>
+                <NodeLabel node={node} />
                 <ChangeTags>
                   {node.change.map(c => <ChangeTag key={c.label} kind={c.kind}>{c.label}</ChangeTag>)}
                 </ChangeTags>

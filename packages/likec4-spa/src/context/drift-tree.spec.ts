@@ -66,6 +66,15 @@ describe('driftTree', () => {
     expect(find(driftTree(latest, manual), 'cloud.legacy')).toMatchObject({ isShown: false, lightUp: 'cloud' })
   })
 
+  it('draws a node as the layout shown does', () => {
+    const drifted = node('a', null, 'shape-changed')
+    const tree = driftTree(
+      { nodes: [{ ...drifted, shape: 'cylinder', color: 'green' }] },
+      { nodes: [{ ...drifted, shape: 'rectangle', color: 'primary' }] },
+    )
+    expect(tree).toMatchObject([{ shape: 'cylinder', color: 'green' }])
+  })
+
   it('lists every node once, when the layouts nest two of them the other way round', () => {
     const shown = { nodes: [node('a', null, 'parent-changed'), node('b', 'a', 'parent-changed')] }
     const other = { nodes: [node('b', null, 'parent-changed'), node('a', 'b', 'parent-changed')] }

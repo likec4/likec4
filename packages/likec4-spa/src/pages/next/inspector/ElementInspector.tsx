@@ -2,21 +2,21 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useLikeC4Model, ViewIcon } from '@likec4/diagram'
-import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { Collapse } from '@mantine/core'
-import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries } from 'remeda'
 import { useCurrentViewId } from '../../../hooks'
 import { useTab } from '../ctx'
 import { useShellActions } from '../hooks'
 import { LinkButton } from '../LinkButton'
-import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, StickyHead } from '../ui'
+import { DockBody, RowButton, RowLink, RowMeta, RowText, StickyHead } from '../ui'
+import { ElementRowLabel, RelationshipRowLabel } from './ElementLabel'
 import { ElementStyle } from './ElementStyle'
 import { useEditableNode, useInspectorRefActions, useViewsOfElement } from './hooks'
-import { ElementMark, FactList, RecipeButton, RowList, Swatch, Tags } from './parts'
+import { ElementMark, FactList, RecipeButton, RowList, Tags } from './parts'
+import { type ElementLook, elementLook } from './ShapeMark'
 
 /** How many relationships a list shows before "show more" */
 const RELATIONSHIPS_LIMIT = 8
@@ -41,10 +41,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const show = (target: LikeC4Model.Element) => {
     tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
   }
-  const fill = (target: LikeC4Model.Element) => {
-    const color = viewModel?.findNodeWithElement(target.id)?.color ?? target.color
-    return model.$styles.colors(color).elements.fill
-  }
+  const look = (target: LikeC4Model.Element) => elementLook(target, model, viewModel)
 
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const children = [...element.children()]
@@ -64,7 +61,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
           minHeight="[28px]"
           paddingInlineEnd="[var(--inspector-actions, 64px)]"
         >
-          <ElementMark element={element} fill={fill(element)} />
+          <ElementMark element={element} fill={look(element).fill} />
           <styled.div minWidth="0">
             <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
               {element.title}
@@ -125,7 +122,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
               element={element}
               relationships={incoming}
               direction="incoming"
-              fill={fill}
+              look={look}
               onShow={show} />
             <Relationships
               key={`outgoing-${element.id}`}
@@ -133,7 +130,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
               element={element}
               relationships={outgoing}
               direction="outgoing"
-              fill={fill}
+              look={look}
               onShow={show} />
           </styled.div>
         </TitledSection>
@@ -143,7 +140,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         <TitledSection divided title="Nested elements" count={children.length}>
           <RowList>
             {children.map(child => (
-              <ElementRow key={child.id} element={child} fill={fill(child)} onClick={() => show(child)} />
+              <ElementRow key={child.id} element={child} look={look(child)} onClick={() => show(child)} />
             ))}
           </RowList>
         </TitledSection>
@@ -358,22 +355,15 @@ const FqnSegment = styled('button', {
 
 /** Row of another element: shows it in the inspector */
 function ElementRow(
-  { element, fill, onClick }: { element: LikeC4Model.Element; fill: string; onClick: () => void },
+  { element, look, onClick }: { element: LikeC4Model.Element; look: ElementLook; onClick: () => void },
 ) {
   const meta = [element.kind, element.technology].filter(Boolean).join(' · ')
   return (
     <RowButton alignItems="flex-start" onClick={onClick}>
-      <Swatch fill={fill} />
-      <RowText flex="1">
-        <styled.span fontWeight="medium">{element.title}</styled.span>
-        {meta && <RowCaption>{meta}</RowCaption>}
-      </RowText>
+      <ElementRowLabel look={look} name={element.title} caption={meta} />
     </RowButton>
   )
 }
-
-const rowArrowClass = css({ flex: 'none', marginTop: '[3px]', marginInlineEnd: '-1' })
-const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', marginInlineStart: '1' })
 
 /**
  * Relationships of the element in one direction, as rows of the element on the other side.
@@ -384,14 +374,14 @@ function Relationships({
   element,
   relationships,
   direction,
-  fill,
+  look,
   onShow,
 }: {
   title: string
   element: LikeC4Model.Element
   relationships: ReadonlyArray<LikeC4Model.Relationship>
   direction: 'incoming' | 'outgoing'
-  fill: (element: LikeC4Model.Element) => string
+  look: (element: LikeC4Model.Element) => ElementLook
   onShow: (element: LikeC4Model.Element) => void
 }) {
   const [expanded, setExpanded] = useState(false)
@@ -404,34 +394,15 @@ function Relationships({
   return (
     <RowList marginTop="1.5" _first={{ marginTop: '0' }}>
       <styled.h3 margin="0" paddingInline="2" textStyle="caption" color="text.dimmed">{title}</styled.h3>
-      {shown.map(relation => {
-        const [other, own] = direction === 'incoming'
-          ? [relation.source, relation.target]
-          : [relation.target, relation.source]
-        const caption = [
-          own.id !== element.id && (direction === 'incoming' ? `to ${own.title}` : `from ${own.title}`),
-          relation.title,
-          relation.technology,
-        ].filter(Boolean).join(' · ')
-        return (
-          <RowButton key={relation.id} alignItems="flex-start" onClick={() => onShow(other)}>
-            {/* outgoing: the arrow leads to the element; the direction is in the group title for assistive technology */}
-            {direction === 'outgoing' && (
-              <IconArrowRight size={14} stroke={2} aria-hidden="true" className={rowArrowClass} />
-            )}
-            <Swatch fill={fill(other)} />
-            <RowText wrap flex="1">
-              <styled.span fontWeight="medium">
-                {other.title}
-                {direction === 'incoming' && (
-                  <IconArrowRight size={14} stroke={2} aria-hidden="true" className={inlineArrowClass} />
-                )}
-              </styled.span>
-              {caption && <RowCaption>{caption}</RowCaption>}
-            </RowText>
-          </RowButton>
-        )
-      })}
+      {shown.map(relation => (
+        <RowButton
+          key={relation.id}
+          alignItems="flex-start"
+          onClick={() => onShow(direction === 'incoming' ? relation.source : relation.target)}
+        >
+          <RelationshipRowLabel element={element} relation={relation} direction={direction} look={look} />
+        </RowButton>
+      ))}
       {hidden > 0 && (
         <RowButton color="text.dimmed" onClick={() => setExpanded(true)}>
           <span>Show {hidden} more</span>
