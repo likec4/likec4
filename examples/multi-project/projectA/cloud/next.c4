@@ -62,6 +62,7 @@ model {
     }
 
     backend -> aurora.tblUsers 'reads/writes' {
+      technology 'PostgreSQL protocol'
       navigateTo cloud-to-amazon
       description '''
   ## Reads/writes users table.
@@ -70,9 +71,25 @@ model {
 
   '''
     }
-    backend -> cloud.legacy.backend.services
+    backend -> cloud.legacy.backend.services 'falls back to, until the migration is done'
+
+    cache = component 'Cache' {
+      description 'Sessions and hot data'
+      icon tech:redis
+      style {
+        shape storage
+      }
+    }
+    backend -> cache 'reads/writes'
 
     events = component 'Events Manager' {
+      description '
+        Collects the events of the platform, validates them against
+        the schema registry, enriches them with the context of the
+        request, and publishes them to the queues.
+        Retries the failed ones, up to five times,
+        with an exponential backoff
+      '
       -> amazon.queue1 {
         title 'publishes events'
         technology 'JSON'

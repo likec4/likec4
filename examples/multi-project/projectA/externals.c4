@@ -30,6 +30,15 @@ model {
 
     }
 
+    s3 = container 'S3' {
+      description: 'Object storage for the exports and attachments'
+      icon aws:simple-storage-service
+      style {
+        shape storage
+      }
+    }
+    cloud.next.backend -> s3 'stores attachments'
+
     sqs = container {
       title: 'SQS'
       description: 'Simple Queue Service'
@@ -45,6 +54,11 @@ model {
           Ready for further processing
         '
       }
+
+      queue deadLetters 'Dead Letters' {
+        description: 'Messages that failed after all retries'
+      }
+      queue1 -> deadLetters 'moves failed messages'
     }
 
     lambdas = container {

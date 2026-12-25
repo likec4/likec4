@@ -3,8 +3,14 @@ model {
   extend cloud.ui {
 
     dashboard = app {
-      title 'Customer Dashboard'
-      description 'Nextjs application, hosted on Vercel'
+      title 'Customer Dashboard and Self-Service Portal'
+      description '
+        Nextjs application, hosted on Vercel.
+        Customers manage their profile, billing and subscriptions,
+        invite teammates, and follow the status of their orders
+        in real time.
+        Replaces the pages of the legacy system
+      '
       technology 'Next.js (Vercel)'
       style {
         shape browser
@@ -13,8 +19,6 @@ model {
 
     dashboard -> cloud.graphql.myAccount 'fetches via GraphQL'
     dashboard -> cloud.graphql.updateAccount 'mutates via GraphQL'
-
-    dashboard -> cloud.legacy.services 'fetches via REST'
 
     mobile = mobileApp {
       title 'Customer Mobile App'
@@ -29,14 +33,30 @@ model {
 
       .requests cloud.graphql.myAccount 'fetches via GraphQL'
       .uses cloud.graphql.updateAccount 'mutates via GraphQL'
-      .uses cloud.legacy.services 'fetches via REST'
+    }
+
+    landing = app {
+      title 'Landing Page'
+      description 'Public website with pricing and sign-up'
+      technology 'Astro'
+      icon tech:astro
+      -> dashboard 'redirects after sign-up'
     }
 
     supportPanel = app {
       title 'Support Panel'
-      description 'Retool Application'
+      description '
+        Retool application for the support team.
+        Finds the customer, shows the recent orders and payments,
+        restores access to the account, and issues refunds
+        within the limits of the role.
+        Every action is written to the audit log
+      '
       technology 'Retool'
       icon tech:astro
+      style {
+        shape browser
+      }
       -> cloud.next.graphql 'updates data in case of a support request'
       -> amazon.aurora.tblUsers 'reads users from the database' {
         navigateTo cloud-to-amazon
@@ -47,7 +67,8 @@ model {
   }
 
   customer -> dashboard 'opens in the browser vit HTTPS'
-  customer -> mobile 'opens on a mobile device'
+  customer -> mobile
+  customer -> landing 'discovers the product'
   cloud.supportUser -> supportPanel 'accesses via browser with encrypted VPN connection'
 
 }
@@ -59,6 +80,7 @@ views {
 
     include *
     include cloud
+    include cloud.next.graphql
 
     style * {
       color muted
