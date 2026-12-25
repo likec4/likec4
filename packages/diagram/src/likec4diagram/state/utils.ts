@@ -20,6 +20,7 @@ import { invariant, nonexhaustive, nonNullable } from '@likec4/core/utils'
 import { type Viewport, getEdgePosition, getNodesBounds, getViewportForBounds } from '@xyflow/system'
 import { roundDpr } from '../../utils'
 import { pickViewBounds } from '../../utils/view-bounds'
+import { parsePaddings } from '../../utils/xyflow'
 
 export const findNodeByModelFqn = <T extends NodeWithData>(
   xynodes: T[],
@@ -262,4 +263,37 @@ export function calcViewportForBounds(
     maxZoom,
     context.fitViewPadding,
   )
+}
+
+/**
+ * Whether the current view (or {@link nextView}, if provided) fits by its width only:
+ * a sequence, with the `FitSequenceByWidth` feature
+ */
+export function isFittedByWidth(
+  context: Pick<Context, 'features' | 'view' | 'dynamicViewVariant'>,
+  nextView?: DiagramView,
+): boolean {
+  return context.features.enableFitSequenceByWidth
+    && isDynamicView(nextView ?? context.view)
+    && context.dynamicViewVariant === 'sequence'
+}
+
+/**
+ * The viewport that fits the bounds by the width, never above 100%.
+ * Bounds too tall for the canvas start at its top (under the padding), others are in the middle.
+ */
+export function calcViewportForWidth(
+  context: Pick<Context, 'xystore' | 'fitViewPadding' | 'minZoom'>,
+  bounds: BBox,
+): Viewport {
+  const { width, height } = context.xystore.getState()
+  const paddings = parsePaddings(context.fitViewPadding, width, height)
+  const freeWidth = width - paddings.x
+  const freeHeight = height - paddings.y
+  const zoom = Math.min(Math.max(freeWidth / bounds.width, context.minZoom), 1)
+  return {
+    x: Math.round(paddings.left + (freeWidth - bounds.width * zoom) / 2 - bounds.x * zoom),
+    y: Math.round(paddings.top + Math.max((freeHeight - bounds.height * zoom) / 2, 0) - bounds.y * zoom),
+    zoom,
+  }
 }

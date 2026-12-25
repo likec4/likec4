@@ -23,8 +23,10 @@ import {
 } from './navigation-dive'
 import {
   calcViewportForBounds,
+  calcViewportForWidth,
   findCorrespondingNode,
   findNodeByModelFqn,
+  isFittedByWidth,
   nodeRef,
   typedSystem,
   viewBounds,
@@ -359,10 +361,9 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
     }
 
     const nextBounds = viewBounds(context, eventWithXYData.view)
-    const nextViewport = calcViewportForBounds(
-      context,
-      nextBounds,
-    )
+    const nextViewport = isFittedByWidth(context, eventWithXYData.view)
+      ? calcViewportForWidth(context, nextBounds)
+      : calcViewportForBounds(context, nextBounds)
 
     const { fromNode, toNode } = findCorrespondingNode(context, eventWithXYData)
     // Through the node clicked

@@ -27,6 +27,7 @@ export const shellFeatures = ({ editor, semanticLayout }: {
   enableCompareWithLatest: true,
   enableNotations: true,
   enableExperimentalViewTransitions: true,
+  enableFitSequenceByWidth: true,
 })
 
 /**

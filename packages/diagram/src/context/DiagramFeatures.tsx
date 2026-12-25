@@ -44,6 +44,11 @@ const FeatureNames = [
    * (into it, out of it, or from its old place to its new one), or the views crossfade
    */
   'ExperimentalViewTransitions',
+  /**
+   * The sequence variant of a dynamic view fits by its width only: a long one starts at the top,
+   * and runs below the canvas. For a host where the reader can pan the diagram.
+   */
+  'FitSequenceByWidth',
 ] as const
 export type FeatureName = typeof FeatureNames[number]
 
@@ -80,6 +85,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableElementTags: false,
   enableNotes: false,
   enableExperimentalViewTransitions: false,
+  enableFitSequenceByWidth: false,
   enableEditNodeToolbar: false,
 }
 const DiagramFeaturesContext = createContext<EnabledFeatures>(DefaultFeatures)

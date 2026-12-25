@@ -19,6 +19,7 @@ import {
   assignElementViewVariant,
   cancelFitDiagram,
   emitOnLayoutTypeChange,
+  raiseFitDiagram,
   raiseUpdateView,
   stopEditorActor,
   triggerChange,
@@ -64,6 +65,13 @@ const _diagramMachine = machine.createMachine({
           viewportChangedManually: false,
         }),
         raiseUpdateView(),
+        // The variants fit differently, and the update of the same view only centers it
+        machine.enqueueActions(({ context, enqueue }) => {
+          if (context.features.enableFitSequenceByWidth && !context.activeWalkthrough && !context.focusedNode) {
+            enqueue(cancelFitDiagram())
+            enqueue(raiseFitDiagram())
+          }
+        }),
       ],
     },
     'switch.elementViewVariant': {

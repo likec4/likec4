@@ -43,6 +43,7 @@ import { LayoutDriftButton } from './LayoutDriftButton'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
+import { TabScroller } from './TabScroller'
 import { IconButton, LikeC4Mark, Separator, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
 import { ViewVariantMenu } from './ViewVariantMenu'
@@ -256,26 +257,28 @@ function ViewTabs() {
         transitionProps={{ duration: 0, exitDuration: 110 }}
       >
         <PopoverTarget>
-          <CenterPanel ref={tabBarRef} role="tablist" aria-label="Open views">
-            {tabs.map(tab => {
-              const props = {
-                selected: tab.id === activeTabId,
-                browserOpen: browser === 'tab',
-                closable: tabs.length > 1,
-                onActivate: () => activate(tab),
-                onClose: () => close(tab),
-              }
-              return tab.actor
-                ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
-                : (
-                  <TabButton
-                    key={tab.id}
-                    title={tab.dormant.title}
-                    view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
-                    {...props}
-                  />
-                )
-            })}
+          <CenterPanel ref={tabBarRef}>
+            <TabScroller selectedId={activeTabId}>
+              {tabs.map(tab => {
+                const props = {
+                  selected: tab.id === activeTabId,
+                  browserOpen: browser === 'tab',
+                  closable: tabs.length > 1,
+                  onActivate: () => activate(tab),
+                  onClose: () => close(tab),
+                }
+                return tab.actor
+                  ? <LiveTabButton key={tab.id} actor={tab.actor} {...props} />
+                  : (
+                    <TabButton
+                      key={tab.id}
+                      title={tab.dormant.title}
+                      view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
+                      {...props}
+                    />
+                  )
+              })}
+            </TabScroller>
             <IconButton
               aria-label="Open a view in a new tab"
               aria-haspopup="dialog"
@@ -348,20 +351,18 @@ const TopBarStack = styled('div', {
   }),
 })
 
-/** Tab bar: no panel of its own, like the rest of the top bar; only the active tab is drawn as a tab */
+/**
+ * Tab bar: no panel of its own, like the rest of the top bar; only the active tab is drawn as a tab.
+ * The tabs scroll when they do not fit, `+` stays in place after them.
+ */
 const CenterPanel = styled('div', {
   base: {
     display: 'flex',
     alignItems: 'center',
-    gap: '0.5',
     minWidth: '0',
     height: '[44px]',
-    paddingInline: '1',
+    paddingInlineEnd: '1',
     pointerEvents: 'auto',
-    // when even icons do not fit, the tabs scroll (no scrollbar) rather than run under the tools
-    overflowX: 'auto',
-    scrollbarWidth: 'none',
-    '&::-webkit-scrollbar': { display: 'none' },
   },
 })
 

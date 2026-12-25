@@ -83,8 +83,8 @@ export const TabGroup = styled('div', {
     display: 'flex',
     alignItems: 'center',
     flex: '[0 1 auto]',
-    // a crowded bar shrinks the inactive tabs down to their icon
-    minWidth: '[40px]',
+    // a crowded bar shrinks the inactive tabs to the icon and two letters of the title, then it scrolls (`TabScroller`)
+    minWidth: '[68px]',
     maxWidth: '[180px]',
     height: '[28px]',
     borderRadius: 'sm',
@@ -135,7 +135,7 @@ export function WorkspaceTab({ selected, inTabList = true, onActivate }: {
   onActivate?: () => void
 }) {
   return (
-    <TabGroup {...selected && { 'data-selected': '' }} minWidth="control.xs">
+    <TabGroup {...selected && { 'data-selected': '' }} flex="none" minWidth="control.xs">
       <UnstyledButton
         type="button"
         {...inTabList && { role: 'tab', 'aria-selected': selected }}

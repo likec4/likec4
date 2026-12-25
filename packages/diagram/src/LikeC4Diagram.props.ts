@@ -562,6 +562,8 @@ export function useNormalizedDiagramProps(
       enableNotes,
       enableEditNodeToolbar: hasEditor,
       enableExperimentalViewTransitions,
+      // Embedded in a page, the diagram is shown whole
+      enableFitSequenceByWidth: false,
     },
     dynamicViewVariant,
     relationshipBrowserScope,

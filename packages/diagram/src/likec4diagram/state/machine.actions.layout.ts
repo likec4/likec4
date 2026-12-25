@@ -21,8 +21,10 @@ import { calcEdgeBounds } from '../../utils/view-bounds'
 import { type Context, isActiveWalkthrough, machine } from './machine.setup'
 import {
   activeStepBounds,
+  calcViewportForWidth,
   focusedBounds,
   getEdgeBounds,
+  isFittedByWidth,
   viewBounds,
 } from './utils'
 
@@ -170,9 +172,11 @@ export function viewportToFitBounds(context: Context, bounds: BBox, zoom?: numbe
 }
 
 function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
-  const { panZoom } = context.xystore.getState()
-  const viewport = viewportToFitBounds(context, bounds, zoom)
+  moveToFit(context, viewportToFitBounds(context, bounds, zoom), duration)
+}
 
+function moveToFit(context: Context, viewport: Viewport, duration: number) {
+  const { panZoom } = context.xystore.getState()
   const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
   panZoom?.setViewport(viewport, animationProps).catch((err) => {
@@ -192,8 +196,16 @@ export const fitDiagram = (params?: { duration?: number; bounds?: BBox; zoom?: n
       duration = event.duration
     }
     // Default values
-    bounds ??= viewBounds(context)
     duration ??= 450
+    // The whole view, unless the walkthrough outline takes a part of the canvas
+    if (
+      !bounds && zoom === undefined
+      && !isActiveWalkthrough(context) && isFittedByWidth(context)
+    ) {
+      moveToFit(context, calcViewportForWidth(context, viewBounds(context)), duration)
+      return
+    }
+    bounds ??= viewBounds(context)
     fitBoundsInViewport(context, bounds, duration, zoom)
   })
 
