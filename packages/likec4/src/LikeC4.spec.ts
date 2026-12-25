@@ -430,6 +430,7 @@ describe('LikeC4', () => {
             "cloud/ui.c4",
             "deployment.acc.c4",
             "deployment.c4",
+            "diffs.c4",
             "externals.c4",
             "model.c4",
             "views.c4",
@@ -495,6 +496,12 @@ describe('LikeC4', () => {
             "model.c4",
           ],
           "folder": "shipping",
+        },
+        "views-browser-test": {
+          "documents": [
+            "model.c4",
+          ],
+          "folder": "views-browser-test",
         },
         "warehouse": {
           "documents": [
