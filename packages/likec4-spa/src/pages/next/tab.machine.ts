@@ -311,11 +311,9 @@ export type TabEvents =
    */
   | { type: 'leftDock.toggle' }
   /**
-   * During a walkthrough: the left dock shows the views, or the steps again;
-   * with a model diff selected: the views, or the changes again
+   * With a model diff selected: the left dock shows the views, or the changes again
    */
   | { type: 'leftDock.showViews' }
-  | { type: 'leftDock.showOutline' }
   | { type: 'leftDock.showChanges' }
   /**
    * When the right dock state changes
@@ -910,19 +908,6 @@ const leftDock = machine.createStateConfig({
       on: {
         'diagram.walkthroughStopped': 'views',
       },
-      initial: 'outline',
-      states: {
-        outline: {
-          on: {
-            'leftDock.showViews': 'views',
-          },
-        },
-        views: {
-          on: {
-            'leftDock.showOutline': 'outline',
-          },
-        },
-      },
     },
     // the diagram has no walkthrough while it compares
     comparing: {
@@ -941,8 +926,8 @@ const leftDock = machine.createStateConfig({
  * Four regions:
  * - `diagram`: hears the diagram ({@link diagramLink});
  * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough,
- *   the drifts of a comparison of layouts, or the changes of the model diff selected. A walkthrough (a comparison) opens the dock and shows its steps
- *   (the drifts); the user may switch from the steps to the views and back while the walkthrough runs.
+ *   the drifts of a comparison of layouts, or the changes of the model diff selected. A walkthrough (a comparison)
+ *   opens the dock and shows only its steps (the drifts).
  *   When it ends the dock shows the views and is put back as it was before.
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
  *   links in the inspector go further, with a way back, as the details the diagram asks for do (the tab emits
@@ -1011,7 +996,7 @@ export function selectLeftDockPreferredOpen(snapshot: TabSnapshot): boolean {
  */
 export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' | 'drifts' | 'changes' {
   switch (true) {
-    case snapshot.matches({ leftDock: { walkthrough: 'outline' } }):
+    case snapshot.matches({ leftDock: 'walkthrough' }):
       return 'outline'
     case snapshot.matches({ leftDock: 'comparing' }):
       return 'drifts'

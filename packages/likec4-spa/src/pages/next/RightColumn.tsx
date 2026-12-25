@@ -72,7 +72,7 @@ export function RightColumn() {
         {subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
         {subject.type === 'view' && <ViewInspector viewId={viewId} />}
       </Activity>
-      {open && <DockResizeHandle side="right" width={width} />}
+      {open && <DockResizeHandle dock="inspector" width={width} />}
     </SideDock>
   )
 }

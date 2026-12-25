@@ -5,6 +5,7 @@ import { PortalToContainer } from '../../../components/PortalToContainer'
 import { SEQ_TRANSITION } from './motion'
 import { OutlineBody } from './OutlineBody'
 import { OutlineHeader } from './OutlineHeader'
+import { OutlineHost } from './OutlineHost'
 import { OutlinePanelResizeHandle } from './OutlinePanelResizeHandle'
 import { StoreProvider, useOutlinePanelWidth } from './StoreProvider'
 
@@ -38,26 +39,29 @@ SequenceOutlinePanel.displayName = 'SequenceOutlinePanel'
  * (with `enableWalkthroughOutline` off). Fills its parent, renders nothing while no walkthrough runs.
  * Must be rendered inside the diagram providers.
  *
- * `controls: false` leaves out its own step buttons and close button, for a host that has its own.
+ * `controls: false` is for a host that has the walkthrough controls: leaves out the title and the progress,
+ * the step buttons and the close button. The active step has the button to the next one then.
  */
 export const SequenceOutline = memo(({ controls = true }: { controls?: boolean | undefined }) => {
   return (
     <StoreProvider>
       <MotionConfig transition={SEQ_TRANSITION}>
         <LayoutGroup>
-          <div
-            className={vstack({
-              gap: '0',
-              padding: '0',
-              width: '100%',
-              height: '100%',
-              minHeight: '0',
-              overflow: 'hidden',
-            })}
-          >
-            <OutlineHeader closable={controls} />
-            <OutlineBody stepButtons={controls} />
-          </div>
+          <OutlineHost controls={controls}>
+            <div
+              className={vstack({
+                gap: '0',
+                padding: '0',
+                width: '100%',
+                height: '100%',
+                minHeight: '0',
+                overflow: 'hidden',
+              })}
+            >
+              <OutlineHeader />
+              <OutlineBody />
+            </div>
+          </OutlineHost>
         </LayoutGroup>
       </MotionConfig>
     </StoreProvider>

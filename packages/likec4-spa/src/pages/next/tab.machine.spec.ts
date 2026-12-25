@@ -912,35 +912,25 @@ describe('tabMachine', () => {
       expect(selectLeftDockPreferredOpen(tab.getSnapshot())).toBe(false)
     })
 
-    it('switches between the steps and the views while the walkthrough goes on', () => {
+    it('shows only the steps while the walkthrough runs', () => {
       const { tab, diagram, mode, walkthrough } = createTab(true)
       startWalkthrough(diagram)
 
       tab.send({ type: 'leftDock.showViews' })
-      expect(mode()).toBe('views')
+      expect(mode()).toBe('outline')
       expect(walkthrough()).toBe(true)
-
-      tab.send({ type: 'leftDock.showOutline' })
-      expect(mode()).toBe('outline')
-
-      tab.send({ type: 'leftDock.showViews' })
-      stopWalkthrough(diagram)
-      expect(walkthrough()).toBe(false)
-
-      // the next walkthrough starts with its steps again
-      startWalkthrough(diagram)
-      expect(mode()).toBe('outline')
     })
 
     it('ignores a repeated signal', () => {
       const { tab, diagram, open, mode } = createTab(false)
       startWalkthrough(diagram)
-      tab.send({ type: 'leftDock.showViews' })
+      // the user closes the dock during the walkthrough
+      tab.send({ type: 'leftDock.toggle' })
 
       startWalkthrough(diagram)
 
-      expect(mode()).toBe('views')
-      expect(open()).toBe(true)
+      expect(mode()).toBe('outline')
+      expect(open()).toBe(false)
     })
 
     it('opens for a comparison of layouts with its drifts, then is put back', () => {

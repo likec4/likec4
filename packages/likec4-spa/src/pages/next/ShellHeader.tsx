@@ -395,7 +395,7 @@ export function ShellHeader() {
     <TopBar>
       <TopBarStack gap="1.5">
         <IconButton
-          aria-label={leftOpened ? 'Hide views' : 'Show views'}
+          aria-label={`${leftOpened ? 'Hide' : 'Show'} ${isWalkthrough ? 'steps' : 'views'}`}
           {...leftOpened && { 'aria-pressed': 'true' }}
           onClick={() => tab.send({ type: 'leftDock.toggle' })}
         >

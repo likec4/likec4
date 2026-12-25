@@ -1,6 +1,6 @@
 import type { DockEvent, DockState, TabLayout } from './dock'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DockStorage, initialDock, reduceDock, selectGridColumns } from './dock'
+import { DockStorage, initialDock, reduceDock, selectGridColumns, selectLeftWidth, WALKTHROUGH_WIDTH } from './dock'
 
 /**
  * The dock as the shell keeps it, changed by its events
@@ -106,7 +106,7 @@ describe('dock: the inspector', () => {
 })
 
 describe('dock: the tab shown', () => {
-  it('follows its left dock, wider during a walkthrough', () => {
+  it('follows its left dock, with another width during a walkthrough', () => {
     const dock = createDock()
     dock.followTab({ leftOpen: true })
     const columns = dock.columns()
@@ -117,6 +117,25 @@ describe('dock: the tab shown', () => {
 
     dock.followTab({ leftOpen: false })
     expect(dock.state).toMatchObject({ walkthrough: false, left: { open: false } })
+  })
+
+  it('resizes the steps of a walkthrough apart from the views', () => {
+    const dock = createDock()
+    dock.followTab({ leftOpen: true })
+    dock.send({ type: 'dock.resizeLeft', width: 250 })
+
+    dock.followTab({ leftOpen: true, walkthrough: true })
+    expect(selectLeftWidth(dock.state)).toBe(WALKTHROUGH_WIDTH.default)
+    // narrower than the default, and wider than the views can be
+    dock.send({ type: 'dock.resizeLeft', width: 320 })
+    expect(selectLeftWidth(dock.state)).toBe(320)
+    dock.send({ type: 'dock.resizeLeft', width: 600 })
+    expect(selectLeftWidth(dock.state)).toBe(600)
+
+    dock.followTab({ leftOpen: true })
+    expect(selectLeftWidth(dock.state)).toBe(250)
+    dock.followTab({ leftOpen: true, walkthrough: true })
+    expect(selectLeftWidth(dock.state)).toBe(600)
   })
 })
 
@@ -136,13 +155,13 @@ describe('dock: storage', () => {
   it('keeps the widths, the left dock and the pinned inspector, not a floating one', () => {
     DockStorage.write({
       ...initialDock,
-      left: { open: true, width: 320 },
+      left: { open: true, width: 320, walkthroughWidth: 500 },
       right: { mode: 'peek', width: 400 },
       search: true,
     })
     expect(DockStorage.read()).toEqual({
       ...initialDock,
-      left: { open: true, width: 320 },
+      left: { open: true, width: 320, walkthroughWidth: 500 },
       right: { mode: 'closed', width: 400 },
     })
   })

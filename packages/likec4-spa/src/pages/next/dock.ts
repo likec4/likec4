@@ -11,8 +11,8 @@ const FIT_MARGIN = 16
 
 /** Widths of the docks, in px (the user resizes them within) */
 export const LEFT_WIDTH = { min: 220, default: 300, max: 480 } as const
-/** The left dock is at least this wide while it shows the steps of a walkthrough (notes need the room) */
-const WALKTHROUGH_LEFT_WIDTH = 400
+/** The left dock while it shows the steps of a walkthrough: has its own width (notes need the room) */
+export const WALKTHROUGH_WIDTH = { min: 280, default: 400, max: 640 } as const
 export const RIGHT_WIDTH = { min: 280, default: 340, max: 560 } as const
 
 /**
@@ -40,6 +40,10 @@ export interface DockState {
      * The same for all tabs
      */
     readonly width: number
+    /**
+     * Its width during a walkthrough, the same for all tabs too
+     */
+    readonly walkthroughWidth: number
   }
   readonly right: {
     /**
@@ -58,7 +62,7 @@ export interface DockState {
    */
   readonly center: Insets
   /**
-   * A walkthrough runs in the active tab: the left dock is wider meanwhile (not kept between visits)
+   * A walkthrough runs in the active tab: the left dock has its other width meanwhile (not kept between visits)
    */
   readonly walkthrough: boolean
   /**
@@ -104,7 +108,7 @@ export interface LastSearch {
  */
 export interface TabLayout {
   /**
-   * A walkthrough runs: the left dock is wider
+   * A walkthrough runs: the left dock has its other width
    */
   readonly walkthrough: boolean
   readonly leftOpen: boolean
@@ -132,6 +136,9 @@ export type DockEvent =
    */
   | { type: 'dock.dismissRight' }
   | { type: 'dock.setResizing'; resizing: boolean }
+  /**
+   * Resizes what the left dock shows: the steps of a walkthrough have their own width
+   */
   | { type: 'dock.resizeLeft'; width: number }
   | { type: 'dock.resizeRight'; width: number }
   | { type: 'dock.centerMeasured'; insets: Insets }
@@ -146,7 +153,7 @@ export type DockEvent =
   | { type: 'dock.followTab'; layout: TabLayout }
 
 export const initialDock: DockState = {
-  left: { open: false, width: LEFT_WIDTH.default },
+  left: { open: false, width: LEFT_WIDTH.default, walkthroughWidth: WALKTHROUGH_WIDTH.default },
   right: { mode: 'pinned', width: RIGHT_WIDTH.default },
   center: {
     top: 60,
@@ -200,7 +207,15 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
     case 'dock.setResizing':
       return event.resizing === dock.resizing ? dock : { ...dock, resizing: event.resizing }
     case 'dock.resizeLeft':
-      return { ...dock, left: { ...dock.left, width: clamp(event.width, LEFT_WIDTH) } }
+      return {
+        ...dock,
+        left: {
+          ...dock.left,
+          ...dock.walkthrough
+            ? { walkthroughWidth: clamp(event.width, WALKTHROUGH_WIDTH) }
+            : { width: clamp(event.width, LEFT_WIDTH) },
+        },
+      }
     case 'dock.resizeRight':
       return { ...dock, right: { ...dock.right, width: clamp(event.width, RIGHT_WIDTH) } }
     case 'dock.centerMeasured':
@@ -225,10 +240,10 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
 }
 
 /**
- * Width of the left dock: its own, at least {@link WALKTHROUGH_LEFT_WIDTH} during a walkthrough
+ * Width of the left dock: the steps of a walkthrough have their own
  */
 export function selectLeftWidth(dock: DockState): number {
-  return dock.walkthrough ? Math.max(dock.left.width, WALKTHROUGH_LEFT_WIDTH) : dock.left.width
+  return dock.walkthrough ? dock.left.walkthroughWidth : dock.left.width
 }
 
 /**
@@ -273,6 +288,7 @@ const StoredDockSchema = z.object({
     left: z.object({
       open: z.boolean().default(defaultLeft.open),
       width: z.number().default(defaultLeft.width),
+      walkthroughWidth: z.number().default(defaultLeft.walkthroughWidth),
     }).default(defaultLeft),
     right: z.object({
       mode: z.enum(['closed', 'peek', 'pinned']).optional(),

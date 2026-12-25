@@ -1,18 +1,26 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { styled } from '@likec4/styles/jsx'
-import { LEFT_WIDTH, RIGHT_WIDTH } from './dock'
+import { LEFT_WIDTH, RIGHT_WIDTH, WALKTHROUGH_WIDTH } from './dock'
 import { useShellActions } from './hooks'
 
-const limits = { left: LEFT_WIDTH, right: RIGHT_WIDTH } as const
+const docks = {
+  views: { side: 'left', limits: LEFT_WIDTH },
+  steps: { side: 'left', limits: WALKTHROUGH_WIDTH },
+  inspector: { side: 'right', limits: RIGHT_WIDTH },
+} as const
 
 /**
  * The inner edge of a dock, to resize it: drag it, or with the focus the arrow keys
  * (16px, 80px with Shift), Home and End; a double click puts the default width back.
  * The width is the same for all tabs, and kept for the next visit.
  */
-export function DockResizeHandle({ side, width }: { side: 'left' | 'right'; width: number }) {
+export function DockResizeHandle({ dock, width }: {
+  /** What the dock shows: each has its own width */
+  dock: keyof typeof docks
+  width: number
+}) {
   const trigger = useShellActions()
-  const { min, max, default: defaultWidth } = limits[side]
+  const { side, limits: { min, max, default: defaultWidth } } = docks[dock]
   const resize = side === 'left'
     ? (next: number) => trigger.resizeLeft({ width: next })
     : (next: number) => trigger.resizeRight({ width: next })
@@ -66,7 +74,7 @@ export function DockResizeHandle({ side, width }: { side: 'left' | 'right'; widt
     <Handle
       side={side}
       role="separator"
-      aria-label={side === 'left' ? 'Resize views' : 'Resize inspector'}
+      aria-label={`Resize ${dock}`}
       aria-orientation="vertical"
       aria-valuemin={min}
       aria-valuemax={max}
@@ -79,14 +87,16 @@ export function DockResizeHandle({ side, width }: { side: 'left' | 'right'; widt
   )
 }
 
-/** On the inner edge of the dock, inside it (the dock clips what is outside): a line shows on hover and focus */
+/**
+ * On the inner edge of the dock: a line shows on hover and focus.
+ * The left one is in the gap beside the dock (a sibling of it), so it does not cover the scrollbar.
+ * The right one is inside the dock, that also floats without a column of its own.
+ */
 const Handle = styled('div', {
   base: {
-    position: 'absolute',
     zIndex: '[2]',
-    top: '0',
-    bottom: '0',
     width: '[8px]',
+    pointerEvents: 'auto',
     cursor: '[ew-resize]',
     touchAction: 'none',
     outline: 'none',
@@ -107,8 +117,8 @@ const Handle = styled('div', {
   },
   variants: {
     side: {
-      left: { right: '0', _after: { right: '[1px]' } },
-      right: { left: '0', _after: { left: '[1px]' } },
+      left: { position: 'relative', gridArea: 'left', justifySelf: 'end', _after: { left: '0' } },
+      right: { position: 'absolute', top: '0', bottom: '0', left: '0', _after: { left: '[1px]' } },
     },
   },
 })

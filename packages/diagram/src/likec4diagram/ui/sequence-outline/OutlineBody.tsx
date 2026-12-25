@@ -6,11 +6,13 @@ import { pick } from 'remeda'
 import { useDiagram } from '../../../hooks/safeContext'
 import { ActiveTrail } from './ActiveTrail'
 import { recessionOf, shadedPanelBg } from './depth-of-field'
+import { useOutlineHost } from './OutlineHost'
 import { OutlineNodes } from './OutlineNodes'
 import { useSelectContext } from './StoreProvider'
 
-/** Prev/next controls (with `stepButtons`), the "you are here" trail, and the scrollable outline itself. */
-export const OutlineBody = ({ stepButtons = true }: { stepButtons?: boolean }) => {
+/** Prev/next controls (unless the host has them), the "you are here" trail, and the scrollable outline itself. */
+export const OutlineBody = () => {
+  const { controls } = useOutlineHost()
   const { activeStep, next, prev, tree, ancestors } = useSelectContext(s => ({
     activeStep: s.activeStep,
     prev: s.prev,
@@ -42,7 +44,7 @@ export const OutlineBody = ({ stepButtons = true }: { stepButtons?: boolean }) =
           }}>
           Outline
         </styled.div>
-        {stepButtons && (
+        {controls && (
           <>
             <Button
               tabIndex={-1}
@@ -75,7 +77,11 @@ export const OutlineBody = ({ stepButtons = true }: { stepButtons?: boolean }) =
         scrollbars="y"
         offsetScrollbars={'present'}
         // Leave the panel's right edge to the resize handle, so it doesn't cover the scrollbar
-        className={css({ flex: '1', width: '[calc(100% - 6px)]', alignSelf: 'flex-start', minHeight: '0' })}
+        // (a host has its handle outside)
+        className={css(
+          { flex: '1', width: '100%', alignSelf: 'flex-start', minHeight: '0' },
+          controls && { width: '[calc(100% - 6px)]' },
+        )}
         classNames={{
           viewport: css(shadedPanelBg, {
             paddingInline: '2',

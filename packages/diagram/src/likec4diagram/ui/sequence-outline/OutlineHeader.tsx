@@ -1,3 +1,4 @@
+import type { scalar } from '@likec4/core'
 import { RichText } from '@likec4/core'
 import { css } from '@likec4/styles/css'
 import { Box, HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
@@ -5,6 +6,7 @@ import { CloseButton, Spoiler } from '@mantine/core'
 import { IconDirectionSignFilled } from '@tabler/icons-react'
 import { MarkdownWithRefs } from '../../../components/markdown'
 import { useDiagram } from '../../../hooks/safeContext'
+import { useOutlineHost } from './OutlineHost'
 import { useSelectContext } from './StoreProvider'
 
 // export type OutlineHeaderProps = {
@@ -15,15 +17,26 @@ import { useSelectContext } from './StoreProvider'
 //   stepCount: number
 // }
 
-/** View title, walkthrough progress and the (optional) view description; the close button stops the walkthrough */
-export const OutlineHeader = ({ closable = true }: { closable?: boolean }) => {
+/**
+ * View title, walkthrough progress and the (optional) view description; the close button stops the walkthrough.
+ * Only the description, if the host has the rest.
+ */
+export const OutlineHeader = () => {
   const diagram = useDiagram()
+  const { controls } = useOutlineHost()
   const { title, description, stepnum, stepCount } = useSelectContext(s => ({
     title: s.title,
     description: s.description,
     stepnum: s.stepNum,
     stepCount: s.stepCount,
   }))
+  if (!controls) {
+    return description && (
+      <styled.div css={{ width: '100%', paddingInline: '2.5', paddingBlock: '2', borderBottom: 'panel' }}>
+        <Description value={description} />
+      </styled.div>
+    )
+  }
   const pad = String(stepCount).length
   return (
     <VStack
@@ -100,33 +113,34 @@ export const OutlineHeader = ({ closable = true }: { closable?: boolean }) => {
             />
           </Box>
         </VStack>
-        {closable && (
-          <Box
-            css={{
-              flex: 'none',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <CloseButton size="sm" onClick={() => diagram.stopWalkthrough()} />
-          </Box>
-        )}
-      </HStack>
-      {description && (
-        <Spoiler
-          showLabel={<Txt textStyle="caption" color="inherit">show description</Txt>}
-          hideLabel={<Txt textStyle="caption" color="inherit">hide</Txt>}
-          maxHeight={16}
+        <Box
+          css={{
+            flex: 'none',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
-          <MarkdownWithRefs
-            value={RichText.from(description)}
-            className={css({
-              color: 'text.dimmed',
-            })}
-            fontSize={'xs'}
-          />
-        </Spoiler>
-      )}
+          <CloseButton size="sm" onClick={() => diagram.stopWalkthrough()} />
+        </Box>
+      </HStack>
+      {description && <Description value={description} />}
     </VStack>
   )
 }
+
+/** The description of the view: folded to one line, until the reader asks for the rest */
+const Description = ({ value }: { value: scalar.MarkdownOrString }) => (
+  <Spoiler
+    showLabel={<Txt textStyle="caption" color="inherit">show description</Txt>}
+    hideLabel={<Txt textStyle="caption" color="inherit">hide</Txt>}
+    maxHeight={16}
+  >
+    <MarkdownWithRefs
+      value={RichText.from(value)}
+      className={css({
+        color: 'text.dimmed',
+      })}
+      fontSize={'xs'}
+    />
+  </Spoiler>
+)
