@@ -87,7 +87,7 @@ catalogs:
     "@tanstack/ai-react": ^0.30.4
     "@tanstack/ai-react-ui": ^0.9.7
     '@types/ws': ^8.18.2
-    ws: ^8.23.2
+    ws: ^8.23.3
   astro:
     "@astrojs/check": 0.9.10
     "@astrojs/react": 7.1.0
