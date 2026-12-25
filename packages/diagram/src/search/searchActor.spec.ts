@@ -38,13 +38,13 @@ function pickResult(result: { viewId: ViewId; focusOnElement?: Fqn; focusOnNode?
 describe('searchActor', () => {
   it('focuses the node of a deployment node in the open view', () => {
     expect(pickResult({ viewId: openView, focusOnNode: 'prod.zone' as NodeId })).toEqual([
-      { type: 'focus.node', nodeId: 'prod.zone' },
+      { type: 'focus.node', nodeId: 'prod.zone', autoUnfocus: true },
     ])
   })
 
   it('focuses the instance of a model element in the open deployment view', () => {
     expect(pickResult({ viewId: openView, focusOnElement: api })).toEqual([
-      { type: 'focus.node', nodeId: apiInstance },
+      { type: 'focus.node', nodeId: apiInstance, autoUnfocus: true },
     ])
   })
 

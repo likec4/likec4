@@ -103,6 +103,8 @@ function createTestActor(initialView: DiagramView) {
       actors: {
         // mediaPrint actor uses window.addEventListener — replace with no-op for tests
         mediaPrint: fromCallback(() => () => {}),
+        // hotkey actor uses document.body, also replaced
+        hotkey: fromCallback(() => () => {}),
       },
     }),
     {
@@ -226,6 +228,55 @@ describe('navigating state - dynamicViewVariant', () => {
 
     expect(actor.getSnapshot().context.dynamicViewVariant).toBe('sequence')
 
+    actor.stop()
+  })
+})
+
+describe('navigating state - focus from search', () => {
+  const nodeId = scalar.NodeId('prod')
+  const xynodes = [{ id: nodeId, type: 'deployment', position: { x: 0, y: 0 }, data: { id: nodeId } }] as any[]
+
+  const showView = (actor: ReturnType<typeof createTestActor>, view: DiagramView) =>
+    actor.send({ type: 'update.view', view, source: 'external', xynodes, xyedges: [] })
+
+  function navigateWithFocus() {
+    const actor = createTestActor(mockElementView)
+    advanceToReady(actor, mockElementView)
+    actor.send({ type: 'navigate.to', viewId: mockDiagramDynamicView.id, focusOnNode: nodeId })
+    return actor
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('focuses the node in the requested view', () => {
+    const actor = navigateWithFocus()
+    showView(actor, mockDiagramDynamicView)
+    vi.advanceTimersByTime(300)
+    expect(actor.getSnapshot().context.focusedNode).toBe(nodeId)
+    actor.stop()
+  })
+
+  it('does not focus the node in another view', () => {
+    const actor = navigateWithFocus()
+    showView(actor, mockSequenceDynamicView)
+    vi.advanceTimersByTime(300)
+    expect(actor.getSnapshot().context.focusedNode).toBeNull()
+    actor.stop()
+  })
+
+  it('cancels the focus when the view changes before it is applied', () => {
+    const actor = navigateWithFocus()
+    showView(actor, mockDiagramDynamicView)
+    vi.advanceTimersByTime(100)
+    showView(actor, mockSequenceDynamicView)
+    vi.advanceTimersByTime(300)
+    expect(actor.getSnapshot().context.focusedNode).toBeNull()
     actor.stop()
   })
 })

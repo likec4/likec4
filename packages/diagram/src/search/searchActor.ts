@@ -174,6 +174,7 @@ const _searchActorLogic = setup({
               enqueue.sendTo(diagramActor, {
                 type: 'focus.node',
                 nodeId: nodeToFocus.id as NodeId,
+                autoUnfocus: true,
               })
               return
             }

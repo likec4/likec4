@@ -10,6 +10,8 @@ import { convertToXYFlow } from '../convert-to-xyflow'
 import { mergeXYNodesEdges } from './assign'
 import {
   cancelFitDiagram,
+  cancelFocusNode,
+  raiseFocusNode,
   raiseSetViewport,
 } from './machine.actions'
 import { machine, targetState, to } from './machine.setup'
@@ -99,6 +101,7 @@ export const navigating = machine.createStateConfig({
     ...to.idle,
     actions: [
       cancelFitDiagram(),
+      cancelFocusNode(),
       handleBrowserForwardBackward(),
       enqueueActions(({ enqueue, context, event, check }) => {
         assertEvent(event, 'update.view')
@@ -206,7 +209,7 @@ export const navigating = machine.createStateConfig({
           enqueue.assign(nextCtx)
 
           if (wasFocused) {
-            enqueue.raise({ type: 'focus.node', nodeId: wasFocused }, { delay: 150 })
+            enqueue(raiseFocusNode({ nodeId: wasFocused, delay: 150 }))
             return
           }
 
@@ -287,7 +290,10 @@ export const navigating = machine.createStateConfig({
         })
 
         // Check if we need to focus on a specific element after navigation (from search)
-        const nodeToFocus = findNodeToFocus(eventWithXYData.xynodes, context.lastOnNavigate)
+        const navigation = context.lastOnNavigate
+        const nodeToFocus = navigation?.toView === event.view.id
+          ? findNodeToFocus(eventWithXYData.xynodes, navigation)
+          : null
 
         enqueue.assign({
           ...mergeXYNodesEdges(context, eventWithXYData),
@@ -306,7 +312,7 @@ export const navigating = machine.createStateConfig({
 
         if (nodeToFocus) {
           // Focus on the searched element with auto-unfocus enabled
-          enqueue.raise({ type: 'focus.node', nodeId: nodeToFocus.id as NodeId, autoUnfocus: true }, { delay: 250 })
+          enqueue(raiseFocusNode({ nodeId: nodeToFocus.id as NodeId, autoUnfocus: true, delay: 250 }))
         }
       }),
     ],
