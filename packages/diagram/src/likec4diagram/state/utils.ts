@@ -14,6 +14,7 @@ import {
   type DiagramNode,
   type DiagramView,
   type Fqn,
+  type NodeId,
   isDynamicView,
 } from '@likec4/core/types'
 import { invariant, nonexhaustive, nonNullable } from '@likec4/core/utils'
@@ -26,6 +27,20 @@ export const findNodeByModelFqn = <T extends NodeWithData>(
 ): (T & { data: { modelFqn: Fqn } }) | null => {
   const node = xynodes.find(n => 'modelFqn' in n.data && n.data['modelFqn'] === elementFqn)
   return node ? (node as T & { data: { modelFqn: Fqn } }) : null
+}
+
+/**
+ * Finds the node to focus after navigation: by its id if known, otherwise by the model element
+ */
+export function findNodeToFocus<T extends NodeWithData>(
+  xynodes: T[],
+  navigation: { focusOnElement?: Fqn | null | undefined; focusOnNode?: NodeId | null | undefined } | null,
+): T | null {
+  const { focusOnElement, focusOnNode } = navigation ?? {}
+  if (focusOnNode) {
+    return xynodes.find(n => n.id === focusOnNode) ?? null
+  }
+  return focusOnElement ? findNodeByModelFqn(xynodes, focusOnElement) : null
 }
 
 export function typedSystem(system: ActorSystem<any>) {

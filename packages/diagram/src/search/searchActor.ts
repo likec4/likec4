@@ -1,4 +1,4 @@
-import type { Fqn, NodeId, RelationId, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, RelationId, ViewId } from '@likec4/core/types'
 import {
   type ActorRef,
   type SnapshotFrom,
@@ -8,7 +8,7 @@ import {
   enqueueActions,
   setup,
 } from 'xstate'
-import { typedSystem } from '../likec4diagram/state/utils'
+import { findNodeToFocus, typedSystem } from '../likec4diagram/state/utils'
 
 export type SearchActorEvent =
   | { type: 'open'; search?: string | undefined }
@@ -16,8 +16,9 @@ export type SearchActorEvent =
   | { type: 'reset' }
   | { type: 'change.search'; search: string }
   | { type: 'pickview.open'; elementFqn: Fqn }
+  | { type: 'pickview.open.deployment'; deploymentFqn: DeploymentFqn }
   | { type: 'pickview.open.relationship'; relationId: RelationId }
-  | { type: 'navigate.to'; viewId: ViewId; focusOnElement?: Fqn | undefined }
+  | { type: 'navigate.to'; viewId: ViewId; focusOnElement?: Fqn | undefined; focusOnNode?: NodeId | undefined }
   | { type: 'animation.presence.end' } // Event when presence transition (close) animation ends
   | { type: 'pickview.close' }
 
@@ -25,11 +26,13 @@ export interface SearchContext {
   openedWithSearch: string | null
   searchValue: string
   pickViewFor: Fqn | null
+  pickViewForDeployment: DeploymentFqn | null
   pickViewForRelationship: RelationId | null
 
   navigateTo: {
     viewId: ViewId
     focusOnElement?: Fqn | undefined
+    focusOnNode?: NodeId | undefined
   } | null
 }
 
@@ -49,6 +52,7 @@ const _searchActorLogic = setup({
         navigateTo: {
           viewId: event.viewId,
           focusOnElement: event.focusOnElement,
+          focusOnNode: event.focusOnNode,
         },
       }
     }),
@@ -63,6 +67,7 @@ const _searchActorLogic = setup({
     })),
     'reset: pickViewFor': assign(() => ({
       pickViewFor: null,
+      pickViewForDeployment: null,
       pickViewForRelationship: null,
     })),
     'reset: searchValue': assign({
@@ -75,6 +80,7 @@ const _searchActorLogic = setup({
     openedWithSearch: null,
     searchValue: '',
     pickViewFor: null,
+    pickViewForDeployment: null,
     pickViewForRelationship: null,
     navigateTo: null,
   },
@@ -109,6 +115,12 @@ const _searchActorLogic = setup({
           target: 'pickView',
           actions: assign({
             pickViewFor: ({ event }) => event.elementFqn,
+          }),
+        },
+        'pickview.open.deployment': {
+          target: 'pickView',
+          actions: assign({
+            pickViewForDeployment: ({ event }) => event.deploymentFqn,
           }),
         },
         'pickview.open.relationship': {
@@ -154,17 +166,17 @@ const _searchActorLogic = setup({
             if (!navigateTo) return
 
             const diagramActor = typedSystem(system).diagramActorRef
+            const { view, xynodes } = diagramActor.getSnapshot().context
             // If we need to focus on an element, we should not navigate to the view
             // as it will cause the view to be re-rendered and the focus will be lost
-            if (navigateTo.focusOnElement) {
-              const viewId = diagramActor.getSnapshot().context.view.id
-              if (viewId === navigateTo.viewId) {
-                enqueue.sendTo(diagramActor, {
-                  type: 'focus.node',
-                  nodeId: navigateTo.focusOnElement as NodeId,
-                })
-                return
-              }
+            const nodeToFocus = view.id === navigateTo.viewId ? findNodeToFocus(xynodes, navigateTo) : null
+            if (nodeToFocus) {
+              enqueue.sendTo(diagramActor, {
+                type: 'focus.node',
+                nodeId: nodeToFocus.id as NodeId,
+                autoUnfocus: true,
+              })
+              return
             }
             enqueue.sendTo(diagramActor, {
               type: 'navigate.to',

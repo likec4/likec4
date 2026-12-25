@@ -86,6 +86,9 @@ export const focused = machine.createStateConfig({
     'focus.node': {
       actions: [
         assignFocusedNode(),
+        // The timer of the previous focus must not end this one
+        cancelAutoUnfocusTimer(),
+        startAutoUnfocusTimer(),
         focusOnNodesAndEdges(),
         openSourceOfFocusedOrLastClickedNode(),
         fitFocusedBounds(),

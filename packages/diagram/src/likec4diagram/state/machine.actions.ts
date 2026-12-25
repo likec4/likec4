@@ -1137,6 +1137,11 @@ export const startAutoUnfocusTimer = () =>
 
 export const cancelAutoUnfocusTimer = () => machine.cancel('autoUnfocusTimer')
 
+export const raiseFocusNode = ({ delay, ...params }: { nodeId: NodeId; autoUnfocus?: boolean; delay: number }) =>
+  machine.raise({ type: 'focus.node', ...params }, { id: 'focusNode', delay })
+
+export const cancelFocusNode = () => machine.cancel('focusNode')
+
 export const handleNavigate = () =>
   machine.enqueueActions(({ enqueue, context, event }) => {
     assertEvent(event, ['navigate.to', 'navigate.back', 'navigate.forward'])
@@ -1187,6 +1192,7 @@ export const handleNavigate = () =>
             toView: event.viewId,
             fromNode: event.fromNode ?? null,
             focusOnElement: event.focusOnElement ?? null,
+            focusOnNode: event.focusOnNode ?? null,
           },
         })
         enqueue(emitNavigateTo())
