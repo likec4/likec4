@@ -51,11 +51,11 @@ export function DiffMenu() {
           // narrow: the icon only, the name stays
           aria-label={active ? `Diffs: ${label}` : label}
           title={active ? `Compared with “${label}”` : 'Compare the model with a diff'}
-          css={{ smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}
+          css={{ mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}
         >
           <IconGitCompare size={16} stroke={1.5} />
-          <styled.span truncate maxWidth="[160px]" smDown={{ display: 'none' }}>{label}</styled.span>
-          <styled.span display="inline-flex" color="text.dimmed" smDown={{ display: 'none' }}>
+          <styled.span truncate maxWidth="[160px]" mdDown={{ display: 'none' }}>{label}</styled.span>
+          <styled.span display="inline-flex" color="text.dimmed" mdDown={{ display: 'none' }}>
             <IconChevronDown size={13} stroke={1.5} />
           </styled.span>
         </TextButton>

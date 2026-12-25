@@ -39,11 +39,15 @@ export function StartWalkthrough({ placement }: { placement: 'inspector' | 'tool
       flex="none"
       gap="1.5"
       alignSelf={inspector ? 'flex-start' : 'center'}
-      {...!inspector && { title: 'Start the walkthrough of this view' }}
+      {...!inspector && {
+        title: 'Start the walkthrough of this view',
+        // narrow: the icon only, the label stays for assistive technology
+        css: { mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } },
+      }}
       onClick={() => diagram.startWalkthrough()}
     >
       <IconPlayerPlayFilled size={inspector ? 12 : 11} />
-      {inspector ? 'Start walkthrough' : 'Start'}
+      {inspector ? 'Start walkthrough' : <styled.span mdDown={{ srOnly: true }}>Start</styled.span>}
     </RecipeButton>
   )
 }

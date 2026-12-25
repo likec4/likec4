@@ -91,10 +91,14 @@ export function ViewVariantMenu() {
     <>
       <Menu position="bottom-end" width={240}>
         <MenuTarget>
-          <TextButton title="Show the view as a diagram or a sequence">
+          <TextButton
+            title="Show the view as a diagram or a sequence"
+            // narrow: the icon only, the label stays for assistive technology
+            css={{ mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}
+          >
             <active.icon size={16} stroke={1.5} />
-            {active.label}
-            <styled.span display="inline-flex" color="text.dimmed">
+            <styled.span mdDown={{ srOnly: true }}>{active.label}</styled.span>
+            <styled.span display="inline-flex" color="text.dimmed" mdDown={{ display: 'none' }}>
               <IconChevronDown size={13} stroke={1.5} />
             </styled.span>
           </TextButton>

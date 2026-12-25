@@ -32,7 +32,7 @@ export function EditToggle() {
         : 'Edit the layout of this view'}
       css={{
         _disabled: { cursor: '[not-allowed]' },
-        smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' },
+        mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' },
         // the light tint is lost on the light canvas: a solid fill there
         ...isActive && {
           _light: {
@@ -48,7 +48,7 @@ export function EditToggle() {
     >
       {editing ? <IconLockOpen2 size={16} stroke={1.5} /> : <IconLock size={16} stroke={1.5} />}
       {/* narrow: the icon only, the label stays for assistive technology */}
-      <styled.span smDown={{ srOnly: true }}>{editing ? 'Editing' : 'Edit'}</styled.span>
+      <styled.span mdDown={{ srOnly: true }}>{editing ? 'Editing' : 'Edit'}</styled.span>
     </TextButton>
   )
 }

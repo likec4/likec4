@@ -66,7 +66,7 @@ function ProjectButton(props: UnstyledButtonProps) {
       paddingInline="2"
       borderRadius="sm"
       // narrow: the mark (and the chevron) only, the title stays for assistive technology
-      css={{ '& > span': { truncate: true, smDown: { srOnly: true } } }}
+      css={{ '& > span': { truncate: true, mdDown: { srOnly: true } } }}
       {...props}
     />
   )
@@ -83,7 +83,7 @@ const ProjectTitle = styled('span', {
     paddingInline: '2',
     textStyle: 'control',
     fontWeight: 'medium',
-    '& > span': { truncate: true, smDown: { srOnly: true } },
+    '& > span': { truncate: true, mdDown: { srOnly: true } },
   },
 })
 
@@ -436,9 +436,9 @@ export function ShellHeader() {
           position="bottom-end"
           target={
             // narrow: the icon only, the label stays for assistive technology
-            <TextButton css={{ smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}>
+            <TextButton css={{ mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}>
               <IconDownload size={16} stroke={1.5} />
-              <styled.span smDown={{ srOnly: true }}>Export</styled.span>
+              <styled.span mdDown={{ srOnly: true }}>Export</styled.span>
             </TextButton>
           }
         />
