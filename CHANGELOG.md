@@ -1,3 +1,93 @@
+## [1.62.0](https://github.com/likec4/likec4/compare/v1.61.1...v1.62.0) (2026-12-16)
+
+### 🚀 Features
+
+- **Customizable Projects Overview**:\
+  Hide projects, group them into nested frames, order the frames, color frames and projects from metadata, and draw orthogonal edges: set `projectsOverview` in `likec4.app.config.ts`. The side panel can show or hide frames and edge bundles, show only one frame, search projects, highlight a project with its neighbors, and show edge counts and a color legend. The overview exports to the same formats as other views (PNG, JPG, DOT, D2, Mermaid, PlantUML and Draw.io, controlled by `webapp.exportFormats`), and zooming a large overview no longer drops frames. Thanks [@edeak-jsq](https://github.com/edeak-jsq) [#3616](https://github.com/likec4/likec4/pull/3616)
+
+- **Search Relationships**:\
+  Search lists relationships next to elements and views. They match by title, technology, kind, description or either endpoint, and `#tag`, `kind:` and `meta:` filter them too. Picking one opens the view that shows it, or lets you choose when there are several. Tags in the relationship popover open search, like element tags do. Search also stays fast on models with thousands of elements and relationships, and keeps its state when you navigate between views. Thanks [@amandomv](https://github.com/amandomv) [#3625](https://github.com/likec4/likec4/pull/3625), [#3650](https://github.com/likec4/likec4/pull/3650)
+
+- **Elements Tab and Structure in Context**:\
+  The landing page of a single-project workspace has an Elements tab next to Views: every element with its kind, parent, technology, tags, relationship counts and the views it appears in, with filters by kind or text and for elements that are in no view. Implements [#3591](https://github.com/likec4/likec4/issues/3591). The Structure tab in element details shows the ancestors, siblings and nested elements, and clicking a row opens that element in the same card. Implements [#3597](https://github.com/likec4/likec4/issues/3597). Thanks [@amandomv](https://github.com/amandomv) [#3613](https://github.com/likec4/likec4/pull/3613), [#3671](https://github.com/likec4/likec4/pull/3671)
+
+- **Space Between Compounds**:\
+  `autoLayout` takes an optional third number that sets the space between top-level compounds (elements and deployment nodes shown with their children, and groups): `autoLayout TopBottom 120 110 150`. It works in element, dynamic and deployment views; views without it keep their layout. Implements [#3629](https://github.com/likec4/likec4/issues/3629). Thanks [@hanoii](https://github.com/hanoii) [#3630](https://github.com/likec4/likec4/pull/3630)
+
+- **`rank` in Deployment Views**:\
+  Deployment views support `rank` blocks, like element views. `rank same` can align nodes in different zones, for example a database and its replica: `rank same { prod.eu.db, prod.us.dbReplica }`. Implements [#3596](https://github.com/likec4/likec4/issues/3596). Thanks [@amandomv](https://github.com/amandomv) [#3626](https://github.com/likec4/likec4/pull/3626)
+
+- **Metadata on Element Kinds**:\
+  Element kinds in `specification` can define `metadata`. Every element of the kind gets it, and the element's own metadata wins key by key, also in models made with the `Builder`. Thanks [@amandomv](https://github.com/amandomv) [#3673](https://github.com/likec4/likec4/pull/3673)
+
+- **More Fields in `extend`**:\
+  `extend` can set `description`, `summary` and `technology` of an element, and `description` and `technology` of a relationship, when they do not have them yet. Values that come from the kind are defaults, and `extend` replaces them; setting a field that is already defined is a validation error. Relationship `extend` also matches a relationship whose title comes from its kind. Implements [#3194](https://github.com/likec4/likec4/issues/3194). Thanks [@amandomv](https://github.com/amandomv) [#3655](https://github.com/likec4/likec4/pull/3655)
+
+- **Finer Editing of Orthogonal Relationships**:\
+  In views with `routing ortho`, a corner next to the one you drag, on the same straight stretch, moves with it, so the stretch stays straight (hold Alt, or Option on macOS, to move one corner alone). Dragging the corner next to an element moves the point where the relationship leaves or enters that element, and edited relationships that leave an element side by side no longer cross each other next to it. Thanks [@alexhelkar](https://github.com/alexhelkar) [#3636](https://github.com/likec4/likec4/pull/3636)
+
+- **Dynamic View Walkthrough**:\
+  The walkthrough always uses the step outline, in both the Diagram and the Sequence variant, with the steps, the notes of the current step and the nested flows. It replaces the controls in the top bar, the separate notes panel and the orange frame for parallel steps, and animates more smoothly. The panel can be resized by dragging its right edge, opens wider on large screens, and remembers its width, implements [#3645](https://github.com/likec4/likec4/issues/3645). Thanks [@D0ktay](https://github.com/D0ktay) [#3656](https://github.com/likec4/likec4/pull/3656), [#3692](https://github.com/likec4/likec4/pull/3692), [#3695](https://github.com/likec4/likec4/pull/3695)
+
+- **MCP Server over HTTP: OAuth, Allowed Origins and Read-Only Mode**:\
+  `likec4 mcp --http --auth-issuer <url> --auth-resource <url>` requires an access token of your authorization server, and MCP clients start the sign-in from the protected resource metadata (see also `--auth-audience`, `--auth-client-ids` and `--auth-scopes`). `--allowed-origins` restricts the browser origins that may call the server. `--read-only` does not register the tools and prompts that write to the workspace. `likec4-mcp` accepts the same flags, and without them nothing changes. Thanks [@parisni](https://github.com/parisni) [#3708](https://github.com/likec4/likec4/pull/3708), [#3680](https://github.com/likec4/likec4/pull/3680), [#3681](https://github.com/likec4/likec4/pull/3681)
+
+- **VS Code Runs Servers with the Bundled Node.js**:\
+  The extension runs the language server and the MCP server with Node.js bundled with the IDE, so Node.js does not have to be installed. If the bundled version is older than 24, the extension uses `node` from PATH; `likec4.node.path` still takes precedence. The extension now requires VS Code 1.107 or newer, also for the editors based on VS Code. [#3710](https://github.com/likec4/likec4/pull/3710)
+
+- **Faster PNG Exports**:\
+  `likec4 export png` and `likec4 export jpg` start one browser for all projects and capture views in parallel; `--concurrency` (`-j`) sets how many at once (default 4). If some views fail, the export finishes all projects first and then reports the failures. **Save as PNG** and **Copy as PNG** in VS Code keep the CLI and browser open between exports (`likec4.export.sessionTimeout`, default 10 minutes), using the new `likec4 export png --session`. [#3631](https://github.com/likec4/likec4/pull/3631), [#3643](https://github.com/likec4/likec4/pull/3643)
+
+- **Limit LikeC4 to Selected Projects**:\
+  `LikeC4.fromWorkspace` and the Vite plugin accept `includeProjects` (a project id or a list of ids). The whole workspace is still parsed, so imports from other projects keep working, but validation errors in other projects no longer block hot reload. CLI commands with `--project` load the workspace limited to that project and accept the path to the project folder. The Vite plugin also accepts a ready `LikeC4` instance with the new `likec4` option; `languageServices` is deprecated. [#3637](https://github.com/likec4/likec4/pull/3637)
+
+- **New UI Customization API (experimental)**:\
+  The customization file default-exports `createCustomization({ components })`, and the overrides are defined with `customizeComponents`, which takes the same object or the `wrap` function as before. `defineCustomComponents` and `CustomizationProvider` are removed, `LogoSvg` is renamed to `Logo`, and `LogoIconSvg` to `LogoIcon`. The edge primitives (`EdgeContainer`, `EdgePath`, `EdgeLabel`, …) are exported from `@likec4/diagram/custom` and `likec4/react`. To migrate, replace `defineCustomComponents(…)` with `createCustomization({ components: customizeComponents(…) })`. [#3637](https://github.com/likec4/likec4/pull/3637)
+
+- **Faster and More Predictable Navigation**:\
+  Pages of the app re-render less, the browser tab title shows the view and the project, and an unknown project in the URL shows "not found" instead of opening the first project. Switching between projects fits the diagram of the new project. The sidebar with the diagrams tree is removed: use search (`Ctrl+K` / `/`) or the project overview to open views. In the navigation panel, clicking a folder in the breadcrumbs toggles the views list, and search matches folder paths. [#3648](https://github.com/likec4/likec4/pull/3648)
+
+- **Faster Large Models**:\
+  Building a model, computing its views and checking for duplicate names now take time linear in the model size, so workspaces with thousands of elements are several times faster to build.
+
+- **`code-to-likec4` Skill**:\
+  A new agent skill scans an existing TypeScript/JavaScript, Python or Java codebase and generates a validated LikeC4 model. Java support covers types, imports and Spring MVC routes, implements [#3691](https://github.com/likec4/likec4/issues/3691). Thanks [@LiberiFatali](https://github.com/LiberiFatali) [#3506](https://github.com/likec4/likec4/pull/3506), [@alphaNumericEntity](https://github.com/alphaNumericEntity) [#3701](https://github.com/likec4/likec4/pull/3701)
+
+- **JetBrains IDEs**:\
+  Documented the setup of the standalone language server (`@likec4/lsp`) in JetBrains IDEs. Thanks [@flaviomartil](https://github.com/flaviomartil) [#3698](https://github.com/likec4/likec4/pull/3698)
+
+- **API Changes**:\
+  Styles use Panda CSS 2: if you run Panda yourself with `@likec4/style-preset`, upgrade to Panda 2 and add `@pandacss/preset-base` to `presets`. The `likec4.walkthrough.parallelFrame` color token is removed. `flow` of a layouted dynamic view is required, and `isDynamicViewWithFlow` is removed, use `isDynamicView`; `parallelAreas` in the sequence layout, the `seq-parallel` node and the `seqParallel` node renderer are removed too. `ProjectsManager.defaultProjectId` can no longer be set, use `workspaceSettings.includeProjects`. `LikeC4Diagram` and `StaticLikeC4Diagram` accept a `projectId`, and the `navigateTo` event includes the project id. `IconRendererProvider` can be nested, and `likec4:icons` exports `loadProjectIcons(projectId)`. `LikeC4` adds `syncDocumentsFromDisk()`, and `getErrors`, `getWarnings`, `hasErrors` and `printErrors` accept `{ scope: 'included' }`. [#3637](https://github.com/likec4/likec4/pull/3637), [#3643](https://github.com/likec4/likec4/pull/3643), [#3644](https://github.com/likec4/likec4/pull/3644), [#3648](https://github.com/likec4/likec4/pull/3648), [#3694](https://github.com/likec4/likec4/pull/3694), [#3695](https://github.com/likec4/likec4/pull/3695)
+
+### 🐞 Bug Fixes
+
+- Fixed `include * -> X where …` and `include X -> * where …` dropping relationships that start or end at an element nested inside `X`, closes [#2033](https://github.com/likec4/likec4/issues/2033). Thanks [@amandomv](https://github.com/amandomv) [#3600](https://github.com/likec4/likec4/pull/3600)
+- Fixed deployment views ignoring `with { ... }` on element predicates, closes [#3523](https://github.com/likec4/likec4/issues/3523). Thanks [@chiliec](https://github.com/chiliec) [#3547](https://github.com/likec4/likec4/pull/3547)
+- Fixed relationship `with` properties not applied in deployment views when `where` matches the logical element kind of a deployed instance, closes [#3661](https://github.com/likec4/likec4/issues/3661). Thanks [@zichen0116](https://github.com/zichen0116) [#3669](https://github.com/likec4/likec4/pull/3669)
+- Fixed the relationship popover in deployment views not showing the full target of a relationship to an element inside an instance, closes [#3670](https://github.com/likec4/likec4/issues/3670). Thanks [@amandomv](https://github.com/amandomv) [#3674](https://github.com/likec4/likec4/pull/3674)
+- Fixed the whole view failing when Graphviz could not route an edge (`triangulation failed`): the edge is drawn as a straight line, with a warning. Thanks [@parisni](https://github.com/parisni) [#3682](https://github.com/likec4/likec4/pull/3682)
+- Fixed compare views marking the steps of a dynamic view after an inserted one as modified or added, closes [#3620](https://github.com/likec4/likec4/issues/3620). Thanks [@SwastikTripathi](https://github.com/SwastikTripathi) [#3633](https://github.com/likec4/likec4/pull/3633)
+- Fixed the "As-is" compare view showing an icon, technology or description that is added only by the diff, closes [#3677](https://github.com/likec4/likec4/issues/3677). Thanks [@bardrop](https://github.com/bardrop) [#3678](https://github.com/likec4/likec4/pull/3678)
+- Fixed the `Diff has no changes` warning on a part of a merged diff when another part has changes, closes [#3622](https://github.com/likec4/likec4/issues/3622). Thanks [@SwastikTripathi](https://github.com/SwastikTripathi) [#3632](https://github.com/likec4/likec4/pull/3632)
+- Fixed `navigateTo` in dynamic views of a `diff` not resolving other views of the same diff, closes [#3621](https://github.com/likec4/likec4/issues/3621). Thanks [@D0ktay](https://github.com/D0ktay) [#3639](https://github.com/likec4/likec4/pull/3639)
+- Fixed `likec4 start` saying that a dynamic view introduced by a `diff` does not exist. Thanks [@D0ktay](https://github.com/D0ktay) [#3640](https://github.com/likec4/likec4/pull/3640)
+- Fixed the walkthrough crashing on a dynamic view with a manual layout saved before v1.59: a clear error asks to reset the manual layout or sync it with the latest. [#3694](https://github.com/likec4/likec4/pull/3694)
+- Fixed projects that only use `include` paths failing with `Unknown projectId`. [#3631](https://github.com/likec4/likec4/pull/3631)
+- Fixed server-rendered pages (for example, Astro or Starlight) keeping the old model until the dev server was restarted, closes [#2562](https://github.com/likec4/likec4/issues/2562). Thanks [@amandomv](https://github.com/amandomv) [#3614](https://github.com/likec4/likec4/pull/3614)
+- Fixed `likec4:single-project` and `likec4:react` keeping the previous project when projects are added, removed or renamed in dev mode. [#3631](https://github.com/likec4/likec4/pull/3631)
+- Fixed types of `likec4:*` virtual modules, where `LikeC4Model` resolved to `any`. [#3648](https://github.com/likec4/likec4/pull/3648)
+- Fixed nodes appearing without icons first, also in exported images. [#3637](https://github.com/likec4/likec4/pull/3637)
+- Fixed a long relationship technology making the edge label very wide: it is cut with an ellipsis, and the full text appears on hover.
+- Fixed long relationship metadata running past the edge of its tooltip, closes [#3651](https://github.com/likec4/likec4/issues/3651). Thanks [@amandomv](https://github.com/amandomv) [#3652](https://github.com/likec4/likec4/pull/3652)
+- Fixed the color scheme toggle opening a "Project not found" page when the page is opened with `?theme=light` or `?theme=dark`. Thanks [@elennaro](https://github.com/elennaro) [#3667](https://github.com/likec4/likec4/pull/3667)
+- Fixed the editor lock state and the "Apply semantic layout" busy indicator showing a stale value after the editor starts or restarts. [#3696](https://github.com/likec4/likec4/pull/3696)
+- Fixed the PlantUML preview sending its source to the D2 URL of Kroki: it has its own `VITE_KROKI_PUML_SVG_URL`, closes [#3665](https://github.com/likec4/likec4/issues/3665). Thanks [@efemelar](https://github.com/efemelar) [#3666](https://github.com/likec4/likec4/pull/3666)
+- Fixed D2 export failing to compile when a title contains `$`, like `Shop $5`. Thanks [@SwastikTripathi](https://github.com/SwastikTripathi) [#3689](https://github.com/likec4/likec4/pull/3689)
+- Fixed YAML front matter of a Markdown file used by `descriptionFile` being shown in the description, closes [#3683](https://github.com/likec4/likec4/issues/3683). Thanks [@MikeFTV](https://github.com/MikeFTV) [#3685](https://github.com/likec4/likec4/pull/3685)
+- Fixed tables, `~~strikethrough~~` and task lists showing as raw Markdown in plain text of descriptions, which is used in search and to size elements. Thanks [@bardrop](https://github.com/bardrop) [#3627](https://github.com/likec4/likec4/pull/3627)
+- Fixed the formatter not indenting the body of `extend` on a relationship, and misplacing comments after a `link` without a title and inside multiline `include`/`exclude` lists. Thanks [@SwastikTripathi](https://github.com/SwastikTripathi) [#3700](https://github.com/likec4/likec4/pull/3700), [#3702](https://github.com/likec4/likec4/pull/3702), [#3703](https://github.com/likec4/likec4/pull/3703)
+
+
 ## [1.61.1](https://github.com/likec4/likec4/compare/v1.61.0...v1.61.1) (2026-11-23)
 
 ### 🚀 Features

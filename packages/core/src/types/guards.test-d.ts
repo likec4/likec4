@@ -1,4 +1,4 @@
-import type { AnyView, LayoutedView, LikeC4View } from './view'
+import type { AnyView, ComputedView, LayoutedView, LikeC4View } from './view'
 import { expectTypeOf, test } from 'vitest'
 import { type GuardedBy, hasProp, isAnyOf, isLayoutedStage, isOnStage, isString } from './guards'
 
@@ -13,10 +13,16 @@ test('hasProp', () => {
     expectTypeOf(obj.a).toEqualTypeOf<string>()
   }
   // Curried
-  if (hasProp('a')(obj)) {
+  const hasPropA = hasProp('a')
+  expectTypeOf(hasPropA).parameter(0).toExtend<{ a?: any }>()
+  if (hasPropA(obj)) {
     expectTypeOf(obj.a).toEqualTypeOf<string>()
   }
   expectTypeOf(obj.a).toEqualTypeOf<string | undefined | null>()
+
+  const hasPropC = hasProp('c')
+  // @ts-expect-error - c is not in obj
+  hasPropC(obj)
 
   // Test with optional property
   if (hasProp(obj, 'b')) {
@@ -79,6 +85,10 @@ test('isAnyOf', () => {
   if (checkString(unknownValue)) {
     expectTypeOf(unknownValue).toEqualTypeOf<string>()
   }
+  const error = new Error('test')
+  if (checkString(error)) {
+    expectTypeOf(error).toBeNever()
+  }
 
   if (checkStringOrNumber(unknownValue)) {
     expectTypeOf(unknownValue).toEqualTypeOf<string | number>()
@@ -96,6 +106,41 @@ test('isAnyOf', () => {
     expectTypeOf(unknownValue).toEqualTypeOf<string | object>()
   }
 
+  // Test type narrowing behavior
+  const anyValue = 0 as any
+  if (checkString(anyValue)) {
+    expectTypeOf(anyValue).toEqualTypeOf<string>()
+  }
+  if (checkStringOrNumber(anyValue)) {
+    expectTypeOf(anyValue).toEqualTypeOf<string | number>()
+  }
+
+  // Test type narrowing behavior
+  const narrowing = '' as 'literal' | 9 | Map<string, string>
+  if (checkString(narrowing)) {
+    expectTypeOf(narrowing).toEqualTypeOf<'literal'>()
+  }
+  if (checkStringOrNumber(narrowing)) {
+    expectTypeOf(narrowing).toEqualTypeOf<'literal' | 9>()
+  }
+
+  const checkParams = isAnyOf(
+    isBoolean,
+    (v: Map<any, any> | Set<any>): v is Map<string, any> => v instanceof Map,
+  )
+  expectTypeOf(checkParams<any>).guards.toEqualTypeOf<boolean | Map<string, any>>()
+  expectTypeOf(checkParams<any>).parameter(0).toExtend<unknown>()
+  expectTypeOf(checkParams).parameter(0).toExtend<string | number | boolean | Map<any, any> | Set<any>>()
+
+  if (checkParams(anyValue)) {
+    expectTypeOf(anyValue).toEqualTypeOf<boolean | Map<string, any>>()
+  }
+  // @ts-expect-error unknown is not assignable to string | number | boolean | Map<any, any> | Set<any>
+  checkParams(unknownValue)
+
+  // @ts-expect-error
+  checkParams([1])
+
   // Test that the predicates array must be non-empty (should be compile-time enforced)
   // This should cause a type error if uncommented:
   // @ts-expect-error
@@ -112,7 +157,12 @@ test('isOnStage', () => {
   const layouted = {} as LayoutedView
 
   if (isOnStage(anyStage, 'layouted')) {
+    expectTypeOf(anyStage._stage).toEqualTypeOf<'layouted'>()
     expectTypeOf(anyStage).toEqualTypeOf<LayoutedView>()
+  }
+  if (isOnStage(anyStage, 'computed')) {
+    expectTypeOf(anyStage._stage).toEqualTypeOf<'computed'>()
+    expectTypeOf(anyStage).toEqualTypeOf<ComputedView>()
   }
 
   if (isOnStage(layouted, 'layouted')) {

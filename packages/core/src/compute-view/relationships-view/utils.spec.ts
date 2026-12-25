@@ -1,7 +1,10 @@
 import { prop } from 'remeda'
 import { describe, it } from 'vitest'
 import { Builder } from '../../builder/Builder'
+import { imap } from '../../utils/iterable'
 import { treeFromElements } from './utils'
+
+const ids = <T extends { id: string }>(iter: Iterable<T>): T['id'][] => Array.from(imap(iter, e => e.id))
 
 describe('treeFromElements', () => {
   const specs = Builder
@@ -35,11 +38,10 @@ describe('treeFromElements', () => {
     const tree = treeFromElements(builder.toLikeC4Model().elements())
 
     // Only system and standalone should be roots
-    expect(tree.root.size).toBe(2)
-    const rootIds = Array.from(tree.root).map(e => e._literalId)
-    expect(rootIds).toContain('system')
-    expect(rootIds).toContain('standalone')
-    expect(rootIds).not.toContain('system.subsystem1')
+    expect(ids(tree.root)).toEqual([
+      'system',
+      'standalone',
+    ])
   })
 
   it('byId retrieves correct elements', ({ expect }) => {
@@ -62,18 +64,37 @@ describe('treeFromElements', () => {
   })
 
   it('children returns direct children only', ({ expect }) => {
-    const tree = treeFromElements(builder.toLikeC4Model().elements())
-
-    const system = tree.byId('system')
-    const systemChildren = tree.children(system)
+    const model = builder
+      .model(({ el }, m) =>
+        m(
+          el('system.subsystem2.deep1'),
+          el('system.subsystem2.deep1.deep2'),
+          el('system.subsystem2.deep1.deep2.deep3'),
+        )
+      )
+      .toLikeC4Model()
+    const { byId, children, parent } = treeFromElements([
+      model.element('system'),
+      model.element('system.subsystem1.component1'),
+      model.element('system.subsystem1.component2'),
+      model.element('system.subsystem2.deep1.deep2.deep3'),
+      model.element('system.subsystem1'),
+      model.element('system.subsystem2'),
+    ])
 
     // system should have subsystem1 and subsystem2 as direct children
-    expect(systemChildren.length).toBe(2)
-    expect(systemChildren.map(e => e.id)).toContain('system.subsystem1')
-    expect(systemChildren.map(e => e.id)).toContain('system.subsystem2')
-
-    // should not contain deeper descendants
-    expect(systemChildren.map(e => e.id)).not.toContain('system.subsystem1.component1')
+    expect(ids(children('system'))).toEqual([
+      'system.subsystem1',
+      'system.subsystem2',
+    ])
+    expect(ids(children('system.subsystem1'))).toEqual([
+      'system.subsystem1.component1',
+      'system.subsystem1.component2',
+    ])
+    expect(ids(children('system.subsystem2'))).toEqual([
+      'system.subsystem2.deep1.deep2.deep3',
+    ])
+    expect(parent('system.subsystem2.deep1.deep2.deep3')).toBe(byId('system.subsystem2'))
   })
 
   it('handles empty input', ({ expect }) => {
@@ -124,7 +145,7 @@ describe('treeFromElements', () => {
         .elements(),
     ).flatten()
 
-    expect([...result1].map(prop('id'))).toEqual([
+    expect(ids(result1)).toEqual([
       'cloud',
       'amazon',
       'cloud.backend.service1',
@@ -148,7 +169,7 @@ describe('treeFromElements', () => {
         .toLikeC4Model()
         .elements(),
     ).flatten()
-    expect([...result2].map(prop('id'))).toEqual([
+    expect(ids(result2)).toEqual([
       'cloud',
       'cloud.backend.service1',
       'cloud.backend.service2',
@@ -173,7 +194,7 @@ describe('treeFromElements', () => {
         .elements(),
     ).flatten()
 
-    expect([...result3].map(prop('id'))).toEqual([
+    expect(ids(result3)).toEqual([
       'cloud',
       'cloud.backend1',
       'cloud.backend2',
@@ -209,7 +230,7 @@ describe('treeFromElements', () => {
         .elements(),
     ).flatten()
 
-    expect([...result4].map(prop('id'))).toEqual([
+    expect(ids(result4)).toEqual([
       'cloud',
       'amazon',
       'cloud.backend1',

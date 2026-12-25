@@ -1,41 +1,36 @@
-import { LikeC4Styles as LikeC4StylesLib } from '@likec4/core/styles'
+import { Builder } from '@likec4/core/builder'
+import { LikeC4Model } from '@likec4/core/model'
 import { MantineProvider } from '@mantine/core'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it, vi } from 'vitest'
-import { useLikeC4Styles } from './hooks/useLikeC4Styles'
+import { describe, expect, it } from 'vitest'
+import { LikeC4ModelProvider } from './LikeC4ModelProvider'
 import { LikeC4Styles } from './LikeC4Styles'
 
-vi.mock('./hooks/useLikeC4Styles', () => ({ useLikeC4Styles: vi.fn<() => LikeC4StylesLib>() }))
+const data = Builder.specification({ elements: ['system'] }).build()
+
+function renderWithCustomCss(content: string): string {
+  const model = LikeC4Model.create({
+    ...data,
+    project: { ...data.project, styles: { customCss: { paths: ['x.css'], content } } },
+  })
+  return renderToStaticMarkup(
+    <MantineProvider>
+      <LikeC4ModelProvider likec4model={model}>
+        <LikeC4Styles rootSelector="#root" />
+      </LikeC4ModelProvider>
+    </MantineProvider>,
+  )
+}
 
 describe('LikeC4Styles', () => {
   it('should render the custom CSS of the project', () => {
-    vi.mocked(useLikeC4Styles).mockReturnValue(
-      LikeC4StylesLib.from({
-        customCss: { paths: ['x.css'], content: '.custom { color: red; }' },
-      }),
-    )
-
-    const html = renderToStaticMarkup(
-      <MantineProvider>
-        <LikeC4Styles rootSelector="#root" />
-      </MantineProvider>,
-    )
+    const html = renderWithCustomCss('.custom { color: red; }')
 
     expect(html).toContain('.custom { color: red; }')
   })
 
   it('should keep the custom CSS in its own style element, so that @import stays valid', () => {
-    vi.mocked(useLikeC4Styles).mockReturnValue(
-      LikeC4StylesLib.from({
-        customCss: { paths: ['x.css'], content: '@import url(theme.css);' },
-      }),
-    )
-
-    const html = renderToStaticMarkup(
-      <MantineProvider>
-        <LikeC4Styles rootSelector="#root" />
-      </MantineProvider>,
-    )
+    const html = renderWithCustomCss('@import url(theme.css);')
 
     expect(html).toMatch(/<style[^>]*data-likec4-custom-css[^>]*>@import url\(theme\.css\);<\/style>/)
   })

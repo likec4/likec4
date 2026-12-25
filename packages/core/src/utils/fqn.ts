@@ -27,7 +27,9 @@ export function nameFromFqn<E extends string>(fqn: E): string {
   }
 }
 
-const asString: <E extends string | { id: string }>(e: E) => string = e => (isString(e) ? e : e.id)
+function asString(e: string | { id: string }): string {
+  return typeof e === 'string' ? e : e.id
+}
 
 /**
  * Check if one element is an ancestor of another
@@ -235,16 +237,6 @@ export function sortByFqnHierarchically<T extends { id: string }, A extends Iter
     .map(({ item }) => item) as ReorderedArray<A>
 }
 
-function findTopAncestor<T extends { id: string }>(items: T[], item: T): T | null {
-  let parent = item
-  for (const e of items) {
-    if (e !== parent && isAncestor(e, parent)) {
-      parent = e
-    }
-  }
-  return parent !== item ? parent : null
-}
-
 /**
  * Keeps initial order of the elements, but ensures that parents are before children
  *
@@ -268,15 +260,38 @@ function findTopAncestor<T extends { id: string }>(items: T[], item: T): T | nul
 export function sortParentsFirst<T extends WithId<string>, A extends IterableContainer<T>>(
   array: A,
 ): ReorderedArray<A> {
-  const result = [] as T[]
-  const items = [...array]
-  let item
-  while ((item = items.shift())) {
-    let parent
-    while ((parent = findTopAncestor(items, item))) {
-      result.push(...items.splice(items.indexOf(parent), 1))
+  // Indexes of items grouped by id (preserving initial order, duplicates allowed)
+  const byId = new Map<string, number[]>()
+  for (let i = 0; i < array.length; i++) {
+    const id = array[i]!.id
+    const sameId = byId.get(id)
+    if (sameId) {
+      sameId.push(i)
+    } else {
+      byId.set(id, [i])
     }
-    result.push(item)
+  }
+
+  const emitted: boolean[] = Array.from({ length: array.length }, () => false)
+  const result = [] as T[]
+  for (let i = 0; i < array.length; i++) {
+    if (emitted[i]) {
+      continue
+    }
+    // Emit ancestors top-down (a, a.b, a.b.c ...), before the item itself
+    const id = array[i]!.id
+    let dot = id.indexOf('.')
+    while (dot !== -1) {
+      for (const ancestor of byId.get(id.slice(0, dot)) ?? []) {
+        if (!emitted[ancestor]) {
+          emitted[ancestor] = true
+          result.push(array[ancestor]!)
+        }
+      }
+      dot = id.indexOf('.', dot + 1)
+    }
+    emitted[i] = true
+    result.push(array[i]!)
   }
   return result as ReorderedArray<A>
 }

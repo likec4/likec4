@@ -1,5 +1,4 @@
-import type { IsAny, IsUnknown, Or, SetNonNullable, SetRequired } from 'type-fest'
-import type { NonEmptyArray } from './_common'
+import type { IsAnyOrUnknown, NonEmptyArray } from './_common'
 import { isArray } from 'remeda'
 import { invariant } from '../utils/invariant'
 import { type ExtractOnStage, type ModelStage, _stage } from './const'
@@ -14,8 +13,11 @@ export function isNonEmptyArray<A>(arr: ArrayLike<A> | undefined): arr is NonEmp
 
 function _hasProp(value: unknown, path: string): boolean {
   invariant(typeof path === 'string', 'Path must be string')
-  return value != null && typeof value === 'object' && Object.hasOwn(value, path) &&
-    (value as Record<string, unknown>)[path] != null
+  if (value != null && typeof value === 'object' && Object.hasOwn(value, path)) {
+    const prop = (value as Record<string, unknown>)[path]
+    return prop !== null && prop !== undefined
+  }
+  return false
 }
 
 /** Curried form: returns a predicate (value) => boolean. Kept as named function so bundlers/transforms preserve it. */
@@ -26,12 +28,10 @@ function hasPropCurried(path: string): (value: unknown) => boolean {
 export function hasProp<T extends object, P extends keyof T & string>(
   value: T,
   path: P,
-  // @ts-expect-error could be instantiated with an arbitrary type
-): value is SetRequired<SetNonNullable<T, P>, P>
-export function hasProp<const P extends string>(
+): value is T & { [key in P]: NonNullable<T[key]> }
+export function hasProp<const P extends string, T extends { [key in P]?: any } = { [key in P]?: any }>(
   path: P,
-): // @ts-expect-error could be instantiated with an arbitrary type
-<T>(value: T) => value is T & { [K in P]: NonNullable<T[K]> }
+): <V extends T>(value: V & T) => value is V & { [key in P]: NonNullable<V[key]> }
 export function hasProp(...args: any[]) {
   if (args.length === 1 && typeof args[0] === 'string') {
     return hasPropCurried(args[0])
@@ -57,7 +57,7 @@ export type Guard<To = unknown> = (value: any) => value is To
 export type GuardedBy<G extends Function> =
   // dprint-ignore
   G extends Guard<infer To>
-    ? Or<IsAny<To>,IsUnknown<To>> extends true
+    ? IsAnyOrUnknown<To> extends true
       ? never
       : To
     : never
@@ -79,11 +79,31 @@ export type GuardedBy<G extends Function> =
  * }
  * ```
  */
-export function isAnyOf<const Predicates extends NonEmptyArray<Guard<any>>>(
+export function isAnyOf<
+  const Predicates extends NonEmptyArray<Guard<any>>,
+  I extends Parameters<Predicates[number]>[0] = Parameters<Predicates[number]>[0],
+  P extends GuardedBy<Predicates[number]> = GuardedBy<Predicates[number]>,
+>(
   ...predicates: Predicates
-): <T>(value: T) => value is T & GuardedBy<Predicates[number]> {
+): {
+  <T extends I>(value: T): value is IsAnyOrUnknown<T> extends true
+    // dprint-ignore
+    ? P
+    // dprint-ignore
+    : T extends infer TP extends P
+      ? TP
+      : P extends T
+        ? P
+        : never
+}
+export function isAnyOf(...predicates: Guard<any>[]) {
   return ((value: any) => {
-    return predicates.some(predicate => predicate(value))
+    for (const predicate of predicates) {
+      if (predicate(value)) {
+        return true
+      }
+    }
+    return false
   }) as any
 }
 

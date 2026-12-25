@@ -31,6 +31,10 @@ export class UniqueSingleMap<K, V> extends Map<K, V | NonUnique> {
     return this
   }
 
+  override delete(_: K): boolean {
+    throw new Error('Method not implemented.')
+  }
+
   override values(): IteratorLike<V> {
     return ifilter(super.values(), isUnique)
   }

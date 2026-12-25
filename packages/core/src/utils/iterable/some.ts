@@ -16,11 +16,13 @@ export function isome<T>(predicate: (item: T) => boolean): (iterable: Iterable<T
  */
 export function isome<T>(iterable: Iterable<T>, predicate: (item: T) => boolean): boolean
 
-export function isome<T>(arg1: unknown, arg2?: unknown): boolean | ((iterable: Iterable<T>) => boolean) {
-  const pred = (arg2 ?? arg1) as (v: any) => boolean
+export function isome<T>(
+  ...args: [(item: T) => boolean] | [Iterable<T>, (item: T) => boolean]
+): boolean | ((iterable: Iterable<T>) => boolean) {
+  const pred = args.length === 1 ? args[0] : args[1]
   invariant(isFunction(pred))
 
-  function _some(iter: Iterable<unknown>): boolean {
+  function _some(iter: Iterable<T>): boolean {
     for (const value of iter) {
       if (pred(value)) {
         return true
@@ -29,8 +31,8 @@ export function isome<T>(arg1: unknown, arg2?: unknown): boolean | ((iterable: I
     return false
   }
 
-  if (!arg2) {
+  if (args.length === 1) {
     return _some
   }
-  return _some(arg1 as Iterable<unknown>)
+  return _some(args[0])
 }

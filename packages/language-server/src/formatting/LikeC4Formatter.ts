@@ -13,9 +13,17 @@ import {
   type CompositeCstNode,
   type CstNode,
   type LangiumDocument,
+  CstUtils,
   GrammarUtils,
 } from 'langium'
-import { type NodeFormatter, AbstractFormatter, Formatting, FormattingRegion } from 'langium/lsp'
+import {
+  type FormattingAction,
+  type FormattingContext,
+  type NodeFormatter,
+  AbstractFormatter,
+  Formatting,
+  FormattingRegion,
+} from 'langium/lsp'
 import { filter, isTruthy } from 'remeda'
 import * as ast from '../generated/ast'
 import { logger } from '../logger'
@@ -65,6 +73,53 @@ export class LikeC4Formatter extends AbstractFormatter {
 
     this.doExtendedFormatting(edits)
 
+    return edits
+  }
+
+  /**
+   * Langium measures the indentation of a comment in columns (a tab counts as `tabSize`),
+   * but then removes that many characters, so a tab-indented comment can lose all of its
+   * indentation, and tabs are kept when the comment already has the right width.
+   * When indenting with spaces, rewrite the leading whitespace of every comment line at its new width.
+   */
+  protected override createHiddenTextEdits(
+    previous: CstNode | undefined,
+    hidden: CstNode,
+    formatting: FormattingAction | undefined,
+    context: FormattingContext,
+  ): TextEdit[] {
+    const startLine = hidden.range.start.line
+    if (!context.options.insertSpaces || (previous && previous.range.end.line === startLine)) {
+      return super.createHiddenTextEdits(previous, hidden, formatting, context)
+    }
+    const startRange: Range = { start: { line: startLine, character: 0 }, end: hidden.range.start }
+    const hiddenStartText = context.document.getText(startRange)
+    const move = this.findFittingMove(startRange, formatting?.moves ?? [], context)
+    const delta = this.getIndentationCharacterCount(context, move)
+      - this.getExistingIndentationCharacterCount(hiddenStartText, context)
+
+    const lines = hidden.text.split('\n')
+    lines[0] = hiddenStartText + lines[0]
+    const edits: TextEdit[] = []
+    lines.forEach((text, i) => {
+      const existing = /^[ \t]*/.exec(text)?.[0] ?? ''
+      const leading = existing.length
+      // Don't add trailing whitespace to empty lines of a block comment
+      if (i > 0 && text.slice(leading).trim() === '') {
+        return
+      }
+      const width = Math.max(0, this.getExistingIndentationCharacterCount(existing, context) + delta)
+      const indentation = ' '.repeat(width)
+      if (indentation !== existing) {
+        edits.push({
+          newText: indentation,
+          range: {
+            start: { line: startLine + i, character: 0 },
+            end: { line: startLine + i, character: leading },
+          },
+        })
+      }
+    })
     return edits
   }
 
@@ -249,6 +304,7 @@ export class LikeC4Formatter extends AbstractFormatter {
       || ast.isDiffAdd(node)
       || ast.isElementBody(node)
       || ast.isExtendElementBody(node)
+      || ast.isExtendRelationBody(node)
       || ast.isRelationBody(node)
       || ast.isRelationStyleProperty(node)
       || ast.isMetadataBody(node)
@@ -626,11 +682,6 @@ export class LikeC4Formatter extends AbstractFormatter {
     this.on(node, ast.isDeploymentViewRuleStyle)
       ?.keyword('style').append(FormattingOptions.oneSpace)
 
-    this.on(node, ast.isExpressions)
-      ?.keyword(',')
-      .prepend(FormattingOptions.noSpace)
-      .append(FormattingOptions.oneSpace)
-
     this.on(node, ast.isFqnExpressions)
       ?.keyword(',')
       .prepend(FormattingOptions.noSpace)
@@ -686,6 +737,12 @@ export class LikeC4Formatter extends AbstractFormatter {
       if (!node.$cstNode || !utils.isMultiline(node.$cstNode)) {
         formatter.keywords('include', 'exclude')
           .append(FormattingOptions.oneSpace)
+      } else {
+        // A comment before the first item is indented like the items
+        const comments = CstUtils.streamCst(node.$cstNode).filter(n => n.hidden && n.astNode === node).toArray()
+        if (comments.length > 0) {
+          formatter.cst(comments).prepend(FormattingOptions.indent)
+        }
       }
     }
 
@@ -694,12 +751,21 @@ export class LikeC4Formatter extends AbstractFormatter {
       const parent = this.findPredicateExpressionRoot(node)
       const isMultiline = parent?.$cstNode && utils.isMultiline(parent?.$cstNode)
 
+      const comma = formatter.keyword(',').prepend(FormattingOptions.noSpace)
       if (isMultiline) {
+        // Each item starts on its own indented line, and so does a comment between items.
+        // The comma gets no append: it would also apply to a comment after it,
+        // and a second edit on the same comment adds to the indentation.
         formatter.property('value').prepend(FormattingOptions.indent)
+        const comments = node.$cstNode
+          ? CstUtils.streamCst(node.$cstNode).filter(n => n.hidden && n.astNode === node).toArray()
+          : []
+        if (comments.length > 0) {
+          formatter.cst(comments).prepend(FormattingOptions.indent)
+        }
+      } else {
+        comma.append(FormattingOptions.oneSpace)
       }
-      formatter.keyword(',')
-        .prepend(FormattingOptions.noSpace)
-        .append(isMultiline ? FormattingOptions.newLine : FormattingOptions.oneSpace)
     }
   }
 

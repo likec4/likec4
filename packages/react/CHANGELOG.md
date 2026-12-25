@@ -1,5 +1,9 @@
 # @likec4/react
 
+## 1.62.0
+
+No changes in this release.
+
 ## 1.61.1
 
 No changes in this release.

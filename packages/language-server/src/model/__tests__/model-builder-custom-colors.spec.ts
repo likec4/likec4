@@ -1,11 +1,11 @@
 import type { ViewId } from '@likec4/core'
 import { ThemeColors } from '@likec4/core/styles'
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 describe('LikeC4ModelBuilder - Custom Colors', () => {
-  it('parses custom color definitions', async ({ expect }) => {
-    const { validate, buildModel, buildLikeC4Model } = createTestServices()
+  it('parses custom color definitions', async ({ expect, t }) => {
+    const { validate, buildModel, buildLikeC4Model } = t
     const { errors, warnings } = await validate(`
       specification {
         color custom-color1 #db83db
@@ -51,8 +51,8 @@ describe('LikeC4ModelBuilder - Custom Colors', () => {
       },
     })
   })
-  it('custom colors are available in the styles', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('custom colors are available in the styles', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     const { errors, warnings } = await validate(`
       specification {
         color custom-color1 #FF00FF
@@ -96,8 +96,8 @@ describe('LikeC4ModelBuilder - Custom Colors', () => {
     expect(likeC4ModelData.$styles.theme.colors).toHaveProperty('custom-color2')
   })
 
-  it('allows custom colors in spec', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('allows custom colors in spec', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { errors, warnings } = await validate(`
       specification {
         element component {
@@ -133,8 +133,8 @@ describe('LikeC4ModelBuilder - Custom Colors', () => {
     expect(indexView.nodes.find(n => n.id === 'sys2')?.color).toBe('custom-color1')
   })
 
-  it('allows custom colors in relationships', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('allows custom colors in relationships', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { errors, warnings } = await validate(`
       specification {
         element component
@@ -164,8 +164,8 @@ describe('LikeC4ModelBuilder - Custom Colors', () => {
     expect(indexView.edges[0]?.color).toBe('custom-color1')
   })
 
-  it('allows custom colors in include expressions of view', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('allows custom colors in include expressions of view', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { errors, warnings } = await validate(`
       specification {
         element component
@@ -193,8 +193,8 @@ describe('LikeC4ModelBuilder - Custom Colors', () => {
     expect(indexView.nodes.find(n => n.id === 'sys1')?.color).toBe('custom-color1')
   })
 
-  it('allows theme and custom colors in tag specification', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('allows theme and custom colors in tag specification', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     const { errors, warnings } = await validate(`
       specification {
         color custom-color1 #FF00FF

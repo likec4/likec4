@@ -333,6 +333,36 @@ describe('formating', () => {
     )
 
     it(
+      'formats relation extend',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          model {
+            extend    sys1 -> sys2 'calls'   {
+          // comment
+          #tag1   ,   #tag2
+                    link   http://example.com    'extended link'
+              metadata    {
+                prop1    'some'
+              }
+                }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          model {
+            extend sys1 -> sys2 'calls' {
+              // comment
+              #tag1, #tag2
+              link http://example.com 'extended link'
+              metadata {
+                prop1 'some'
+              }
+            }
+          }"
+        `),
+    )
+
+    it(
       'formats description, summary and technology in extends',
       async ({ expect, format }) =>
         expect(
@@ -694,6 +724,100 @@ describe('formating', () => {
                 test3
               include *, * -> *, * ->
               exclude *, * -> *, * ->
+            }
+          }"
+        `),
+    )
+
+    it(
+      'indents comments in multiline include/exclude expressions',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          specification {
+            element el
+            deploymentNode node
+          }
+          model {
+            el test
+            el test1
+            el test2
+          }
+          deployment {
+            node prod {
+              instanceOf test
+              instanceOf test1
+            }
+          }
+          views {
+            view index {
+              include
+              // first
+              test,
+              // second
+                test1, // same line
+                  /* third */
+              test2
+              exclude
+                test1,
+            // removed
+                test2
+            }
+            deployment view prod {
+              include
+                test,
+              // second
+                test1
+            }
+            dynamic view dyn {
+              include
+              test,
+              // second
+              test1
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          specification {
+            element el
+            deploymentNode node
+          }
+          model {
+            el test
+            el test1
+            el test2
+          }
+          deployment {
+            node prod {
+              instanceOf test
+              instanceOf test1
+            }
+          }
+          views {
+            view index {
+              include
+                // first
+                test,
+                // second
+                test1, // same line
+                /* third */
+                test2
+              exclude
+                test1,
+                // removed
+                test2
+            }
+            deployment view prod {
+              include
+                test,
+                // second
+                test1
+            }
+            dynamic view dyn {
+              include
+                test,
+                // second
+                test1
             }
           }"
         `),
@@ -1414,6 +1538,44 @@ describe('formating', () => {
             }
           }"
         `),
+    )
+
+    it(
+      'indents tab-indented comments like the code around them',
+      async ({ expect, format }) => {
+        const source = [
+          'model {',
+          '\tsystem sys1 {',
+          '\t\t// docs',
+          '\t\tcomponent api',
+          '\t\tcomponent frontend',
+          '\t\tfrontend -> api // trailing,',
+          '\t\t\t\t\t\t\t\t// continued',
+          '\t\t\t/*',
+          '\t\t\t * block',
+          '\t\t\t */',
+          '\t}',
+          '}',
+        ].join('\n')
+        const formatted = await format(source)
+        expect(formatted).toBe(
+          [
+            'model {',
+            '  system sys1 {',
+            '    // docs',
+            '    component api',
+            '    component frontend',
+            '    frontend -> api // trailing,',
+            '    // continued',
+            '    /*',
+            '     * block',
+            '     */',
+            '  }',
+            '}',
+          ].join('\n'),
+        )
+        expect(await format(formatted)).toBe(formatted)
+      },
     )
 
     it(

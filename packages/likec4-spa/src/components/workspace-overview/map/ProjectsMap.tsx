@@ -3,8 +3,15 @@ import type { LayoutedProjectsView } from '@likec4/core/compute-view'
 import type { ProjectsOverviewExports } from 'likec4:projects-overview'
 import type { ProjectsMapTypes, ProjectsMapXYFlowInstance } from './types'
 import { type ViewPadding, MinZoom, useCallbackRef } from '@likec4/diagram'
-import { FramerMotionConfig, LikeC4Styles, RootContainer } from '@likec4/diagram/custom'
-import { getViewportForBounds, ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
+import {
+  FramerMotionConfig,
+  LikeC4Styles,
+  ReactFlowProvider,
+  RootContainer,
+  useReactFlow,
+  useReactFlowStoreApi,
+} from '@likec4/diagram/custom'
+import { getViewportForBounds } from '@xyflow/react'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { defaultMapExports } from './exports'
@@ -67,7 +74,7 @@ interface ProjectsMapContentProps {
 function ProjectsMapContent({ view, exports, onNavigateToProject }: ProjectsMapContentProps) {
   const layoutId = useId()
   const xyflow = useReactFlow<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
-  const xystore = useStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
+  const xystore = useReactFlowStoreApi<ProjectsMapTypes.Node, ProjectsMapTypes.Edge>()
   const [state, setState] = useState(() => createMapState(view))
   const stateRef = useRef(state)
   const [initialized, setInitialized] = useState(false)

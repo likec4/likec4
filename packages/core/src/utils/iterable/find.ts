@@ -28,10 +28,10 @@ export function ifind(arg1: unknown, arg2?: unknown) {
         return value
       }
     }
-    return
+    return undefined
   }
 
-  if (!arg2) {
+  if (arg2 === undefined) {
     return _find
   }
   return _find(arg1 as Iterable<unknown>)

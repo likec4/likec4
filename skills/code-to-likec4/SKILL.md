@@ -1,8 +1,8 @@
 ---
 name: code-to-likec4
-description: Scan an existing TypeScript/JavaScript or Python codebase and generate a validated LikeC4 architecture model (specification + model + views). Use when asked for an architecture diagram, C4 model, likec4, code-to-diagram, or codebase overview.
+description: Scan an existing TypeScript/JavaScript, Python or Java codebase and generate a validated LikeC4 architecture model (specification + model + views). Use when asked for an architecture diagram, C4 model, likec4, code-to-diagram, or codebase overview.
 license: MIT
-compatibility: Requires node >=20 (TypeScript/JavaScript repos) and/or python3 (Python repos)
+compatibility: Requires node >=20 (TypeScript/JavaScript and Java repos) and/or python3 (Python repos)
 metadata:
   version: '0.1.0'
 ---
@@ -44,7 +44,8 @@ Run from the repo root:
 ```
 
 - `scan.mjs` walks TS/JS with node stdlib (import regex + exported class/function names for titles) and spawns `scan.py --root <dir>` once for Python (`ast` stdlib only; skipped automatically when the repo has no `.py` files). Granularity flags (`--no-symbols`, `--symbol-kinds`) are forwarded to `scan.py`.
-- Granularity (default): file = parent element; module classes, top-level functions, and route handlers (FastAPI decorators / Express-style registrations) = nested components with `parent` + `line` evidence. Symbol-free files fall back to file = component.
+- Java (`.java`) is scanned by `scan.mjs` too (node stdlib, comment- and string-aware regex). Imports, wildcard imports and same-package type references resolve to the scanned files that declare those types (JDK and library types are skipped). The type named after its file is the file element (its `extends`/`implements` land on it); other top-level types become `class` symbols. Spring MVC handlers (`@GetMapping`/`@PostMapping`/.../`@RequestMapping`, with the class-level `@RequestMapping` prefix) become `route` symbols; `@FeignClient` interfaces are outbound clients and are skipped, and a path held in a constant shows as `<Paths.ITEM>`. Test sources (any `test/` or `tests/` folder, `src/<name>Test<name>/` such as `src/integrationTest/`, `*Test.java`, `*Tests.java`, `*IT.java`) are skipped unless `--include-tests`. Maven's `target/` is skipped only through `.gitignore` or `--exclude`. Java files count toward `--max-files`; in a mixed repo, pass `--exclude '**/*.java'` to scan without them.
+- Granularity (default): file = parent element; module classes, top-level functions, and route handlers (FastAPI decorators / Express-style registrations / Spring MVC mappings) = nested components with `parent` + `line` evidence. Symbol-free files fall back to file = component.
 - Too many elements? When a scan yields dozens of files, per-function symbols flood the diagram with helpers (`pad2`, `sleep`, `esc`, ...). Prefer file-level + routes: `quick --granularity file`, or step by step: `scan --symbol-kinds route` -> `auto-label --keep-symbols route` -> `emit --drop-symbols`. Routes always survive pruning (they carry the HTTP surface); plain functions/variables/classes are dropped. Rule of thumb: switch to `file` granularity when any single file contributes >5 symbols or the labeled IR exceeds ~40 elements.
 - Infra/actor candidates arrive as `proposals[]` (with `source` evidence) — promote or drop each, never auto-add.
 - Default ignores: `node_modules, dist, build, .venv, __pycache__, .git` + symlinks + `.gitignore` rules. `--include` replaces default extensions; `--exclude` merges.

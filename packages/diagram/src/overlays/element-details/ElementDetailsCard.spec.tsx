@@ -46,6 +46,10 @@ const model = Builder.specification({
   .views((v, _) => _(v.deploymentView('production').with(v.$include('prod.**'))))
   .toLikeC4Model()
 
+vi.hoisted(() => {
+  // With `--no-isolate` another spec may have loaded the component already, without the mocks below
+  vi.resetModules()
+})
 vi.mock('../../hooks/useCurrentViewModel', () => ({
   useCurrentViewModel: () => model.view('production'),
 }))

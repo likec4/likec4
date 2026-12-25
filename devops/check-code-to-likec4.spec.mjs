@@ -368,4 +368,319 @@ void describe('code-to-likec4 skill', () => {
     assert.ok(!files.includes('.github/scripts/ci.py'))
     assert.ok(!files.includes('out/bundle.py'))
   })
+
+  void it('scans Java: Spring routes, imports, wildcard and same-package references', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const pkg = path.join(root, 'src/main/java/com/example')
+    for (const dir of ['web', 'service', 'repo']) mkdirSync(path.join(pkg, dir), { recursive: true })
+    mkdirSync(path.join(root, 'src/test/java/com/example'), { recursive: true })
+
+    writeFileSync(
+      path.join(pkg, 'web/UserController.java'),
+      [
+        'package com.example.web;',
+        '',
+        'import com.example.service.UserService;',
+        'import org.springframework.web.bind.annotation.*;',
+        '',
+        '@RestController',
+        '@RequestMapping("/api/users")',
+        'public class UserController {',
+        '  private final UserService users;',
+        '  public UserController(UserService users) { this.users = users; }',
+        '',
+        '  @GetMapping',
+        '  public java.util.List<String> list() { return users.names(); }',
+        '',
+        '  @GetMapping(value = "/{id}", produces = "application/json")',
+        '  public String get(@PathVariable("id") String id) { return id; }',
+        '',
+        '  @PostMapping(produces = "application/json")',
+        '  @ResponseStatus(org.springframework.http.HttpStatus.CREATED)',
+        '  public String create(@RequestBody String body) { return body; }',
+        '',
+        '  @RequestMapping(path = {"/legacy", "/old"}, method = RequestMethod.DELETE)',
+        '  public void remove() {}',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(pkg, 'service/UserService.java'),
+      [
+        'package com.example.service;',
+        '',
+        'import com.example.repo.*;',
+        '',
+        '@Service',
+        'public class UserService extends BaseService implements java.io.Serializable {',
+        '  private final UserRepository repo;',
+        '  public UserService(UserRepository repo) { this.repo = repo; }',
+        '  public java.util.List<String> names() { return java.util.List.of(); }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(pkg, 'service/BaseService.java'),
+      'package com.example.service;\n\npublic abstract class BaseService {}\n',
+    )
+    writeFileSync(
+      path.join(pkg, 'repo/UserRepository.java'),
+      [
+        'package com.example.repo;',
+        '',
+        'import org.springframework.data.jpa.repository.JpaRepository;',
+        '',
+        'public interface UserRepository extends JpaRepository<User, String> {}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(pkg, 'repo/User.java'), 'package com.example.repo;\n\npublic record User(String id) {}\n')
+    writeFileSync(path.join(pkg, 'repo/Audit.java'), 'package com.example.repo;\n\npublic enum Audit { ON, OFF }\n')
+    writeFileSync(
+      path.join(root, 'src/test/java/com/example/UserControllerTest.java'),
+      'package com.example;\n\nclass UserControllerTest {}\n',
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const labeled = path.join(root, 'ir.labeled.json')
+    const out = path.join(root, 'generated')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.java`) && !e.symbol)
+    assert.ok(!scanned.elements.some((e) => e.file.endsWith('UserControllerTest.java')))
+    assert.equal(file('UserController').lang, 'java')
+    assert.deepEqual(file('UserController')._rawImports, ['src/main/java/com/example/service/UserService.java'])
+    assert.deepEqual(file('UserService')._rawImports, [
+      'src/main/java/com/example/repo/UserRepository.java',
+      'src/main/java/com/example/service/BaseService.java',
+    ])
+    assert.deepEqual(file('UserService').extends, ['BaseService', 'Serializable'])
+    assert.deepEqual(file('UserRepository')._rawImports, ['src/main/java/com/example/repo/User.java'])
+    assert.ok(!scanned.elements.some((e) => e.symbol === 'UserController'))
+    const routes = Object.fromEntries(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, [e.route, e.line]]))
+    assert.deepEqual(routes, {
+      list: ['GET /api/users', 12],
+      get: ['GET /api/users/{id}', 15],
+      create: ['POST /api/users', 18],
+      remove: ['DELETE /api/users/legacy', 22],
+    })
+    assert.ok(scanned.proposals.some((p) => p.title === 'Relational Database' && p.technology === 'JPA'))
+    assert.ok(scanned.proposals.some((p) => p.kind === 'person' && p.title === 'Client'))
+
+    run('auto-label.mjs', ['--in', ir, '--out', labeled, '--system', 'demo'])
+    run('emit.mjs', ['--in', labeled, '--out', out, '--system', 'demo'])
+    const model = readFileSync(path.join(out, 'model.c4'), 'utf8')
+    assert.match(model, /demo\.src\.UserController -> demo\.src\.UserService\n/)
+    assert.match(model, /demo\.src\.UserService -> demo\.src\.UserRepository\n/)
+    assert.match(model, /demo\.src\.UserService -> demo\.src\.BaseService\n/)
+    assert.match(model, /demo\.src\.UserRepository -> demo\.src\.User\n/)
+    assert.doesNotMatch(model, /-> demo\.src\.Audit/)
+    assert.match(model, /description 'DELETE \/api\/users\/legacy'/)
+  })
+
+  void it('ignores Java annotations in comments, strings and nested types', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    mkdirSync(path.join(root, 'src'), { recursive: true })
+    writeFileSync(
+      path.join(root, 'src/Api.java'),
+      [
+        'package demo;',
+        '',
+        '// @GetMapping("/commented")',
+        '/* @PostMapping("/blocked") class Fake {} */',
+        '@RestController',
+        'public class Api {',
+        '  static final String DOCS = "http://x/@GetMapping(\\"/str\\") { class Str";',
+        '  static final char BRACE = \'{\';',
+        '',
+        '  @GetMapping("/ok")',
+        '  String ok() { return DOCS; }',
+        '',
+        '  static class Nested {',
+        '    @GetMapping("/nested")',
+        '    String nested() { return ""; }',
+        '  }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [['ok', 'GET /ok']])
+    assert.deepEqual(scanned.elements.filter((e) => e.symbol).map((e) => e.symbol), ['ok'])
+  })
+
+  void it('scopes Java prefixes per class, skips Feign clients and keeps overloads and duplicate modules apart', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const a = path.join(root, 'a/src/main/java/com/x')
+    const b = path.join(root, 'b/src/main/java/com/x')
+    for (const dir of [a, b, path.join(root, 'a/src/integrationTest/java/com/x')]) mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(a, 'Shared.java'), 'package com.x;\npublic class Shared {}\n')
+    writeFileSync(path.join(b, 'Shared.java'), 'package com.x;\npublic class Shared {}\n')
+    writeFileSync(path.join(b, 'UsesShared.java'), 'package com.x;\nclass UsesShared { Shared s; int n = MAX_SIZE; }\n')
+    writeFileSync(path.join(a, 'package-info.java'), 'package com.x;\n')
+    writeFileSync(
+      path.join(root, 'a/src/integrationTest/java/com/x/FlowCheck.java'),
+      'package com.x;\nclass FlowCheck {}\n',
+    )
+    writeFileSync(
+      path.join(a, 'Health.java'),
+      [
+        'package com.x;',
+        '',
+        'import jakarta.persistence.Entity;',
+        '',
+        '@RestController',
+        '@RequestMapping("/api")',
+        'public class Health {',
+        '  @GetMapping("/health") String health() { return ""; }',
+        '  @GetMapping(Paths.ITEM) String item() { return ""; }',
+        '  @RequestMapping(value = "/both", method = {RequestMethod.GET, RequestMethod.POST}) String both() { return ""; }',
+        '  @PostMapping("/save") String save(String a) { return a; }',
+        '  @PostMapping("/save2") String save(String a, String b) { return b; }',
+        '  @GetMapping("/sized") public @Size(max = 3) String sized() { return ""; }',
+        '  @org.springframework.web.bind.annotation.DeleteMapping("/gone") void gone() {}',
+        '}',
+        '',
+        '@RestController',
+        'class Other {',
+        '  @GetMapping("/other") String other() { return ""; }',
+        '}',
+        '',
+        '@FeignClient(name = "remote")',
+        'interface RemoteClient {',
+        '  @GetMapping("/remote") String remote();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['health_get', 'GET /api/health'],
+      ['item', 'GET /api/<Paths.ITEM>'],
+      ['both', 'GET,POST /api/both'],
+      ['save', 'POST /api/save'],
+      ['save_post', 'POST /api/save2'],
+      ['sized', 'GET /api/sized'],
+      ['gone', 'DELETE /api/gone'],
+      ['other_get', 'GET /other'],
+    ])
+    const uses = scanned.elements.find((e) => e.file.endsWith('UsesShared.java'))
+    assert.deepEqual(uses._rawImports, ['b/src/main/java/com/x/Shared.java'])
+    const shared = scanned.elements.filter((e) => e.file.endsWith('Shared.java') && !e.file.endsWith('UsesShared.java'))
+    assert.ok(shared.every((e) => e._rawImports.length === 0))
+    assert.ok(!scanned.elements.some((e) => /package-info|FlowCheck/.test(e.file)))
+    assert.ok(scanned.proposals.some((p) => p.source === 'client-lib:jakarta-persistence'))
+  })
+
+  void it('combines class-level request methods and resolves Java names like javac', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src/contest/java')
+    for (const dir of ['demo', 'mine', 'other']) mkdirSync(path.join(src, dir), { recursive: true })
+    mkdirSync(path.join(root, 'src/latest/java/other'), { recursive: true })
+    mkdirSync(path.join(root, 'src/testFixtures/java/demo'), { recursive: true })
+    writeFileSync(path.join(src, 'demo/Service.java'), 'package demo;\npublic class Service {}\n')
+    writeFileSync(
+      path.join(root, 'src/latest/java/other/Client.java'),
+      'package other;\nclass Client { demo.Service service; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/Helper.java'), 'package mine;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Helper.java'), 'package other;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Tool.java'), 'package other;\npublic class Tool {}\n')
+    writeFileSync(
+      path.join(src, 'mine/UsesHelper.java'),
+      'package mine;\nimport other.*;\nclass UsesHelper { Helper h; Tool t; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/package-info.java'), 'package mine;\n')
+    writeFileSync(path.join(root, 'src/testFixtures/java/demo/Fixture.java'), 'package demo;\nclass Fixture {}\n')
+    writeFileSync(
+      path.join(src, 'mine/Api.java'),
+      [
+        'package mine;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @RequestMapping("/save") String save() { return ""; }',
+        '  @GetMapping("/read") String read() { return ""; }',
+        '}',
+        '',
+        '@RestController',
+        '@RequestMapping("/open")',
+        'class Open {',
+        '  @RequestMapping("/any") String any() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 7 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['read', 'POST,GET /api/read'],
+      ['any', 'ALL /open/any'],
+    ])
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.java`) && !e.symbol)
+    assert.deepEqual(file('Client')._rawImports, ['src/contest/java/demo/Service.java'])
+    assert.deepEqual(file('UsesHelper')._rawImports, [
+      'src/contest/java/mine/Helper.java',
+      'src/contest/java/other/Tool.java',
+    ])
+    assert.ok(!scanned.elements.some((e) => e.file.endsWith('Fixture.java')))
+  })
+
+  void it('reads request methods outside string arguments and skips test source sets under a src root', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src')
+    for (const dir of ['main', 'integrationTest', 'testFixtures']) {
+      mkdirSync(path.join(src, dir, 'java/demo'), { recursive: true })
+    }
+    writeFileSync(path.join(src, 'integrationTest/java/demo/Flow.java'), 'package demo;\nclass Flow {}\n')
+    writeFileSync(path.join(src, 'testFixtures/java/demo/Support.java'), 'package demo;\nclass Support {}\n')
+    writeFileSync(
+      path.join(src, 'main/java/demo/Api.java'),
+      [
+        'package demo;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", params = "method=GET", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @PostMapping("/save") String save() { return ""; }',
+        '  @RequestMapping(value = "/find", headers = "X-method=PUT") String find() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', src, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 1 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['find', 'POST /api/find'],
+    ])
+  })
 })

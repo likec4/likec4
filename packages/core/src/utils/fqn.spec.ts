@@ -290,6 +290,66 @@ describe('fqn utils', () => {
         'a.c.a.b',
       ])
     })
+
+    it('should return empty array for empty input', () => {
+      expect(sortParentsFirst([])).toEqual([])
+    })
+
+    it('should not mutate input and keep item identity', () => {
+      const input = [el('a.b'), el('a'), el('c')]
+      const copy = [...input]
+      const result = sortParentsFirst(input)
+      expect(input).toEqual(copy)
+      expect(result).not.toBe(input)
+      expect(new Set(result)).toEqual(new Set(input))
+    })
+
+    it('should pull ancestors when intermediate ones are missing', () => {
+      expect(map(
+        sortParentsFirst([
+          el('a.b.c.d'),
+          el('x'),
+          el('a.b'),
+          el('a'),
+        ]),
+        prop('id'),
+      )).toEqual([
+        'a',
+        'a.b',
+        'a.b.c.d',
+        'x',
+      ])
+    })
+
+    it('should not treat id prefixes without dot as ancestors', () => {
+      expect(map(
+        sortParentsFirst([
+          el('ab.c'),
+          el('a'),
+          el('ab'),
+        ]),
+        prop('id'),
+      )).toEqual([
+        'ab',
+        'ab.c',
+        'a',
+      ])
+    })
+
+    it('should keep duplicates', () => {
+      const a1 = el('a')
+      const a2 = el('a')
+      const result = sortParentsFirst([el('a.b'), a1, a2])
+      expect(map(result, prop('id'))).toEqual(['a', 'a', 'a.b'])
+      expect(result[0]).toBe(a1)
+      expect(result[1]).toBe(a2)
+    })
+
+    it('should keep the same item repeated in input', () => {
+      const a = el('a')
+      const ab = el('a.b')
+      expect(sortParentsFirst([ab, a, ab, a])).toEqual([a, a, ab, ab])
+    })
   })
 
   describe('hierarchyDistance', () => {

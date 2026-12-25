@@ -1,8 +1,7 @@
 import type { OverviewBundle, OverviewHighlight } from './derive'
-import { ZIndexes } from '@likec4/diagram/custom'
+import { useReactFlowStore, ViewportPortal, ZIndexes } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { Stack, Text, Tooltip } from '@mantine/core'
-import { useStore, ViewportPortal } from '@xyflow/react'
 import { useLayoutEffect, useRef } from 'react'
 import { useMapDispatch } from './MapContext'
 import { BadgeScaleProperty } from './panel/exportImage'
@@ -38,7 +37,7 @@ export function BundleBadges({ bundles, highlight }: {
   highlight: OverviewHighlight
 }) {
   const dispatch = useMapDispatch()
-  const inverseZoom = 1 / useStore(state => state.transform[2])
+  const inverseZoom = 1 / useReactFlowStore(state => state.transform[2])
   const scaleAnchor = useRef<HTMLSpanElement>(null)
 
   // The viewport element holds the scale, so the image export can override it for all badges

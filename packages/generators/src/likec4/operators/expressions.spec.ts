@@ -274,6 +274,7 @@ describe('modelExpression', () => {
           expr,
           shape: 'browser',
           title: 'override',
+          technology: 'Go',
           navigateTo: 'other-view',
           description: { md: '**markdown**' },
         },
@@ -283,6 +284,7 @@ describe('modelExpression', () => {
         description '''
           **markdown**
         '''
+        technology 'Go'
         navigateTo other-view
         shape browser
       }
@@ -370,12 +372,16 @@ describe('modelExpression', () => {
           expr: {
             outgoing: { ref },
           },
+          technology: 'HTTP',
           head: 'odiamond',
           tail: 'crow',
           line: 'solid',
+          multiple: true,
         },
       }).toBe(dedent(`
         a.b -> with {
+          technology 'HTTP'
+          multiple true
           head odiamond
           tail crow
           line solid

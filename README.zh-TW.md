@@ -45,8 +45,6 @@ npx likec4 start
 範本儲存庫 - [likec4/template](https://github.com/likec4/template)\
 線上部署 - [https://template.likec4.dev](https://template.likec4.dev/view/index)
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
-
 查看[教學](https://likec4.dev/tutorial/)，快速了解 LikeC4。
 
 ## 取得協助
