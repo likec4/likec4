@@ -48,7 +48,7 @@ belong in the preset, not in components.
 | `border`  | lines: `subtle` (hairlines, panel edges), `default` (cards, dividers), `strong`, `field` (input boundary, ≥3:1), `focus`, `disabled`                                                              |
 | `accent`  | selection and the main action. Two variants with the same roles: `filled` and `light`, each with `DEFAULT`, `hover`, `active`, `text` (+`hover`), `border`                                        |
 | `control` | neutral colors of anything clickable (buttons, tabs, toggles, list rows): `control` is the "on" fill, `control.hover` (= `surface.hover`), `control.text` (+`hover`, `disabled`)                  |
-| `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each)                                                                                                                 |
+| `status`  | `success`, `warning`, `danger`, each with `filled` and `light` (+ `text` on each); `warning` also has `hover` on each                                                                             |
 | `mark`    | search match highlight: `mark` (background) and `mark.text`                                                                                                                                       |
 | `diagram` | canvas background and pattern                                                                                                                                                                     |
 | `likec4`  | diagram-specific colors: tags (`likec4.tag`, `.hover`, `.border`, `.text`, per color `likec4.tag.<color>`), compare, diff; model objects in the UI (icons, refs): `likec4.element`, `likec4.view` |

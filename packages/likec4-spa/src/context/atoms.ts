@@ -7,6 +7,7 @@ import { deepEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
 import { atom, computed } from 'nanostores'
 import { createProjectDiffsState } from '../components/model-diff/state'
+import { type DriftedNode, driftTree } from './drift-tree'
 
 const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layouted>) => {
 
@@ -19,12 +20,28 @@ const viewAtomsCache = new DefaultWeakMap(($model: ReadableAtom<LikeC4Model.Layo
     const $view = computed([$viewmodel, $layoutType], (viewModel, layoutType) => {
       return (layoutType === 'auto' ? viewModel?.$view : viewModel?.$layouted) ?? null
     })
+    const $driftedNodes = computed($viewmodel, (viewModel): Record<LayoutType, DriftedNode[]> | null => {
+      const manual = viewModel?.$manual
+      if (!viewModel || !manual) {
+        return null
+      }
+      const latest = viewModel.$view
+      return {
+        manual: driftTree(manual, latest),
+        auto: driftTree(latest, manual),
+      }
+    })
 
     return {
       viewId,
       $viewmodel,
       $layoutType: $layoutType as ReadableAtom<LayoutType>,
       $view,
+      /**
+       * What drifted between the manual layout and the latest auto layout, with the nodes of both:
+       * as each of the layouts shows it, `null` without a manual layout
+       */
+      $driftedNodes,
       $model,
       setLayoutType: (layoutType: LayoutType) => $layoutType.set(layoutType),
     } as const

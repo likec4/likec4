@@ -38,6 +38,7 @@ import {
 } from './ctx'
 import { EditToggle } from './EditToggle'
 import { useShellActions } from './hooks'
+import { LayoutDriftButton } from './LayoutDriftButton'
 import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
@@ -414,6 +415,7 @@ export function ShellHeader() {
             <ViewVariantMenu />
           </>
         )}
+        <LayoutDriftButton />
         <EditToggle />
         <IconButton
           aria-label="Search"

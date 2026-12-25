@@ -5,6 +5,8 @@ import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSel
 import { selectLeftWidth } from './dock'
 import { DockResizeHandle } from './DockResizeHandle'
 import { LayoutDrifts } from './LayoutDrifts'
+import { LayoutSwitch } from './LayoutSwitch'
+import { KeepSelectionHighlighted } from './selection-highlight'
 import { selectIsComparing, selectIsWalkthrough, selectLeftDockMode, selectLeftDockOpen } from './tab.machine'
 import { SideDock } from './ui'
 import { ViewsNav } from './ViewsNav'
@@ -41,8 +43,12 @@ export function LeftColumn() {
       data-open={open}
       style={{ width }}>
       {open && <DockResizeHandle side="left" width={width} />}
-      {walkthrough && <ModeTabs mode={mode} other="outline" />}
-      {comparing && <ModeTabs mode={mode} other="drifts" />}
+      {walkthrough && <ModeTabs mode={mode} />}
+      {comparing && open && (
+        <DockHead>
+          <LayoutSwitch fullWidth />
+        </DockHead>
+      )}
       <Activity mode={open && mode === 'views' ? 'visible' : 'hidden'}>
         <ViewsNav />
       </Activity>
@@ -51,28 +57,27 @@ export function LeftColumn() {
           <SequenceOutline controls={false} />
         </Activity>
       )}
-      {comparing && open && mode === 'drifts' && <LayoutDrifts />}
+      {comparing && open && <LayoutDrifts />}
+      {/* with the dock closed too */}
+      {comparing && <KeepSelectionHighlighted />}
     </SideDock>
   )
 }
 
 /**
- * During a walkthrough (a comparison): switch between its steps (the drifts) and the views, it goes on
+ * During a walkthrough: switch between its steps and the views, it goes on
  */
-function ModeTabs({ mode, other }: { mode: 'views' | 'outline' | 'drifts'; other: 'outline' | 'drifts' }) {
+function ModeTabs({ mode }: { mode: 'views' | 'outline' | 'drifts' }) {
   const tab = useTab()
   return (
-    <ModeTabList role="tablist" aria-label="Left dock">
-      <ModeTab
-        selected={mode === other}
-        onClick={() => tab.send({ type: other === 'outline' ? 'leftDock.showOutline' : 'leftDock.showDrifts' })}
-      >
-        {other === 'outline' ? 'Steps' : 'Drifts'}
+    <DockHead role="tablist" aria-label="Left dock">
+      <ModeTab selected={mode === 'outline'} onClick={() => tab.send({ type: 'leftDock.showOutline' })}>
+        Steps
       </ModeTab>
       <ModeTab selected={mode === 'views'} onClick={() => tab.send({ type: 'leftDock.showViews' })}>
         Views
       </ModeTab>
-    </ModeTabList>
+    </DockHead>
   )
 }
 
@@ -98,7 +103,8 @@ function ModeTab({ selected, onClick, children }: { selected: boolean; onClick: 
   )
 }
 
-const ModeTabList = styled('div', {
+/** What the dock switches, over its content */
+const DockHead = styled('div', {
   base: {
     display: 'flex',
     gap: '1',

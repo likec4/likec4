@@ -28,7 +28,7 @@ import {
   nonexhaustive,
   nonNullable,
 } from '@likec4/core'
-import { BBox } from '@likec4/core/geometry'
+import { BBox, distanceBetween } from '@likec4/core/geometry'
 import { getViewFolderPath } from '@likec4/core/model'
 import { isString } from '@likec4/core/utils'
 import { type NodeChange, type Rect, getNodeDimensions, nodeToRect } from '@xyflow/system'
@@ -50,7 +50,13 @@ import {
   resetEdgeControlPoints,
 } from './assign'
 import { type DistributionMode, getDistributer } from './distributors'
-import { cancelFitDiagram, raiseFitDiagram, setViewport, setViewportCenter } from './machine.actions.layout'
+import {
+  cancelFitDiagram,
+  raiseFitDiagram,
+  setViewport,
+  setViewportCenter,
+  viewportToFitBounds,
+} from './machine.actions.layout'
 import { type Context, type Events, type ResizeMode, machine } from './machine.setup'
 import {
   findDiagramEdge,
@@ -700,14 +706,25 @@ export const highlightNodeOrEdge = () =>
           console.warn(`Node with id ${nodeId} not found for highlighting`)
           return {}
         }
+        // With everything inside of it, if it is a compound
+        const highlighted = new Set<string>([nodeId])
+        let size = 0
+        while (size !== highlighted.size) {
+          size = highlighted.size
+          for (const n of context.xynodes) {
+            if (n.parentId && highlighted.has(n.parentId)) {
+              highlighted.add(n.id)
+            }
+          }
+        }
         return {
-          xynodes: context.xynodes.map(n => {
-            return Base.setDimmed(n, n.id === nodeId ? false : true)
-          }),
-          xyedges: context.xyedges.map(Base.setData({
-            dimmed: true,
-            active: false,
-          })),
+          xynodes: context.xynodes.map(n => Base.setDimmed(n, !highlighted.has(n.id))),
+          xyedges: context.xyedges.map(e =>
+            Base.setData(e, {
+              dimmed: !highlighted.has(e.source) || !highlighted.has(e.target),
+              active: false,
+            })
+          ),
         }
       }
       case 'highlight.edge': {
@@ -1290,10 +1307,158 @@ export function hasUnsyncedLocalEdits(system: ActorSystem<any>): boolean {
 }
 
 /**
+ * Bounds of the node on the canvas (positions of nested nodes are relative to their parents)
+ */
+function xynodeBounds(xynodes: ReadonlyArray<Types.Node>, nodeId: string): BBox | null {
+  const node = xynodes.find(n => n.id === nodeId)
+  if (!node) {
+    return null
+  }
+  const { width, height } = getNodeDimensions(node)
+  let x = 0
+  let y = 0
+  let current: Types.Node | undefined = node
+  while (current) {
+    x += current.position.x
+    y += current.position.y
+    const parentId: string | undefined = current.parentId
+    current = parentId ? xynodes.find(n => n.id === parentId) : undefined
+  }
+  return { x, y, width, height }
+}
+
+type NodeInPlace = {
+  nodeId: NodeId
+  /** Its bounds on the canvas in the previous layout */
+  bounds: BBox
+  /** Whether the center was on the screen in the previous layout */
+  onScreen: boolean
+}
+
+/**
+ * Comparing layouts: the node to keep in place when the layout changes, one that both layouts have:
+ * 1. the last selected node, or an end of the selected edge (one on the screen first, then the source)
+ * 2. if the next layout has none of them: what is around on the screen, the nearest sibling or the closest ancestor
+ */
+function nodeToKeepInPlace(context: Context, nextView: DiagramView): NodeInPlace | null {
+  const selectedNode = context.nodeSelectionOrder.at(-1)
+  const selectedEdge = context.xyedges.find(e => e.selected)
+  const selected = selectedNode
+    ? [selectedNode]
+    : selectedEdge
+    ? [selectedEdge.source, selectedEdge.target]
+    : []
+  if (!hasAtLeast(selected, 1)) {
+    return null
+  }
+
+  const { transform: [x, y, zoom], width, height } = context.xystore.getState()
+  const nextIds = new Set<string>(nextView.nodes.map(n => n.id))
+  const inBothLayouts = (nodeId: NodeId): NodeInPlace | null => {
+    const bounds = nextIds.has(nodeId) ? xynodeBounds(context.xynodes, nodeId) : null
+    if (!bounds) {
+      return null
+    }
+    const center = BBox.center(bounds)
+    const screenX = center.x * zoom + x
+    const screenY = center.y * zoom + y
+    return {
+      nodeId,
+      bounds,
+      onScreen: screenX >= 0 && screenX <= width && screenY >= 0 && screenY <= height,
+    }
+  }
+
+  const nodes = context.view.nodes
+  const found = nodes.filter(n => selected.includes(n.id))
+    .sort((a, b) => selected.indexOf(a.id) - selected.indexOf(b.id))
+    .flatMap(n => inBothLayouts(n.id) ?? [])
+  if (hasAtLeast(found, 1)) {
+    return found.find(n => n.onScreen) ?? found[0]
+  }
+
+  const missing = nodes.find(n => n.id === selected[0])
+  const missingBounds = missing && xynodeBounds(context.xynodes, missing.id)
+  if (!missing || !missingBounds) {
+    return null
+  }
+  const missingCenter = BBox.center(missingBounds)
+  const distance = ({ bounds }: NodeInPlace) => distanceBetween(BBox.center(bounds), missingCenter)
+  const [sibling] = nodes
+    .filter(n => n.parent === missing.parent)
+    .flatMap(n => inBothLayouts(n.id) ?? [])
+    .filter(n => n.onScreen)
+    .sort((a, b) => distance(a) - distance(b))
+  if (sibling) {
+    return sibling
+  }
+  let parentId = missing.parent
+  while (parentId) {
+    const ancestor = inBothLayouts(parentId)
+    if (ancestor) {
+      return ancestor.onScreen ? ancestor : null
+    }
+    parentId = nodes.find(n => n.id === parentId)?.parent ?? null
+  }
+  return null
+}
+
+/**
+ * Comparing layouts: moves the viewport, so the node stays where it was on the screen before the layout changed,
+ * at the same zoom.
+ *
+ * The selected node is fitted in the canvas instead (as when it is picked in the list of drifts), if:
+ * - the viewport was fitted to it, its size may differ in the next layout
+ * - it no longer fits in the canvas at the same zoom
+ * - it was off the screen (the layout is switched while the viewport is on its way to the node)
+ *
+ * Keeps the node selected: a leaf that became a compound is another xyflow node, it lost its selection.
+ *
+ * @param params.wasSelected - whether the node was selected in the previous layout
+ */
+const keepNodeInPlace = ({ nodeId, bounds: before, onScreen, wasSelected }: NodeInPlace & { wasSelected: boolean }) =>
+  machine.enqueueActions(({ context, enqueue }) => {
+    const after = xynodeBounds(context.xynodes, nodeId)
+    if (!after) {
+      return
+    }
+    const { transform: [x, y, zoom], width, height } = context.xystore.getState()
+    const wasFitted = () => {
+      const fitted = viewportToFitBounds(context, before)
+      return Math.abs(fitted.x - x) <= 1 && Math.abs(fitted.y - y) <= 1 && Math.abs(fitted.zoom - zoom) < 0.001
+    }
+    const isTooBig = (bounds: BBox) => bounds.width * zoom > width || bounds.height * zoom > height
+    const outgrewCanvas = isTooBig(after) && !isTooBig(before)
+
+    enqueue(cancelFitDiagram())
+    if (wasSelected && (!onScreen || outgrewCanvas || wasFitted())) {
+      enqueue(setViewport({ viewport: viewportToFitBounds(context, after), duration: 0 }))
+    } else {
+      const from = BBox.center(before)
+      const to = BBox.center(after)
+      enqueue(setViewport({
+        viewport: {
+          x: (onScreen ? from.x * zoom + x : width / 2) - to.x * zoom,
+          y: (onScreen ? from.y * zoom + y : height / 2) - to.y * zoom,
+          zoom,
+        },
+        duration: 0,
+      }))
+    }
+    if (wasSelected && !context.nodeSelectionOrder.includes(nodeId)) {
+      enqueue.assign({
+        xynodes: context.xynodes.map(n => n.id === nodeId ? { ...n, selected: true } : n),
+        nodeSelectionOrder: [...context.nodeSelectionOrder, nodeId],
+      })
+    }
+  })
+
+/**
  * Updates the current view in place.
  *
  * @param params.restoreLayoutViewport - when layout type changes (comparing layouts),
- * restore the viewport remembered for the next layout type, or recenter
+ * keep the selected node (an end of the selected edge, or what is around it) in place, if the next layout has it,
+ * else restore the viewport remembered for the next layout type, or recenter
  */
 export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
   machine.enqueueActions(
@@ -1329,6 +1494,11 @@ export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
 
       const restoreLayoutViewport = params?.restoreLayoutViewport === true
       if (restoreLayoutViewport && context.view._layout !== nextView._layout) {
+        const keep = nodeToKeepInPlace(context, nextView)
+        if (keep) {
+          enqueue(keepNodeInPlace({ ...keep, wasSelected: context.nodeSelectionOrder.includes(keep.nodeId) }))
+          return
+        }
         if (nextView._layout === 'auto' && context.viewportOnAutoLayout) {
           enqueue(
             setViewport({

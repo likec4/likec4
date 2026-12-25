@@ -1,9 +1,10 @@
 import type { LikeC4ViewModel } from '@likec4/core/model'
-import type { LayoutedViewDriftReason, ViewId } from '@likec4/core/types'
+import type { ViewId } from '@likec4/core/types'
 import { MarkdownWithRefs, useDiagramCompareLayout } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { IconAlertTriangle, IconFolder } from '@tabler/icons-react'
 import { useProjectModel } from '../../../hooks'
+import { driftText } from '../drift-text'
 import { LinkButton } from '../LinkButton'
 import { StartWalkthrough } from '../StartWalkthrough'
 import { DockBody, Section, SectionTitle } from '../ui'
@@ -133,17 +134,6 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
   )
 }
 
-const driftReasons: Record<LayoutedViewDriftReason, string> = {
-  'removed': 'the view was removed',
-  'type-changed': 'the view type changed',
-  'nodes-added': 'elements were added',
-  'nodes-removed': 'elements were removed',
-  'nodes-drift': 'elements changed',
-  'edges-added': 'relationships were added',
-  'edges-removed': 'relationships were removed',
-  'edges-drift': 'relationships changed',
-}
-
 /**
  * The view was laid out by hand, and the model changed since: what changed, and a way to compare
  * (when the diagram of the tab shows this view and can compare); while it compares, the top bar has its controls
@@ -169,24 +159,23 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
         <IconAlertTriangle size={16} stroke={1.5} aria-hidden="true" />
       </styled.span>
       <styled.div minWidth="0" display="flex" flexDirection="column" alignItems="flex-start" gap="1">
-        <styled.div textStyle="control" fontWeight="medium">Out of sync with the model</styled.div>
+        <styled.div textStyle="control" fontWeight="medium">{driftText.title}</styled.div>
         <styled.p textStyle="caption" color="inherit" margin="0">
-          The view was laid out by hand, and since then {drifts.length > 0
-            ? drifts.map(d => driftReasons[d]).join(', ')
-            : 'the model changed'}.
+          {driftText.describe(drifts)}
         </styled.p>
         {canCompare && (
           <RecipeButton
             type="button"
-            variant="default"
+            variant="outline"
             size="sm"
-            marginTop="1"
-            marginInlineStart="-2"
+            marginTop="1.5"
+            // the gray border of the variant is lost on the amber
             color="inherit"
+            borderColor={{ base: 'status.warning.light.text/40', _hover: 'status.warning.light.text/70' }}
             aria-pressed={comparing}
             onClick={() => compareOps.toggleCompare()}
           >
-            {comparing ? 'Stop comparing' : 'Compare with the current model'}
+            {comparing ? 'Stop comparing' : driftText.compare}
           </RecipeButton>
         )}
       </styled.div>

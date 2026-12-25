@@ -28,7 +28,19 @@ export function EditToggle() {
         : editing
         ? 'Editing: changes are saved to the sources. Click to lock'
         : 'Edit the layout of this view'}
-      css={{ smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}
+      css={{
+        smDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' },
+        // the light tint is lost on the light canvas: a solid fill there
+        ...editing && !disabled && {
+          _light: {
+            color: 'status.warning.filled.text',
+            backgroundColor: {
+              base: 'status.warning.filled',
+              _hover: 'status.warning.filled.hover',
+            },
+          },
+        },
+      }}
       onClick={() => diagram.toggleFeature('ReadOnly')}
     >
       {editing ? <IconLockOpen2 size={16} stroke={1.5} /> : <IconLock size={16} stroke={1.5} />}

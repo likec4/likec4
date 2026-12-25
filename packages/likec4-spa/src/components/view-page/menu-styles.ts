@@ -12,4 +12,6 @@ export const menuRowClass: string = listItem({ size: 'sm' })
  */
 export const menuLabelClass: string = css({
   textStyle: 'caption',
+  // in line with the rows
+  paddingInline: '2',
 })

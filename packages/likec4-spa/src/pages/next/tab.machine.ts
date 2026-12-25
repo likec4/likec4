@@ -270,11 +270,10 @@ export type TabEvents =
    */
   | { type: 'leftDock.toggle' }
   /**
-   * During a walkthrough or a comparison: the left dock shows the views, or the steps (the drifts) again
+   * During a walkthrough: the left dock shows the views, or the steps again
    */
   | { type: 'leftDock.showViews' }
   | { type: 'leftDock.showOutline' }
-  | { type: 'leftDock.showDrifts' }
   /**
    * When the right dock state changes
    */
@@ -806,19 +805,6 @@ const leftDock = machine.createStateConfig({
       on: {
         'diagram.comparingStopped': 'views',
       },
-      initial: 'drifts',
-      states: {
-        drifts: {
-          on: {
-            'leftDock.showViews': 'views',
-          },
-        },
-        views: {
-          on: {
-            'leftDock.showDrifts': 'drifts',
-          },
-        },
-      },
     },
   },
 })
@@ -830,7 +816,7 @@ const leftDock = machine.createStateConfig({
  * - `diagram`: hears the diagram ({@link diagramLink});
  * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough
  *   or the drifts of a comparison of layouts. A walkthrough (a comparison) opens the dock and shows its steps
- *   (the drifts); the user may switch to the views and back while it runs.
+ *   (the drifts); the user may switch from the steps to the views and back while the walkthrough runs.
  *   When it ends the dock shows the views and is put back as it was before.
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
  *   links in the inspector go further, with a way back, as the details the diagram asks for do (the tab emits
@@ -898,7 +884,7 @@ export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' |
   switch (true) {
     case snapshot.matches({ leftDock: { walkthrough: 'outline' } }):
       return 'outline'
-    case snapshot.matches({ leftDock: { comparing: 'drifts' } }):
+    case snapshot.matches({ leftDock: 'comparing' }):
       return 'drifts'
     default:
       return 'views'

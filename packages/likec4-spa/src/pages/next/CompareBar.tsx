@@ -1,23 +1,17 @@
 import { viewTitle } from '@likec4/core/model'
 import { selectDiagramContext, useDiagramCompareLayout, useDiagramSelector, ViewIcon } from '@likec4/diagram'
-import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
-import { token } from '@likec4/styles/tokens'
-import { Menu, MenuDropdown, MenuItem, MenuLabel, MenuTarget, SegmentedControl } from '@mantine/core'
+import { Menu, MenuDivider, MenuDropdown, MenuItem, MenuLabel, MenuTarget } from '@mantine/core'
 import { IconChevronDown, IconPlayerStopFilled } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
-import { menuRowClass } from '../../components/view-page/menu-styles'
+import { menuLabelClass, menuRowClass } from '../../components/view-page/menu-styles'
+import { selectTabSnapshot, useTabSelector } from './ctx'
+import { LayoutSwitch } from './LayoutSwitch'
+import { selectLeftDockOpen } from './tab.machine'
 
 /** A button of the `button` recipe */
 const RecipeButton = styled('button', button)
-
-const layouts = [
-  { value: 'manual', label: 'Saved manual' },
-  { value: 'auto', label: 'Latest auto' },
-] as const
-
-const isLayout = (value: string): value is 'manual' | 'auto' => value === 'manual' || value === 'auto'
 
 const selectView = selectDiagramContext(s => ({
   id: s.view.id,
@@ -25,20 +19,19 @@ const selectView = selectDiagramContext(s => ({
   title: viewTitle(s.view),
 }), deepEqual)
 
-// the layout shown in its compare color, the text on it as on the matching status fill
-const switcherLabelClass = {
-  manual: css({ '&:is([data-active])': { fontWeight: 'medium', color: 'status.warning.filled.text' } }),
-  auto: css({ '&:is([data-active])': { fontWeight: 'medium', color: 'status.success.filled.text' } }),
-} as const
+// the left dock has the switch over the drifts it lists
+const selectDockOpen = selectTabSnapshot(selectLeftDockOpen)
 
 /**
  * The top bar while the diagram compares its manual layout with the latest auto layout, in place of the tabs:
- * the view, which layout it shows, what to do with the manual one (with an editor), and Stop
- * (the drifts themselves are in the left dock). As the walkthrough bar, a panel over the diagram.
+ * the view, what to do with the manual layout (with an editor), and Stop.
+ * The drifts and the switch of the layout shown are in the left dock; the switch is here while the dock is closed.
+ * As the walkthrough bar, a panel over the diagram.
  */
 export function CompareBar() {
   const [compare, ops] = useDiagramCompareLayout()
   const view = useDiagramSelector(selectView)
+  const dockOpen = useTabSelector(selectDockOpen)
   if (!compare.isEnabled) {
     return null
   }
@@ -63,20 +56,7 @@ export function CompareBar() {
         {view.title}
       </styled.span>
       <styled.span aria-hidden flex="none" width="[1px]" height="[16px]" marginInline="1" bg="border.subtle" />
-      <SegmentedControl
-        size="xs"
-        withItemsBorders={false}
-        aria-label="Layout shown"
-        color={token.var(layout === 'manual' ? 'colors.likec4.compare.manual' : 'colors.likec4.compare.latest')}
-        classNames={{ label: switcherLabelClass[layout] }}
-        value={layout}
-        onChange={value => {
-          if (isLayout(value)) {
-            ops.switchLayout(value)
-          }
-        }}
-        data={layouts}
-      />
+      {!dockOpen && <LayoutSwitch />}
       {compare.hasEditor && (
         <Menu position="bottom-end" width={260}>
           <MenuTarget>
@@ -93,31 +73,35 @@ export function CompareBar() {
             </RecipeButton>
           </MenuTarget>
           <MenuDropdown>
-            <MenuLabel>
-              Changes <code>{compare.viewId}.likec4.snap</code>: keep it under version control
-            </MenuLabel>
             <MenuItem
               className={menuRowClass}
               disabled={!compare.canApplyLatest || layout === 'auto'}
               onClick={() => ops.applyLatestToManual()}
             >
               <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
-                <styled.span fontWeight="medium">Sync with latest</styled.span>
+                <styled.span fontWeight="medium">Update with model changes</styled.span>
                 <styled.span textStyle="caption" color="text.dimmed">
                   {!compare.canApplyLatest
-                    ? 'Not possible: the view type changed'
+                    ? 'The view type changed: delete this layout instead'
                     : layout === 'auto'
-                    ? 'Show the saved manual layout first'
-                    : 'Move what changed, keep the rest where it is'}
+                    ? 'Switch to “Manual” first'
+                    : 'Adds new items, removes deleted ones, keeps your positions'}
                 </styled.span>
               </styled.span>
             </MenuItem>
             <MenuItem className={menuRowClass} onClick={() => ops.resetManualLayout()}>
               <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
-                <styled.span fontWeight="medium">Reset manual</styled.span>
-                <styled.span textStyle="caption" color="text.dimmed">Back to the auto layout</styled.span>
+                <styled.span fontWeight="medium">Delete manual layout</styled.span>
+                <styled.span textStyle="caption" color="text.dimmed">
+                  The view goes back to the auto layout
+                </styled.span>
               </styled.span>
             </MenuItem>
+            <MenuDivider />
+            <MenuLabel className={menuLabelClass}>
+              {/* neither is in the undo history of the editor */}
+              You can’t undo these actions. Commit <code>{compare.viewId}.likec4.snap</code> first.
+            </MenuLabel>
           </MenuDropdown>
         </Menu>
       )}

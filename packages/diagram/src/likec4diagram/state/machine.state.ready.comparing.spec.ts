@@ -1,4 +1,13 @@
-import type { LayoutedDynamicView, LayoutedElementView, LayoutedViewDriftReason, LayoutType } from '@likec4/core/types'
+import type {
+  DiagramEdge,
+  DiagramNode,
+  LayoutedDynamicView,
+  LayoutedElementView,
+  LayoutedViewDriftReason,
+  LayoutType,
+  NodeId,
+} from '@likec4/core/types'
+import type { Viewport } from '@xyflow/system'
 import type { EditorCalls } from '../../editor/actor/setup'
 import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
 import type { Types } from '../types'
@@ -264,6 +273,250 @@ describe('ready.comparing', () => {
     expect(actor.getSnapshot().context.viewportOnManualLayout).toBeNull()
     expect(actor.getSnapshot().context.viewportOnAutoLayout).toBeNull()
     expect(layoutTypeChanges).toEqual(['auto', 'manual'])
+    actor.stop()
+  })
+
+  describe('keeps the selected node in place, when switching the layout', () => {
+    const node = (id: string, x: number, y: number, parent: string | null = null) => ({
+      id: scalar.NodeId(id),
+      modelRef: scalar.Fqn(id),
+      parent: parent ? scalar.NodeId(parent) : null,
+      children: [] as NodeId[],
+      inEdges: [],
+      outEdges: [],
+      x,
+      y,
+      width: 100,
+      height: 100,
+      labelBBox: { x: 0, y: 0, width: 100, height: 24 },
+      kind: 'component',
+      title: id,
+      description: null,
+      technology: null,
+      color: 'primary',
+      shape: 'rectangle',
+      style: {},
+      level: 0,
+      tags: [],
+    } satisfies DiagramNode)
+
+    const edge = (source: string, target: string) => ({
+      id: scalar.EdgeId(`${source}:${target}`),
+      source: scalar.NodeId(source),
+      target: scalar.NodeId(target),
+      parent: null,
+      relations: [],
+      label: null,
+      color: 'gray',
+      line: 'dashed',
+      points: [[0, 0], [10, 10], [20, 20], [30, 30]],
+    } satisfies DiagramEdge)
+
+    const setup = (manual: DiagramNode[], auto: DiagramNode[], manualEdges: DiagramEdge[] = []) => {
+      const views = {
+        manual: { ...mockView(), nodes: manual, edges: manualEdges },
+        auto: { ...mockView({ layout: 'auto' }), nodes: auto },
+      }
+      const { actor } = createTestActor(views.manual)
+      const transform: [number, number, number] = [30, 40, 2]
+      const setViewport = vi.fn<(viewport: Viewport) => Promise<boolean>>(async viewport => {
+        transform.splice(0, 3, viewport.x, viewport.y, viewport.zoom)
+        return true
+      })
+      const xystore = mockXYStore([], views.manual)
+      const state = { ...xystore.getState(), transform, width: 1000, height: 800, panZoom: { setViewport } }
+      actor.send({ type: 'canvas.detach' })
+      actor.send({
+        type: 'canvas.attach',
+        instance: mockXYFlow,
+        xystore: { ...xystore, getState: () => state } as unknown as XYStoreApi,
+      })
+      actor.send({ type: 'update.view', view: views.manual })
+      actor.send({ type: 'compare.start' })
+      vi.advanceTimersByTime(2000)
+      transform.splice(0, 3, 30, 40, 2)
+      setViewport.mockClear()
+      return {
+        actor,
+        transform,
+        setViewport,
+        switchTo: (layout: LayoutType) => {
+          actor.send({ type: 'emit.onLayoutTypeChange', layoutType: layout })
+          actor.send({ type: 'update.view', view: views[layout] })
+          vi.advanceTimersByTime(2000)
+        },
+      }
+    }
+
+    it('moves the viewport by the shift of the node, and back', () => {
+      const { actor, setViewport, switchTo } = setup([node('a', 0, 0)], [node('a', 50, -20)])
+      actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+
+      switchTo('auto')
+      expect(setViewport.mock.calls.map(([v]) => v)).toEqual([{ x: -70, y: 80, zoom: 2 }])
+
+      switchTo('manual')
+      expect(setViewport.mock.lastCall?.[0]).toEqual({ x: 30, y: 40, zoom: 2 })
+      actor.stop()
+    })
+
+    it('keeps the selection of a node that got children', () => {
+      const compound = { ...node('a', 0, 0), width: 300, height: 300, children: [scalar.NodeId('a.b')] }
+      const { actor, setViewport, switchTo } = setup([node('a', 0, 0)], [compound, node('a.b', 50, 50, 'a')])
+      actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+
+      switchTo('auto')
+
+      // by the center: it moved by 100
+      expect(setViewport.mock.lastCall?.[0]).toEqual({ x: -170, y: -160, zoom: 2 })
+      expect(actor.getSnapshot().context.nodeSelectionOrder).toEqual(['a'])
+      expect(actor.getSnapshot().context.xynodes.filter(n => n.selected).map(n => n.id)).toEqual(['a'])
+      actor.stop()
+    })
+
+    it.each([
+      { end: 'the source', auto: [node('a', 50, -20), node('b', 0, 500)], expected: { x: -70, y: 80, zoom: 2 } },
+      { end: 'the target, if the source is gone', auto: [node('b', 0, 210)], expected: { x: 30, y: 20, zoom: 2 } },
+    ])('keeps $end of the selected edge, without selecting it', ({ auto, expected }) => {
+      const { actor, setViewport, switchTo } = setup([node('a', 0, 0), node('b', 0, 200)], auto, [edge('a', 'b')])
+      actor.send({ type: 'xyflow.select', edges: [scalar.EdgeId('a:b')] })
+
+      switchTo('auto')
+
+      expect(setViewport.mock.calls.map(([v]) => v)).toEqual([expected])
+      expect(actor.getSnapshot().context.xynodes.some(n => n.selected)).toBe(false)
+      actor.stop()
+    })
+
+    describe('zoom', () => {
+      const wide = { ...node('a', 0, 0), width: 1500, height: 400 }
+      const narrow = { ...node('a', 300, 300), width: 600, height: 400 }
+
+      it('fits the node in both layouts, if the viewport was fitted to it', () => {
+        const { actor, transform, setViewport, switchTo } = setup([wide], [narrow])
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+        actor.send({ type: 'update.features', features: { ...features, enableFitView: true } })
+        actor.send({ type: 'xyflow.fitDiagram', bounds: { x: 0, y: 0, width: 1500, height: 400 }, duration: 0 })
+        const fittedToWide = [...transform]
+        expect(fittedToWide[2]).toBeLessThan(0.7)
+        setViewport.mockClear()
+
+        switchTo('auto')
+        expect(setViewport.mock.lastCall?.[0]).toEqual({ x: -100, y: -100, zoom: 1 })
+
+        switchTo('manual')
+        expect(transform).toEqual(fittedToWide)
+        actor.stop()
+      })
+
+      it('fits the node, if it outgrew the canvas', () => {
+        const { actor, transform, switchTo } = setup([wide], [narrow])
+        switchTo('auto')
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+        transform.splice(0, 3, -200, -200, 1)
+
+        switchTo('manual')
+
+        expect(transform[2]).toBeLessThan(0.7)
+        actor.stop()
+      })
+
+      it('is kept, if the user zoomed', () => {
+        const { actor, transform, switchTo } = setup([wide], [narrow])
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+        transform.splice(0, 3, 100, 100, 0.5)
+
+        switchTo('auto')
+
+        // the center of the node stays at (475, 200)
+        expect(transform).toEqual([175, -50, 0.5])
+        actor.stop()
+      })
+    })
+
+    it('brings the selected node to the center, if it was off the screen', () => {
+      const { actor, transform, setViewport, switchTo } = setup([node('a', 0, 0)], [node('a', 50, -20)])
+      actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+      transform.splice(0, 3, -5000, 0, 1)
+
+      switchTo('auto')
+
+      // the center of the node is (100, 30), of the canvas is (500, 400)
+      expect(setViewport.mock.calls.map(([v]) => v)).toEqual([{ x: 400, y: 370, zoom: 1 }])
+      actor.stop()
+    })
+
+    describe('if the next layout does not have the node', () => {
+      it('keeps its nearest sibling, without selecting it', () => {
+        const { actor, setViewport, switchTo } = setup(
+          [node('a', 0, 0), node('near', 0, 150), node('far', 300, 150)],
+          [node('near', 10, 150), node('far', 900, 900)],
+        )
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+
+        switchTo('auto')
+
+        expect(setViewport.mock.calls.map(([v]) => v)).toEqual([{ x: 10, y: 40, zoom: 2 }])
+        expect(actor.getSnapshot().context.nodeSelectionOrder).toEqual([])
+        expect(actor.getSnapshot().context.xynodes.some(n => n.selected)).toBe(false)
+        actor.stop()
+      })
+
+      it('keeps its parent, if there are no siblings', () => {
+        const parent = { ...node('p', 0, 0), width: 300, height: 300, children: [scalar.NodeId('p.a')] }
+        const { actor, setViewport, switchTo } = setup(
+          [parent, node('p.a', 50, 50, 'p')],
+          [{ ...node('p', 200, 0), width: 300, height: 300 }],
+        )
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('p.a')] })
+
+        switchTo('auto')
+
+        expect(setViewport.mock.calls.map(([v]) => v)).toEqual([{ x: -370, y: 40, zoom: 2 }])
+        actor.stop()
+      })
+
+      it('restores the viewport of the layout, if nothing around is in both', () => {
+        const { actor, setViewport, switchTo } = setup([node('a', 0, 0), node('b', 0, 5000)], [node('b', 50, -20)])
+        switchTo('auto')
+        switchTo('manual')
+        const remembered = actor.getSnapshot().context.viewportOnAutoLayout
+        actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
+        setViewport.mockClear()
+
+        switchTo('auto')
+
+        expect(remembered).not.toBeNull()
+        expect(setViewport.mock.calls.map(([v]) => v)).toEqual([{
+          x: Math.round(remembered!.x),
+          y: Math.round(remembered!.y),
+          zoom: remembered!.zoom,
+        }])
+        actor.stop()
+      })
+    })
+  })
+
+  it('highlights a compound node with everything inside of it', () => {
+    const { actor } = createTestActor()
+    const xynode = (id: string, parentId?: string) =>
+      ({ id, type: 'element', position: { x: 0, y: 0 }, data: { id }, ...(parentId && { parentId }) }) as Types.Node
+    const xyedge = (source: string, target: string) =>
+      ({ id: `${source}:${target}`, type: 'relationship', source, target, data: {} }) as Types.Edge
+    actor.send({ type: 'compare.start' })
+    actor.send({
+      type: 'update.view',
+      view: mockView(),
+      xynodes: [xynode('a'), xynode('a.b', 'a'), xynode('a.b.c', 'a.b'), xynode('d')],
+      xyedges: [xyedge('a.b.c', 'a.b'), xyedge('a.b.c', 'd')],
+    })
+
+    actor.send({ type: 'highlight.node', nodeId: scalar.NodeId('a') })
+
+    const { xynodes, xyedges } = actor.getSnapshot().context
+    const dimmed = (items: ReadonlyArray<Types.Node | Types.Edge>) => items.filter(i => i.data.dimmed).map(i => i.id)
+    expect(dimmed(xynodes)).toEqual(['d'])
+    expect(dimmed(xyedges)).toEqual(['a.b.c:d'])
     actor.stop()
   })
 

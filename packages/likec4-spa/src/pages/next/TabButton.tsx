@@ -57,7 +57,7 @@ export function TabButton({ title, view, selected, browserOpen, closable, onActi
       </UnstyledButton>
       {closable && (
         <TabClose type="button" data-tab-close aria-label={`Close ${label}`} onClick={onClose}>
-          <IconX size={12} stroke={1.5} />
+          <IconX size={12} stroke={2} />
         </TabClose>
       )}
     </TabGroup>
@@ -110,9 +110,10 @@ const TabClose = styled('button', {
     color: 'text',
     opacity: '0',
     pointerEvents: 'none',
+    // the light tint is lost on the hovered tab in light: a solid fill there
     _hover: {
-      backgroundColor: 'status.danger.light',
-      color: 'status.danger.light.text',
+      backgroundColor: { base: 'status.danger.light', _light: 'status.danger.filled' },
+      color: { base: 'status.danger.light.text', _light: 'status.danger.filled.text' },
     },
     _active: {
       transform: 'translateY(1px)',

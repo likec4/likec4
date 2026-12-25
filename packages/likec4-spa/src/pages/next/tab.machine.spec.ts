@@ -799,7 +799,7 @@ describe('tabMachine', () => {
       expect(open()).toBe(true)
     })
 
-    it('opens for a comparison of layouts with its drifts, switches to the views and back, then is put back', () => {
+    it('opens for a comparison of layouts with its drifts, then is put back', () => {
       const { tab, diagram, open, mode } = createTab(false)
 
       startComparing(diagram)
@@ -809,11 +809,6 @@ describe('tabMachine', () => {
       expect(selectLeftDockPreferredOpen(tab.getSnapshot())).toBe(false)
       // the inspector stays: it has the controls of the comparison
       expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
-
-      tab.send({ type: 'leftDock.showViews' })
-      expect(mode()).toBe('views')
-      tab.send({ type: 'leftDock.showDrifts' })
-      expect(mode()).toBe('drifts')
 
       stopComparing(diagram)
       expect(selectIsComparing(tab.getSnapshot())).toBe(false)

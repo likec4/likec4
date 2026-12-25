@@ -136,8 +136,11 @@ export const centerOnNodeOrEdge = () =>
     }
   })
 
-function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
-  let { width, height, panZoom, transform } = context.xystore.getState()
+/**
+ * The viewport that fits the bounds in the canvas
+ */
+export function viewportToFitBounds(context: Context, bounds: BBox, zoom?: number): Viewport {
+  let { width, height, transform } = context.xystore.getState()
   let left = undefined
 
   // Keep the active step clear of the step outline.
@@ -163,6 +166,12 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   if (left !== undefined) {
     viewport.x += left
   }
+  return viewport
+}
+
+function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
+  const { panZoom } = context.xystore.getState()
+  const viewport = viewportToFitBounds(context, bounds, zoom)
 
   const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
