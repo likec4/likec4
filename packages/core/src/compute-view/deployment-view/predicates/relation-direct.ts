@@ -1,5 +1,6 @@
 import type {
   DeploymentConnectionModel,
+  DeploymentElementModel,
   LikeC4DeploymentModel,
   RelationshipModel,
 } from '../../../model'
@@ -113,13 +114,13 @@ export const DirectRelationPredicate: PredicateExecutor<RelationExpr.Direct> = {
         const sources = resolveElements(model, source)
         const targets = resolveElements(model, target)
 
-        const isSource = filterOutgoingConnections(sources)
-        const isTarget = filterIncomingConnections(targets)
+        const isForward = filterConnectionsFromTo(sources, targets)
+        const isBackward = filterConnectionsFromTo(targets, sources)
 
         connections = pipe(
           sources,
           flatMap(s => findConnectionsBetween(s, targets, dir)),
-          filter(c => isSource(c) && isTarget(c)),
+          filter(c => isForward(c) || (isBidirectional && isBackward(c))),
           applyPredicate(where),
         )
       }
@@ -202,6 +203,15 @@ export const DirectRelationPredicate: PredicateExecutor<RelationExpr.Direct> = {
         return stage
     }
   },
+}
+
+function filterConnectionsFromTo(
+  sources: DeploymentElementModel[],
+  targets: DeploymentElementModel[],
+): (connection: DeploymentConnectionModel) => boolean {
+  const isSource = filterOutgoingConnections(sources)
+  const isTarget = filterIncomingConnections(targets)
+  return c => isSource(c) && isTarget(c)
 }
 
 function resolveRelationsBetweenModelElements<A extends AnyAux>({
