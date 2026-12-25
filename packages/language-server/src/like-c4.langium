@@ -1346,7 +1346,7 @@ terminal BOOLEAN returns boolean: /\b(true|false)\b/;
 terminal LIB_ICON: /(aws|azure|bootstrap|gcp|md|tech):[-\w]*/;
 
 // Embedded image, i.e. data:image/svg+xml;base64,...
-terminal DATA_IMAGE_URI: /data:image\/[-+.\w]+[;,]\S*[^\s;]/;
+terminal DATA_IMAGE_URI: /data:image\/[-+.\w]+[;,][^\s}]*[^\s;}]/;
 terminal URI_WITH_SCHEMA: /\w+:\/{2}\S+/;
 terminal URI_RELATIVE: /\.{0,2}\/[^\/]\S+/;
 terminal URI_ALIAS: /@[a-zA-Z0-9_-]*\/[^\s]+/;

@@ -104,6 +104,24 @@ describe('parseIconProperty', () => {
     expect(model.view('index').node('comp1' as any).icon).toBe('data:image/png;base64,iVBORw0KGgo=')
   })
 
+  it('should parse a closing brace right after a data URI', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
+    const { errors } = await validate(`
+      specification {
+        element component
+      }
+      model {
+        comp1 = component { icon data:image/png;base64,iVBORw0KGgo=}
+        comp2 = component { icon data:image/png;base64,iVBORw0KGgo=;}
+      }
+    `)
+    expect(errors).toEqual([])
+
+    const model = await buildLikeC4Model()
+    expect(model.element('comp1').icon).toBe('data:image/png;base64,iVBORw0KGgo=')
+    expect(model.element('comp2').icon).toBe('data:image/png;base64,iVBORw0KGgo=')
+  })
+
   it('should reject data URIs that are not images', async ({ expect, t }) => {
     const { validate } = t
     const { errors } = await validate(`
