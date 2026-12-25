@@ -279,4 +279,26 @@ describe('navigating state - focus from search', () => {
     expect(actor.getSnapshot().context.focusedNode).toBeNull()
     actor.stop()
   })
+
+  it('keeps the next focus when the timer of the search focus ends', () => {
+    const actor = navigateWithFocus()
+    showView(actor, mockDiagramDynamicView)
+    vi.advanceTimersByTime(2000)
+    actor.send({ type: 'focus.node', nodeId })
+    vi.advanceTimersByTime(5000)
+    expect(actor.getSnapshot().context.focusedNode).toBe(nodeId)
+    actor.stop()
+  })
+
+  it('restarts the timer when the search focuses another node', () => {
+    const actor = navigateWithFocus()
+    showView(actor, mockDiagramDynamicView)
+    vi.advanceTimersByTime(2000)
+    actor.send({ type: 'focus.node', nodeId, autoUnfocus: true })
+    vi.advanceTimersByTime(2000)
+    expect(actor.getSnapshot().context.focusedNode).toBe(nodeId)
+    vi.advanceTimersByTime(2000)
+    expect(actor.getSnapshot().context.focusedNode).toBeNull()
+    actor.stop()
+  })
 })
