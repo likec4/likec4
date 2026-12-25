@@ -27,7 +27,7 @@ export const { activate, deactivate } = defineExtension(async () => {
       })
     }
 
-    const { rpc } = activateExtension('web')
+    const { rpc, extendMarkdownIt } = activateExtension('web')
 
     if (docs.length > 0) {
       const minWait = 3000
@@ -36,8 +36,10 @@ export const { activate, deactivate } = defineExtension(async () => {
       output.info(`send buildDocuments`)
       await rpc.buildDocuments(docs)
     }
+    return { extendMarkdownIt }
   } catch (e) {
     output.error(loggable(e))
+    return undefined
   }
 })
 

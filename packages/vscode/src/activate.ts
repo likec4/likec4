@@ -1,6 +1,7 @@
 import useTelemetry from '#useTelemetry'
 import { onDeactivate } from 'reactive-vscode'
 import { registerCommands } from './commands'
+import { createMarkdownPreview } from './markdown'
 import {
   activateMessenger,
   createWebviewPanelSerializer,
@@ -27,7 +28,7 @@ export function activateExtension(extensionKind: 'node' | 'web') {
 
   activateMessenger()
 
-  startLanguageServer()
+  void startLanguageServer()
 
   registerCommands()
 
@@ -50,6 +51,7 @@ export function activateExtension(extensionKind: 'node' | 'web') {
   })
 
   return {
+    extendMarkdownIt: createMarkdownPreview(rpc),
     rpc,
     preview,
     client,

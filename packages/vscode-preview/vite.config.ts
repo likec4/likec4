@@ -5,7 +5,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
 export default defineConfig(({ mode }) => {
-  const isWatchDev = mode === 'watch-dev'
+  const markdown = mode === 'markdown' || mode === 'watch-markdown'
+  const isWatchDev = mode === 'watch-dev' || mode === 'watch-markdown'
   const isDev = isWatchDev || mode === 'development'
   const nodeEnv = isDev ? 'development' : 'production'
   process.env['NODE_ENV'] = 'production'
@@ -35,8 +36,12 @@ export default defineConfig(({ mode }) => {
     },
     tsconfig: 'tsconfig.src.json',
     build: {
-      outDir: isDev ? resolve('..', 'vscode', 'dist', 'preview') : 'dist',
-      emptyOutDir: true,
+      outDir: isDev
+        ? resolve('..', 'vscode', 'dist', 'preview', ...(markdown ? ['markdown'] : []))
+        : markdown
+        ? 'dist/markdown'
+        : 'dist',
+      emptyOutDir: !isWatchDev,
       cssCodeSplit: true,
       cssMinify: true,
       minify: !isDev,
@@ -45,13 +50,15 @@ export default defineConfig(({ mode }) => {
       assetsDir: '',
       modulePreload: false,
       rolldownOptions: {
-        input: [
+        input: markdown ? 'src/markdown/index.tsx' : [
           'index.html',
           'src/fonts.css',
           'src/index.css',
+          'src/markdown/markdown.css',
         ],
         output: {
-          entryFileNames: `[name].js`,
+          ...(markdown && { format: 'iife', inlineDynamicImports: true }),
+          entryFileNames: markdown ? 'index.js' : '[name].js',
           assetFileNames: `[name][extname]`,
         },
         external: [
@@ -70,6 +77,7 @@ export default defineConfig(({ mode }) => {
         buildApp: {
           order: 'pre',
           handler() {
+            if (markdown || isWatchDev) return
             this.info('shipping panda')
             execSync('pandacss codegen --clean', {
               stdio: 'inherit',

@@ -1,0 +1,13 @@
+.likec4-loading-hint {
+  margin-top: 4px;
+  opacity: 0;
+  visibility: hidden;
+  animation: likec4-show-hint 0s 3.5s forwards;
+}
+
+@keyframes likec4-show-hint {
+  to {
+    opacity: 0.8;
+    visibility: visible;
+  }
+}
