@@ -2,11 +2,28 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
+import type { ElementIconRendererProps } from '../LikeC4Diagram.props'
+import { memo, useState } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { IconRenderer } from './IconRenderer'
+import { IconRenderer, IconRendererProvider } from './IconRenderer'
 
 describe('IconRenderer', () => {
+  it('renders the icon with a memo component of the host, which may have hooks', () => {
+    const HostIcon = memo(({ node }: ElementIconRendererProps) => {
+      const [title] = useState(node.title)
+      return <b>{title}</b>
+    })
+
+    const html = renderToStaticMarkup(
+      <IconRendererProvider value={HostIcon}>
+        <IconRenderer element={{ id: 'test', title: 'Docker', icon: 'tech:docker' }} />
+      </IconRendererProvider>,
+    )
+
+    expect(html).toContain('<b>Docker</b>')
+  })
+
   it('renders Material Symbols as currentColor masks', () => {
     const html = renderToStaticMarkup(
       <IconRenderer

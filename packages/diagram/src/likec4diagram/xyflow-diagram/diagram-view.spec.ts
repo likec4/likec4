@@ -236,3 +236,22 @@ describe('diagramToXY with corners saved before the ends followed them', () => {
     ])
   })
 })
+
+describe('diagramToXY deletable', () => {
+  const source = testNode('source')
+  const target = testNode('target')
+  const view = testView([source, target], [testEdge('source-target', source, target)])
+  const deletable = (view: TestView) => {
+    const { xynodes, xyedges } = diagramToXY({ view, currentViewId: undefined, where: null })
+    // xyflow deletes what is not marked with `false`
+    return [...xynodes, ...xyedges].map(item => item.deletable !== false)
+  }
+
+  it('lets nodes and edges be deleted', () => {
+    expect(deletable(view)).toEqual([true, true, true])
+  })
+
+  it('keeps nodes and steps of a dynamic view', () => {
+    expect(deletable({ ...view, _type: 'dynamic' })).toEqual([false, false, false])
+  })
+})

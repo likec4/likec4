@@ -7,7 +7,7 @@
 
 import type { ElementShape } from '@likec4/core'
 import type { ElementIconRenderer, ElementIconRendererProps } from '../LikeC4Diagram.props'
-import { cx as clsx } from '@likec4/styles/css'
+import { cx } from '@likec4/styles/css'
 import {
   type IconProps,
   IconBrowser,
@@ -27,8 +27,6 @@ import {
   type RefAttributes,
   createContext,
   use,
-  useContext,
-  useMemo,
 } from 'react'
 
 const IconRendererContext = createContext<ElementIconRenderer | null>(null)
@@ -82,7 +80,7 @@ export function IconRenderer({
   className?: string | undefined
   style?: CSSProperties | undefined
 }): ReactNode {
-  const RenderIcon = useContext(IconRendererContext)
+  const RenderIcon = use(IconRendererContext)
   if (!element || !element.icon || element.icon === 'none') {
     return null
   }
@@ -97,10 +95,11 @@ export function IconRenderer({
       icon = <img src={element.icon} alt={element.title} />
       break
     case !!RenderIcon:
+      // An element, not a call: the host may give a `memo` component, or one with hooks
       icon = <RenderIcon node={element} />
       break
     default:
-      icon = <DefaultIconRenderer node={element} />
+      icon = DefaultIconRenderer({ node: element })
       break
   }
 
@@ -109,7 +108,7 @@ export function IconRenderer({
   }
   return (
     <div
-      className={clsx(
+      className={cx(
         className,
         'likec4-element-icon',
       )}
@@ -153,25 +152,27 @@ export function IconOrShapeRenderer({
   className?: string
   style?: CSSProperties | undefined
 }) {
-  if (!element.icon || element.icon === 'none') {
-    const ShapeIcon = ShapeIcons[element.shape]
-    return (
-      <div
-        className={clsx(
-          className,
-          'likec4-shape-icon',
-        )}
-        style={style}
-      >
-        <ShapeIcon />
-      </div>
-    )
+  const icon = IconRenderer({ element, className, style })
+  if (icon) {
+    return <>{icon}</>
   }
-  return <IconRenderer element={element} className={className} style={style} />
+  const ShapeIcon = ShapeIcons[element.shape]
+  return (
+    <div
+      className={cx(
+        className,
+        'likec4-shape-icon',
+      )}
+      data-likec4-shape={element.shape}
+      style={style}
+    >
+      <ShapeIcon />
+    </div>
+  )
 }
 
 function SvgDataUrlIcon({ dataUrl, alt }: { dataUrl: string; alt?: string }) {
-  const shouldUseMask = useMemo(() => hasCurrentColorReference(dataUrl), [dataUrl])
+  const shouldUseMask = hasCurrentColorReference(dataUrl)
 
   if (!shouldUseMask) {
     return <img src={dataUrl} alt={alt} />

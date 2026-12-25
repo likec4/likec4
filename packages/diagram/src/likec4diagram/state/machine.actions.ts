@@ -119,7 +119,7 @@ export const exitComparingLayouts = () =>
     })
   })
 
-export const onEdgeDoubleClick = () =>
+export const onEdgeDoubleClickResetControlPoints = () =>
   machine.assign(({ context, event }) => {
     assertEvent(event, 'xyflow.edgeDoubleClick')
     if (!event.edge.data.controlPoints) {
@@ -383,7 +383,7 @@ export const emitInitialized = () =>
 export const emitNodeClick = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'xyflow.nodeClick')
-    const node = findDiagramNode(context, event.node.id)
+    const node = findDiagramNode(context, event.node.data.id)
     if (!node) {
       return
     }
@@ -404,7 +404,7 @@ export const emitNavigateTo = (params?: { viewId: ViewId }) =>
 export const emitEdgeClick = () =>
   machine.emit(({ context, event }) => {
     assertEvent(event, 'xyflow.edgeClick')
-    const edge = nonNullable(findDiagramEdge(context, event.edge.id), `Edge ${event.edge.id} not found in diagram`)
+    const edge = nonNullable(findDiagramEdge(context, event.edge.data.id), `Edge ${event.edge.id} not found in diagram`)
     return {
       type: 'edgeClick',
       edge,
@@ -663,7 +663,7 @@ export const notationsHighlight = () =>
       targetKinds.includes(node.kind)
 
     const xynodes = context.xynodes.map((n) => {
-      const node = findDiagramNode(context, n.id)
+      const node = findDiagramNode(context, n.data.id)
       const highlighted = node && shouldHighlight(node)
       return Base.setDimmed(n, highlighted ? false : 'immediate')
     })

@@ -64,7 +64,7 @@ function createActorWithDiagram(executeChange: EditorCalls.ExecuteChange) {
         nodes: [stubNode],
         edges: [],
       },
-      xynodes: [],
+      xynodes: [{ id: stubNode.id, data: { id: stubNode.id } }],
       xyedges: [],
       xystore: {
         getState: () => ({

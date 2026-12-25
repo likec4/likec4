@@ -54,11 +54,8 @@ const idle = machine.createStateConfig({
     },
     'cancel': {
       actions: cancelSync(),
-      ...to.idle,
     },
-    'view.synched': {
-      actions: log('in idle got view.synched'),
-    },
+    'view.synched': {},
   },
 })
 

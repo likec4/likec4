@@ -99,6 +99,7 @@ export const focused = machine.createStateConfig({
           'click: node has details',
         ]),
         actions: [
+          cancelAutoUnfocusTimer(),
           assignLastClickedNode(),
           openNodeDetails(),
           emitNodeClick(),
@@ -125,6 +126,7 @@ export const focused = machine.createStateConfig({
     ],
     'focus.node': {
       actions: [
+        cancelAutoUnfocusTimer(),
         assignFocusedNode(),
         focusOnNodesAndEdges(),
         openSourceOfFocusedOrLastClickedNode(),

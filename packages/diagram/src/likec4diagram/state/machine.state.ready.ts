@@ -1,6 +1,6 @@
 import { invariant } from '@likec4/core/utils'
 import { shallowEqual } from 'fast-equals'
-import { assign, spawnChild, stopChild } from 'xstate/actions'
+import { assign, raise, spawnChild, stopChild } from 'xstate/actions'
 import { and } from 'xstate/guards'
 import {
   assignLastClickedNode,
@@ -28,7 +28,7 @@ import {
   layoutDistribute,
   layoutResize,
   notationsHighlight,
-  onEdgeDoubleClick,
+  onEdgeDoubleClickResetControlPoints,
   onEdgeMouseEnter,
   onEdgeMouseLeave,
   onNodeMouseEnter,
@@ -247,17 +247,34 @@ export const ready = machine.createStateConfig({
         emitEdgeClick(),
       ],
     },
-    'xyflow.edgeDoubleClick': {
-      guard: and([
-        'not readonly',
-        ({ event }) => !!event.edge.data.controlPoints && event.edge.data.controlPoints.length > 0,
-      ]),
-      actions: [
-        startEditing('edge'),
-        onEdgeDoubleClick(),
-        stopEditing(true),
-      ],
-    },
+    'xyflow.edgeDoubleClick': [
+      // While editing (comparing with the manual layout as well): reset the control points, if any
+      {
+        guard: and([
+          'not readonly',
+          ({ event }) => !!event.edge.data.controlPoints && event.edge.data.controlPoints.length > 0,
+        ]),
+        actions: [
+          startEditing('edge'),
+          onEdgeDoubleClickResetControlPoints(),
+          stopEditing(true),
+        ],
+      },
+      {
+        guard: and([
+          'enabled: Readonly',
+          'enabled: RelationshipDetails',
+        ]),
+        actions: [
+          raise(({ event }) => ({
+            type: 'open.relationshipDetails',
+            params: {
+              edgeId: event.edge.data.id,
+            },
+          })),
+        ],
+      },
+    ],
     'xyflow.edgeMouseEnter': {
       actions: onEdgeMouseEnter(),
     },

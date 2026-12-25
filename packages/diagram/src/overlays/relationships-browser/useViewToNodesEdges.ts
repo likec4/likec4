@@ -6,7 +6,6 @@ import {
   nonNullable,
   Queue,
 } from '@likec4/core'
-import { useDeepCompareMemo } from '@react-hookz/web'
 import { hasAtLeast } from 'remeda'
 import { ZIndexes } from '../../base/const'
 import { LayoutRelationshipsViewResult } from './layout'
@@ -115,6 +114,7 @@ export function viewToNodesEdge(
               ports: node.ports,
               existsInCurrentView: node.existsInCurrentView,
               fqn,
+              dimmed: false,
               ...navigateTo,
             },
           },
@@ -143,6 +143,7 @@ export function viewToNodesEdge(
               style: node.style,
               existsInCurrentView: node.existsInCurrentView,
               tags: node.tags,
+              dimmed: false,
               ...navigateTo,
             },
           },
@@ -194,13 +195,4 @@ export function viewToNodesEdge(
     xynodes,
     xyedges,
   }
-}
-
-export function useViewToNodesEdges({ edges, nodes }: LayoutRelationshipsViewResult) {
-  return useDeepCompareMemo(() => {
-    return viewToNodesEdge({
-      nodes,
-      edges,
-    })
-  }, [nodes, edges])
 }

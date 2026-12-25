@@ -1,6 +1,7 @@
 import type { DiagramEdge, DiagramNode, LayoutedView, ViewChange } from '@likec4/core/types'
 import type { DiagramContext } from './types'
 import { calcViewLayoutHash } from '@likec4/core/compute-view'
+import { BBox, roundPoint } from '@likec4/core/geometry'
 import { getNodeDimensions } from '@xyflow/system'
 import { hasAtLeast, map } from 'remeda'
 import { calcViewBounds } from '../../utils/view-bounds'
@@ -25,20 +26,23 @@ export function createViewChange(
       hasLayoutDrift: _3, // Ignore layout drift flag from view
       ...view
     },
+    xyedges,
     xynodes,
   } = parentContext
 
   const { nodeLookup, edgeLookup } = parentContext.xystore.getState()
 
   const nodes = map(view.nodes, (node): DiagramNode => {
-    const internal = nodeLookup.get(node.id)
-    if (!internal) {
+    const xynode = xynodes.find(n => n.data.id === node.id)
+    const internal = xynode ? nodeLookup.get(xynode.id) : undefined
+    if (!xynode || !internal) {
       console.error(`Internal node not found for ${node.id}`)
       return node
     }
-    const xynodedata = xynodes.find(n => n.data.id === node.id)?.data ?? internal.data
+
+    const xynodedata = xynode.data
     const position = internal.internals.positionAbsolute
-    const { width, height } = getNodeDimensions(internal)
+    const dimensions = getNodeDimensions(internal)
 
     return {
       ...omitFields(node),
@@ -47,46 +51,43 @@ export function createViewChange(
       style: {
         ...xynodedata.style,
       },
-      x: Math.floor(position.x),
-      y: Math.floor(position.y),
-      width: Math.ceil(width),
-      height: Math.ceil(height),
+      ...BBox.round({
+        ...position,
+        ...dimensions,
+      }),
     } satisfies DiagramNode
   })
 
   const edges = map(view.edges, (edge): DiagramEdge => {
-    const xyedge = edgeLookup.get(edge.id)
+    const xyedgeId = xyedges.find(n => n.data.id === edge.id)?.id
+    const xyedge = xyedgeId ? edgeLookup.get(xyedgeId) : undefined
     if (!xyedge) {
       console.error(`Internal edge not found for ${edge.id}`)
       return edge
     }
+    const _updated: DiagramEdge = omitFields(edge)
+
     const data = xyedge.data
-    const controlPoints = data.controlPoints ?? []
-    const _updated: DiagramEdge = {
-      ...omitFields(edge),
-      points: data.points,
-    }
+
+    _updated.points = map(data.points, p => roundPoint(p))
+
     if (data.labelBBox) {
-      _updated.labelBBox = {
-        x: Math.round(data.labelBBox.x),
-        y: Math.round(data.labelBBox.y),
-        width: Math.round(data.labelBBox.width),
-        height: Math.round(data.labelBBox.height),
-      }
+      _updated.labelBBox = BBox.round(data.labelBBox)
     } else {
-      _updated.labelBBox = null
+      delete _updated.labelBBox
     }
     // Persist the manual label position flag only when set, to keep snapshots clean
     if (data.isLabelCustomized !== undefined) {
       _updated.isLabelCustomized = data.isLabelCustomized
-    }
-    if (hasAtLeast(controlPoints, 1)) {
-      _updated.controlPoints = map(controlPoints, v => ({
-        x: Math.round(v.x),
-        y: Math.round(v.y),
-      }))
     } else {
-      _updated.controlPoints = null
+      delete _updated.isLabelCustomized
+    }
+
+    const controlPoints = data.controlPoints ?? []
+    if (hasAtLeast(controlPoints, 1)) {
+      _updated.controlPoints = map(controlPoints, roundPoint)
+    } else {
+      delete _updated.controlPoints
     }
     return _updated
   })

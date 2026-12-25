@@ -36,3 +36,12 @@ export function convertPoint(point: any) {
   }
   return [point.x, point.y] as const
 }
+
+export function roundPoint(point: Point): Point
+export function roundPoint(point: XYPoint): XYPoint
+export function roundPoint(point: any) {
+  if (isPoint(point)) {
+    return [Math.round(point[0]), Math.round(point[1])] as const
+  }
+  return { x: Math.round(point.x), y: Math.round(point.y) }
+}

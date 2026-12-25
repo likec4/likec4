@@ -57,10 +57,10 @@ export const BBox = {
       maxY = Math.max(maxY, box.y + box.height)
     }
     return {
-      x: Math.floor(minX),
-      y: Math.floor(minY),
-      width: Math.round(maxX - minX),
-      height: Math.round(maxY - minY),
+      x: Math.round(minX),
+      y: Math.round(minY),
+      width: Math.ceil(maxX - minX),
+      height: Math.ceil(maxY - minY),
     }
   },
 
@@ -140,6 +140,15 @@ export const BBox = {
    */
   intersects(a: BBox, b: BBox): boolean {
     return !(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y)
+  },
+
+  round(box: BBox): BBox {
+    return {
+      x: Math.round(box.x),
+      y: Math.round(box.y),
+      width: Math.ceil(box.width),
+      height: Math.ceil(box.height),
+    }
   },
 }
 

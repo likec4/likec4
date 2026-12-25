@@ -154,7 +154,6 @@ export const redo = () =>
       unsyncedRevision: context.unsyncedRevision + 1,
     })
     enqueue(cancelSync())
-    enqueue(scheduleSync(100))
     enqueue.sendTo(typedSystem.diagramActor, {
       type: 'update.view',
       view: last.view,
@@ -162,6 +161,7 @@ export const redo = () =>
       xynodes: last.xynodes,
       source: 'editor',
     })
+    enqueue(scheduleSync(100))
   })
 
 export const deleteNodesAndEdges = () =>
@@ -213,7 +213,6 @@ export const deleteNodesAndEdges = () =>
     }
 
     enqueue(cancelSync())
-    enqueue(scheduleSync())
     enqueue.sendTo(typedSystem.diagramActor, {
       type: 'update.view',
       view: {
@@ -223,6 +222,7 @@ export const deleteNodesAndEdges = () =>
       },
       source: 'editor',
     })
+    enqueue(scheduleSync(100))
   })
 
 export const pushToSyncQueue = () =>

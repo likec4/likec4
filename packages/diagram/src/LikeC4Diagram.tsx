@@ -35,8 +35,8 @@ import { type LikeC4DiagramXYFlowProps, LikeC4DiagramXYFlow } from './likec4diag
 import {
   DiagramActorProvider,
   DiagramActorSync,
-  useDiagramActorLogic,
 } from './likec4diagram/state/DiagramActorProvider'
+import { useDiagramActorLogic } from './likec4diagram/state/useDiagramActorLogic'
 import { LikeC4Styles } from './LikeC4Styles'
 import { pickViewBounds } from './utils/view-bounds'
 

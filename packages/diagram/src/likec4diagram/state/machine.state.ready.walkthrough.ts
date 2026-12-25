@@ -409,6 +409,7 @@ export const walkthrough = machine.createStateConfig({
         guard: 'click: active walkthrough step',
         actions: [
           fitFocusedBounds(),
+          resetLastClickedNode(),
           emitEdgeClick(),
         ],
       },
@@ -426,6 +427,7 @@ export const walkthrough = machine.createStateConfig({
               },
             }
           }),
+          resetLastClickedNode(),
           updateActiveWalkthroughState(),
           fitFocusedBounds({ duration: 600 }),
           emitEdgeClick(),
@@ -433,6 +435,7 @@ export const walkthrough = machine.createStateConfig({
         ],
       },
     ],
+    'xyflow.edgeDoubleClick': {},
     'xyflow.nodeClick': {
       guard: 'click: node.type = seq-subflow',
       actions: [

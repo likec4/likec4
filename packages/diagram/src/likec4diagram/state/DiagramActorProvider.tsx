@@ -9,14 +9,12 @@ import type { DiagramView, DynamicViewDisplayVariant, ProjectId, WhereOperator }
 import type { RelationshipBrowserScope, ViewPaddings } from '../../LikeC4Diagram.props'
 import type { DiagramActorRef } from './types'
 import { shallowEqual } from 'fast-equals'
-import { type PropsWithChildren, memo, useEffect, useMemo } from 'react'
-import { createActor } from 'xstate'
-import { FitViewPaddings, MaxZoom, MinZoom } from '../../base/const'
+import { type PropsWithChildren, memo, useEffect } from 'react'
+import { MaxZoom, MinZoom } from '../../base/const'
 import { ComparingLayoutsProvider } from '../../context/ComparingLayoutsContext'
 import { CurrentViewModelProvider } from '../../context/CurrentViewModelProvider'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
-import { DefaultFeatures, DiagramFeatures, useEnabledFeatures } from '../../context/DiagramFeatures'
-import { useEditorActorLogic } from '../../editor/useEditorActorLogic'
+import { DiagramFeatures, useEnabledFeatures } from '../../context/DiagramFeatures'
 import {
   DiagramActorContextProvider,
   DiagramApiContextProvider,
@@ -28,7 +26,6 @@ import {
   useOnDiagramEvent,
 } from '../../hooks/useDiagram'
 import { DiagramApi } from './diagram-api'
-import { type DiagramMachineLogic, diagramMachine } from './machine'
 import { type Input, deriveToggledFeatures, isComparingLayouts } from './machine.setup'
 
 export type DiagramActorSyncProps = {
@@ -53,54 +50,10 @@ export type DiagramActorSyncProps = {
 }
 
 /**
- * Logic of the diagram actor, with the editor wired to the `LikeC4EditorProvider` above, if any.
- * Pass it to {@link startDiagramActor} to create an actor that outlives the diagram components.
- */
-export function useDiagramActorLogic(): DiagramMachineLogic {
-  const editor = useEditorActorLogic()
-  return useMemo(() => diagramMachine.provide({ actors: { editor } }), [editor])
-}
-
-/**
  * What a host sets on the diagram actor it creates, besides the view and the project:
  * features, padding, zoom... (the defaults for what it omits)
  */
 export type DiagramActorInput = Partial<Omit<Input, 'view' | 'projectId'>>
-
-/**
- * Creates a diagram actor owned by the host, started and waiting for its canvas.
- * Pass it to {@link DiagramActorProvider}: nothing feeds it then, the host sends it what changes
- * (`update.view`, `update.inputs`, `update.features`). Stop it when it is no longer needed.
- *
- * @param input what differs from the defaults: features, padding, zoom...
- */
-export function startDiagramActor({ logic, view, projectId = 'default' as ProjectId, input }: {
-  logic: DiagramMachineLogic
-  view: DiagramView
-  projectId?: ProjectId | undefined
-  input?: DiagramActorInput | undefined
-}): DiagramActorRef {
-  const actor = createActor(logic, {
-    systemId: 'diagram',
-    input: {
-      zoomable: true,
-      pannable: true,
-      fitView: true,
-      nodesDraggable: false,
-      nodesSelectable: true,
-      fitViewPadding: { x: FitViewPaddings.default, y: FitViewPaddings.default },
-      where: null,
-      relationshipBrowserScope: 'view',
-      features: DefaultFeatures,
-      ...input,
-      view,
-      projectId,
-    },
-  })
-  actor.start()
-  // The system typed with the diagram's actors, as `useActorRef` gives it
-  return actor as DiagramActorRef
-}
 
 /**
  * Feeds the props to the diagram actor, on mount too. Renders nothing.

@@ -171,7 +171,6 @@ export const layouter = fromPromise<{
 
   // allow framer to render
   await delay(120)
-  next.xynodes = next.xynodes.map(Base.setDimmed(false))
 
   if (signal.aborted) {
     return updateXYData()

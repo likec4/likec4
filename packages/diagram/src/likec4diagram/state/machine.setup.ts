@@ -470,6 +470,7 @@ export const isComparingLayouts = (snapshot: Pick<DiagramSnapshotLike, 'hasTag'>
  */
 const isReadOnlyContext = (context: Context, isComparing: boolean): boolean =>
   context.features.enableReadOnly
+  || !context.features.enableEditor
   || (context.toggledFeatures.enableReadOnly ?? false)
   // Active walkthrough forces readonly
   || isTruthy(context.activeWalkthrough)
@@ -496,7 +497,7 @@ export const selectEditToggle = (snapshot: DiagramSnapshotLike): {
 } => {
   const ctx = snapshot.context
   return {
-    available: ctx.features.enableEditor && !isTruthy(ctx.activeWalkthrough),
+    available: ctx.features.enableEditor && !ctx.features.enableReadOnly && !isTruthy(ctx.activeWalkthrough),
     disabled: (isComparingLayouts(snapshot) && ctx.view._layout === 'auto')
       || (ctx.view._type === 'element' && ctx.elementViewVariant === 'graph'),
     editing: !(ctx.toggledFeatures.enableReadOnly ?? false),

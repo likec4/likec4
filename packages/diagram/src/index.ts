@@ -27,9 +27,10 @@ export { LikeC4ViewThumbnail } from './LikeC4ViewThumbnail'
 export {
   type DiagramActorInput,
   DiagramActorProvider,
-  startDiagramActor,
-  useDiagramActorLogic,
 } from './likec4diagram/state/DiagramActorProvider'
+
+export { startDiagramActor, useDiagramActorLogic } from './likec4diagram/state/useDiagramActorLogic'
+
 export { selectEditToggle } from './likec4diagram/state/machine.setup'
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export { SequenceOutline } from './likec4diagram/ui'

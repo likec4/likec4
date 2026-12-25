@@ -1,6 +1,7 @@
 import type { LayoutedDynamicView, LayoutedElementView, LayoutedViewDriftReason, LayoutType } from '@likec4/core/types'
 import type { EditorCalls } from '../../editor/actor/setup'
 import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
+import type { Types } from '../types'
 import { scalar } from '@likec4/core/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
@@ -90,6 +91,7 @@ const mockXYFlow = {
 const features: EnabledFeatures = {
   ...DefaultFeatures,
   enableCompareWithLatest: true,
+  enableEditor: true,
   enableReadOnly: false,
 }
 
@@ -324,6 +326,29 @@ describe('ready.comparing', () => {
 
     expect(deriveToggledFeatures(actor.getSnapshot()).enableReadOnly).toBe(false)
     expect(actor.getSnapshot().can({ type: 'layout.align', mode: 'Left' })).toBe(true)
+    actor.stop()
+  })
+
+  it('resets the control points of an edge on a double click while editable', () => {
+    const { actor } = createTestActor()
+    const can = (controlPoints: Array<{ x: number; y: number }>) =>
+      actor.getSnapshot().can({
+        type: 'xyflow.edgeDoubleClick',
+        edge: {
+          id: 'edge',
+          type: 'relationship',
+          source: 'a',
+          target: 'b',
+          data: { id: scalar.EdgeId('edge'), controlPoints },
+        } as unknown as Types.Edge,
+      })
+    expect(can([{ x: 1, y: 1 }])).toBe(true)
+    // nothing to reset
+    expect(can([])).toBe(false)
+
+    actor.send({ type: 'compare.start' })
+    expect(can([{ x: 1, y: 1 }])).toBe(true)
+    expect(can([])).toBe(false)
     actor.stop()
   })
 

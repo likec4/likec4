@@ -303,6 +303,9 @@ export function LikeC4DiagramXYFlow({
           edgeIds: edges.map(edge => edge.data.id),
         })
       })}
+      {...enableReadOnly && {
+        deleteKeyCode: null,
+      }}
       onPaneClick={useCallbackRef((e) => {
         if (e.isPropagationStopped()) {
           return

@@ -94,7 +94,7 @@ describe('createViewChange', () => {
   it('does not persist generated routing as authored control points after a node moves', () => {
     const layout = save(view, { [source.id]: { x: 100, y: 0 } })
 
-    expect(layout.edges[0]?.controlPoints).toBeNull()
+    expect(layout.edges[0]).not.toHaveProperty('controlPoints')
   })
 
   describe('edge ends', () => {
