@@ -51,24 +51,4 @@ O sphinx-likec4 é mantido pela comunidade e não é um pacote oficial do LikeC4
    ```
    ````
 
-Um id de visão desconhecido faz o build da documentação falhar.
-
-## Diagramas de sequência
-
-Defina `mode` como `sequence` para abrir uma [visão dinâmica](/pt-br/dsl/views/dynamic/) como diagrama de sequência:
-
-```rst
-.. likec4-view:: <your-dynamic-view-id>
-   :mode: sequence
-```
-
-## Imagens estáticas e PDF
-
-Builds em PDF e EPUB incorporam as visões como imagens automaticamente. Defina `render` para usar uma imagem em uma página HTML:
-
-```rst
-.. likec4-view:: index
-   :render: png
-```
-
-A exportação de imagens usa o Chromium. Se ele não estiver disponível, a extensão o baixa no primeiro uso (cerca de 150 MB). Consulte a [referência de configuração](https://ckeller42.github.io/sphinx-likec4/configuration.html) para imagens mínimas de CI e para desativar a exportação de imagens.
+Consulte a [documentação](https://ckeller42.github.io/sphinx-likec4/) do projeto para diagramas de sequência, imagens estáticas e todas as opções.
