@@ -258,19 +258,23 @@ export const raiseUpdateView = (view?: DiagramView) =>
     view: view ?? context.view,
   }), { delay: DEFAULT_DELAY })
 
+/**
+ * Keeps the viewport to return to: the one given, or asked for by the event, or the current one
+ */
 export const assignViewportBefore = (viewport?: Viewport | false) =>
-  machine.assign(({ context }) => {
+  machine.assign(({ context, event }) => {
     // Assign to indicate that there is no need to restore viewports
     if (viewport === false) {
       return ({
         viewportBefore: null,
       })
     }
+    const returnTo = 'returnTo' in event ? event.returnTo : undefined
     return {
       // We can assign
       viewportBefore: {
         wasChangedManually: context.viewportChangedManually,
-        value: viewport ?? { ...context.viewport },
+        value: { ...(viewport ?? returnTo ?? context.viewport) },
       },
     }
   })

@@ -18,6 +18,7 @@ import {
   type RectOrCanvas,
   type ScreenRect,
   crossfadeTransition,
+  DIVE_DURATION,
   diveTransition,
   prefersReducedMotion,
 } from './navigation-dive'
@@ -98,6 +99,9 @@ const handleBrowserForwardBackward = () =>
     return {}
   })
 
+/** The focus or the walkthrough that starts once the view is shown: gone if another view comes meanwhile */
+const AFTER_NAVIGATION = 'afterNavigation'
+
 /**
  * Shows the view of the `update.view` event, and moves the camera to it.
  * With `viewTransitions` (experimental), the camera goes through an element both views show,
@@ -106,6 +110,7 @@ const handleBrowserForwardBackward = () =>
 const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
   machine.enqueueActions(({ enqueue, context, event, check }) => {
     assertEvent(event, 'update.view')
+    enqueue.cancel(AFTER_NAVIGATION)
     const {
       xyflow,
       navigationHistory: {
@@ -146,6 +151,9 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
     invariant(xyflow, 'xyflow is not initialized')
 
     const currentViewport = xyflow.getViewport()
+
+    // The dive sets the viewport on every frame: what moves the camera next waits for its end
+    let diveDelay = 0
 
     /**
      * Experiment: the transition through an element both views show, by what becomes of it:
@@ -228,6 +236,7 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
         closesInto: to !== 'canvas' && from === 'canvas' ? after?.id : undefined,
         setViewport: viewport => void xyflow.setViewport(viewport),
       })
+      diveDelay = DIVE_DURATION + 60
       return true
     }
 
@@ -349,12 +358,18 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
       enqueue.assign(nextCtx)
 
       if (wasFocused) {
-        enqueue.raise({ type: 'focus.node', nodeId: wasFocused }, { delay: 150 })
+        enqueue.raise(
+          { type: 'focus.node', nodeId: wasFocused, returnTo: nextCtx.viewport },
+          { delay: Math.max(150, diveDelay), id: AFTER_NAVIGATION },
+        )
         return
       }
 
       if (wasActiveWalkthrough) {
-        enqueue.raise({ type: 'walkthrough.start', stepId: wasActiveWalkthrough }, { delay: 150 })
+        enqueue.raise(
+          { type: 'walkthrough.start', stepId: wasActiveWalkthrough, returnTo: nextCtx.viewport },
+          { delay: Math.max(150, diveDelay), id: AFTER_NAVIGATION },
+        )
         return
       }
       return
@@ -458,7 +473,11 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
 
     if (nodeToFocus) {
       // Focus on the searched element with auto-unfocus enabled
-      enqueue.raise({ type: 'focus.node', nodeId: nodeToFocus.id as NodeId, autoUnfocus: true }, { delay: 250 })
+      // (the camera may be on its way to the view by then: the viewport to return to is known only here)
+      enqueue.raise(
+        { type: 'focus.node', nodeId: nodeToFocus.id as NodeId, autoUnfocus: true, returnTo: nextViewport },
+        { delay: Math.max(250, diveDelay), id: AFTER_NAVIGATION },
+      )
     }
   })
 

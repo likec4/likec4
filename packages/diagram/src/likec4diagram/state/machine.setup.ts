@@ -332,11 +332,22 @@ export type Events =
   | { type: 'layout.resize'; mode: ResizeMode }
   | { type: 'layout.resetEdgeControlPoints' }
   | { type: 'layout.resetManualLayout' }
-  | { type: 'focus.node'; nodeId: NodeId; autoUnfocus?: boolean }
+  | {
+    type: 'focus.node'
+    nodeId: NodeId
+    autoUnfocus?: boolean
+    /** Where to return after, when the camera is still on its way there (by default, where it is now) */
+    returnTo?: Viewport
+  }
   | { type: 'focus.autoUnfocus' }
   | { type: 'switch.dynamicViewVariant'; variant: DynamicViewDisplayVariant }
   | { type: 'switch.elementViewVariant'; variant: ElementViewDisplayVariant }
-  | { type: 'walkthrough.start'; stepId?: StepPath | undefined }
+  | {
+    type: 'walkthrough.start'
+    stepId?: StepPath | undefined
+    /** As of `focus.node` */
+    returnTo?: Viewport
+  }
   | { type: 'walkthrough.step'; direction: 'next' | 'prev'; stepId?: never }
   | { type: 'walkthrough.step'; stepId: StepPath; direction?: never }
   | { type: 'walkthrough.end' }

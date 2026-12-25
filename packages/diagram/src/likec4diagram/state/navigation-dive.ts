@@ -10,6 +10,9 @@ export interface ScreenRect {
   height: number
 }
 
+/** How long the {@link diveTransition} moves the camera */
+export const DIVE_DURATION = 490
+
 /** The whole canvas, as one end of the move */
 export type RectOrCanvas = ScreenRect | 'canvas'
 
@@ -49,7 +52,7 @@ export function diveTransition(params: {
   setViewport: (viewport: Viewport) => void
   duration?: number
 }): void {
-  const { domNode, target, keep, closesInto, setViewport, duration = 490 } = params
+  const { domNode, target, keep, closesInto, setViewport, duration = DIVE_DURATION } = params
   cancelRunning(domNode)
 
   const width = domNode.clientWidth
