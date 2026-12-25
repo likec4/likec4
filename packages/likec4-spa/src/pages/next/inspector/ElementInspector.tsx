@@ -1,22 +1,22 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
+import type { ElementLook } from './ShapeMark'
 import { nameFromFqn } from '@likec4/core'
+import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { Collapse } from '@mantine/core'
 import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries } from 'remeda'
-import { useCurrentViewId } from '../../../hooks'
 import { useTab } from '../ctx'
 import { useShellActions } from '../hooks'
 import { LinkButton } from '../LinkButton'
 import { DockBody, RowButton, RowLink, RowMeta, RowText, StickyHead } from '../ui'
 import { ElementRowLabel, RelationshipRowLabel } from './ElementLabel'
 import { ElementStyle } from './ElementStyle'
-import { useEditableNode, useInspectorRefActions, useViewsOfElement } from './hooks'
+import { useEditableNode, useElementLook, useInspectorRefActions, useViewsOfElement } from './hooks'
 import { ElementMark, FactList, RecipeButton, RowList, Tags } from './parts'
-import { type ElementLook, elementLook } from './ShapeMark'
 
 /** How many relationships a list shows before "show more" */
 const RELATIONSHIPS_LIMIT = 8
@@ -26,28 +26,16 @@ const RELATIONSHIPS_LIMIT = 8
  * Links to other elements go through the tab (its inspector history), links to views through the URL.
  */
 export function ElementInspector({ fqn }: { fqn: Fqn }) {
-  const tab = useTab()
-  const refActions = useInspectorRefActions()
   // not the model of the project: with a model diff selected, the elements it adds are here too
   const model = useLikeC4Model()
-  const viewModel = model.findView(useCurrentViewId())
+  const show = useShowElement()
+  const look = useElementLook()
   const element = model.findElement(fqn)
-  const views = useViewsOfElement(fqn)
-  // while the diagram is edited, the style of the element in the view (the node toolbar of the diagram)
-  const editableNode = useEditableNode(fqn)
   if (!element) {
     return null
   }
-  const show = (target: LikeC4Model.Element) => {
-    tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
-  }
-  const look = (target: LikeC4Model.Element) => elementLook(target, model, viewModel)
 
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
-  const children = [...element.children()]
-  const incoming = [...element.incoming()]
-  const outgoing = [...element.outgoing()]
-  const metadata = entries(element.metadata).sort(([a], [b]) => a.localeCompare(b))
 
   return (
     <DockBody padding="4" paddingTop="3">
@@ -72,115 +60,30 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
         {/* where the element is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} marginTop="2" />
       </StickyHead>
-      {/* as close to the head as before it stuck: its padding below is for the line */}
-      <styled.div marginTop="-2">
-        <Tags tags={element.tags} marginTop="3" />
-        {(element.hasSummary || element.description.nonEmpty) && (
-          <VStack gap="2" marginTop="3.5">
-            {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
-            {element.description.nonEmpty && (
-              // the summary tells the gist: the full description is a click away
-              element.hasSummary
-                ? (
-                  <CollapsibleSection what="description">
-                    <MarkdownWithRefs value={element.description} refActions={refActions} />
-                  </CollapsibleSection>
-                )
-                : <MarkdownWithRefs value={element.description} refActions={refActions} />
-            )}
-          </VStack>
-        )}
-      </styled.div>
+      <SectionDescription element={element} />
 
-      {editableNode && (
-        <TitledSection title="Style in this view">
-          <ElementStyle key={editableNode.id} node={editableNode} />
-        </TitledSection>
-      )}
+      <SectionEditStyles fqn={fqn} />
 
       {/* what the element is: links and metadata; below the line, its place in the model */}
-      {element.links.length > 0 && (
-        <TitledSection title="Links" count={element.links.length}>
-          <styled.div display="flex" flexWrap="wrap" gap="1.5">
-            {element.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-          </styled.div>
-        </TitledSection>
-      )}
+      <SectionLinks element={element} />
 
-      {metadata.length > 0 && (
-        <TitledSection title="Metadata" count={metadata.length}>
-          <Metadata metadata={metadata} />
-        </TitledSection>
-      )}
+      <SectionMetadata element={element} />
 
-      {(incoming.length > 0 || outgoing.length > 0) && (
-        <TitledSection divided title="Relationships" count={incoming.length + outgoing.length}>
-          <styled.div display="flex" flexDirection="column" gap="3">
-            <Relationships
-              key={`incoming-${element.id}`}
-              title={`Incoming · ${incoming.length}`}
-              element={element}
-              relationships={incoming}
-              direction="incoming"
-              look={look}
-              onShow={show} />
-            <Relationships
-              key={`outgoing-${element.id}`}
-              title={`Outgoing · ${outgoing.length}`}
-              element={element}
-              relationships={outgoing}
-              direction="outgoing"
-              look={look}
-              onShow={show} />
-          </styled.div>
-        </TitledSection>
-      )}
+      <SectionRelationships element={element} />
 
-      {children.length > 0 && (
-        <TitledSection divided title="Nested elements" count={children.length}>
-          <RowList>
-            {children.map(child => (
-              <ElementRow key={child.id} element={child} look={look(child)} onClick={() => show(child)} />
-            ))}
-          </RowList>
-        </TitledSection>
-      )}
+      <SectionNestedElements element={element} />
 
-      {views.length > 0 && (
-        <TitledSection divided title="Views" count={views.length}>
-          <RowList>
-            {views.map(v => (
-              <RowLink
-                key={v.id}
-                from="/project/$projectId"
-                to="./next/$viewId/"
-                params={{ viewId: v.id }}
-                onClick={e => {
-                  // only left mouse button
-                  if (e.button !== 0) {
-                    return
-                  }
-                  e.preventDefault()
-                  // with a modifier the link opens in a new tab
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-                    tab.send({ type: 'diagram.navigateTo', viewId: v.id, newTab: true })
-                    return
-                  }
-                  tab.send({ type: 'element.reveal', fqn, viewId: v.id })
-                }}
-                search>
-                <ViewIcon view={v} colored size={15} />
-                <RowText flex="1">
-                  <span>{v.title}</span>
-                </RowText>
-                {v.isOwn && <RowMeta>of this element</RowMeta>}
-              </RowLink>
-            ))}
-          </RowList>
-        </TitledSection>
-      )}
+      <SectionViews fqn={fqn} model={model} />
     </DockBody>
   )
+}
+
+/** Shows another element in the inspector, through the history of the tab */
+function useShowElement() {
+  const tab = useTab()
+  return (target: LikeC4Model.Element) => {
+    tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
+  }
 }
 
 /**
@@ -211,6 +114,172 @@ function CollapsibleSection(
         <div id={contentId}>{children}</div>
       </Collapse>
     </div>
+  )
+}
+
+function SectionDescription({ element }: { element: LikeC4Model.Element }) {
+  const refActions = useInspectorRefActions()
+
+  return (
+    // as close to the head as before it stuck: its padding below is for the line
+    <styled.div marginTop="-2">
+      <Tags tags={element.tags} marginTop="3" />
+      {(element.hasSummary || element.description.nonEmpty) && (
+        <VStack gap="2" marginTop="3.5" style={{ fontSize: 15 }}>
+          {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
+          {element.description.nonEmpty && (
+            // the summary tells the gist: the full description is a click away
+            element.hasSummary
+              ? (
+                <CollapsibleSection what="description">
+                  <MarkdownWithRefs value={element.description} refActions={refActions} />
+                </CollapsibleSection>
+              )
+              : <MarkdownWithRefs value={element.description} refActions={refActions} />
+          )}
+        </VStack>
+      )}
+    </styled.div>
+  )
+}
+
+function SectionLinks({ element }: { element: LikeC4Model.Element }) {
+  if (element.links.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection title="Links" count={element.links.length}>
+      <styled.div display="flex" flexWrap="wrap" gap="1.5">
+        {element.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
+      </styled.div>
+    </TitledSection>
+  )
+}
+
+function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
+  const show = useShowElement()
+  const look = useElementLook()
+  const incoming = [...element.incoming()]
+  const outgoing = [...element.outgoing()]
+
+  if (incoming.length === 0 && outgoing.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection divided title="Relationships" count={incoming.length + outgoing.length}>
+      <styled.div display="flex" flexDirection="column" gap="3">
+        <Relationships
+          key={`incoming-${element.id}`}
+          title={`Incoming · ${incoming.length}`}
+          element={element}
+          relationships={incoming}
+          direction="incoming"
+          look={look}
+          onShow={show} />
+        <Relationships
+          key={`outgoing-${element.id}`}
+          title={`Outgoing · ${outgoing.length}`}
+          element={element}
+          relationships={outgoing}
+          direction="outgoing"
+          look={look}
+          onShow={show} />
+      </styled.div>
+    </TitledSection>
+  )
+}
+
+function SectionNestedElements({ element }: { element: LikeC4Model.Element }) {
+  const show = useShowElement()
+  const look = useElementLook()
+  const children = [...element.children()]
+
+  if (children.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection divided title="Nested elements" count={children.length}>
+      <RowList>
+        {children.map(child => (
+          <ElementRow key={child.id} element={child} look={look(child)} onClick={() => show(child)} />
+        ))}
+      </RowList>
+    </TitledSection>
+  )
+}
+
+function SectionViews({ fqn, model }: { fqn: Fqn; model: LikeC4Model.Layouted }) {
+  const views = useViewsOfElement(fqn, model)
+  const tab = useTab()
+
+  if (views.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection divided title="Views" count={views.length}>
+      <RowList>
+        {views.map(v => (
+          <RowLink
+            key={v.id}
+            from="/project/$projectId"
+            to="./next/$viewId/"
+            params={{ viewId: v.id }}
+            onClick={e => {
+              // only left mouse button
+              if (e.button !== 0) {
+                return
+              }
+              e.preventDefault()
+              // with a modifier the link opens in a new tab
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+                tab.send({ type: 'diagram.navigateTo', viewId: v.id, newTab: true })
+                return
+              }
+              tab.send({ type: 'element.reveal', fqn, viewId: v.id })
+            }}
+            search>
+            <ViewIcon view={v} colored size={15} />
+            <RowText flex="1">
+              <span>{v.title}</span>
+            </RowText>
+            {v.isOwn && <RowMeta>of this element</RowMeta>}
+          </RowLink>
+        ))}
+      </RowList>
+    </TitledSection>
+  )
+}
+
+/** While the diagram is edited, the style of the element in the view (the node toolbar of the diagram) */
+function SectionEditStyles({ fqn }: { fqn: Fqn }) {
+  const editableNode = useEditableNode(fqn)
+
+  if (!editableNode) {
+    return null
+  }
+
+  return (
+    <TitledSection title="Style in this view">
+      <ElementStyle key={editableNode.id} node={editableNode} />
+    </TitledSection>
+  )
+}
+
+function SectionMetadata({ element }: { element: LikeC4Model.Element }) {
+  const metadata = entries(element.metadata).sort(([a], [b]) => compareNatural(a, b))
+
+  if (metadata.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection title="Metadata" count={metadata.length}>
+      <Metadata metadata={metadata} />
+    </TitledSection>
   )
 }
 

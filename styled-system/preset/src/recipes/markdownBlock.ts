@@ -422,6 +422,8 @@ export const markdownBlock = defineRecipe({
       border: '1px solid',
       borderColor: 'currentColor/15',
       textDecoration: 'none',
+      fontSize: 'var(--text-fz-sm)',
+      fontWeight: '500',
       _before: {
         content: '""',
         display: 'inline-block',

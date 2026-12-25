@@ -1,15 +1,16 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { AnyLayouted, ViewId } from '@likec4/core/types'
+import type { ElementLook } from '../inspector/ShapeMark'
 import type { SearchHit } from './model-search'
 import { LikeC4ViewThumbnail, MarkdownWithRefs, ViewIcon } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
-import { useCurrentViewModel, useProjectModel } from '../../../hooks'
+import { useProjectModel } from '../../../hooks'
 import { useNavigateToView } from '../hooks'
 import { RelationshipEnds, RelationshipRowLabel } from '../inspector/ElementLabel'
+import { useElementLook } from '../inspector/hooks'
 import { ElementMark, FactList, RowList, Tags } from '../inspector/parts'
-import { type ElementLook, elementLook } from '../inspector/ShapeMark'
 import { RowButton, RowCaption, RowMeta, RowText, Section, SectionTitle } from '../ui'
 
 /** How many relationships of each direction the preview lists, the inspector has them all */
@@ -27,6 +28,9 @@ export function HitPreview({ hit, actions, onClose }: {
   actions: ReactNode
   onClose: () => void
 }) {
+  // The model the search goes through, not the one of the diagram (`useLikeC4Model`): with a model diff selected,
+  // that one gives the element from the model after the diff, and `element.views()` there has views
+  // of the elements the diff removes, whose `viewOf` throws
   const model = useProjectModel()
   switch (hit.type) {
     case 'element': {
@@ -51,15 +55,13 @@ function ElementPreview({ element, actions, onClose }: {
   actions: ReactNode
   onClose: () => void
 }) {
-  const viewModel = useCurrentViewModel()
-  const look = (target: LikeC4Model.Element) => elementLook(target, viewModel.$model, viewModel)
+  const look = useElementLook()
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const incoming = [...element.incoming()]
   const outgoing = [...element.outgoing()]
   const isOwnView = (v: LikeC4ViewModel) => v._type === 'element' && v.viewOf?.id === element.id
   const views = sortBy([...element.views()], v => (isOwnView(v) ? 0 : 1))
   const metadata = entries(element.metadata).sort(([a], [b]) => a.localeCompare(b))
-  const text = element.hasSummary ? element.summary : element.description
 
   return (
     <>
@@ -78,9 +80,9 @@ function ElementPreview({ element, actions, onClose }: {
 
       {actions}
 
-      {text.nonEmpty && (
+      {element.description.nonEmpty && (
         <Section>
-          <MarkdownWithRefs value={text} />
+          <MarkdownWithRefs value={element.description} style={{ fontSize: 15 }} />
         </Section>
       )}
 
@@ -141,8 +143,7 @@ function RelationshipPreview({ relation, actions, onClose }: {
   actions: ReactNode
   onClose: () => void
 }) {
-  const viewModel = useCurrentViewModel()
-  const look = (target: LikeC4Model.Element) => elementLook(target, viewModel.$model, viewModel)
+  const look = useElementLook()
   const facts: Array<[string, string | ReadonlyArray<string>]> = [
     ...(relation.kind ? [['kind', relation.kind] as [string, string]] : []),
     ...(relation.technology ? [['technology', relation.technology] as [string, string]] : []),

@@ -1,7 +1,7 @@
 import type { ElementShape } from '@likec4/core/styles'
 import type { ComputedNodeStyle, Fqn, NodeId, ThemeColor, ViewId, ViewType } from '@likec4/core/types'
 import { filterCompareView } from '@likec4/core/compute-view'
-import { viewTitle } from '@likec4/core/model'
+import { type LikeC4Model, viewTitle } from '@likec4/core/model'
 import {
   type MarkdownRefActions,
   selectDiagramSnapshot,
@@ -15,7 +15,9 @@ import { useMemo } from 'react'
 import { sortBy, values } from 'remeda'
 import { useModelDiffState } from '../../../components/model-diff/state'
 import { useLikeC4ProjectContext } from '../../../context/safeCtx'
+import { useCurrentViewId } from '../../../hooks'
 import { useTab } from '../ctx'
+import { type ElementLook, elementLook } from './ShapeMark'
 
 /**
  * Links in the Markdown of the inspector: an element shows in the inspector (with a way back), a view in the tab
@@ -26,6 +28,13 @@ export function useInspectorRefActions(): MarkdownRefActions {
     openElement: (fqn: Fqn) => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn } }),
     openView: (viewId: ViewId) => tab.send({ type: 'diagram.navigateTo', viewId }),
   }), [tab])
+}
+
+/** The shape and color of an element, as on the current view (with a model diff selected, as on its compare view) */
+export function useElementLook(): (element: LikeC4Model.Element) => ElementLook {
+  const model = useLikeC4Model()
+  const viewId = useCurrentViewId()
+  return element => elementLook(element, model, viewId)
 }
 
 /** A node of a model element, whose style can be changed */
@@ -94,8 +103,7 @@ export type ViewOfElement = {
  * The views that show the element, its own first. With a model diff selected, as they are in its compare mode:
  * an element the diff adds is on no view of the model
  */
-export function useViewsOfElement(fqn: Fqn): ViewOfElement[] {
-  const model = useLikeC4Model()
+export function useViewsOfElement(fqn: Fqn, model: LikeC4Model.Layouted): ViewOfElement[] {
   const diffViews = useStore(useLikeC4ProjectContext().$diffViews)
   const { mode } = useModelDiffState()
 
