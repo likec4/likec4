@@ -7,6 +7,7 @@ import { deepEqual } from 'fast-equals'
 import { type PropsWithChildren, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { type Snapshot, createActor, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
+import { useModelDiffState } from '../../components/model-diff/state'
 import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
 import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
 import { useShellFeatures } from './features'
@@ -109,11 +110,12 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
  * is created if needed. The layout tells it where the diagrams fit.
  */
 function useShell(
-  { view, projectId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
+  { view, projectId, isComparing, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
   const features = useShellFeatures()
+  const { diffId } = useModelDiffState()
 
   const shell = useShellActorRef(() => ({
     // The shell shows the relationships browser and the relationship details itself, over the diagram,
@@ -167,14 +169,21 @@ function useShell(
   }, [shell])
 
   const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
-    shell.send({ type: 'url.changed', tabId, projectId, view, dynamicViewVariant })
+    shell.send({
+      type: 'url.changed',
+      tabId,
+      projectId,
+      view,
+      diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
+      dynamicViewVariant,
+    })
   })
 
   // `dynamic` is not a dependency on purpose: it sets up a diagram as it is created,
   // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
     sendUrlChanged(tabId, projectId, view)
-  }, [tabId, projectId, view])
+  }, [tabId, projectId, view, diffId, isComparing])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {

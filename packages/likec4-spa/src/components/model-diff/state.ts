@@ -8,6 +8,7 @@ import { deepEqual, shallowEqual } from 'fast-equals'
 import { atom, computed } from 'nanostores'
 import { isEmptyish } from 'remeda'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
+import { diffChanges } from './diff-changes'
 
 const cache = new DefaultWeakMap(($projectsDiffs: ReadableAtom<ProjectDiffs>) => {
   const $mode = atom<CompareViewMode>('changes')
@@ -40,6 +41,13 @@ const cache = new DefaultWeakMap(($projectsDiffs: ReadableAtom<ProjectDiffs>) =>
     return atom
   })
 
+  const changesOfViews = new DefaultMap((viewId: ViewId) =>
+    computed([$diffViews, $state], (views, { mode }) => {
+      const view = views?.[viewId]
+      return view ? diffChanges(view, mode) : null
+    })
+  )
+
   const ownersDiffView = new DefaultMap((viewId: ViewId) => {
     const atom = computed(
       $diffs,
@@ -66,6 +74,12 @@ const cache = new DefaultWeakMap(($projectsDiffs: ReadableAtom<ProjectDiffs>) =>
     $diffs,
     $compareView: (viewId: ViewId | undefined) => {
       return viewId ? compareViews.get(viewId) : $nullAtom
+    },
+    /**
+     * What the active diff changes in the view, as the compare mode shows it; `null` if it changes nothing there
+     */
+    $diffChanges: (viewId: ViewId) => {
+      return changesOfViews.get(viewId)
     },
     $ownersDiffView: (viewId: ViewId) => {
       return ownersDiffView.get(viewId)

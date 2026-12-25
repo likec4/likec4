@@ -1,12 +1,10 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { EdgeId, ViewId } from '@likec4/core/types'
-import { MarkdownWithRefs, useDiagram, useLikeC4Styles } from '@likec4/diagram'
+import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
-import { useStore } from '@nanostores/react'
 import { IconArrowRight } from '@tabler/icons-react'
 import { partition } from 'remeda'
-import { useLikeC4ProjectContext } from '../../../context/safeCtx'
 import { useNavigateToView } from '../hooks'
 import { LinkButton } from '../LinkButton'
 import { DockBody, Section, SectionTitle } from '../ui'
@@ -32,8 +30,8 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
   const diagram = useDiagram()
   const styles = useLikeC4Styles()
   const navigateToView = useNavigateToView()
-  const viewmodel = useLikeC4ProjectContext().$viewmodel(viewId)
-  const edge = useStore(viewmodel)?.findEdge(edgeId)
+  // with a model diff selected, of its compare view: with the relationships it adds
+  const edge = useLikeC4Model().findView(viewId)?.findEdge(edgeId)
   if (!edge) {
     return <ViewInspector viewId={viewId} />
   }

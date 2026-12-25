@@ -1,18 +1,20 @@
 import { EditorPanel } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useRafCallback, useResizeObserver } from '@react-hookz/web'
-import { useRef } from 'react'
+import { use, useRef } from 'react'
 import { useShellActions } from './hooks'
 import { Center } from './ui'
+import { ZoomControlsSlot } from './ZoomControls'
 
 /**
  * The free area between the docks. Reports where it is, once the docks settle,
  * so the diagram does not re-render on every frame of the column transition.
- * Holds the layout tools of the diagram while it is edited, at its top left.
+ * Holds the tools of the diagram: the layout ones while it is edited at its top left, the zoom at its bottom left.
  */
 export function ShellCenter() {
   const ref = useRef<HTMLDivElement>(null)
   const trigger = useShellActions()
+  const setZoomSlot = use(ZoomControlsSlot)
 
   const [measure] = useRafCallback(
     (_entry: ResizeObserverEntry) => {
@@ -38,6 +40,7 @@ export function ShellCenter() {
       <styled.div position="absolute" top="2" left="2">
         <EditorPanel />
       </styled.div>
+      <styled.div ref={setZoomSlot} position="absolute" bottom="2" left="2" />
     </Center>
   )
 }

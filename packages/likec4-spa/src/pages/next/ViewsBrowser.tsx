@@ -62,6 +62,7 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
           weight: 4,
           getFn: e => e.folder.isRoot ? null : e.folder.path,
         },
+        { name: 'drifted', weight: 4, getFn: e => e.hasLayoutDrifts ? 'drifted' : null },
         { name: 'tags', weight: 3, getFn: e => e.tags.map(tag => `#${tag}`) },
         { name: 'type', weight: 2, getFn: e => e._type },
         { name: 'description', weight: 1, getFn: e => e.description.text },
@@ -584,7 +585,8 @@ function SearchResults({ found, query, rowProps, ...props }: RowsProps & {
           <Item key={view.id}>
             <ViewLink view={view} nav={rowProps(0, i)} {...props}>
               <span>{view.titleOrId}</span>
-              {!view.folder.isRoot && (
+              {view.hasLayoutDrifts && <Drifted />}
+              {!view.folder.isRoot && !view.hasLayoutDrifts && (
                 <styled.span flex="1" minWidth="0" textAlign="end" textStyle="caption" color="text.dimmed" truncate>
                   {folderPath(view.folder)}
                 </styled.span>

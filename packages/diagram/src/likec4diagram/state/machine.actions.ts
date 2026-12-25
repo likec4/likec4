@@ -33,7 +33,7 @@ import { getViewFolderPath } from '@likec4/core/model'
 import { isString } from '@likec4/core/utils'
 import { type NodeChange, type Rect, getNodeDimensions, nodeToRect } from '@xyflow/system'
 import { produce } from 'immer'
-import { hasAtLeast, mapToObj, omit } from 'remeda'
+import { hasAtLeast, isDeepEqual, mapToObj, omit } from 'remeda'
 import {
   type ActorSystem,
   assertEvent,
@@ -1520,7 +1520,13 @@ export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
         }
       }
 
-      let recenter = !context.viewportChangedManually && !context.focusedNode && !context.activeWalkthrough
+      // The same area (another mode of a compare view, a change of a style) has nothing to fit anew:
+      // the diagram may be brought to a node, and stays there
+      const isSameArea = context.view._layout === nextView._layout
+        && isDeepEqual(context.view.bounds, nextView.bounds)
+
+      let recenter = !isSameArea
+        && !context.viewportChangedManually && !context.focusedNode && !context.activeWalkthrough
 
       // Check if comparing layouts is enabled and layout changed
       recenter = recenter || (

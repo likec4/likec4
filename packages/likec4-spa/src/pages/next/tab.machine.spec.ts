@@ -1,4 +1,5 @@
-import type { DiagramView, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
+import type { DiagramView, DiffId, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
+import type { TabDiff } from './tab.machine'
 import type { DiagramTabState } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
@@ -14,7 +15,9 @@ import {
 import {
   selectInspector,
   selectInspectorHidden,
+  selectIsCompareView,
   selectIsComparing,
+  selectIsDiffDock,
   selectIsWalkthrough,
   selectLeftDockMode,
   selectLeftDockOpen,
@@ -31,10 +34,19 @@ const otherView = { id: 'other' } as DiagramView
 /** The right dock of the shell, closed */
 const rightDockState = { mode: 'closed', width: 436 } as const
 
-function createTab(leftOpen: boolean, restore: DiagramTabState | null = null) {
+function createTab(leftOpen: boolean, restore: DiagramTabState | null = null, diff: TabDiff | null = null) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
-    input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, restore, rightDockState },
+    input: {
+      id: 'tab-1',
+      projectId: 'a' as ProjectId,
+      view,
+      diff,
+      diagram: diagramRef,
+      leftOpen,
+      restore,
+      rightDockState,
+    },
   }).start()
   const diagram = asFake(diagramRef)
   return {
@@ -701,6 +713,138 @@ describe('tabMachine', () => {
         },
       }).start()
       expect(selectSavedTab(tab.getSnapshot()).inspector).toEqual(element('x'))
+    })
+  })
+
+  describe('model diff', () => {
+    const onCompareView: TabDiff = { id: 'rfc' as DiffId, isCompareView: true }
+    const onModelView: TabDiff = { id: 'rfc' as DiffId, isCompareView: false }
+    /** The view with a diff, as another object of the same id */
+    const compareView = { id: 'index' } as DiagramView
+    const locked = {
+      enableEditor: false,
+      enableAISemanticLayout: false,
+      enableCompareWithLatest: false,
+      enableDynamicViewWalkthrough: false,
+    }
+
+    it('opens the left dock with the changes, on any view, and puts it back once the diff is left', () => {
+      const { tab, open, mode } = createTab(false)
+
+      tab.send({ type: 'view.changed', view: compareView, diff: onCompareView })
+      expect(open()).toBe(true)
+      expect(mode()).toBe('changes')
+      expect(selectIsDiffDock(tab.getSnapshot())).toBe(true)
+      expect(selectIsCompareView(tab.getSnapshot())).toBe(true)
+
+      // a view the diff does not change
+      tab.send({ type: 'view.changed', view: otherView, diff: onModelView })
+      expect(open()).toBe(true)
+      expect(mode()).toBe('changes')
+      expect(selectIsCompareView(tab.getSnapshot())).toBe(false)
+
+      tab.send({ type: 'view.changed', view: otherView })
+      expect(open()).toBe(false)
+      expect(mode()).toBe('views')
+    })
+
+    it('switches between the changes and the views, and keeps to them on another view', () => {
+      const { tab, mode } = createTab(true, null, onCompareView)
+      expect(mode()).toBe('changes')
+
+      tab.send({ type: 'leftDock.showViews' })
+      expect(mode()).toBe('views')
+      tab.send({ type: 'view.changed', view: otherView, diff: onCompareView })
+      expect(mode()).toBe('views')
+
+      tab.send({ type: 'leftDock.showChanges' })
+      expect(mode()).toBe('changes')
+    })
+
+    it('comes back to the changes after a walkthrough on a view the diff does not change', () => {
+      const { diagram, mode } = createTab(false, null, onModelView)
+      startWalkthrough(diagram)
+      expect(mode()).toBe('outline')
+      stopWalkthrough(diagram)
+      expect(mode()).toBe('changes')
+    })
+
+    it('leaves the diagram only to look at on a compare view: before it gets the view, until after the next one', () => {
+      const { tab, diagram } = createTab(false)
+      const features = diagram.getSnapshot().context.features
+      const send = vi.spyOn(diagram, 'send')
+
+      tab.send({ type: 'view.changed', view: compareView, diff: onCompareView })
+      expect(send.mock.calls.map(([e]) => e)).toMatchObject([
+        { type: 'update.features', features: locked },
+        { type: 'update.view', view: compareView },
+        { type: 'xyflow.fitDiagram' },
+      ])
+
+      // from one compare view to another: locked already
+      send.mockClear()
+      tab.send({ type: 'view.changed', view: otherView, diff: onCompareView })
+      expect(send.mock.calls.map(([e]) => e.type)).toEqual(['update.view'])
+
+      send.mockClear()
+      tab.send({ type: 'view.changed', view, diff: null })
+      expect(send.mock.calls.map(([e]) => e)).toMatchObject([
+        { type: 'update.view', view },
+        { type: 'update.features', features },
+      ])
+    })
+
+    it('does not fit the diagram anew in another mode of the diff', () => {
+      const { tab, diagram } = createTab(false, null, onCompareView)
+      const send = vi.spyOn(diagram, 'send')
+
+      tab.send({ type: 'view.changed', view: compareView, diff: onCompareView })
+
+      expect(send.mock.calls.map(([e]) => e.type)).toEqual(['update.view'])
+    })
+
+    it('ends the walkthrough of the view when it becomes a compare view', () => {
+      const { tab, diagram } = createTab(false)
+      diagram.send({ type: 'set', context: { activeWalkthrough: { stepId: 'step-01' } } })
+      const send = vi.spyOn(diagram, 'send')
+
+      tab.send({ type: 'view.changed', view: compareView, diff: onCompareView })
+
+      expect(send.mock.calls.map(([e]) => e.type)).toEqual([
+        'walkthrough.end',
+        'update.features',
+        'update.view',
+        'xyflow.fitDiagram',
+      ])
+    })
+
+    it('locks a diagram that starts on a compare view, of the tab or of another project', () => {
+      const diagramRef = createFakeDiagram()
+      const send = vi.spyOn(asFake(diagramRef), 'send')
+      const tab = createActor(tabMachine, {
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view: compareView,
+          diff: onCompareView,
+          diagram: diagramRef,
+          leftOpen: false,
+          rightDockState,
+        },
+      }).start()
+      expect(send.mock.calls.map(([e]) => e)).toMatchObject([{ type: 'update.features', features: locked }])
+
+      const next = createFakeDiagram()
+      const sendNext = vi.spyOn(asFake(next), 'send')
+      tab.send({
+        type: 'project.changed',
+        projectId: 'b' as ProjectId,
+        view: compareView,
+        diff: onCompareView,
+        diagram: next,
+      })
+      expect(sendNext.mock.calls.map(([e]) => e)).toMatchObject([{ type: 'update.features', features: locked }])
+      tab.stop()
     })
   })
 

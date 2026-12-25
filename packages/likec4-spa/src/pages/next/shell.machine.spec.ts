@@ -1,4 +1,4 @@
-import type { DiagramView, Fqn, ProjectId } from '@likec4/core/types'
+import type { DiagramView, DiffId, Fqn, ProjectId } from '@likec4/core/types'
 import type { SavedTab } from './tab.state'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
@@ -250,6 +250,23 @@ describe('shellMachine', () => {
     url()
     url('sequence')
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it('tells the tab the model diff selected: a new one, the one shown, and one that moves to another project', () => {
+    const { shell, tab } = createShell()
+    const diff = { id: 'rfc' as DiffId, isCompareView: false }
+    const url = (tabId: string, projectId: ProjectId, selected: typeof diff | null) =>
+      shell.send({ type: 'url.changed', tabId, projectId, view, diff: selected })
+    const diffOf = (id: string) => tab(id).getSnapshot().context.diff
+
+    url('main', projectA, diff)
+    expect(diffOf('main')).toEqual(diff)
+    url('main', projectA, null)
+    expect(diffOf('main')).toBeNull()
+    url('main', projectA, diff)
+    expect(diffOf('main')).toEqual(diff)
+    url('main', 'another' as ProjectId, null)
+    expect(diffOf('main')).toBeNull()
   })
 
   it('stops every tab and diagram when stopped', () => {

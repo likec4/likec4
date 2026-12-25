@@ -1,8 +1,8 @@
 import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
-import { Menu, MenuDropdown, MenuItem, MenuTarget } from '@mantine/core'
-import { createReactComponent, IconCheck, IconChevronDown, IconSchema } from '@tabler/icons-react'
-import { menuRowClass } from '../../components/view-page/menu-styles'
+import { Menu, MenuDropdown, MenuTarget } from '@mantine/core'
+import { createReactComponent, IconChevronDown, IconSchema } from '@tabler/icons-react'
+import { MenuRadioItem } from './MenuRadioItem'
 import { Separator, TextButton } from './ui'
 
 /** A sequence diagram: two lifelines, a call and its response */
@@ -100,28 +100,15 @@ export function ViewVariantMenu() {
           </TextButton>
         </MenuTarget>
         <MenuDropdown aria-label="Show the view as">
-          {variants.map(v => {
-            const checked = v.value === current
-            return (
-              <MenuItem
-                key={v.value}
-                role="menuitemradio"
-                aria-checked={checked}
-                className={menuRowClass}
-                leftSection={
-                  <styled.span display="inline-flex" width="[14px]" color="text.link">
-                    {checked && <IconCheck size={14} stroke={2} />}
-                  </styled.span>
-                }
-                onClick={() => diagram.switchDynamicViewVariant(v.value)}
-              >
-                <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
-                  <styled.span fontWeight="medium">{v.label}</styled.span>
-                  <styled.span textStyle="caption" color="text.dimmed">{v.hint}</styled.span>
-                </styled.span>
-              </MenuItem>
-            )
-          })}
+          {variants.map(v => (
+            <MenuRadioItem
+              key={v.value}
+              checked={v.value === current}
+              label={v.label}
+              hint={v.hint}
+              onClick={() => diagram.switchDynamicViewVariant(v.value)}
+            />
+          ))}
         </MenuDropdown>
       </Menu>
       {/* the tools of the view apart from those of the app */}

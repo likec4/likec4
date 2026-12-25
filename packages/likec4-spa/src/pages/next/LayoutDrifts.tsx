@@ -10,29 +10,24 @@ import type {
 import type { MouseEvent } from 'react'
 import { selectDiagramContext, useDiagram, useDiagramCompareLayout, useDiagramSelector } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
-import { token } from '@likec4/styles/tokens'
-import { useDebouncedCallback } from '@mantine/hooks'
 import { useStore } from '@nanostores/react'
-import { IconArrowNarrowRight } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { filter, hasAtLeast, map, partition, pipe } from 'remeda'
 import { useLikeC4ViewContext } from '../../context/safeCtx'
+import { type ChangeKind, ChangeDot, ChangeTag, ChangeTags, EdgeEnds, indentOf, useLightUp } from './change-rows'
 import { RowList } from './inspector/parts'
-import { type HighlightTarget, highlight, useHighlightSelection } from './selection-highlight'
 import { DockBody, RowButton, Section, SectionTitle } from './ui'
-
-type DriftKind = 'added' | 'removed' | 'changed'
 
 /** The drifts of the view as a whole, those of its elements and relationships are in their own lists */
 const viewDrifts = {
   'removed': { label: 'The view was removed', kind: 'removed' },
   'type-changed': { label: 'The view type changed', kind: 'changed' },
-} as const satisfies Partial<Record<LayoutedViewDriftReason, { label: string; kind: DriftKind }>>
+} as const satisfies Partial<Record<LayoutedViewDriftReason, { label: string; kind: ChangeKind }>>
 
 const isViewDrift = (drift: LayoutedViewDriftReason): drift is keyof typeof viewDrifts => drift in viewDrifts
 
-const nodeDrifts: Record<DiagramNodeDriftReason, { label: string; kind: DriftKind }> = {
+const nodeDrifts: Record<DiagramNodeDriftReason, { label: string; kind: ChangeKind }> = {
   'removed': { label: 'removed', kind: 'removed' },
   'added': { label: 'added', kind: 'added' },
   'label-changed': { label: 'label', kind: 'changed' },
@@ -44,7 +39,7 @@ const nodeDrifts: Record<DiagramNodeDriftReason, { label: string; kind: DriftKin
   'shape-changed': { label: 'shape', kind: 'changed' },
 }
 
-const edgeDrifts: Record<DiagramEdgeDriftReason, { label: string; kind: DriftKind }> = {
+const edgeDrifts: Record<DiagramEdgeDriftReason, { label: string; kind: ChangeKind }> = {
   'removed': { label: 'removed', kind: 'removed' },
   'added': { label: 'added', kind: 'added' },
   'label-added': { label: 'label added', kind: 'added' },
@@ -108,7 +103,7 @@ const selectDrifts = selectDiagramContext(ctx => ({
  * A click selects it too, and the row of what is selected is the current one. A click outside of the rows deselects.
  * A click on the current row switches to the other layout, to compare the two back and forth.
  * The elements are a tree, with those that only the other layout has: a click on such one switches to it.
- * What is selected stays lit up ({@link useHighlightSelection}).
+ * What is selected stays lit up ({@link useLightUp}).
  * The diagram keeps the selected node (an end of the relationship) in place when the layout is switched, to compare the two.
  * A copy of the drifts of the compare panel of the diagram, in the look of the shell.
  */
@@ -138,19 +133,7 @@ export function LayoutDrifts() {
   })
   useEffect(() => pickPicked(), [shownLayout])
 
-  // back to what is selected
-  const unhighlight = useDebouncedCallback(useHighlightSelection(), 250)
-  const highlightRow = (target: HighlightTarget) => {
-    unhighlight.cancel()
-    highlight(diagram, target)
-  }
-  // by the pointer and by the keyboard alike
-  const lightUp = (target: HighlightTarget) => ({
-    onMouseEnter: () => highlightRow(target),
-    onFocus: () => highlightRow(target),
-    onMouseLeave: unhighlight,
-    onBlur: unhighlight,
-  })
+  const lightUp = useLightUp()
 
   // as a click on the empty canvas does
   const deselect = (event: MouseEvent<HTMLElement>) => {
@@ -177,7 +160,7 @@ export function LayoutDrifts() {
           <styled.ul margin="0" padding="0" listStyle="none" display="flex" flexDirection="column" gap="1">
             {view.map(drift => (
               <styled.li key={drift} display="flex" alignItems="center" gap="2" textStyle="control">
-                <DriftDot aria-hidden kind={viewDrifts[drift].kind} />
+                <ChangeDot aria-hidden kind={viewDrifts[drift].kind} />
                 {viewDrifts[drift].label}
               </styled.li>
             ))}
@@ -192,8 +175,7 @@ export function LayoutDrifts() {
               <RowButton
                 key={node.id}
                 flexWrap="wrap"
-                // under its container, as deep as the dock has the room for
-                style={{ paddingInlineStart: `calc(${token.var('spacing.2')} + ${Math.min(node.depth, 5)} * 14px)` }}
+                style={{ paddingInlineStart: indentOf(node.depth) }}
                 {...!node.isShown && { color: 'text.dimmed' }}
                 aria-current={node.isShown && node.id === selectedNode}
                 onClick={() => {
@@ -211,9 +193,9 @@ export function LayoutDrifts() {
                 {...node.lightUp && lightUp({ node: node.lightUp })}
               >
                 <span>{node.title}</span>
-                <DriftTags>
-                  {node.drifts.map(d => <DriftTag key={d} kind={nodeDrifts[d].kind}>{nodeDrifts[d].label}</DriftTag>)}
-                </DriftTags>
+                <ChangeTags>
+                  {node.drifts.map(d => <ChangeTag key={d} kind={nodeDrifts[d].kind}>{nodeDrifts[d].label}</ChangeTag>)}
+                </ChangeTags>
               </RowButton>
             ))}
           </RowList>
@@ -238,14 +220,10 @@ export function LayoutDrifts() {
                 }}
                 {...lightUp({ edge: edge.id })}
               >
-                <styled.span display="flex" alignItems="center" gap="1" minWidth="0">
-                  <styled.span truncate>{edge.source}</styled.span>
-                  <IconArrowNarrowRight size={14} stroke={1.5} aria-label="to" style={{ flex: 'none' }} />
-                  <styled.span truncate>{edge.target}</styled.span>
-                </styled.span>
-                <DriftTags>
-                  {edge.drifts.map(d => <DriftTag key={d} kind={edgeDrifts[d].kind}>{edgeDrifts[d].label}</DriftTag>)}
-                </DriftTags>
+                <EdgeEnds source={edge.source} target={edge.target} />
+                <ChangeTags>
+                  {edge.drifts.map(d => <ChangeTag key={d} kind={edgeDrifts[d].kind}>{edgeDrifts[d].label}</ChangeTag>)}
+                </ChangeTags>
               </RowButton>
             ))}
             {otherEdges && <OtherLayoutRow kind={otherEdges} />}
@@ -265,64 +243,7 @@ function OtherLayoutRow({ kind }: { kind: 'added' | 'removed' }) {
   return (
     <RowButton color="text.dimmed" onClick={() => switchLayout(isAdded ? 'auto' : 'manual')}>
       <span>{isAdded ? 'New relationships added in Latest' : 'Removed relationships are in Manual'}</span>
-      <DriftDot aria-hidden kind={kind} />
+      <ChangeDot aria-hidden kind={kind} />
     </RowButton>
   )
 }
-
-const DriftTags = styled('span', {
-  base: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '1',
-  },
-})
-
-const DriftTag = styled('span', {
-  base: {
-    flex: 'none',
-    paddingInline: '1.5',
-    borderRadius: 'xs',
-    borderWidth: 'default',
-    borderStyle: 'solid',
-    textStyle: 'caption',
-    fontWeight: 'medium',
-    lineHeight: '[18px]',
-  },
-  variants: {
-    kind: {
-      removed: {
-        color: 'likec4.diff.removed',
-        backgroundColor: 'likec4.diff.removed/5',
-        borderColor: 'likec4.diff.removed/40',
-      },
-      added: {
-        // the green fill is too dark for small text on the dock
-        color: 'status.success.light.text',
-        backgroundColor: 'likec4.diff.added/5',
-        borderColor: 'likec4.diff.added/40',
-      },
-      changed: {
-        color: 'likec4.diff.modified',
-        backgroundColor: 'likec4.diff.modified/5',
-        borderColor: 'likec4.diff.modified/40',
-      },
-    },
-  },
-})
-
-const DriftDot = styled('span', {
-  base: {
-    flex: 'none',
-    width: '[8px]',
-    height: '[8px]',
-    borderRadius: '[50%]',
-  },
-  variants: {
-    kind: {
-      removed: { backgroundColor: 'likec4.diff.removed' },
-      added: { backgroundColor: 'likec4.diff.added' },
-      changed: { backgroundColor: 'likec4.diff.modified' },
-    },
-  },
-})

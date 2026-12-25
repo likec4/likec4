@@ -142,6 +142,26 @@ describe('detached state - canvas detach and attach', () => {
     expect(stopped).toHaveBeenCalledTimes(1)
   })
 
+  it('fits an update of the view only if its area changes', ({ createDiagram, expect }) => {
+    const diagram = createDiagram(withDynamicView)
+    vi.runAllTimers()
+    // brought to a node, not by the user
+    const centered = { x: 30, y: 40, zoom: 2 }
+    diagram.canvas?.setViewport(centered)
+    diagram.send({ type: 'xyflow.viewportMoved', viewport: centered, manually: false })
+    expect(diagram.context.viewportChangedManually).toBe(false)
+
+    const { view } = diagram.context
+    diagram.updateView({ ...view, title: 'Same area' })
+    vi.runAllTimers()
+    expect(diagram.context.view.title).toBe('Same area')
+    expect(diagram.canvas?.viewport).toEqual(centered)
+
+    diagram.updateView({ ...view, bounds: { ...view.bounds, width: view.bounds.width * 2 } })
+    vi.runAllTimers()
+    expect(diagram.canvas?.viewport).not.toEqual(centered)
+  })
+
   it('puts the fitted viewport on the new canvas, without animation', ({ createDiagram, expect }) => {
     const diagram = createDiagram(withDynamicView)
     vi.runAllTimers()

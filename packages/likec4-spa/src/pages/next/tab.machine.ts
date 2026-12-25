@@ -1,6 +1,16 @@
-import type { DiagramEdge, DiagramNode, DiagramView, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
+import type {
+  DiagramEdge,
+  DiagramNode,
+  DiagramView,
+  DiffId,
+  Fqn,
+  NodeId,
+  ProjectId,
+  ViewId,
+} from '@likec4/core/types'
 import type {
   DiagramActorRef,
+  EnabledFeatures,
   RelationshipDetailsActorRef,
   RelationshipDetailsRequest,
   RelationshipsBrowserActorRef,
@@ -95,6 +105,17 @@ export const diagramLink = fromCallback(
   },
 )
 
+/**
+ * The model diff selected in the project of the tab
+ */
+export interface TabDiff {
+  readonly id: DiffId
+  /**
+   * Whether the view of the tab is its compare view (the diff changes the view), not the view of the model
+   */
+  readonly isCompareView: boolean
+}
+
 export interface TabInput {
   readonly id: string
   readonly projectId: ProjectId
@@ -102,6 +123,10 @@ export interface TabInput {
    * The view the tab opens with
    */
   readonly view: DiagramView
+  /**
+   * The model diff selected in the project, if any
+   */
+  readonly diff?: TabDiff | null | undefined
   /**
    * The diagram actor of the tab, created by the shell; the tab owns it from here on
    */
@@ -146,6 +171,15 @@ export interface TabContext {
    * (the page follows the URL, which the tab of the shell follows a moment later)
    */
   readonly view: DiagramView
+  /**
+   * The model diff selected in the project: the left dock shows what it changes.
+   * On its compare view the diagram is only to look at ({@link compareViewFeatures})
+   */
+  readonly diff: TabDiff | null
+  /**
+   * The features the diagram has on a view of the model, kept while it shows a compare view
+   */
+  readonly modelViewFeatures: EnabledFeatures | null
   /**
    * The diagram actor: a root of its own system (it registers system-wide ids, `diagram`, `overlays`...,
    * so two of them cannot share one), hence not a child; the tab hears it through {@link diagramLink}
@@ -194,9 +228,10 @@ export interface TabContext {
 
 export type TabEvents =
   /**
-   * The tab navigated to another view: the tab shows it on its diagram
+   * The tab navigated to another view, or the model diff selected in the project changed:
+   * the tab shows it on its diagram
    */
-  | { type: 'view.changed'; view: DiagramView }
+  | { type: 'view.changed'; view: DiagramView; diff?: TabDiff | null | undefined }
   /**
    * The area the diagram fits into changed (the docks around it)
    */
@@ -204,7 +239,13 @@ export type TabEvents =
   /**
    * The tab moved to another project: a new diagram, created by the shell, replaces the old one
    */
-  | { type: 'project.changed'; projectId: ProjectId; view: DiagramView; diagram: DiagramActorRef }
+  | {
+    type: 'project.changed'
+    projectId: ProjectId
+    view: DiagramView
+    diagram: DiagramActorRef
+    diff?: TabDiff | null | undefined
+  }
   /**
    * From the diagram, through {@link diagramLink}
    */
@@ -270,10 +311,12 @@ export type TabEvents =
    */
   | { type: 'leftDock.toggle' }
   /**
-   * During a walkthrough: the left dock shows the views, or the steps again
+   * During a walkthrough: the left dock shows the views, or the steps again;
+   * with a model diff selected: the views, or the changes again
    */
   | { type: 'leftDock.showViews' }
   | { type: 'leftDock.showOutline' }
+  | { type: 'leftDock.showChanges' }
   /**
    * When the right dock state changes
    */
@@ -378,6 +421,32 @@ const assignDetails = () =>
     },
   })
 
+/**
+ * A compare view is not a view of the sources: no editing (it would be saved as the layout of the view),
+ * no comparison of its layouts, no walkthrough
+ */
+const compareViewFeatures = {
+  enableEditor: false,
+  enableAISemanticLayout: false,
+  enableCompareWithLatest: false,
+  enableDynamicViewWalkthrough: false,
+} as const satisfies Partial<EnabledFeatures>
+
+/**
+ * Leaves the diagram only to look at, for a compare view. Before the diagram gets the view:
+ * its editor would refuse the view while it has changes to save, and a walkthrough is of the steps of the old one.
+ *
+ * @returns the features it had, to give them back
+ */
+function lockDiagram(diagram: DiagramActorRef): EnabledFeatures {
+  const { features, activeWalkthrough } = diagram.getSnapshot().context
+  if (activeWalkthrough) {
+    diagram.send({ type: 'walkthrough.end' })
+  }
+  diagram.send({ type: 'update.features', features: { ...features, ...compareViewFeatures } })
+  return features
+}
+
 const diagram = machine.createStateConfig({
   // A parallel region is active as long as the tab: the link lives (and the diagram with it) until the tab stops
   invoke: {
@@ -385,13 +454,20 @@ const diagram = machine.createStateConfig({
     src: 'diagramLink',
     input: ({ context }) => ({ diagram: context.diagram }),
   },
+  // a new diagram: of the tab, or of the project it moved to
+  entry: assign({
+    modelViewFeatures: ({ context }) => context.diff?.isCompareView ? lockDiagram(context.diagram) : null,
+  }),
   on: {
     // The diagram is ready on its view: put the saved state back, once
     'diagram.initialized': {
       guard: ({ context }) => context.restore !== null,
       actions: enqueueActions(({ context, enqueue }) => {
         if (context.restore) {
-          replayDiagramState(context.diagram, context.restore)
+          replayDiagramState(
+            context.diagram,
+            context.diff?.isCompareView ? { ...context.restore, walkthroughStepId: null } : context.restore,
+          )
         }
         enqueue.assign({ restore: null })
       }),
@@ -404,6 +480,7 @@ const diagram = machine.createStateConfig({
         assign(({ event }) => ({
           projectId: event.projectId,
           view: event.view,
+          diff: event.diff ?? null,
           diagram: event.diagram,
           // saved for the old diagram
           restore: null,
@@ -417,9 +494,14 @@ const diagram = machine.createStateConfig({
       ],
     },
     'view.changed': {
-      // another view, or the same in another layout
-      guard: ({ context, event }) => context.view !== event.view,
+      // another view, or the same in another layout, or another diff
+      guard: ({ context, event }) => context.view !== event.view || !shallowEqual(context.diff, event.diff ?? null),
       actions: enqueueActions(({ context, event, enqueue }) => {
+        const diff = event.diff ?? null
+        enqueue.assign({ diff })
+        if (context.view === event.view) {
+          return
+        }
         enqueue.assign({ view: event.view, reveal: null })
         // another view (not the same in another layout): what the inspector showed was of the old one,
         // unless the tab came here to show an element of it
@@ -444,6 +526,11 @@ const diagram = machine.createStateConfig({
           enqueue.raise({ type: 'relationships.close' })
           enqueue.raise({ type: 'relationshipDetails.close' })
         }
+        const isCompareView = diff?.isCompareView === true
+        const { modelViewFeatures } = context
+        if (isCompareView && !modelViewFeatures) {
+          enqueue.assign({ modelViewFeatures: lockDiagram(context.diagram) })
+        }
         // Nothing else feeds the diagram: the tab owns it
         context.diagram.send({
           type: 'update.view',
@@ -451,6 +538,14 @@ const diagram = machine.createStateConfig({
           projectId: context.projectId,
           source: 'external',
         })
+        if (!isCompareView && modelViewFeatures) {
+          enqueue.assign({ modelViewFeatures: null })
+          context.diagram.send({ type: 'update.features', features: modelViewFeatures })
+        }
+        // the same view laid out anew, with the nodes elsewhere (the modes of one diff keep them in place)
+        if (context.view.id === event.view.id && context.diff?.id !== diff?.id) {
+          context.diagram.send({ type: 'xyflow.fitDiagram' })
+        }
       }),
     },
     'element.reveal': {
@@ -777,6 +872,37 @@ const leftDock = machine.createStateConfig({
         'diagram.walkthroughStarted': 'walkthrough',
         'diagram.comparingStarted': 'comparing',
       },
+      // comes back here from a walkthrough (a comparison of layouts) too
+      always: {
+        guard: ({ context }) => context.diff !== null,
+        target: 'diff',
+      },
+    },
+    diff: {
+      entry: openLeftDock(),
+      exit: restoreLeftDock(),
+      on: {
+        // on the views the diff does not change
+        'diagram.walkthroughStarted': 'walkthrough',
+        'diagram.comparingStarted': 'comparing',
+      },
+      always: {
+        guard: ({ context }) => context.diff === null,
+        target: 'views',
+      },
+      initial: 'changes',
+      states: {
+        changes: {
+          on: {
+            'leftDock.showViews': 'views',
+          },
+        },
+        views: {
+          on: {
+            'leftDock.showChanges': 'changes',
+          },
+        },
+      },
     },
     walkthrough: {
       entry: openLeftDock(),
@@ -814,8 +940,8 @@ const leftDock = machine.createStateConfig({
  *
  * Four regions:
  * - `diagram`: hears the diagram ({@link diagramLink});
- * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough
- *   or the drifts of a comparison of layouts. A walkthrough (a comparison) opens the dock and shows its steps
+ * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough,
+ *   the drifts of a comparison of layouts, or the changes of the model diff selected. A walkthrough (a comparison) opens the dock and shows its steps
  *   (the drifts); the user may switch from the steps to the views and back while the walkthrough runs.
  *   When it ends the dock shows the views and is put back as it was before.
  * - `inspector`: what the inspector shows. A click on a node shows its element, a click on the canvas the view;
@@ -831,6 +957,8 @@ export const tabMachine = machine.createMachine({
     id: input.id,
     projectId: input.projectId,
     view: input.view,
+    diff: input.diff ?? null,
+    modelViewFeatures: null,
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
     restore: input.restore ?? null,
@@ -878,14 +1006,17 @@ export function selectLeftDockPreferredOpen(snapshot: TabSnapshot): boolean {
 }
 
 /**
- * What the left dock shows: the views, the steps of a walkthrough, or the drifts of a comparison
+ * What the left dock shows: the views, the steps of a walkthrough, the drifts of a comparison,
+ * or the changes of the model diff selected
  */
-export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' | 'drifts' {
+export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' | 'drifts' | 'changes' {
   switch (true) {
     case snapshot.matches({ leftDock: { walkthrough: 'outline' } }):
       return 'outline'
     case snapshot.matches({ leftDock: 'comparing' }):
       return 'drifts'
+    case snapshot.matches({ leftDock: { diff: 'changes' } }):
+      return 'changes'
     default:
       return 'views'
   }
@@ -896,6 +1027,20 @@ export function selectLeftDockMode(snapshot: TabSnapshot): 'views' | 'outline' |
  */
 export function selectIsComparing(snapshot: TabSnapshot): boolean {
   return snapshot.matches({ leftDock: 'comparing' })
+}
+
+/**
+ * The left dock is of the model diff selected: its changes, or the views
+ */
+export function selectIsDiffDock(snapshot: TabSnapshot): boolean {
+  return snapshot.matches({ leftDock: 'diff' })
+}
+
+/**
+ * The tab shows the compare view of the model diff selected, not a view of the model
+ */
+export function selectIsCompareView(snapshot: TabSnapshot): boolean {
+  return snapshot.context.diff?.isCompareView === true
 }
 
 /**

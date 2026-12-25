@@ -1,21 +1,21 @@
-import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
+import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
-import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, ViewIcon } from '@likec4/diagram'
+import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { Collapse } from '@mantine/core'
 import { IconArrowRight } from '@tabler/icons-react'
 import { type ReactNode, Fragment, useId, useState } from 'react'
-import { entries, sortBy } from 'remeda'
-import { useCurrentViewModel } from '../../../hooks'
+import { entries } from 'remeda'
+import { useCurrentViewId } from '../../../hooks'
 import { useTab } from '../ctx'
 import { useShellActions } from '../hooks'
 import { LinkButton } from '../LinkButton'
 import { DockBody, RowButton, RowCaption, RowLink, RowMeta, RowText, StickyHead } from '../ui'
 import { ElementStyle } from './ElementStyle'
-import { useEditableNode, useInspectorRefActions } from './hooks'
+import { useEditableNode, useInspectorRefActions, useViewsOfElement } from './hooks'
 import { ElementMark, FactList, RecipeButton, RowList, Swatch, Tags } from './parts'
 
 /** How many relationships a list shows before "show more" */
@@ -28,8 +28,11 @@ const RELATIONSHIPS_LIMIT = 8
 export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const tab = useTab()
   const refActions = useInspectorRefActions()
-  const viewModel = useCurrentViewModel()
-  const element = viewModel.$model.findElement(fqn)
+  // not the model of the project: with a model diff selected, the elements it adds are here too
+  const model = useLikeC4Model()
+  const viewModel = model.findView(useCurrentViewId())
+  const element = model.findElement(fqn)
+  const views = useViewsOfElement(fqn)
   // while the diagram is edited, the style of the element in the view (the node toolbar of the diagram)
   const editableNode = useEditableNode(fqn)
   if (!element) {
@@ -39,17 +42,14 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
     tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: target.id } })
   }
   const fill = (target: LikeC4Model.Element) => {
-    const color = viewModel.findNodeWithElement(target.id)?.color ?? target.color
-    return viewModel.$model.$styles.colors(color).elements.fill
+    const color = viewModel?.findNodeWithElement(target.id)?.color ?? target.color
+    return model.$styles.colors(color).elements.fill
   }
 
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
   const children = [...element.children()]
   const incoming = [...element.incoming()]
   const outgoing = [...element.outgoing()]
-  // its own views first
-  const isOwnView = (v: LikeC4ViewModel) => v._type === 'element' && v.viewOf?.id === element.id
-  const views = sortBy([...element.views()], v => (isOwnView(v) ? 0 : 1))
   const metadata = entries(element.metadata).sort(([a], [b]) => a.localeCompare(b))
 
   return (
@@ -174,9 +174,9 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
                 search>
                 <ViewIcon view={v} colored size={15} />
                 <RowText flex="1">
-                  <span>{v.titleOrId}</span>
+                  <span>{v.title}</span>
                 </RowText>
-                {isOwnView(v) && <RowMeta>of this element</RowMeta>}
+                {v.isOwn && <RowMeta>of this element</RowMeta>}
               </RowLink>
             ))}
           </RowList>

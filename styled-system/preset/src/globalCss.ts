@@ -195,6 +195,10 @@ export const globalCss = defineGlobalStyles({
       outlineStyle: 'dashed',
       opacity: 0.45,
       filter: 'grayscale(70%)',
+      // dimmed as the others are
+      '&:has([data-likec4-dimmed])': {
+        opacity: 0.25,
+      },
     },
     // Edge containers inside the edge redefine the stroke variable, so it is set on descendants too
     '& .react-flow__edge.likec4-diff-added *': {
@@ -209,6 +213,9 @@ export const globalCss = defineGlobalStyles({
     },
     '& .react-flow__edge.likec4-diff-removed': {
       opacity: 0.55,
+      '&:has([data-likec4-dimmed])': {
+        opacity: 0.25,
+      },
       '& .react-flow__edge-path': {
         strokeDasharray: '6 6',
       },

@@ -1,9 +1,8 @@
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { ViewId } from '@likec4/core/types'
-import { MarkdownWithRefs, useDiagramCompareLayout } from '@likec4/diagram'
+import { MarkdownWithRefs, useDiagramCompareLayout, useLikeC4Model } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { IconAlertTriangle, IconFolder } from '@tabler/icons-react'
-import { useProjectModel } from '../../../hooks'
 import { driftText } from '../drift-text'
 import { LinkButton } from '../LinkButton'
 import { StartWalkthrough } from '../StartWalkthrough'
@@ -31,7 +30,8 @@ const Stat = styled('div', {
  */
 export function ViewInspector({ viewId }: { viewId: ViewId }) {
   const refActions = useInspectorRefActions()
-  const view = useProjectModel().findView(viewId)
+  // with a model diff selected, its compare view
+  const view = useLikeC4Model().findView(viewId)
   if (!view) {
     return null
   }

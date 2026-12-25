@@ -14,6 +14,7 @@ import { assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import {
   type TabActorRef,
+  type TabDiff,
   type TabInput,
   type TabSnapshot,
   selectInspectorHidden,
@@ -95,6 +96,10 @@ export type ShellEvents =
     tabId: string
     projectId: ProjectId
     view: DiagramView
+    /**
+     * The model diff selected in the project, if any: `view` may be its compare view
+     */
+    diff?: TabDiff | null | undefined
     dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   }
   | { type: 'tab.close'; tabId: string }
@@ -321,7 +326,7 @@ const mainTabFirst = () =>
 const showUrlTab = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'url.changed')
-    const { tabId, projectId, view } = event
+    const { tabId, projectId, view, diff } = event
     const slot = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = (dynamicViewVariant = event.dynamicViewVariant) =>
@@ -341,6 +346,7 @@ const showUrlTab = () =>
         id: tabId,
         projectId,
         view,
+        diff,
         diagram,
         leftOpen,
         rightDockState: context.dock.right,
@@ -379,6 +385,7 @@ const showUrlTab = () =>
                   id: tabId,
                   projectId,
                   view,
+                  diff,
                   diagram,
                   leftOpen: saved.leftOpen,
                   restore,
@@ -400,9 +407,9 @@ const showUrlTab = () =>
       }
     } else if (slot.actor.getSnapshot().context.projectId !== projectId) {
       const diagram = createDiagram()
-      enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diagram })
+      enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diff, diagram })
     } else {
-      enqueue.sendTo(slot.actor, { type: 'view.changed', view })
+      enqueue.sendTo(slot.actor, { type: 'view.changed', view, diff })
     }
     if (context.activeTabId !== tabId) {
       enqueue.assign({ activeTabId: tabId })

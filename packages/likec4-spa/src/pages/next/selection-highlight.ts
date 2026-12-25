@@ -12,9 +12,8 @@ const selectSelected = selectDiagramContext(ctx => {
   return {
     node: isSingle ? nodes[0]?.data.id ?? null : null,
     edge: isSingle ? edges[0]?.data.id ?? null : null,
-    // the nodes of another layout (or of an updated one) come without the highlight
-    layout: ctx.view._layout,
-    hash: ctx.view.hash,
+    // the nodes of another layout, compare mode or an updated view come without the highlight
+    nodes: ctx.view.nodes,
   }
 })
 
@@ -48,11 +47,11 @@ export function useHighlightSelection(): () => void {
  */
 export function KeepSelectionHighlighted(): null {
   const diagram = useDiagram()
-  const { node, edge, layout, hash } = useDiagramSelector(selectSelected)
+  const { node, edge, nodes } = useDiagramSelector(selectSelected)
   const highlightSelection = useHighlightSelection()
 
   // oxlint-disable-next-line eslint-plugin-react-hooks/exhaustive-deps
-  useEffect(highlightSelection, [diagram, node, edge, layout, hash])
+  useEffect(highlightSelection, [diagram, node, edge, nodes])
   useEffect(() => () => diagram.unhighlightAll(), [diagram])
 
   return null

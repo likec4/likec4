@@ -36,6 +36,7 @@ import {
   useTab,
   useTabSelector,
 } from './ctx'
+import { DiffMenu } from './DiffMenu'
 import { EditToggle } from './EditToggle'
 import { useShellActions } from './hooks'
 import { LayoutDriftButton } from './LayoutDriftButton'
@@ -415,6 +416,7 @@ export function ShellHeader() {
             <ViewVariantMenu />
           </>
         )}
+        <DiffMenu />
         <LayoutDriftButton />
         <EditToggle />
         <IconButton
