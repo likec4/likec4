@@ -40,6 +40,7 @@ describe('elementNodeBox', () => {
     )
     expect(box).toMatchObject({ width: 180, height: 100, technology: [], description: [] })
     expect(box!.title).toHaveLength(2)
+    expect(box!.title.at(-1)).toMatch(/…$/)
   })
 
   it('keeps technology on a single line', () => {
@@ -51,6 +52,7 @@ describe('elementNodeBox', () => {
       styles,
     )
     expect(box!.technology).toHaveLength(1)
+    expect(box!.technology[0]).toMatch(/…$/)
   })
 
   it('limits description lines', () => {
@@ -59,10 +61,14 @@ describe('elementNodeBox', () => {
         + 'clamped by the line clamp, because the description is limited to five lines on medium nodes. '
         + 'Some more text to be sure that it is clamped.',
     }
-    expect(elementNodeBox(node({ title: 'Long description', description }), styles)!.description).toHaveLength(5)
-    expect(
-      elementNodeBox(node({ title: 'Long description', description, style: { size: 'sm' } }), styles)!.description,
-    ).toHaveLength(3)
+    const mdDesc = elementNodeBox(node({ title: 'Long description', description }), styles)!.description
+    expect(mdDesc).toHaveLength(5)
+    expect(mdDesc.at(-1)).toMatch(/…$/)
+
+    const smDesc = elementNodeBox(node({ title: 'Long description', description, style: { size: 'sm' } }), styles)!
+      .description
+    expect(smDesc).toHaveLength(3)
+    expect(smDesc.at(-1)).toMatch(/…$/)
   })
 
   it('preserves explicit line breaks', () => {
