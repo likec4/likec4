@@ -25,8 +25,6 @@ export const shellFeatures = ({ editor, semanticLayout }: {
   enableDynamicViewWalkthrough: true,
   enableElementTags: true,
   enableCompareWithLatest: true,
-  // Notes are not yet implemented
-  enableNotes: false,
   enableNotations: true,
   enableExperimentalViewTransitions: true,
 })

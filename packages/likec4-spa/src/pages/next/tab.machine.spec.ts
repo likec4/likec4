@@ -339,6 +339,22 @@ describe('tabMachine', () => {
       expect(details(tab)).not.toBeNull()
     })
 
+    it('makes way for the browser asked for from the details, open under them or not', () => {
+      const { tab, diagram } = createTab()
+      openDetails(diagram, { edgeId: 'e1' })
+      openBrowser(diagram)
+      expect(details(tab)).toBeNull()
+      expect(browser(tab)).not.toBeNull()
+
+      const opened = browser(tab)
+      openDetails(diagram, { edgeId: 'e1' })
+      expect(details(tab)).not.toBeNull()
+      openBrowser(diagram)
+      expect(details(tab)).toBeNull()
+      expect(browser(tab)).toBe(opened)
+      expect(selectSavedTab(tab.getSnapshot()).relationshipDetails).toBeNull()
+    })
+
     it('hides the inspector while the details or the browser are open, until both are closed', () => {
       const { tab, diagram } = createTab()
       const hidden = () => selectInspectorHidden(tab.getSnapshot())
@@ -527,9 +543,27 @@ describe('tabMachine', () => {
       expect(requested).toHaveBeenCalledTimes(3)
       expect(dismissed).not.toHaveBeenCalled()
 
+      // it peeks, as asked
+      tab.send({ type: 'dock.right.changed', state: { mode: 'peek', width: 436 } })
       paneClick(diagram)
       expect(dismissed).toHaveBeenCalledOnce()
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
     })
+
+    it.each(['closed', 'pinned'] as const)(
+      'shows the view on a click on the pane while the inspector is %s, and does not let it go',
+      mode => {
+        const { tab, diagram } = createTab(false)
+        const dismissed = vi.fn<() => void>()
+        tab.on('inspector.dismissed', dismissed)
+        tab.send({ type: 'dock.right.changed', state: { mode, width: 436 } })
+
+        nodeClick(diagram, 'a')
+        paneClick(diagram)
+        expect(inspector(tab).subject).toEqual({ type: 'view' })
+        expect(dismissed).not.toHaveBeenCalled()
+      },
+    )
 
     it('keeps the inspector on another view: the element revealed, or the one the diagram came from, else the view', () => {
       const { tab, diagram } = createTab(false)

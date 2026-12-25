@@ -25,7 +25,10 @@ export const mantineMenu = defineSlotRecipe({
       },
     },
     itemLabel: {
-      fontWeight: '420',
+      fontWeight: '450',
+      [`.likec4-mnt-menu__item:is([data-current="true"]) &`]: {
+        fontWeight: '500',
+      },
     },
     divider: {
       borderColor: 'border.subtle',

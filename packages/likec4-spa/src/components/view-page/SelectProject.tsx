@@ -17,7 +17,7 @@ import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useLikeC4Projects } from 'likec4:projects'
 import { memo, useState } from 'react'
-import { useCurrentProject } from '../../hooks'
+import { useCurrentProject, useCurrentProjectId } from '../../hooks'
 import { menuRowClass } from './menu-styles'
 
 /**
@@ -111,7 +111,7 @@ export type ProjectsMenuProps = {
  */
 export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps) {
   const projects = useLikeC4Projects()
-  const currentProject = useCurrentProject()
+  const currentProjectId = useCurrentProjectId()
   const [search, setSearch] = useState('')
 
   const found = filterProjects(projects, search)
@@ -121,7 +121,11 @@ export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps
     <Menu
       width={'max-content'}
       trigger="click"
-      position="bottom-start">
+      position="bottom-start"
+      classNames={{
+        item: menuRowClass,
+      }}
+    >
       <MenuTarget>{target}</MenuTarget>
 
       <MenuDropdown>
@@ -139,14 +143,11 @@ export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps
           {found.map(({ id, title, path }) => (
             <MenuItem
               key={id}
-              className={menuRowClass}
-              data-current={currentProject.id === id || undefined}
+              data-current={currentProjectId === id || undefined}
               {...projectRow(id)}
               rightSection={!!path && (
                 <span className={rowPathClass}>
-                  <Highlight component="span" highlight={highlight} inherit className={highlightClass}>
-                    {path}
-                  </Highlight>
+                  {path}
                 </span>
               )}
             >

@@ -43,42 +43,34 @@ export function Swatch({ fill }: { fill: string }) {
  * The element's mark: its icon, or a square of its color with the first letter of its title
  */
 export function ElementMark({ element, fill }: { element: LikeC4Model.Element; fill: string }) {
-  if (element.icon && element.icon !== 'none') {
-    return (
-      <styled.span
-        flex="none"
-        boxSize="[32px]"
-        borderRadius="sm"
-        display="flex"
-        alignItems="center"
-        justifyContent="center"
-        style={{ backgroundColor: `oklch(from ${fill} l c h / 80%)` }}>
-        <IconRenderer
-          element={{ id: element.id, title: element.title, icon: element.icon }}
-          className={elementMarkIconClass} />
-      </styled.span>
-    )
-  }
+  const hasIcon = element.icon && element.icon !== 'none'
   return (
     <styled.span
       aria-hidden="true"
       flex="none"
-      boxSize="[32px]"
       borderRadius="sm"
       display="flex"
       alignItems="center"
       justifyContent="center"
-      fontWeight="semibold"
-      color="white"
-      style={{ backgroundColor: fill }}
+      style={{
+        width: 40,
+        height: 40,
+        ...hasIcon ? {} : { backgroundColor: fill },
+      }}
     >
-      {element.title.trim().charAt(0).toUpperCase()}
+      {hasIcon ?
+        (
+          <IconRenderer
+            element={element}
+            className={elementMarkIconClass} />
+        ) :
+        <styled.span fontWeight="semibold" color="white">{element.title.trim().charAt(0).toUpperCase()}</styled.span>}
     </styled.span>
   )
 }
 
 const elementMarkIconClass = css({
-  boxSize: '[22px]',
+  boxSize: '[28px]',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',

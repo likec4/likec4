@@ -653,6 +653,10 @@ const relationships = machine.createStateConfig({
                     })),
                   ],
                 },
+                'diagram.openRelationshipsBrowser': {
+                  target: 'closed',
+                  actions: resetRelationshipDetails(),
+                },
                 'relationshipDetails.close': {
                   target: 'closed',
                   actions: resetRelationshipDetails(),
@@ -674,6 +678,7 @@ const relationships = machine.createStateConfig({
     },
   },
 })
+
 const inspector = machine.createStateConfig({
   on: {
     'dock.right.changed': {
@@ -684,12 +689,19 @@ const inspector = machine.createStateConfig({
     'diagram.nodeClick': {
       actions: inspectOrDismiss(),
     },
-    'diagram.paneClick': {
-      actions: [
-        inspect(InspectViewSubject),
-        emitInspectorDismissed(),
-      ],
-    },
+    // nothing is selected anymore: the view, and the peeked inspector goes
+    'diagram.paneClick': [
+      {
+        guard: ({ context }) => context.rightDockState.mode === 'peek',
+        actions: [
+          inspect(InspectViewSubject),
+          emitInspectorDismissed(),
+        ],
+      },
+      {
+        actions: inspect(InspectViewSubject),
+      },
+    ],
     'diagram.edgeClick': {
       guard: ({ context }) => {
         const diagramSnapshot = context.diagram.getSnapshot()

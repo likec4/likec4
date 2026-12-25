@@ -102,7 +102,7 @@ export function ElementStyle({ node }: { node: EditableNode }) {
           onPreview={previewColor}
           onPick={picked => {
             previewColor(null)
-            if (picked !== node.color) {
+            if (picked !== color) {
               change({ color: picked })
             }
           }}

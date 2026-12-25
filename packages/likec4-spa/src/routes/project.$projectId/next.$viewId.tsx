@@ -90,7 +90,19 @@ function WithEditorContext({ children }: { children: React.ReactNode }) {
       },
     }),
   }), [$model, projectId])
-  return <LikeC4EditorProvider editor={editor}>{children}</LikeC4EditorProvider>
+  return (
+    <LikeC4EditorProvider editor={editor}>
+      {children}
+    </LikeC4EditorProvider>
+  )
 }
 
-const EditorContext = isRpcAvailable ? WithEditorContext : React.Fragment
+function WithoutEditor({ children }: { children: React.ReactNode }) {
+  return (
+    <LikeC4EditorProvider editor={null}>
+      {children}
+    </LikeC4EditorProvider>
+  )
+}
+
+const EditorContext = isRpcAvailable ? WithEditorContext : WithoutEditor
