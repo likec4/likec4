@@ -9,6 +9,7 @@ import type { OnMove, OnMoveEnd } from '@xyflow/system'
 import type { MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { Simplify } from 'type-fest'
+import type { KeyboardZoomAction } from '../base/keyboardZoom'
 import type { XYFlowInstance } from '../hooks/useXYFlow'
 import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
 import type { Types } from './types'
@@ -28,6 +29,7 @@ import {
   useCallbackRef,
   useDiagramSelector,
   useUpdateEffect,
+  useXYFlow,
   useXYStoreApi,
 } from '../hooks'
 import { useDiagram } from '../hooks/useDiagram'
@@ -186,6 +188,7 @@ export function LikeC4DiagramXYFlow({
 
   const $panning = useRootContainer()
   const xystore = useXYStoreApi()
+  const xyflow = useXYFlow()
 
   // The actor outlives the canvas: tell it when the canvas goes away and comes back.
   // xyflow calls onInit once per store, so a canvas shown again (Activity, StrictMode)
@@ -229,6 +232,18 @@ export function LikeC4DiagramXYFlow({
     }),
     onViewportResize = useCallbackRef(() => {
       diagram.send({ type: 'xyflow.resized' })
+    }),
+    onKeyboardZoom = useCallbackRef(async (action: KeyboardZoomAction, zoom: () => Promise<boolean>) => {
+      // the diagram knows how to fit itself (a sequence may fit by its width)
+      if (action === 'reset' && enableFitView) {
+        diagram.fitDiagram()
+        return
+      }
+      await zoom()
+      if (action !== 'reset') {
+        // React Flow reports it as a move by code, and the diagram would fit itself again on the next resize
+        diagram.send({ type: 'xyflow.viewportMoved', viewport: xyflow.getViewport(), manually: true })
+      }
     }),
     nodeTypes = useCustomCompareMemo(
       () => prepareNodeTypes(renderNodes),
@@ -353,6 +368,7 @@ export function LikeC4DiagramXYFlow({
       })}
       onMove={onMove}
       onMoveEnd={onMoveEnd}
+      onKeyboardZoom={onKeyboardZoom}
       onInit={useCallbackRef((instance) => {
         instanceRef.current = instance
         diagram.send({ type: 'canvas.attach', instance, xystore })

@@ -67,6 +67,21 @@ function ZoomPanel() {
     diagram.send({ type: 'xyflow.viewportMoved', viewport: getViewport(), manually: true })
   }
 
+  // At its limit a button stays focusable: a disabled one drops the focus,
+  // and with it the zoom shortcuts of the diagram (they get here through the portal)
+  const zoomButton = (label: string, atLimit: boolean, change: typeof zoomIn) => ({
+    'type': 'button',
+    'aria-label': label,
+    'title': label,
+    // `data-disabled` for the styles, `aria-disabled` for assistive technologies
+    ...atLimit && { 'aria-disabled': true, 'data-disabled': '' },
+    'onClick': () => {
+      if (!atLimit) {
+        void zoom(change)
+      }
+    },
+  } as const)
+
   return (
     <styled.div
       role="group"
@@ -81,7 +96,7 @@ function ZoomPanel() {
       onClick={stopPropagation}
       onDoubleClick={stopPropagation}
     >
-      <IconButton type="button" aria-label="Zoom out" title="Zoom out" disabled={isMin} onClick={() => zoom(zoomOut)}>
+      <IconButton {...zoomButton('Zoom out', isMin, zoomOut)}>
         <IconMinus size={16} />
       </IconButton>
       <PercentButton
@@ -91,7 +106,7 @@ function ZoomPanel() {
       >
         {percent}%
       </PercentButton>
-      <IconButton type="button" aria-label="Zoom in" title="Zoom in" disabled={isMax} onClick={() => zoom(zoomIn)}>
+      <IconButton {...zoomButton('Zoom in', isMax, zoomIn)}>
         <IconPlus size={16} />
       </IconButton>
       <IconButton

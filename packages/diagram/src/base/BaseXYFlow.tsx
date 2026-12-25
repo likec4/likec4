@@ -27,7 +27,7 @@ import { stopPropagation } from '../utils/xyflow'
 import { type XYBackground, Background } from './Background'
 import { Base } from './Base'
 import { MaxZoom, MinZoom } from './const'
-import { getKeyboardZoomAction } from './keyboardZoom'
+import { type KeyboardZoomAction, getKeyboardZoomAction } from './keyboardZoom'
 
 // React Flow renders a single, shared description element that every node (and
 // every edge) references via `aria-describedby`, so this wording must hold for
@@ -92,6 +92,11 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
     onViewportResize?: undefined | (() => void)
+    /**
+     * Takes over the zoom shortcuts (Ctrl/Cmd with `+`, `-` or `0`) of the focused canvas
+     * @param zoom does what the shortcut does by default
+     */
+    onKeyboardZoom?: undefined | ((action: KeyboardZoomAction, zoom: () => Promise<boolean>) => void)
   }
   & SetRequired<
     Omit<
@@ -131,6 +136,7 @@ export function BaseXYFlow<
     fitViewPadding = 0,
     zoomOnDoubleClick = false,
     onViewportResize,
+    onKeyboardZoom,
     onMoveEnd,
     onNodeMouseEnter,
     onNodeMouseLeave,
@@ -177,17 +183,21 @@ export function BaseXYFlow<
       return
     }
     event.preventDefault()
-    switch (action) {
-      case 'zoom-in':
-        void xyflow.zoomIn()
-        return
-      case 'zoom-out':
-        void xyflow.zoomOut()
-        return
-      case 'reset':
-        void xyflow.fitView(fitViewOptions)
-        return
+    const zoom = () => {
+      switch (action) {
+        case 'zoom-in':
+          return xyflow.zoomIn()
+        case 'zoom-out':
+          return xyflow.zoomOut()
+        case 'reset':
+          return xyflow.fitView(fitViewOptions)
+      }
     }
+    if (onKeyboardZoom) {
+      onKeyboardZoom(action, zoom)
+      return
+    }
+    void zoom()
   })
 
   return (
