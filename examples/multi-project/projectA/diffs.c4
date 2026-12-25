@@ -1,0 +1,44 @@
+// Proposed changes of the model, to try the model diffs in the app
+
+diff retire-legacy 'RFC 1: Retire the legacy system' {
+  description '''
+    The new system takes over what is left on the legacy one,
+    and the support team gets a knowledge base.
+  '''
+
+  remove {
+    cloud.legacy
+    cloud.ui.landing
+  }
+
+  add {
+    extend cloud.ui {
+      knowledgeBase = app 'Knowledge Base' {
+        description 'Answers and procedures for the support team'
+        technology 'Notion'
+      }
+      supportPanel -> knowledgeBase 'searches for answers'
+    }
+  }
+}
+
+diff support-chat 'RFC 2: Support chat' {
+  add {
+    extend cloud.ui {
+      chat = app 'Support Chat' {
+        description 'Customers talk to the support team'
+        technology 'React'
+      }
+      dashboard -> chat 'opens'
+      chat -> supportPanel 'passes conversations to'
+    }
+  }
+
+  views {
+    dynamic view support-chat-flow {
+      title 'Use Cases / Support chat'
+      cloud.ui.dashboard -> cloud.ui.chat 'opens'
+      cloud.ui.chat -> cloud.ui.supportPanel 'passes the conversation'
+    }
+  }
+}
