@@ -49,7 +49,7 @@ const ElementDetailsButtonWithHandler = (
 export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'>) {
   const { enableElementTags } = useEnabledFeatures()
   return (
-    <ElementNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <ElementNodeContainer nodeProps={props}>
       <ElementShape {...props} />
       <ElementData {...props} />
       {enableElementTags && <ElementTags {...props} />}
@@ -63,7 +63,7 @@ export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'
 export function CompoundNode(props: RelationshipsBrowserTypes.NodeProps<'compound'>) {
   const diagram = useDiagram()
   return (
-    <CompoundNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <CompoundNodeContainer nodeProps={props}>
       <CompoundTitle {...props} />
       <CompoundDetailsButton
         {...props}
