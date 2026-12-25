@@ -287,6 +287,8 @@ export const ready = machine.createStateConfig({
     'xyflow.fitDiagram': {
       guard: 'enabled: FitView',
       actions: [
+        // one may be scheduled (the layout was switched), and would undo this one: the diagram was brought to a node
+        cancelFitDiagram(),
         assign({
           viewportChangedManually: false,
         }),

@@ -76,11 +76,15 @@ const onlyInOtherLayout = (
   return drifts.includes(`edges-${kind}`) ? kind : null
 }
 
+/** Whether only one of the layouts has the node (the edge): there is nothing to compare it with in the other one */
+const isInOneLayout = ({ drifts }: { drifts: ReadonlyArray<string> }) =>
+  drifts.includes('added') || drifts.includes('removed')
+
 /**
  * What both layouts have goes first, in the same order: its row stays under the pointer when a click switches the layout
  */
 const inBothLayoutsFirst = <E extends { drifts: ReadonlyArray<string> }>(items: ReadonlyArray<E>): E[] => {
-  const [onlyHere, inBoth] = partition(items, item => item.drifts.includes('added') || item.drifts.includes('removed'))
+  const [onlyHere, inBoth] = partition(items, isInOneLayout)
   return [...inBoth, ...onlyHere]
 }
 
@@ -110,7 +114,8 @@ const selectDrifts = selectDiagramContext(ctx => ({
  * The left dock while the diagram compares its manual layout with the latest auto layout:
  * what drifted, in the layout shown. A row lights its node (edge) up on the diagram, a click brings it to the center.
  * A click selects it too, and the row of what is selected is the current one. A click outside of the rows deselects.
- * A click on the current row switches to the other layout, to compare the two back and forth.
+ * A click on the current row switches to the other layout, to compare the two back and forth,
+ * unless the other layout does not have it: then the click only brings it back to the center.
  * The elements are a tree, with those that only the other layout has: a click on such one switches to it.
  * What is selected stays lit up ({@link useLightUp}).
  * The diagram keeps the selected node (an end of the relationship) in place when the layout is switched, to compare the two.
@@ -193,7 +198,7 @@ export function LayoutDrifts() {
                     switchToOther()
                     return
                   }
-                  if (node.id === selectedNode) {
+                  if (node.id === selectedNode && !isInOneLayout(node)) {
                     switchToOther()
                     return
                   }
@@ -220,7 +225,7 @@ export function LayoutDrifts() {
                 flexWrap="wrap"
                 aria-current={edge.selected}
                 onClick={() => {
-                  if (edge.selected) {
+                  if (edge.selected && !isInOneLayout(edge)) {
                     switchToOther()
                     return
                   }

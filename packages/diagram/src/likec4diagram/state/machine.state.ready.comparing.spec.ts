@@ -434,6 +434,22 @@ describe('ready.comparing', () => {
       })
     })
 
+    it('stays at the node it is brought to right after the switch, not fitted to the whole view', () => {
+      const { actor, transform, setViewport } = setup([node('a', 0, 0)], [node('a', 0, 0)])
+      actor.send({ type: 'update.features', features: { ...features, enableFitView: true } })
+
+      actor.send({ type: 'emit.onLayoutTypeChange', layoutType: 'auto' })
+      actor.send({ type: 'update.view', view: { ...mockView({ layout: 'auto' }), nodes: [node('a', 0, 0)] } })
+      actor.send({ type: 'xyflow.centerViewport', nodeId: scalar.NodeId('a') })
+      vi.advanceTimersByTime(2000)
+
+      expect(setViewport).toHaveBeenCalledTimes(1)
+      // the center of the node is (50, 50), of the canvas is (500, 400)
+      const [x, y, zoom] = transform
+      expect([50 * zoom + x, 50 * zoom + y]).toEqual([500, 400])
+      actor.stop()
+    })
+
     it('brings the selected node to the center, if it was off the screen', () => {
       const { actor, transform, setViewport, switchTo } = setup([node('a', 0, 0)], [node('a', 50, -20)])
       actor.send({ type: 'xyflow.select', nodes: [scalar.NodeId('a')] })
