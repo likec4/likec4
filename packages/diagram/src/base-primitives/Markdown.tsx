@@ -5,10 +5,13 @@ import { cx } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
 import { markdownBlock } from '@likec4/styles/recipes'
 import { Text } from '@mantine/core'
+import { useMergedRef } from '@mantine/hooks'
 import {
   type ComponentPropsWithoutRef,
   forwardRef,
+  useRef,
 } from 'react'
+import { useMarkdownMath } from './markdown-math'
 
 export type MarkdownProps =
   & Omit<ComponentPropsWithoutRef<'div'>, 'dangerouslySetInnerHTML' | 'children' | 'color' | 'translate'>
@@ -54,17 +57,22 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
   fontSize,
   ...props
 }, ref) => {
-  if (isRichText(value) && value.isEmpty && hideIfEmpty) {
-    return null
-  }
+  const rootRef = useRef<HTMLDivElement>(null)
+  const mergedRef = useMergedRef(rootRef, ref)
 
   // We received html directly, so we assume it's markdown
   const isMarkdown = !isRichText(value) || (value.nonEmpty && value.isMarkdown)
 
+  const html = useMarkdownMath(isMarkdown ? nonNullable(value.html, 'Markdown html is required') : '', rootRef)
+
+  if (isRichText(value) && value.isEmpty && hideIfEmpty) {
+    return null
+  }
+
   let content
   switch (true) {
     case isMarkdown:
-      content = { dangerouslySetInnerHTML: { __html: nonNullable(value.html, 'Markdown html is required') } }
+      content = { dangerouslySetInnerHTML: { __html: html } }
       break
     case isRichText(value) && value.nonEmpty:
       content = { children: <p>{value.text}</p> }
@@ -79,7 +87,7 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
   return (
     <Box
       {...props}
-      ref={ref}
+      ref={mergedRef}
       className={cx(
         markdownBlock({
           uselikec4palette,

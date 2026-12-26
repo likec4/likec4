@@ -1,5 +1,6 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, IconUrl, RichTextOrEmpty, ViewId, ViewType } from '@likec4/core/types'
+import { decodeEntities } from '../../utils/html-entities'
 
 /**
  * Ref anchor, as rendered by `markdownToHtml` from `@likec4/core`:
@@ -144,29 +145,6 @@ export function createMarkdownRefResolver(
  */
 const refAnchorRe =
   /<a data-likec4-ref="([^"]*)" data-likec4-ref-kind="(element|view|unknown)"(?: data-likec4-ref-namespace="([^"]*)")?( data-likec4-ref-label)?>([^<]*)<\/a>/g
-
-const namedEntities: Record<string, string> = {
-  amp: '&',
-  lt: '<',
-  gt: '>',
-  quot: '"',
-  apos: '\'',
-}
-
-function decodeEntities(value: string): string {
-  return value.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (match, entity: string) => {
-    switch (true) {
-      case entity[0] === '#': {
-        const codePoint = entity[1] === 'x' || entity[1] === 'X'
-          ? Number.parseInt(entity.slice(2), 16)
-          : Number.parseInt(entity.slice(1), 10)
-        return Number.isNaN(codePoint) ? match : String.fromCodePoint(codePoint)
-      }
-      default:
-        return namedEntities[entity.toLowerCase()] ?? match
-    }
-  })
-}
 
 function escapeHtml(value: string): string {
   return value
