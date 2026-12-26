@@ -278,6 +278,62 @@ describe('editor sync queue', () => {
     actor.stop()
   })
 
+  it.each(['executeChanges', 'waitViewSynced'])('saves view changes received during %s', async state => {
+    let finishFirst!: () => void
+    const firstSaved = new Promise<void>(resolve => {
+      finishFirst = resolve
+    })
+    const executeChange = vi.fn<EditorCalls.ExecuteChange>(async ({ input }) => {
+      await firstSaved
+      return { requested: input.changes, applied: input.changes, waitForViewSync: true }
+    })
+    const actor = createTestActor(executeChange)
+    const styleChange = (style: { color: 'amber' } | { shape: 'cylinder' } | { border: 'dashed' }) => ({
+      op: 'change-element-style' as const,
+      targets: [scalar.Fqn('customer')] as [scalar.Fqn],
+      style,
+    })
+
+    actor.send({ type: 'change.view', change: styleChange({ color: 'amber' }) })
+    if (state === 'waitViewSynced') {
+      finishFirst()
+    }
+    await waitFor(
+      actor,
+      snapshot => (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === state,
+      { timeout: 500 },
+    )
+
+    actor.send({ type: 'change.view', change: styleChange({ shape: 'cylinder' }) })
+    actor.send({ type: 'change.view', change: styleChange({ border: 'dashed' }) })
+    finishFirst()
+    await waitFor(
+      actor,
+      snapshot =>
+        (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === 'waitViewSynced',
+      { timeout: 500 },
+    )
+    actor.send({ type: 'view.synched' })
+    await waitFor(actor, () => executeChange.mock.calls.length === 2, { timeout: 500 })
+
+    // Both changes are saved, once and in the order they were made
+    expect(executeChange.mock.calls[1]![0].input.changes).toEqual([
+      styleChange({ shape: 'cylinder' }),
+      styleChange({ border: 'dashed' }),
+    ])
+    await waitFor(
+      actor,
+      snapshot =>
+        (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === 'waitViewSynced',
+      { timeout: 500 },
+    )
+    actor.send({ type: 'view.synched' })
+    await waitFor(actor, snapshot => !snapshot.hasTag('busy'), { timeout: 500 })
+    expect(actor.getSnapshot().context.syncQueue).toEqual([])
+    expect(executeChange).toHaveBeenCalledTimes(2)
+    actor.stop()
+  })
+
   it.each<[string, EditorActorEvent]>(
     [
       ['delete.nodes-edges', { type: 'delete.nodes-edges', nodeIds: [], edgeIds: [] }],

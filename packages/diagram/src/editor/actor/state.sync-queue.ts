@@ -440,6 +440,9 @@ const process = machine.createStateConfig({
     'change.sync-snapshot': {
       actions: pushToSyncQueue(),
     },
+    'change.view': {
+      actions: pushToSyncQueue(),
+    },
     // These apply locally and schedule a sync snapshot, which is queued by the handler above
     'delete.nodes-edges': {
       actions: deleteNodesAndEdges(),
