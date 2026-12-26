@@ -30,6 +30,7 @@ const idOf = (t: { target: string }) => ({ id: t.target.substring(1) })
  */
 const idle = machine.createStateConfig({
   ...idOf(to.idle),
+  entry: assign({ queuedAutoLayout: null }),
   always: {
     guard: 'has pending',
     ...to.pending,
@@ -231,6 +232,12 @@ const process = machine.createStateConfig({
     applyLatestToManual: machine.createStateConfig({
       initial: 'call',
       tags: ['locked'],
+      // The queue is cleared when the layout is applied, so don't accept changes that would be discarded
+      on: {
+        'change.view': {
+          actions: log('ignore change.view while applying latest to manual'),
+        },
+      },
       entry: assign(({ system }) => ({
         processing: makeSnapshot(system).change,
         processingRevision: null,
@@ -438,6 +445,9 @@ const process = machine.createStateConfig({
   on: {
     // Edits made while processing are queued and synced once current operation completes
     'change.sync-snapshot': {
+      actions: pushToSyncQueue(),
+    },
+    'change.view': {
       actions: pushToSyncQueue(),
     },
     // These apply locally and schedule a sync snapshot, which is queued by the handler above
