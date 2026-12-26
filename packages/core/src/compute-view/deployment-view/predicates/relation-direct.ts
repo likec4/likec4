@@ -5,7 +5,7 @@ import type {
 } from '../../../model'
 import type { AnyAux } from '../../../types'
 import type { PredicateExecutor } from '../_types'
-import { filter, flatMap, isNonNullish, map, pipe } from 'remeda'
+import { filter, flatMap, isNonNullish, isNullish, map, pipe } from 'remeda'
 import {
   type ConnectionModel,
   findConnectionsBetween as findModelConnectionsBetween,
@@ -31,6 +31,10 @@ import { applyPredicate, excludeModelRelations, resolveAscendingSiblings } from 
 //     return [source, targets] as const
 //   })
 // }
+
+const isSingleElement = (expr: FqnExpr) => FqnExpr.isDeploymentRef(expr) && isNullish(expr.selector)
+
+const hasInstance = ({ source, target }: DeploymentConnectionModel) => source.isInstance() || target.isInstance()
 
 export const DirectRelationPredicate: PredicateExecutor<RelationExpr.Direct> = {
   include: ({ expr: { source, target, isBidirectional = false }, model, stage, where }) => {
@@ -125,7 +129,11 @@ export const DirectRelationPredicate: PredicateExecutor<RelationExpr.Direct> = {
       }
     }
 
-    stage.addConnections(connections)
+    if (isSingleElement(source) && isSingleElement(target) && connections.some(hasInstance)) {
+      stage.addExplicitConnections(connections)
+    } else {
+      stage.addConnections(connections)
+    }
 
     if (FqnExpr.isDeploymentRef(source) && isNonNullish(source.selector)) {
       stage.addImplicit(model.element(source.ref.deployment))

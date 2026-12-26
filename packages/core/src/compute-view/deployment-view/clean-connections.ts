@@ -155,17 +155,22 @@ export function findCrossBoundaryConnections(connections: Connections): Array<Co
 
 /**
  * Cleans connections that cross boundaries by removing overlapping parts.
+ * @param explicitConnections - Connections to keep, even if more specific ones have the same relationships
  * @example
  * ```ts
  * const connections = getConnections();
  * const cleanedConnections = cleanCrossBoundary(connections);
  * ```
  */
-export function cleanCrossBoundary(connections: Connections): Array<Connection> {
-  return differenceConnections(
-    connections,
+export function cleanCrossBoundary(
+  connections: Connections,
+  explicitConnections: Connections = [],
+): Array<Connection> {
+  const crossBoundary = differenceConnections(
     findCrossBoundaryConnections(connections),
+    explicitConnections,
   )
+  return differenceConnections(connections, crossBoundary)
 }
 
 /**
