@@ -1,5 +1,16 @@
 import type { Token, Tokens } from '@likec4/styles/types'
-import { css } from '@likec4/styles/css'
+import {
+  mantineCard,
+  mantineCode,
+  mantineCombobox,
+  mantineInput,
+  mantineMenu,
+  mantinePopover,
+  mantineSegmentedControl,
+  mantineTable,
+  mantineTitle,
+  mantineTooltip,
+} from '@likec4/styles/recipes'
 import { token } from '@likec4/styles/tokens'
 import {
   type CSSVariablesResolver,
@@ -9,7 +20,9 @@ import {
   ActionBar,
   Card,
   Code,
+  Combobox,
   createTheme,
+  Input,
   MantineProvider,
   Menu,
   mergeThemeOverrides,
@@ -48,22 +61,33 @@ const mapColor = (color: ColorsWithShades): MantineColorsTuple => {
   return map(shades, shade => t(`colors.${color}.${shade}`))
 }
 
-const titles = [
-  css({ textStyle: 'h1' }),
-  css({ textStyle: 'h2' }),
-  css({ textStyle: 'h3' }),
-  css({ textStyle: 'h4' }),
-  css({ textStyle: 'h5' }),
-  css({ textStyle: 'h6' }),
-] as const
+/**
+ * Mantine's `dark` palette comes from the preset (`mantine.dark[N]`), which is darker than Mantine's default.
+ * Inputs, default buttons and badges in dark mode follow the same ramp as our surfaces.
+ */
+const darkPalette: MantineColorsTuple = map(shades, shade => t(`colors.mantine.dark[${shade}]`))
+
+/**
+ * Mantine Input variant as a variant of the `mantineInput` recipe; custom variants fall back to `default`.
+ */
+function inputVariant(variant: string | undefined): 'default' | 'filled' | 'unstyled' {
+  switch (variant) {
+    case 'filled':
+    case 'unstyled':
+      return variant
+    default:
+      return 'default'
+  }
+}
 
 const likec4Theme = createTheme({
   primaryColor: 'likec4',
   cursorType: 'pointer',
   autoContrast: true,
-  primaryShade: { light: 5, dark: 6 },
+  primaryShade: 6,
   colors: {
     likec4: mapColor('likec4.accent'),
+    dark: darkPalette,
   },
   fontFamily: t('fonts.body'),
   fontFamilyMonospace: t('fonts.mono'),
@@ -94,26 +118,16 @@ const likec4Theme = createTheme({
       defaultProps: {
         radius: 'md',
       },
-      classNames: {
-        root: css({
-          bg: 'surface.default',
-        }),
-      },
+      classNames: mantineCard(),
     }),
     Paper: Paper.extend({
       defaultProps: {
         radius: 'md',
       },
-      classNames: {
-        root: css({
-          bg: 'surface.default',
-        }),
-      },
+      classNames: mantineCard(),
     }),
     Title: Title.extend({
-      classNames: (_theme, props) => ({
-        root: titles[(props.order ?? 1) - 1],
-      }),
+      classNames: (_theme, props) => mantineTitle({ order: `${props.order ?? 1}` }),
     }),
     // Modal: Modal.extend({
     //   classNames: {
@@ -122,24 +136,14 @@ const likec4Theme = createTheme({
     //     }),
     //   },
     // }),
-    Code: Code.extend({
-      classNames: {
-        root: css({
-          bg: 'surface.code',
-        }),
-      },
+    Input: Input.extend({
+      classNames: (_theme, props) => mantineInput({ variant: inputVariant(props.variant) }),
     }),
-    /* table column headers: all-caps eyebrow treatment (11px, letter-spaced) */
+    Code: Code.extend({
+      classNames: mantineCode(),
+    }),
     Table: Table.extend({
-      classNames: {
-        th: css({
-          fontSize: 'xxs',
-          fontWeight: 'bold',
-          color: 'text.dimmed',
-          textTransform: 'uppercase',
-          letterSpacing: 'caps.sm',
-        }),
-      },
+      classNames: mantineTable(),
     }),
     Tooltip: Tooltip.extend({
       defaultProps: {
@@ -150,20 +154,13 @@ const likec4Theme = createTheme({
         closeDelay: 120,
         offset: 8,
       },
-      classNames: {
-        tooltip: css({
-          shadow: {
-            base: 'sm',
-            _dark: 'lg',
-          },
-          _dark: {
-            bg: 'surface.canvas',
-            border: 'subtle',
-          },
-        }),
-      },
+      classNames: mantineTooltip(),
     }),
     SegmentedControl: SegmentedControl.extend({
+      classNames: (_theme, props) =>
+        mantineSegmentedControl({
+          size: props.size === 'xs' ? 'xs' : undefined,
+        }),
       vars: (theme, props) => ({
         root: {
           // @ts-expect-error
@@ -177,12 +174,17 @@ const likec4Theme = createTheme({
         radius: 'sm',
         shadow: 'lg',
       },
+      classNames: mantinePopover(),
     }),
     Menu: Menu.extend({
       defaultProps: {
         radius: 'sm',
         shadow: 'lg',
       },
+      classNames: mantineMenu(),
+    }),
+    Combobox: Combobox.extend({
+      classNames: mantineCombobox(),
     }),
     ActionBar: ActionBar.extend({
       defaultProps: {
@@ -206,27 +208,56 @@ const semantic = (variables: Record<string, string>) => ({
   light: variables,
 })
 
-const resolver: CSSVariablesResolver = (_) => ({
+// Primary color (likec4): Mantine derives these from the palette and primaryShade,
+// we point them to the accent tokens. `--mantine-primary-color-*` reference these.
+const accentVariables = {
+  '--mantine-color-likec4-filled': t('colors.accent.filled'),
+  '--mantine-color-likec4-filled-hover': t('colors.accent.filled.hover'),
+  '--mantine-color-likec4-light': t('colors.accent.light'),
+  '--mantine-color-likec4-light-hover': t('colors.accent.light.hover'),
+  '--mantine-color-likec4-light-color': t('colors.accent.light.text'),
+  '--mantine-color-likec4-text': t('colors.accent.light.text'),
+  '--mantine-color-likec4-outline': t('colors.accent.filled.border'),
+  '--mantine-color-likec4-outline-hover': t('colors.accent.light'),
+  '--mantine-primary-color-contrast': t('colors.accent.filled.text'),
+}
+
+/**
+ * Maps Mantine CSS variables to the preset tokens, so Mantine components follow DESIGN.md.
+ * Semantic tokens already switch between light and dark, so both schemes get the same values.
+ *
+ * When the caller brings its own `likec4` palette or `primaryShade`, the primary color is left to Mantine.
+ */
+const createResolver = (withAccent: boolean): CSSVariablesResolver => () => ({
   variables: {
     '--mantine-radius-default': t('radii.sm'),
   },
   ...semantic({
     '--mantine-color-text': t('colors.text'),
     '--mantine-color-body': t('colors.surface.default'),
-    // '--mantine-color-error': t('colors.danger'),
-    '--mantine-color-placeholder': t('colors.text.non-essential'),
+    '--mantine-color-bright': t('colors.text.bright'),
+    '--mantine-color-dimmed': t('colors.text.dimmed'),
+    '--mantine-color-placeholder': t('colors.text.subtle'),
     '--mantine-color-anchor': t('colors.text.link'),
-    '--mantine-color-disabled': t('colors.disabled.body'),
-    '--mantine-color-disabled-color': t('colors.disabled.text'),
-    '--mantine-color-disabled-hover': t('colors.disabled.body'),
-    '--mantine-color-disabled-border': t('colors.disabled.border'),
+    '--mantine-color-error': t('colors.status.danger.light.text'),
+    '--mantine-color-success': t('colors.status.success.light.text'),
 
+    '--mantine-color-disabled': t('colors.surface.disabled'),
+    '--mantine-color-disabled-color': t('colors.text.disabled'),
+    '--mantine-color-disabled-border': t('colors.border.disabled'),
+
+    // variant="default"
     '--mantine-color-default': t('colors.surface.default'),
     '--mantine-color-default-color': t('colors.text'),
     '--mantine-color-default-border': t('colors.border.default'),
-    '--mantine-color-default-hover': t('colors.surface.hover'),
+    '--mantine-color-default-hover': t('colors.control.hover'),
+
+    ...(withAccent ? accentVariables : {}),
   }),
 })
+
+const resolver = createResolver(true)
+const resolverWithCustomPalette = createResolver(false)
 
 type LikeC4MantineProviderProps = MantineProviderProps
 
@@ -247,7 +278,9 @@ export function LikeC4MantineProvider({
     <MantineProvider
       defaultColorScheme={defaultColorScheme}
       theme={mergedTheme}
-      cssVariablesResolver={resolver}
+      cssVariablesResolver={theme?.colors?.['likec4'] || theme?.primaryShade !== undefined
+        ? resolverWithCustomPalette
+        : resolver}
       {...props}
     >
       {children}

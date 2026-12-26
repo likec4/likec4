@@ -68,6 +68,16 @@ export const globalCss = defineGlobalStyles({
     overflow: 'hidden!',
   },
 
+  // Canvas vignette is opt-in: the host app marks any ancestor of the diagram with `data-likec4-vignette`.
+  // Embedded diagrams (shadow root) and transparent backgrounds never get it.
+  ':where([data-likec4-vignette]) .likec4-root .react-flow__background': {
+    backgroundImage: '{gradients.canvas.vignette}',
+  },
+  // solid canvas renders no background layer: the flow itself carries the vignette
+  ':where([data-likec4-vignette]) .likec4-root .react-flow:not(.bg-transparent):not(:has(.react-flow__background))': {
+    backgroundImage: '{gradients.canvas.vignette}',
+  },
+
   '.likec4-root': {
     overflow: 'hidden',
     position: 'relative',
@@ -116,6 +126,9 @@ export const globalCss = defineGlobalStyles({
         background: 'transparent !important',
         '--xy-background-color': 'transparent !important',
         '--xy-background-pattern-color': 'transparent !important',
+        '& .react-flow__background': {
+          backgroundImage: 'none',
+        },
       },
       '& .react-flow__pane': {
         userSelect: 'none',

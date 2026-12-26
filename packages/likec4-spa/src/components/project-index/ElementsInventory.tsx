@@ -256,9 +256,9 @@ const KindButton = styled('button', {
       backgroundColor: 'surface.hover',
     },
     '&[aria-pressed="true"]': {
-      borderColor: 'primary.border',
-      backgroundColor: 'primary.body.light',
-      color: 'primary.text.light',
+      borderColor: 'accent.filled.border',
+      backgroundColor: 'accent.light',
+      color: 'accent.light.text',
     },
   },
 })
@@ -404,7 +404,7 @@ const Field = styled('label', {
       borderColor: 'border.default',
     },
     _focusWithin: {
-      borderColor: 'primary.border',
+      borderColor: 'accent.filled.border',
       boxShadow: '[0 0 0 1px var(--colors-primary-border)]',
     },
     '& > svg': {
@@ -448,9 +448,9 @@ const Toggle = styled('button', {
       color: 'text.warning',
     },
     '&[aria-pressed="true"]': {
-      borderColor: 'primary.border',
-      backgroundColor: 'primary.body.light',
-      color: 'primary.text.light',
+      borderColor: 'accent.filled.border',
+      backgroundColor: 'accent.light',
+      color: 'accent.light.text',
     },
   },
 })

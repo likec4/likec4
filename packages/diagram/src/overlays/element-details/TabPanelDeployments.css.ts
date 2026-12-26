@@ -14,10 +14,7 @@ export const treeNodeLabel = css({
 
 const label = css({
   transition: 'fast',
-  color: 'mantine.gray[7]',
-  _dark: {
-    color: 'mantine.dark[1]',
-  },
+  color: 'text.dimmed',
   '& > *': {
     transition: 'fast',
   },
@@ -52,3 +49,20 @@ export const instanceLabel = cx(
     },
   }),
 )
+
+export const nodeKind = css({
+  textStyle: 'caption',
+})
+
+export const nodeTitle = css({
+  textStyle: 'control',
+  color: 'inherit',
+  fontWeight: 'medium',
+})
+
+export const instanceTitle = css({
+  flex: '[1 1 100%]',
+  textStyle: 'control',
+  color: 'inherit',
+  fontWeight: 'medium',
+})

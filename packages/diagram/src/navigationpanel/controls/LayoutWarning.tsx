@@ -1,6 +1,7 @@
 import { cx } from '@likec4/styles/css'
 import { hstack } from '@likec4/styles/patterns'
 import { navigationPanelActionIcon } from '@likec4/styles/recipes'
+import { token } from '@likec4/styles/tokens'
 import {
   Button,
   HoverCard,
@@ -71,7 +72,7 @@ export const LayoutWarning = memo(() => {
           </HoverCardTarget>
           <HoverCardDropdown p={'0'}>
             <Notification
-              color="orange"
+              color={token.var('colors.status.warning.filled')}
               withBorder={false}
               withCloseButton={false}
               title="View is out of sync">

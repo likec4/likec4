@@ -14,6 +14,11 @@ import { useDiagram } from '../../../hooks/useDiagram'
 import { edgePathThroughLabel } from '../../../utils/edge-path-through-label'
 import { useRelationshipsBrowser, useRelationshipsBrowserState } from '../hooks'
 
+const warningTooltip = css({
+  backgroundColor: 'status.warning.filled',
+  color: 'status.warning.filled.text',
+})
+
 export const RelationshipEdge = memoEdge<RelationshipsBrowserTypes.EdgeProps>((props) => {
   const browser = useRelationshipsBrowser()
   const isGlobalScope = useRelationshipsBrowserState(state => state.context.scope === 'global')
@@ -65,8 +70,7 @@ export const RelationshipEdge = memoEdge<RelationshipsBrowserTypes.EdgeProps>((p
   if (!existsInCurrentView) {
     label = (
       <Tooltip
-        color="orange"
-        c={'black'}
+        classNames={{ tooltip: warningTooltip }}
         label="This relationship is not included in the current view"
         // withinPortal={false}
         portalProps={{

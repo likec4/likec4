@@ -7,7 +7,8 @@
 
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { Fqn, RelationId } from '@likec4/core/types'
-import { ActionIcon, FocusTrap, Group, ScrollAreaAutosize, Stack, Title } from '@mantine/core'
+import { css } from '@likec4/styles/css'
+import { ActionIcon, FocusTrap, Group, ScrollAreaAutosize, Stack } from '@mantine/core'
 import { useCallbackRef, useWindowEvent } from '@mantine/hooks'
 import { IconX } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
@@ -128,7 +129,7 @@ function PickViewDialog({
           className={styles.pickview}
           data-likec4-search-views>
           <Group px="sm" py="md" justify="space-between">
-            <Title order={2} lh={1}>Select view</Title>
+            <h2 className={css({ textStyle: 'pageTitle', lineHeight: '1', margin: '0' })}>Select view</h2>
             <ActionIcon
               size={'md'}
               variant="default"
@@ -143,7 +144,7 @@ function PickViewDialog({
             {groups.map((group, groupIndex) =>
               group.views.length > 0 && (
                 <Stack key={group.title} gap={'sm'} px={'sm'} className={styles.pickviewGroup}>
-                  <Title order={6} c={'dimmed'}>{group.title}</Title>
+                  <h3 className={css({ textStyle: 'caption', fontWeight: 'medium', margin: '0' })}>{group.title}</h3>
                   {group.views.map((view, i) => (
                     <ViewButton
                       key={view.id}
