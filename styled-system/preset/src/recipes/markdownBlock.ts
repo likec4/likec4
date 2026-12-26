@@ -423,6 +423,20 @@ export const markdownBlock = defineRecipe({
       },
     },
 
+    // Refs that were not resolved by the diagram (e.g. in node descriptions on the canvas)
+    // are not interactive, so they are shown as plain text, without link color or underline
+    '& a[data-likec4-ref]:not([data-likec4-ref-state])': {
+      color: 'inherit',
+      fontSize: 'inherit',
+      fontWeight: 'inherit',
+      textDecoration: 'none',
+      cursor: 'inherit',
+      mixBlendMode: 'normal',
+      _hover: {
+        textDecoration: 'none',
+      },
+    },
+
     // Refs resolved by the diagram (see resolveMarkdownRefs), generic Markdown has no icons
     '& [data-likec4-ref-state="link"]': {
       '--likec4-ref-icon': refIcons.element,
@@ -478,6 +492,12 @@ export const markdownBlock = defineRecipe({
             base: 'difference',
             _print: 'normal!',
           },
+        },
+        // Variants are in a later cascade layer than base styles,
+        // so unresolved refs are reset here too (see the base styles)
+        '& a[data-likec4-ref]:not([data-likec4-ref-state])': {
+          color: 'inherit',
+          mixBlendMode: 'normal',
         },
         '& :where(strong)': {
           color: `color-mix(in oklab, ${__v('palette.hiContrast')} 50%,  ${__v('palette.loContrast')})`,
