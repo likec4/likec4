@@ -9,8 +9,8 @@ import { NotFound } from '../../components/NotFound'
 import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { isLoadedViewContext, useViewContext } from '../../hooks'
-import { DockShell } from '../../pages/next/DockShell'
-import { DEFAULT_TAB_ID } from '../../pages/next/shell.machine'
+import { DockShell } from '../../next/DockShell'
+import { DEFAULT_TAB_ID } from '../../next/state/shell.machine'
 import { ViewNotFoundOrDiffPanel } from '../../pages/ViewReact'
 
 /**

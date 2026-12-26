@@ -7,7 +7,7 @@ import { lazy } from 'react'
 import { z } from 'zod'
 
 const WorkspaceHome = lazy(async () => {
-  const { WorkspaceHome } = await import('../pages/next/workspace/WorkspaceHome')
+  const { WorkspaceHome } = await import('../next/workspace/WorkspaceHome')
   return {
     default: WorkspaceHome,
   }
