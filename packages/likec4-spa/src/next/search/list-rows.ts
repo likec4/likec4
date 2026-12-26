@@ -15,6 +15,9 @@ export type ListRow =
   /** At the end of a group that shows only some of its hits */
   | { readonly type: 'more'; readonly group: SearchGroup; readonly index: number }
 
+/** A row that ↑ ↓ go through: a hit, or the one that shows all of a group */
+export type ListItem = Exclude<ListRow, { type: 'title' }>
+
 /** The rows of the results: the title of each group, its hits, and a row to show all of it if cut */
 export function listRows(groups: ReadonlyArray<SearchGroup>): ListRow[] {
   const rows: ListRow[] = []
