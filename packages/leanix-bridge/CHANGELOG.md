@@ -1,5 +1,12 @@
 # @likec4/leanix-bridge
 
+## 1.62.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @likec4/core@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

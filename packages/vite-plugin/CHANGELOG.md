@@ -1,5 +1,17 @@
 # @likec4/vite-plugin
 
+## 1.62.1
+
+### Patch Changes
+
+- Updated dependencies [[`f127b6f`](https://github.com/likec4/likec4/commit/f127b6f3b47c3939ee9ad0f3e7995af742f36a29)]:
+  - @likec4/generators@1.62.1
+  - @likec4/language-services@1.62.1
+  - @likec4/config@1.62.1
+  - @likec4/core@1.62.1
+  - @likec4/layouts@1.62.1
+  - @likec4/log@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

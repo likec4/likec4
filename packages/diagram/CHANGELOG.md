@@ -1,5 +1,14 @@
 # @likec4/diagram
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3712](https://github.com/likec4/likec4/pull/3712) [`bf3f190`](https://github.com/likec4/likec4/commit/bf3f19035f43e3408d4982a4a93ad3d07feea133) Thanks [@edeak-jsq](https://github.com/edeak-jsq)! - Fix the React Flow provider error when opening the workspace map in the packaged viewer.
+- Updated dependencies []:
+  - @likec4/core@1.62.1
+  - @likec4/styles@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes
