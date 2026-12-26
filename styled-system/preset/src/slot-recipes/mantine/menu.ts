@@ -3,7 +3,7 @@ import { dropdownSearch, mantineClassName } from './_common.ts'
 
 export const mantineMenu = defineSlotRecipe({
   description: 'Mantine Menu: popover surface, control hover (also under the keyboard), subtle dividers',
-  slots: ['dropdown', 'search', 'item', 'itemLabel', 'divider'],
+  slots: ['dropdown', 'search', 'item', 'itemLabel', 'itemSection', 'divider'],
   className: mantineClassName('menu'),
   jsx: [],
   base: {
@@ -28,6 +28,11 @@ export const mantineMenu = defineSlotRecipe({
       fontWeight: '450',
       [`.likec4-mnt-menu__item:is([data-current="true"]) &`]: {
         fontWeight: '500',
+      },
+    },
+    itemSection: {
+      '&[data-position="right"]': {
+        textStyle: 'caption',
       },
     },
     divider: {

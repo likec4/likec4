@@ -5,6 +5,7 @@ export { viewsWithReadableEdges, withReadableEdges } from './utils/with-readable
 
 export type * from './projects-view/_types'
 export { computeProjectsView } from './projects-view/compute'
+export { groupProjectsByOverview, type ProjectsGroup } from './projects-view/groups'
 
 export { computeRelationshipsView, treeFromElements } from './relationships-view'
 export type { RelationshipsViewData } from './relationships-view'

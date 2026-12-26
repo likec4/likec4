@@ -67,7 +67,7 @@ exactly what `Component.extend({ classNames })` takes; variants mirror props and
 `classNames: (theme, props) => recipe({ ... })`. The rules land in the `recipes` layer: above Mantine, below
 `css()` in components, so a component can always refine the theme. Do not style Mantine internals with `css()`
 in the theme. Menu items keep the hover color under the keyboard (`:focus`, `data-menu-active`) even when they
-use the `listItem` recipe.
+use the `listItem` recipe. The right section of a menu item (a hint, a shortcut) is a `caption`.
 
 ### Contrast
 

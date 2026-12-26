@@ -9,7 +9,7 @@ import { styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { useStore } from '@likec4/vite-plugin/internal'
 import { IconBook2, IconChevronRight, IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
-import { createLink } from '@tanstack/react-router'
+import { createLink, Link } from '@tanstack/react-router'
 import { $projects } from 'likec4:projects'
 import { $exports, $viewdata } from 'likec4:projects-overview'
 import {
@@ -26,7 +26,7 @@ import { ColorSchemeToggle } from '../../../components/ColorSchemeToggle'
 import { type ViewModeOption, ViewModeSwitch } from '../../../components/ui/Toolbar'
 import { createWorkspaceCatalog } from '../../../components/workspace-overview/catalog'
 import { ProjectsMap } from '../../../components/workspace-overview/map/ProjectsMap'
-import { ProjectDrifts } from '../../../components/workspace-overview/ProjectDrifts'
+import { type DriftedViewLinkProps, ProjectDrifts } from '../../../components/workspace-overview/ProjectDrifts'
 import { ProjectMonogram } from '../../../components/workspace-overview/ProjectMonogram'
 import { useWorkspaceSearchActions } from '../../../components/workspace-search/store'
 import { WorkspaceSearchProvider } from '../../../components/workspace-search/WorkspaceSearchProvider'
@@ -44,6 +44,7 @@ import {
   projectTab,
   sectionsByArea,
 } from './home-data'
+import { ProjectDiffs } from './ProjectDiffs'
 import { useOpenInShell, useSavedTabs } from './saved-tabs'
 import { WorkspaceTabs } from './WorkspaceTabs'
 
@@ -400,6 +401,12 @@ function ProjectLink({ project, variant, children }: {
   )
 }
 
+/** A drifted view opens in the docking shell, in a new tab */
+function DriftedViewLink({ projectId, viewId, ...props }: DriftedViewLinkProps) {
+  const [tab] = useState(newTabId)
+  return <Link to="/project/$projectId/next/$viewId/" params={{ projectId, viewId }} search={{ tab }} {...props} />
+}
+
 function ProjectCard({ project }: { project: HomeProject }) {
   return (
     <Card>
@@ -420,7 +427,8 @@ function ProjectCard({ project }: { project: HomeProject }) {
       </CardStats>
       {project.views !== null && (
         <CardDrifts>
-          <ProjectDrifts projectId={project.id} />
+          <ProjectDrifts projectId={project.id} linkComponent={DriftedViewLink} />
+          <ProjectDiffs projectId={project.id} />
         </CardDrifts>
       )}
     </Card>
@@ -923,11 +931,15 @@ const CardStats = styled('div', {
   },
 })
 
-/** Above the stretched link of the card: the badge opens its own list */
+/** Above the stretched link of the card: the badges open their own lists */
 const CardDrifts = styled('div', {
   base: {
     position: 'relative',
     zIndex: '[1]',
+    display: 'flex',
+    flexWrap: 'wrap',
+    // the badges stick out by 10px to the left
+    gap: '[6px 18px]',
     paddingInline: '[26px]',
     paddingBottom: '3.5',
     marginTop: '-1.5',

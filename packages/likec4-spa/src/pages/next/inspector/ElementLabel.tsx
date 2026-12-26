@@ -1,7 +1,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { ReactNode } from 'react'
 import { css } from '@likec4/styles/css'
-import { styled } from '@likec4/styles/jsx'
+import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { IconArrowRight } from '@tabler/icons-react'
 import { RowCaption, RowText } from '../ui'
 import { type ElementLook, ShapeMark } from './ShapeMark'
@@ -10,7 +10,7 @@ import { type ElementLook, ShapeMark } from './ShapeMark'
  * An element by its shape and name, in a row or a title: the one place for the space between them.
  * The shape is on the first line of the text, whatever the text style around is.
  */
-export function ElementLabel({ look, dimmed, children }: {
+export function ElementLabel({ dimmed, children, look, ...props }: HTMLStyledProps<'span'> & {
   look: ElementLook
   /** The shape is faded, for a row whose text is */
   dimmed?: boolean
@@ -18,7 +18,7 @@ export function ElementLabel({ look, dimmed, children }: {
 }) {
   return (
     // the silhouettes have air of their own, so the gap is less than between other parts of a row
-    <styled.span display="flex" alignItems="flex-start" gap="1" minWidth="0">
+    <styled.span display="flex" alignItems="flex-start" gap="1" minWidth="0" {...props}>
       <styled.span
         display="inline-flex"
         flex="none"
@@ -90,19 +90,29 @@ const inlineArrowClass = css({ display: 'inline', verticalAlign: '[-2px]', margi
 
 type End = { title: string; look: ElementLook }
 
-/** Content of the title of a relationship: its source and target */
+/**
+ * Content of the title of a relationship: its source and target, always on one line.
+ * A name that does not fit is cut, the full one is in its tooltip. The names share the width equally,
+ * and what a short one leaves goes to the other.
+ */
 export function RelationshipEnds({ source, target }: { source: End; target: End }) {
   return (
-    <>
+    <styled.span
+      display="grid"
+      gridTemplateColumns="[minmax(0, max-content) auto minmax(0, max-content)]"
+      justifyContent="start"
+      alignItems="center"
+      columnGap="1"
+    >
       <ElementLabel look={source.look}>
-        <span>{source.title}</span>
+        <styled.span truncate title={source.title}>{source.title}</styled.span>
       </ElementLabel>
       <styled.span color="text.dimmed" display="inline-flex" aria-label="to">
-        <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
+        <IconArrowRight size={14} stroke={1.5} aria-hidden="true" />
       </styled.span>
       <ElementLabel look={target.look}>
-        <span>{target.title}</span>
+        <styled.span truncate title={target.title}>{target.title}</styled.span>
       </ElementLabel>
-    </>
+    </styled.span>
   )
 }

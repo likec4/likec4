@@ -154,15 +154,7 @@ function RelationshipPreview({ relation, actions, onClose }: {
     <>
       <header>
         <Caption marginTop="0">Relationship</Caption>
-        <styled.h2
-          margin="0"
-          marginTop="1"
-          textStyle="sectionTitle"
-          color="text.heading"
-          display="flex"
-          flexWrap="wrap"
-          alignItems="center"
-          columnGap="2">
+        <styled.h2 margin="0" marginTop="1" textStyle="sectionTitle" color="text.heading">
           <RelationshipEnds
             source={{ title: relation.source.title, look: look(relation.source) }}
             target={{ title: relation.target.title, look: look(relation.target) }} />

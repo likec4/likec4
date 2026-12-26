@@ -6,6 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 declare module 'likec4:projects' {
+  import type { ProjectsGroup } from 'likec4/core/compute-view'
   import type { ProjectId } from 'likec4/core/types'
   import type { ProjectData, ReadableAtom } from 'likec4/vite-plugin/internal'
   export type Project = ProjectData
@@ -13,8 +14,11 @@ declare module 'likec4:projects' {
   export const projects: readonly [Project, ...Project[]]
   export const $projects: ReadableAtom<readonly [Project, ...Project[]]>
   export const $projectIds: ReadableAtom<readonly [ProjectId, ...ProjectId[]]>
+  /** Groups of the projects overview (`groupBy`), empty without it */
+  export const $projectGroups: ReadableAtom<ReadonlyArray<ProjectsGroup>>
   export function useLikeC4Projects(): readonly [Project, ...Project[]]
   export function useLikeC4ProjectIds(): readonly [ProjectId, ...ProjectId[]]
+  export function useLikeC4ProjectGroups(): ReadonlyArray<ProjectsGroup>
 }
 
 declare module 'likec4:projects-overview' {

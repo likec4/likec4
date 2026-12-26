@@ -542,6 +542,10 @@ export class NestedElementOfDeployedInstanceModel<A extends Any = Any> {
   ) {
   }
 
+  get $model(): LikeC4DeploymentModel<A> {
+    return this.instance.$model
+  }
+
   get id(): aux.DeploymentFqn<A> {
     return this.instance.id
   }

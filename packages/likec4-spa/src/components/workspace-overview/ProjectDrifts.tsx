@@ -1,4 +1,4 @@
-import type { ProjectId } from '@likec4/core/types'
+import type { ProjectId, ViewId } from '@likec4/core/types'
 import { ViewIcon } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
@@ -6,17 +6,34 @@ import { searchOverlay } from '@likec4/styles/recipes'
 import { HoverCard } from '@mantine/core'
 import { IconAlertTriangleFilled } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { type KeyboardEvent, memo, Suspense, useRef } from 'react'
+import { type ComponentType, type KeyboardEvent, type ReactNode, memo, Suspense, useRef } from 'react'
 import { ErrorBoundary } from 'react-error-boundary'
 import { Detail } from '../ui/Detail'
 import { FieldLabel, Truncate } from '../ui/Text'
 import { type DriftedView, useProjectDrifts } from './useProjectDrifts'
 
+export interface DriftedViewLinkProps {
+  projectId: ProjectId
+  viewId: ViewId
+  className: string
+  children: ReactNode
+}
+
+const ViewLink = ({ projectId, viewId, ...props }: DriftedViewLinkProps) => (
+  <Link to="/project/$projectId/view/$viewId/" params={{ projectId, viewId }} {...props} />
+)
+
+interface ProjectDriftsProps {
+  projectId: ProjectId
+  /** Link to a drifted view, to the view page by default */
+  linkComponent?: ComponentType<DriftedViewLinkProps>
+}
+
 /**
  * Warning on a project card when views of the project drifted from the model.
  * Loads the project model on its own, so the card renders without waiting
  */
-export const ProjectDrifts = memo(({ projectId }: { projectId: ProjectId }) => (
+export const ProjectDrifts = memo(({ projectId, linkComponent = ViewLink }: ProjectDriftsProps) => (
   <ErrorBoundary
     fallbackRender={({ error }) => (
       <Detail dimmed>
@@ -24,24 +41,26 @@ export const ProjectDrifts = memo(({ projectId }: { projectId: ProjectId }) => (
       </Detail>
     )}>
     <Suspense fallback={null}>
-      <ProjectDriftsLoaded projectId={projectId} />
+      <ProjectDriftsLoaded projectId={projectId} linkComponent={linkComponent} />
     </Suspense>
   </ErrorBoundary>
 ))
 ProjectDrifts.displayName = 'ProjectDrifts'
 
-function ProjectDriftsLoaded({ projectId }: { projectId: ProjectId }) {
+function ProjectDriftsLoaded({ projectId, linkComponent }: Required<ProjectDriftsProps>) {
   const drifts = useProjectDrifts(projectId)
   if (drifts.length === 0) {
     return null
   }
-  return <DriftsBadge projectId={projectId} drifts={drifts} />
+  return <DriftsBadge projectId={projectId} drifts={drifts} linkComponent={linkComponent} />
 }
 
 /**
  * Pill with the number of drifted views; hover lists them
  */
-function DriftsBadge({ projectId, drifts }: { projectId: ProjectId; drifts: ReadonlyArray<DriftedView> }) {
+function DriftsBadge({ projectId, drifts, linkComponent: DriftedViewLink }: Required<ProjectDriftsProps> & {
+  drifts: ReadonlyArray<DriftedView>
+}) {
   const listRef = useRef<HTMLDivElement>(null)
   // the list opens on focus; Enter or Space moves focus into it (it is in a portal, Tab does not reach it)
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -77,11 +96,11 @@ function DriftsBadge({ projectId, drifts }: { projectId: ProjectId; drifts: Read
         <DropdownTitle>Drifted views</DropdownTitle>
         <DropdownList ref={listRef}>
           {drifts.map(view => (
-            <Link
+            <DriftedViewLink
               key={view.id}
               className={cx('group', item.button, itemLink)}
-              to="/project/$projectId/view/$viewId/"
-              params={{ projectId, viewId: view.id }}>
+              projectId={projectId}
+              viewId={view.id}>
               <span className={item.buttonIcon}>
                 <ViewIcon view={{ id: view.id, _type: view.type }} />
               </span>
@@ -89,7 +108,7 @@ function DriftsBadge({ projectId, drifts }: { projectId: ProjectId; drifts: Read
                 <Truncate className={item.buttonTitle} title={view.title}>{view.title}</Truncate>
                 {view.title !== view.id && <Truncate className={item.buttonDescription}>{view.id}</Truncate>}
               </styled.span>
-            </Link>
+            </DriftedViewLink>
           ))}
         </DropdownList>
       </HoverCard.Dropdown>

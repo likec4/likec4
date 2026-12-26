@@ -1,7 +1,8 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { ReactElement, ReactNode } from 'react'
-import { filterProjects, projectSearchHighlights } from '@likec4/diagram'
+import { projectSearchHighlights } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
+import { styled, Txt } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import {
   Highlight,
@@ -9,16 +10,18 @@ import {
   MenuDivider,
   MenuDropdown,
   MenuItem,
+  MenuLabel,
   MenuSearch,
   MenuTarget,
   ScrollArea,
 } from '@mantine/core'
 import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { useLikeC4Projects } from 'likec4:projects'
-import { memo, useState } from 'react'
+import { useLikeC4ProjectGroups, useLikeC4Projects } from 'likec4:projects'
+import { Activity, Fragment, memo, useState } from 'react'
 import { useCurrentProject, useCurrentProjectId } from '../../hooks'
-import { menuRowClass } from './menu-styles'
+import { menuLabelClass, menuRowClass } from './menu-styles'
+import { projectSections } from './project-sections'
 
 /**
  * Menu target: a default shell button, hidden on narrow screens like the rest of the header.
@@ -56,13 +59,26 @@ const rowTitleClass = css({
   maxWidth: '[300px]',
 })
 
+const groupLabelClass = cx(
+  menuLabelClass,
+  css({
+    '&:not(:first-child)': { marginTop: '2' },
+  }),
+)
+
 /**
  * On the current row `caption` takes `accent.light.text.dimmed` from the `listItem` layer style.
  */
-const rowPathClass = css({
-  textStyle: 'caption',
-  truncate: true,
-  maxWidth: '[250px]',
+const ProjectPath = styled('span', {
+  base: {
+    truncate: true,
+  },
+}, {
+  defaultProps: {
+    style: {
+      maxWidth: 250,
+    },
+  },
 })
 
 const emptyClass = css({
@@ -101,6 +117,8 @@ export type ProjectsMenuProps = {
   target: ReactElement
   /** What the row of a project does */
   projectRow: (projectId: ProjectId) => ProjectRowAction
+  /** Shows the projects under the groups of the projects overview (`groupBy` of the app config) */
+  grouped?: boolean
   /** Items between the search and the list of projects */
   children?: ReactNode
 }
@@ -109,13 +127,16 @@ export type ProjectsMenuProps = {
  * Searchable menu of the projects, the current one marked.
  * With one project there is nothing to pick: callers show the title without a menu.
  */
-export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps) {
+export function ProjectsMenu({ target, projectRow, grouped = false, children }: ProjectsMenuProps) {
   const projects = useLikeC4Projects()
+  const groups = useLikeC4ProjectGroups()
   const currentProjectId = useCurrentProjectId()
   const [search, setSearch] = useState('')
 
-  const found = filterProjects(projects, search)
+  const sections = projectSections(projects, grouped ? groups : [], search)
   const highlight = projectSearchHighlights(search)
+
+  const isSearchEmpty = search !== '' && sections.length === 0
 
   return (
     <Menu
@@ -131,32 +152,47 @@ export function ProjectsMenu({ target, projectRow, children }: ProjectsMenuProps
       <MenuDropdown>
         <MenuSearch
           classNames={{ input: searchInputClass }}
-          placeholder={`Search ${projects.length} projects (* wildcard)`}
+          placeholder={`Search ${projects.length} projects`}
           leftSection={<IconSearch className={searchIconClass} />}
           value={search}
           onChange={e => setSearch(e.currentTarget.value)}
         />
-        {children}
-        <MenuDivider />
+        <Activity mode={isSearchEmpty ? 'hidden' : 'visible'}>
+          {children}
+          <MenuDivider />
+        </Activity>
         <ScrollArea.Autosize mah={'min(65vh, 560px)'} type="auto">
-          {found.length === 0 && <div className={emptyClass}>No matching project</div>}
-          {found.map(({ id, title, path }) => (
-            <MenuItem
-              key={id}
-              data-current={currentProjectId === id || undefined}
-              {...projectRow(id)}
-              rightSection={!!path && (
-                <span className={rowPathClass}>
-                  {path}
-                </span>
+          {isSearchEmpty && <div className={emptyClass}>No matching project</div>}
+          {sections.map(({ title: group, projects }) => (
+            <Fragment key={group}>
+              {group !== null && (
+                <MenuLabel className={groupLabelClass}>
+                  {group}
+                </MenuLabel>
               )}
-            >
-              <span className={rowTitleClass}>
-                <Highlight component="span" highlight={highlight} inherit className={highlightClass}>
-                  {title ?? id}
-                </Highlight>
-              </span>
-            </MenuItem>
+              {projects.map(({ id, title, path }) => (
+                <MenuItem
+                  key={id}
+                  data-current={currentProjectId === id || undefined}
+                  {...projectRow(id)}
+                  rightSection={!!path && (
+                    <Highlight
+                      component={ProjectPath}
+                      highlight={highlight}>
+                      {path}
+                    </Highlight>
+                  )}
+                >
+                  <Highlight
+                    component="span"
+                    highlight={highlight}
+                    inherit
+                    className={cx(rowTitleClass, highlightClass)}>
+                    {title ?? id}
+                  </Highlight>
+                </MenuItem>
+              ))}
+            </Fragment>
           ))}
         </ScrollArea.Autosize>
       </MenuDropdown>

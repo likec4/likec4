@@ -1,4 +1,3 @@
-import type { DiffSummary } from '@likec4/core/types'
 import { styled } from '@likec4/styles/jsx'
 import { Menu, MenuDivider, MenuDropdown, MenuItem, MenuLabel, MenuTarget } from '@mantine/core'
 import { useStore } from '@nanostores/react'
@@ -8,22 +7,11 @@ import { menuLabelClass, menuRowClass } from '../../components/view-page/menu-st
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { selectTabSnapshot, useTabSelector } from './ctx'
 import { MenuRadioItem } from './MenuRadioItem'
-import { compareModes, useSelectDiff } from './model-diff'
+import { compareModes, useSelectDiff, viewsChanged } from './model-diff'
 import { selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { TextButton } from './ui'
 
 const selectBusy = selectTabSnapshot(s => selectIsWalkthrough(s) || selectIsComparing(s))
-
-const viewsChanged = ({ views }: DiffSummary) => {
-  switch (views.length) {
-    case 0:
-      return 'Changes no views'
-    case 1:
-      return 'Changes 1 view'
-    default:
-      return `Changes ${views.length} views`
-  }
-}
 
 /**
  * The model diffs of the project (the `diff` blocks of the sources), in the top bar: selects the one to compare

@@ -1,5 +1,5 @@
 import type { CompareViewMode } from '@likec4/core/compute-view'
-import type { DiffId, ViewId } from '@likec4/core/types'
+import type { DiffId, DiffSummary, ViewId } from '@likec4/core/types'
 import { useCallbackRef } from '@likec4/diagram'
 import { getRouteApi } from '@tanstack/react-router'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
@@ -11,6 +11,18 @@ export const compareModes = [
   { value: 'changes', label: 'Changes', hint: 'Both, with what is added, removed and modified' },
   { value: 'to-be', label: 'To-be', hint: 'The model after the diff' },
 ] as const satisfies ReadonlyArray<{ value: CompareViewMode; label: string; hint: string }>
+
+/** Caption of a diff in a list */
+export const viewsChanged = ({ views }: DiffSummary): string => {
+  switch (views.length) {
+    case 0:
+      return 'Changes no views'
+    case 1:
+      return 'Changes 1 view'
+    default:
+      return `Changes ${views.length} views`
+  }
+}
 
 const { useNavigate } = getRouteApi('/project/$projectId/next/$viewId')
 

@@ -3,7 +3,7 @@ import type { ShellTab } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
 import { selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
-import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
+import { type UnstyledButtonProps, styled, Txt, UnstyledButton } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import { MenuItem, Popover, PopoverDropdown, PopoverTarget } from '@mantine/core'
 import {
@@ -109,6 +109,7 @@ function ProjectPicker() {
 
   return (
     <ProjectsMenu
+      grouped
       target={
         <ProjectButton title={title}>
           <LikeC4Mark />
@@ -132,9 +133,10 @@ function ProjectPicker() {
     >
       <MenuItem
         className={menuRowClass}
-        renderRoot={(props) => <Link {...props as {}} to={'/next/'} />}
+        renderRoot={(props) => <Link {...props as {}} to={'/next/'} viewTransition />}
+        rightSection={<Txt caption>all projects</Txt>}
       >
-        Overview
+        Workspace
       </MenuItem>
       <MenuItem
         className={menuRowClass}

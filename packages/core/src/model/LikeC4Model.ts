@@ -32,8 +32,10 @@ import type {
 } from '../types/_aux'
 import type {
   DeployedInstanceModel,
+  DeploymentElementModel,
   DeploymentNodeModel,
   DeploymentRelationModel,
+  NestedElementOfDeployedInstanceModel,
 } from './DeploymentElementModel'
 import type {
   $ModelData,
@@ -1038,9 +1040,14 @@ export namespace LikeC4Model {
   export type Relationship<A = Any> = A extends Any ? RelationshipModel<A> : never
   export type View<A = Any> = A extends Any ? $ViewModel<A> : never
 
+  export type DeploymentElement<A = Any> = A extends Any ? DeploymentElementModel<A> : never
   export type DeploymentNode<A = Any> = A extends Any ? DeploymentNodeModel<A> : never
   export type DeploymentRelation<A = Any> = A extends Any ? DeploymentRelationModel<A> : never
   export type DeployedInstance<A = Any> = A extends Any ? DeployedInstanceModel<A> : never
+
+  export type DeploymentRelationEndpoint<A = Any> = A extends Any ?
+    DeploymentElementModel<A> | NestedElementOfDeployedInstanceModel<A>
+    : never
 
   export type AnyRelation<M = Any> = M extends Any ? RelationshipModel<M> | DeploymentRelationModel<M>
     : never
