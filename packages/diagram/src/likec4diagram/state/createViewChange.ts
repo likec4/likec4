@@ -40,6 +40,7 @@ export function createViewChange(
       return node
     }
 
+    // from the context, not the internal node: that one gets a style just changed only after the next render
     const xynodedata = xynode.data
     const position = internal.internals.positionAbsolute
     const dimensions = getNodeDimensions(internal)
