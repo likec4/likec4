@@ -49,7 +49,15 @@ model {
           Returns the account of the authenticated user
         '
 
-        -> backend 'reads'
+        -> backend 'reads' {
+          #api
+          technology 'API'
+          link http://localhost:5173/project/projectA/next/cloud/
+          link http://localhost:5173/project/projectA/next/cloud/ 'Documentation'
+          metadata {
+            version '1.0.0'
+          }
+        }
       }
       gqlMutation updateAccount {
         description '
@@ -62,14 +70,20 @@ model {
     }
 
     backend -> aurora.tblUsers 'reads/writes' {
+      #next
       technology 'PostgreSQL protocol'
       navigateTo cloud-to-amazon
       description '''
-  ## Reads/writes users table.
+        ## Reads/writes users table.
 
-  [deprecated, moving to Aurora]
+        [deprecated, moving to Aurora]
 
-  '''
+      '''
+      link http://localhost:5173/project/projectA/next/cloud/
+      link http://localhost:5173/project/projectA/next/cloud/ 'Documentation'
+      metadata {
+        version '1.0.0'
+      }
     }
     backend -> cloud.legacy.backend.services 'falls back to, until the migration is done'
 

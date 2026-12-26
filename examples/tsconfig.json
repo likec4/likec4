@@ -1,0 +1,15 @@
+{
+  // This file is used by VSCode task runner
+  "compilerOptions": {
+    "paths": {
+      "likec4/config": [
+        "../packages/likec4/src/config/index.ts"
+      ]
+    }
+  },
+  "references": [
+    {
+      "path": "../packages/likec4"
+    }
+  ]
+}

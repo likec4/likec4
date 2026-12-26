@@ -1,6 +1,9 @@
 {
   "name": "projectA",
   "title": "Multi-Projects / Project A",
+  "metadata": {
+    "area": "Multi-Projects"
+  },
   "manualLayouts": {
     "outDir": ".likec4/layouted"
   }

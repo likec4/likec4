@@ -68,7 +68,12 @@ model {
 
   customer -> dashboard 'opens in the browser vit HTTPS'
   customer -> mobile
-  customer -> landing 'discovers the product'
+  customer -> landing 'discovers the product' {
+    technology 'browser'
+    description '''
+      Customer discovers the product via browser
+    '''
+  }
   cloud.supportUser -> supportPanel 'accesses via browser with encrypted VPN connection'
 
 }
