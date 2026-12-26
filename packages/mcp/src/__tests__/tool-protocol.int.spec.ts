@@ -30,9 +30,12 @@ describe('MCP tool protocol round-trip', () => {
       expect(content['children']).toEqual(['cloud.ui'])
     })
 
-    it('exposes content array (CallToolResult shape) on every response', async ({ callTool, expect }) => {
+    it('mirrors structuredContent as a JSON text block for content-only clients', async ({ callTool, expect }) => {
       const result = await callTool('read-element', { id: 'cloud', project: 'default' })
-      expect(Array.isArray(result.content)).toBe(true)
+      const content = textContent(result)
+      expect(content).toHaveLength(1)
+      expect(content[0]?.type).toBe('text')
+      expect(JSON.parse(content[0]?.text ?? '')).toEqual(structured(result))
     })
   })
 
