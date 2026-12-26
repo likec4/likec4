@@ -337,6 +337,19 @@ describe('applyCachedLayout', () => {
 
       expect(edges['edge1']!.controlPoints).toEqual([{ x: 150, y: 140 }, { x: 250, y: 160 }])
     })
+
+    it('should keep cached edge direction when computed edge is bidirectional', () => {
+      const { layouted } = prepareFixtures()
+      const current = toComputedView(layouted, {
+        edges: { edge1: { dir: 'both' } },
+      })
+
+      const result = applyCachedLayout(current, layouted)
+      const edges = indexBy(result.edges, e => e.id as string)
+
+      expect(layouted.edges.find(e => e.id === 'edge1')!.dir).toBeUndefined()
+      expect(edges['edge1']!.dir).toBeUndefined()
+    })
   })
 
   describe('_layout flag', () => {
