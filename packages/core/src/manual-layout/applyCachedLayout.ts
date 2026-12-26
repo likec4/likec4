@@ -29,11 +29,17 @@ export function applyCachedLayout(current: ComputedView, cached: LayoutedView): 
   const edges = cached.edges.map(cachedEdge => {
     const computed = edgeMap.get(cachedEdge.id)
     if (!computed) return cachedEdge
+    // `dir` is layout-affecting and is normalized during layout (Graphviz
+    // parser drops `forward` and `both`), so keep the cached value instead
+    // of restoring the computed one. Otherwise a cache hit disagrees with
+    // a fresh layout and causes false direction-changed drifts.
+    const { dir: _dir, ...computedProps } = computed
     return {
-      ...computed,
+      ...computedProps,
       points: cachedEdge.points,
       label: cachedEdge.label,
       labelBBox: cachedEdge.labelBBox,
+      ...(cachedEdge.dir !== undefined && { dir: cachedEdge.dir }),
       ...(cachedEdge.controlPoints != null && { controlPoints: cachedEdge.controlPoints }),
       ...(cachedEdge.isLabelCustomized != null && { isLabelCustomized: cachedEdge.isLabelCustomized }),
     } as DiagramEdge
