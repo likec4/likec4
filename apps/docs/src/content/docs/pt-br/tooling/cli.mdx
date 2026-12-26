@@ -242,7 +242,7 @@ Se ele não estiver instalado, será exibido um comando de instalação.
 | `--dark`                     | Utiliza o tema escuro; atalho para `--theme=dark`                                                                |
 | `--light`                    | Utiliza o tema claro; atalho para `--theme=light`                                                                |
 | `--use-dot`, `--use-dot-bin` | Utiliza os executáveis locais Graphviz ("dot") em vez do WASM incluído; padrão `false`, ou `true` em contêineres |
-| `--seq, --sequence`          | Utiliza layout sequencial para visões dinâmicas                                                                  |
+| `--seq, --sequence`          | Utiliza layout sequencial para todas as visões dinâmicas, `--no-seq` para diagrama<br/>Se omitido, utiliza a [variante](/pt-br/dsl/views/dynamic/#variantes) de cada visão |
 | `--flat, --flatten`          | Coloca todas as imagens diretamente no diretório de saída, ignorando a estrutura original                        |
 | `--filter, -f`               | Inclui visões cujos IDs correspondam aos padrões informados (repetível)<br/>Vários padrões são combinados com OU |
 | `--quality, -q`              | Qualidade JPEG de 1 a 100 (padrão: 80); usada apenas por `likec4 export jpg`                                     |

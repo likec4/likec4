@@ -66,7 +66,8 @@ export type ImageCapture = {
   format: ImageFormat
   /** JPEG quality from 1 to 100. Ignored for PNG. */
   quality?: number | undefined
-  sequence: boolean
+  /** Layout of a dynamic view: sequence or diagram. Defaults to the `variant` of the view. */
+  sequence?: boolean | undefined
   notation: boolean
   notationPosition: NotationPosition
   notationText: NotationText

@@ -69,7 +69,6 @@ export const pngExportSessions = createImageExportSession<SessionRenderParams>({
       viewId: params.viewId,
       theme: params.theme,
       format: 'png',
-      sequence: false,
       notation: notation?.enabled === true,
       notationPosition: notation?.position ?? 'bottom-right',
       notationText: notation?.text ?? 'short',
