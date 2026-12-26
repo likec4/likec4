@@ -116,7 +116,7 @@
     "use-sync-external-store": "catalog:react",
     "vite": "catalog:vite",
     "vite-plugin-dts": "catalog:vite",
-    "vite-plugin-singlefile": "^2.3.3",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "catalog:vitest",
     "xstate": "catalog:xstate",
     "zx": "catalog:"
