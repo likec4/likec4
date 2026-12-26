@@ -138,6 +138,11 @@ describe('toComputedEdges', () => {
       dir: 'both',
       label: 'sync',
     })
+    const relationIds = state.memory.connections.flatMap(conn =>
+      [...conn.relations.model, ...conn.relations.deployment].map(rel => rel.id)
+    )
+    expect(edges[0]!.relations).toHaveLength(2)
+    expect(new Set(edges[0]!.relations)).toEqual(new Set(relationIds))
   })
 
   it('expansion partial: predicate controls which relations expand', () => {

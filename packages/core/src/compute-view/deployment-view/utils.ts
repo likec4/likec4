@@ -285,6 +285,7 @@ function mergeBidirectionalEdges<A extends AnyAux>(edges: ComputedEdge<A>[]): Co
       const other = edges[j]!
       if (edge.source === other.target && edge.target === other.source && edge.label === other.label) {
         edge.dir = 'both'
+        edge.relations = [...new Set([...edge.relations, ...other.relations])]
         const head = edge.head ?? other.head
         if (head) {
           if (!edge.head) edge.head = head
