@@ -27,6 +27,10 @@ export function handleExternalLinkClick(
 
   const el = target as Element
 
+  // Local source links belong to interceptLocalLinks; their href is an https
+  // URL on https-origin webviews while the local handler still needs to run.
+  if (el.closest('a[data-likec4-local-link]')) return
+
   // Skip interactive elements (e.g., copy button inside a link badge),
   // but still prevent anchor navigation to avoid the webview blank-page bug.
   // The interceptor owns "no blank-page navigation" — components shouldn't

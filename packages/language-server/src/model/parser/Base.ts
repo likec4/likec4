@@ -503,11 +503,15 @@ export class BaseParser {
           return undefined
         }
         const title = isTruthy(p.title) ? toSingleLine(p.title) : undefined
-        const relative = this.services.lsp.DocumentLinkProvider.relativeLink(this.doc, url)
+        const linkProvider = this.services.lsp.DocumentLinkProvider
+        const relative = linkProvider.relativeLink(this.doc, url)
+        const isResolved = linkProvider.resolveLink(this.doc, url) !== url
         return exact({
           url,
           title,
           relative: relative && relative !== url ? relative : undefined,
+          sourcePath: isResolved ? this.docPathInProject : undefined,
+          sourceProjectId: isResolved ? this.project.id : undefined,
         }) as c4.Link
       },
     )

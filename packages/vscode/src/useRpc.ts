@@ -15,6 +15,7 @@ import {
   LayoutView,
   Locate,
   ReloadProjects,
+  ResolveLink,
   ValidateLayout,
 } from '@likec4/language-server/protocol'
 import { defineService, useDisposable } from 'reactive-vscode'
@@ -143,6 +144,11 @@ export const useRpc = defineService(() => {
 
     async reloadProjects() {
       await queue(() => client.sendRequest(ReloadProjects.req))
+    },
+
+    async resolveLink(params: ResolveLink.Params) {
+      const { resolved } = await queue(() => client.sendRequest(ResolveLink.req, params))
+      return resolved
     },
 
     async fetchProjects() {
