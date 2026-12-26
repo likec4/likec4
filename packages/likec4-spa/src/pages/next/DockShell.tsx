@@ -8,7 +8,14 @@ import { type PropsWithChildren, useCallback, useEffect, useEffectEvent, useRef,
 import { type Snapshot, createActor, createEmptyActor } from 'xstate'
 import { CompareModelProvider } from '../../components/model-diff/CompareModelProvider'
 import { useModelDiffState } from '../../components/model-diff/state'
-import { selectDockShell, ShellActorContext, TabActorContext, useShellSelector } from './ctx'
+import {
+  selectDockShell,
+  selectTabSnapshot,
+  ShellActorContext,
+  TabActorContext,
+  useShellSelector,
+  useTabSelector,
+} from './ctx'
 import { DockStorage, selectGridColumns, selectStoredDock } from './dock'
 import { useShellFeatures } from './features'
 import { newTabId, useNavigateToTab } from './hooks'
@@ -20,6 +27,7 @@ import { type ShellActorRef, type ShellInput, type ShellSnapshot, selectSavedTab
 import { ShellCenter } from './ShellCenter'
 import { ShellDiagram } from './ShellDiagram'
 import { ShellHeader } from './ShellHeader'
+import { selectIsCovered } from './tab.machine'
 import { SavedTabsStorage } from './tab.state'
 import { ShellGrid } from './ui'
 
@@ -236,10 +244,17 @@ const selectGridLayout = selectDockShell(d => ({
   resizing: d.resizing,
 }))
 
+const selectCovered = selectTabSnapshot(selectIsCovered)
+
 function ShellLayout() {
   const { columns, resizing } = useShellSelector(selectGridLayout)
+  const covered = useTabSelector(selectCovered)
   return (
-    <ShellGrid style={{ gridTemplateColumns: columns }} {...resizing && { 'data-resizing': true }}>
+    <ShellGrid
+      style={{ gridTemplateColumns: columns }}
+      {...resizing && { 'data-resizing': true }}
+      {...covered && { 'data-covered': true }}
+    >
       <ShellHeader />
       <LeftColumn />
       <ShellCenter />

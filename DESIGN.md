@@ -188,6 +188,8 @@ Shared components live in `packages/diagram` and are exported, so the app and VS
 - When a mode opens (relationships, search, a description page), the diagram steps back:
   `translateZ(-260px)`, opacity 0.14, `blur(6px)`, `saturate(0.3)`, 450ms, `cubic-bezier(0.2, 0, 0, 1)`.
 - The exit is asymmetric: the mode layer fades out in 150ms at once, the diagram returns after a 100ms delay.
+- The relationships layers take the whole shell: the top bar, the left dock and the tools of the diagram hide
+  while one is open, so nothing behind it can be changed. They keep their place, the diagram does not move.
 - Use the `durations` and `easings` tokens (and the `transition` utility) instead of raw timings.
 - List rows and menu items change hover and selection at once, without a transition: the pointer crosses
   many rows in a row, and fading fills make the list flicker.

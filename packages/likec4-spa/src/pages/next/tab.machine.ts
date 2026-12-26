@@ -1036,11 +1036,19 @@ export function selectIsWalkthrough(snapshot: TabSnapshot): boolean {
 }
 
 /**
+ * Whether a layer covers the diagram: the relationships browser or the relationship details.
+ * It takes the whole shell: the top bar, the left dock and the tools of the diagram hide meanwhile
+ */
+export function selectIsCovered(snapshot: TabSnapshot): boolean {
+  return snapshot.matches({ relationships: 'opened' })
+}
+
+/**
  * Whether the inspector is hidden: while a walkthrough runs, or the relationships browser or details
  * cover the diagram. A state, not an event: the shell follows it on any tab it shows, also one that woke up so
  */
 export function selectInspectorHidden(snapshot: TabSnapshot): boolean {
-  return selectIsWalkthrough(snapshot) || snapshot.matches({ relationships: 'opened' })
+  return selectIsWalkthrough(snapshot) || selectIsCovered(snapshot)
 }
 
 /**

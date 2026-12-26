@@ -68,13 +68,8 @@ const Layer = styled('section', {
     position: 'absolute',
     inset: '0',
     pointerEvents: 'auto',
-    // The canvas takes the whole diagram, its bars stay in the free center: not under the header or the docks
-    '& .react-flow__panel.top': {
-      top: '[var(--center-top)]',
-    },
-    '& .react-flow__panel.left': {
-      left: '[var(--center-left)]',
-    },
+    // The layer takes the whole shell (see `selectIsCovered`), only an inspector pinned over it stays: its bar is
+    // not under that one
     '& .react-flow__panel.right': {
       right: '[var(--center-right)]',
     },
@@ -91,7 +86,8 @@ function isPaneDoubleClick(e: MouseEvent<HTMLElement>) {
 const selectCenterAndSearch = selectDockShell(pick(['center', 'search']))
 
 /**
- * The relationships browser and the relationship details of the tab, over the whole diagram and with
+ * The relationships browser and the relationship details of the tab, over the whole shell (its top bar, left dock
+ * and tools hide meanwhile, see `selectIsCovered`) and with
  * no background of their own: the diagram recedes behind them, the dots stay. The details come over the browser,
  * which waits hidden until they close. The tab runs both; their close buttons and what they ask of the diagram
  * go to the tab. If one fails, its error is shown, and the reset closes it.
@@ -107,14 +103,12 @@ export function RelationshipsLayer() {
 
   const browserRef = useRef<HTMLElement>(null)
   const detailsRef = useRef<HTMLElement>(null)
-  // CSS variables for their bars (React's style has no type for them)
+  // CSS variable for their bars (React's style has no type for it)
   useLayoutEffect(() => {
     for (const layer of [browserRef.current, detailsRef.current]) {
-      layer?.style.setProperty('--center-top', `${center.top}px`)
-      layer?.style.setProperty('--center-left', `${center.left}px`)
       layer?.style.setProperty('--center-right', `${center.right}px`)
     }
-  }, [browser, details, center])
+  }, [browser, details, center.right])
 
   // what Escape closes: the details first, they are on top
   const closeOnEscape = details

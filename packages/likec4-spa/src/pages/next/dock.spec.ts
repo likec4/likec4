@@ -77,7 +77,7 @@ describe('dock: the inspector', () => {
     expect(dock.mode()).toBe('closed')
   })
 
-  it('is hidden by the tab shown and put back pinned; a floating one comes back closed', () => {
+  it('is hidden by the tab shown and put back as it was, pinned or floating', () => {
     const dock = createDock()
     dock.followTab({ inspectorHidden: true })
     expect(dock.mode()).toBe('closed')
@@ -87,6 +87,24 @@ describe('dock: the inspector', () => {
     dock.send({ type: 'dock.toggleRight' })
     dock.send({ type: 'dock.peekRight' })
     dock.followTab({ inspectorHidden: true })
+    expect(dock.mode()).toBe('closed')
+    dock.followTab({ inspectorHidden: false })
+    expect(dock.mode()).toBe('peek')
+  })
+
+  it('does not float again after a walkthrough, or when dismissed while hidden (another tab)', () => {
+    const dock = createDock()
+    dock.send({ type: 'dock.toggleRight' })
+    dock.send({ type: 'dock.peekRight' })
+    // the walkthrough starts over the relationships
+    dock.followTab({ inspectorHidden: true })
+    dock.followTab({ inspectorHidden: true, walkthrough: true })
+    dock.followTab({ inspectorHidden: false })
+    expect(dock.mode()).toBe('closed')
+
+    dock.send({ type: 'dock.peekRight' })
+    dock.followTab({ inspectorHidden: true })
+    dock.send({ type: 'dock.dismissRight' })
     dock.followTab({ inspectorHidden: false })
     expect(dock.mode()).toBe('closed')
   })

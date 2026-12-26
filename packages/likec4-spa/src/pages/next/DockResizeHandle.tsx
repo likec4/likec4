@@ -2,6 +2,7 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { styled } from '@likec4/styles/jsx'
 import { LEFT_WIDTH, RIGHT_WIDTH, WALKTHROUGH_WIDTH } from './dock'
 import { useShellActions } from './hooks'
+import { hiddenWhenCovered } from './ui'
 
 const docks = {
   views: { side: 'left', limits: LEFT_WIDTH },
@@ -117,7 +118,7 @@ const Handle = styled('div', {
   },
   variants: {
     side: {
-      left: { position: 'relative', gridArea: 'left', justifySelf: 'end', _after: { left: '0' } },
+      left: { position: 'relative', gridArea: 'left', justifySelf: 'end', _after: { left: '0' }, ...hiddenWhenCovered },
       right: { position: 'absolute', top: '0', bottom: '0', left: '0', _after: { left: '[1px]' } },
     },
   },

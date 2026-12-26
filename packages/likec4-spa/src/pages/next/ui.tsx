@@ -6,6 +6,19 @@ import { token } from '@likec4/styles/tokens'
 import { createLink } from '@tanstack/react-router'
 
 /**
+ * A part of the shell while a layer (the relationships) covers it: out of sight, of the tab order and of the
+ * accessibility tree, but still in its place, so the diagram behind keeps the area it fits into.
+ * The part transitions `opacity` and `visibility`
+ */
+export const hiddenWhenCovered = {
+  '[data-covered] > &': {
+    opacity: '0',
+    visibility: 'hidden',
+    transitionDelay: '0',
+  },
+} as const
+
+/**
  * Layout of the shell: a transparent grid over the diagram.
  * The top bar spans all columns; below it the left dock, the free center and the right dock.
  * A closed dock is a zero-width column, so the center grows and the other panels stay put.
@@ -52,7 +65,7 @@ export const SideDock = styled('aside', {
     overflow: 'hidden',
     minHeight: '0',
     pointerEvents: 'auto',
-    transitionProperty: 'opacity',
+    transitionProperty: 'opacity, visibility',
     transitionDuration: '[200ms]',
     transitionTimingFunction: '[cubic-bezier(0.2, 0, 0, 1)]',
     '&[data-open=false]': {
@@ -63,7 +76,7 @@ export const SideDock = styled('aside', {
   variants: {
     side: {
       // The gap to the center is a margin, so a collapsed column takes the whole panel off screen
-      left: { gridArea: 'left', justifySelf: 'end', marginRight: '2' },
+      left: { gridArea: 'left', justifySelf: 'end', marginRight: '2', ...hiddenWhenCovered },
       right: {
         gridArea: 'right',
         justifySelf: 'start',
@@ -82,6 +95,10 @@ export const Center = styled('div', {
     position: 'relative',
     minWidth: '0',
     minHeight: '0',
+    transitionProperty: 'opacity, visibility',
+    transitionDuration: '[150ms]',
+    transitionDelay: '[100ms]',
+    ...hiddenWhenCovered,
   },
 })
 

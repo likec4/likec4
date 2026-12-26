@@ -3,7 +3,7 @@ import type { Fqn } from '@likec4/core/types'
 import type { ElementLook } from './ShapeMark'
 import { nameFromFqn } from '@likec4/core'
 import { compareNatural } from '@likec4/core/utils'
-import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useLikeC4Model, ViewIcon } from '@likec4/diagram'
+import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { Collapse } from '@mantine/core'
@@ -158,6 +158,7 @@ function SectionLinks({ element }: { element: LikeC4Model.Element }) {
 }
 
 function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
+  const diagram = useDiagram()
   const show = useShowElement()
   const look = useElementLook()
   const incoming = [...element.incoming()]
@@ -168,7 +169,22 @@ function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
   }
 
   return (
-    <TitledSection divided title="Relationships" count={incoming.length + outgoing.length}>
+    <TitledSection
+      divided
+      title="Relationships"
+      count={incoming.length + outgoing.length}
+      action={
+        <RecipeButton
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label="Browse relationships"
+          // the section lists the relationships of the model, not only those of the view
+          onClick={() => diagram.openRelationshipsBrowser(element.id, 'global')}
+        >
+          Browse
+        </RecipeButton>
+      }>
       <styled.div display="flex" flexDirection="column" gap="3">
         <Relationships
           key={`incoming-${element.id}`}
@@ -284,13 +300,14 @@ function SectionMetadata({ element }: { element: LikeC4Model.Element }) {
 }
 
 /**
- * A section of the element inspector: its title, with the count on the right.
+ * A section of the element inspector: its title, with the count on the right, and an action before it.
  * The sections about the element's place in the model (relationships, nested, views) have a line above.
  */
 function TitledSection(
-  { title, count, divided = false, children }: {
+  { title, count, action, divided = false, children }: {
     title: string
     count?: number
+    action?: ReactNode
     divided?: boolean
     children: ReactNode
   },
@@ -303,21 +320,13 @@ function TitledSection(
       borderTopStyle={divided ? 'solid' : undefined}
       borderTopColor={divided ? 'border.subtle' : undefined}
     >
-      <styled.h2
-        margin="0"
-        marginBottom="1.5"
-        display="flex"
-        alignItems="center"
-        justifyContent="space-between"
-        gap="2"
-        minHeight="[24px]"
-        textStyle="control"
-        fontWeight="medium"
-        color="text.heading"
-      >
-        {title}
+      <HStack gap="2" marginBottom="1.5" minHeight="[24px]">
+        <styled.h2 margin="0" flex="1" textStyle="control" fontWeight="medium" color="text.heading">
+          {title}
+        </styled.h2>
+        {action}
         {count !== undefined && <styled.span textStyle="count">{count}</styled.span>}
-      </styled.h2>
+      </HStack>
       {children}
     </styled.section>
   )

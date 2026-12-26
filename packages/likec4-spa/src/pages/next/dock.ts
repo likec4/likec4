@@ -175,7 +175,25 @@ const setRightMode = (dock: DockState, mode: RightDockMode): DockState =>
   mode === dock.right.mode ? dock : { ...dock, right: { ...dock.right, mode } }
 
 /**
- * Hides the inspector, keeping how it was; or puts it back as it was (a floating one stays closed)
+ * The inspector that floats goes, also one the tab hid: it does not come back
+ */
+function dismissRight(dock: DockState): DockState {
+  const { mode, hiddenFrom } = dock.right
+  if (mode !== 'peek' && hiddenFrom !== 'peek') {
+    return dock
+  }
+  return {
+    ...dock,
+    right: {
+      ...dock.right,
+      mode: mode === 'peek' ? 'closed' : mode,
+      ...hiddenFrom === 'peek' && { hiddenFrom: 'closed' },
+    },
+  }
+}
+
+/**
+ * Hides the inspector, keeping how it was; or puts it back as it was
  */
 function suspendRight(dock: DockState, hide: boolean): DockState {
   if (hide) {
@@ -188,7 +206,7 @@ function suspendRight(dock: DockState, hide: boolean): DockState {
   if (hiddenFrom === undefined) {
     return dock
   }
-  return { ...dock, right: { mode: hiddenFrom === 'pinned' ? 'pinned' : 'closed', width: dock.right.width } }
+  return { ...dock, right: { mode: hiddenFrom, width: dock.right.width } }
 }
 
 /**
@@ -203,7 +221,7 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
     case 'dock.peekRight':
       return dock.right.mode === 'closed' ? setRightMode(dock, 'peek') : dock
     case 'dock.dismissRight':
-      return dock.right.mode === 'peek' ? setRightMode(dock, 'closed') : dock
+      return dismissRight(dock)
     case 'dock.setResizing':
       return event.resizing === dock.resizing ? dock : { ...dock, resizing: event.resizing }
     case 'dock.resizeLeft':
@@ -228,7 +246,8 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
       const { walkthrough, leftOpen, inspectorHidden } = event.layout
       let next = dock
       if (walkthrough !== next.walkthrough) {
-        next = { ...next, walkthrough }
+        // a walkthrough is long, and moves on from what the inspector floated for
+        next = { ...walkthrough ? dismissRight(next) : next, walkthrough }
       }
       if (leftOpen !== next.left.open) {
         next = { ...next, left: { ...next.left, open: leftOpen } }

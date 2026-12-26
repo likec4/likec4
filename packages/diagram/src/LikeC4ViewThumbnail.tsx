@@ -2,6 +2,7 @@ import {
   type ColorLiteral,
   type DiagramEdge,
   type DiagramNode,
+  type EdgeRouting,
   type ElementColorValues,
   type LayoutedView,
   type RelationshipColorValues,
@@ -10,6 +11,10 @@ import {
 import { memo, useId } from 'react'
 import { partition, unique } from 'remeda'
 import { useLikeC4Styles } from './hooks/useLikeC4Styles'
+import { convertLegacyCorners } from './utils/edge-corners'
+import { edgeEndAtCenter } from './utils/edge-endpoints'
+import { editedEdgePath, layoutedEdgePath } from './utils/edge-path'
+import { viewRouting } from './utils/view-routing'
 
 /** Room around the diagram, in its own units */
 const PAD = 16
@@ -31,6 +36,8 @@ export const LikeC4ViewThumbnail = memo<LikeC4ViewThumbnailProps>(function LikeC
   const nodes = view.nodes.toSorted((a, b) => a.level - b.level)
   const [compounds, leaves] = partition(nodes, n => n.children.length > 0 || isGroupElementKind(n))
   const lineColors = unique(view.edges.map(e => styles.colors(e.color).relationships.line))
+  const routing = viewRouting(view)
+  const nodeById = new Map(view.nodes.map(n => [n.id, n]))
   const markerId = (line: ColorLiteral) => `${markerPrefix}-${lineColors.indexOf(line)}`
 
   return (
@@ -71,7 +78,17 @@ export const LikeC4ViewThumbnail = memo<LikeC4ViewThumbnailProps>(function LikeC
         )
       })}
       {view.edges.map(edge => (
-        <Edge key={edge.id} edge={edge} colors={styles.colors(edge.color).relationships} markerId={markerId} />
+        <Edge
+          key={edge.id}
+          edge={edge}
+          path={edgePath(edge, {
+            source: nodeById.get(edge.source),
+            target: nodeById.get(edge.target),
+            routing,
+            legacyCorners: routing === 'ortho' && !view.edgeEnds,
+          })}
+          colors={styles.colors(edge.color).relationships}
+          markerId={markerId} />
       ))}
       {leaves.map(node => <Leaf key={node.id} node={node} colors={styles.colors(node.color).elements} />)}
     </svg>
@@ -163,43 +180,54 @@ function Shape({ node, fill, stroke }: { node: DiagramNode; fill: string; stroke
 }
 
 function Edge(
-  { edge, colors, markerId }: {
+  { edge, path, colors, markerId }: {
     edge: DiagramEdge
+    path: string
     colors: RelationshipColorValues
     markerId: (line: ColorLiteral) => string
   },
 ) {
   const marker = `url(#${markerId(colors.line)})`
+  const hasHead = edge.head !== 'none'
+  const hasTail = !!edge.tail && edge.tail !== 'none'
+  // an edge of direction `back` is drawn from its target to its source
+  const [atStart, atEnd] = edge.dir === 'back' ? [hasHead, hasTail] : [hasTail, hasHead]
   return (
     <path
-      d={bezierPath(edge.points)}
+      d={path}
       fill="none"
       stroke={colors.line}
       strokeWidth={2}
       {...edge.line === 'dotted' && { strokeDasharray: '2 4' }}
       {...edge.line === 'dashed' && { strokeDasharray: '8 6' }}
-      {...edge.head !== 'none' && { markerEnd: marker }}
-      {...edge.tail && edge.tail !== 'none' && { markerStart: marker }}
+      {...atEnd && { markerEnd: marker }}
+      {...atStart && { markerStart: marker }}
     />
   )
 }
 
-/** The bezier points of a layout: a start, then the control points and the end of each curve */
-function bezierPath(points: ReadonlyArray<readonly [number, number]>): string {
-  const [first, ...rest] = points
-  if (!first) {
+/**
+ * The path as the diagram draws it: an edge edited by hand goes through its control points,
+ * its `points` are of the layout before the edit. Edges that share a track are not spread apart.
+ */
+function edgePath(edge: DiagramEdge, { source, target, routing, legacyCorners }: {
+  source: DiagramNode | undefined
+  target: DiagramNode | undefined
+  routing: EdgeRouting
+  /** Whether the corners were saved before edges had their own ends */
+  legacyCorners: boolean
+}): string {
+  if (!source || !target) {
     return ''
   }
-  let d = `M${first[0]},${first[1]}`
-  let i = 0
-  for (; i + 2 < rest.length; i += 3) {
-    const [c1, c2, p] = [rest[i]!, rest[i + 1]!, rest[i + 2]!]
-    d += ` C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${p[0]},${p[1]}`
+  const ends = { source: edgeEndAtCenter(source), target: edgeEndAtCenter(target), dir: edge.dir }
+  if (!edge.controlPoints) {
+    return layoutedEdgePath({ ...ends, points: edge.points, routing }).d
   }
-  for (; i < rest.length; i++) {
-    d += ` L${rest[i]![0]},${rest[i]![1]}`
-  }
-  return d
+  const controlPoints = legacyCorners
+    ? convertLegacyCorners({ ...ends, controlPoints: edge.controlPoints })
+    : edge.controlPoints
+  return editedEdgePath({ ...ends, controlPoints, routing }).d
 }
 
 /** The text cut to what fits in a width, by an average glyph width: no measuring */

@@ -44,7 +44,7 @@ import { StartWalkthrough } from './StartWalkthrough'
 import { selectInspector, selectIsComparing, selectIsWalkthrough } from './tab.machine'
 import { type TabButtonProps, TabButton, WorkspaceTab } from './TabButton'
 import { TabScroller } from './TabScroller'
-import { IconButton, LikeC4Mark, Separator, TextButton } from './ui'
+import { hiddenWhenCovered, IconButton, LikeC4Mark, Separator, TextButton } from './ui'
 import { type ViewsBrowserMode, ViewsBrowser } from './ViewsBrowser'
 import { ViewVariantMenu } from './ViewVariantMenu'
 import { WalkthroughBar } from './WalkthroughBar'
@@ -332,7 +332,10 @@ function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRe
   return <TabButton title={view.title ?? view.id} view={view} {...props} />
 }
 
-/** Top bar: groups of controls, each on its own panel */
+/**
+ * Top bar: groups of controls, each on its own panel.
+ * Hidden while a layer covers the shell, comes back as the diagram does: after the layer has started to go
+ */
 const TopBar = styled('div', {
   base: {
     gridArea: 'top',
@@ -341,6 +344,10 @@ const TopBar = styled('div', {
     justifyContent: 'space-between',
     gap: '2',
     minWidth: '0',
+    transitionProperty: 'opacity, visibility',
+    transitionDuration: '[150ms]',
+    transitionDelay: '[100ms]',
+    ...hiddenWhenCovered,
   },
 })
 
