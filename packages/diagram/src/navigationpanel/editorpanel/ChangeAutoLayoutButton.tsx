@@ -1,5 +1,5 @@
 import type { AutoLayoutDirection } from '@likec4/core'
-import type { EdgeRouting } from '@likec4/core/types'
+import type { EdgeRouting, ViewChange } from '@likec4/core/types'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import {
   Box,
@@ -23,8 +23,10 @@ import { useDebouncedCallback } from '@react-hookz/web'
 import { IconLayoutDashboard } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { forwardRef, useMemo, useState } from 'react'
+import { nextAutoLayout } from '../../editor/actor/actions'
 import { useCurrentViewRouting } from '../../hooks/useCurrentView'
 import { selectDiagramContext, useDiagram, useDiagramSelector } from '../../hooks/useDiagram'
+import { useEditorActorRef } from '../../hooks/useEditorActor'
 import { useMantinePortalProps } from '../../hooks/useMantinePortalProps'
 import { PanelActionIcon } from '../_common'
 import { Tooltip } from './_common'
@@ -41,6 +43,7 @@ const selector = selectDiagramContext(
 
 export const ChangeAutoLayoutButton = () => {
   const diagram = useDiagram()
+  const editorActor = useEditorActorRef()
   const [rootRef, setRootRef] = useState<HTMLDivElement | null>(null)
   const [controlsRefs, setControlsRefs] = useState<Record<AutoLayoutDirection, HTMLButtonElement | null>>({} as any)
   const [routingRefs, setRoutingRefs] = useState<Record<EdgeRouting, HTMLButtonElement | null>>({
@@ -70,29 +73,23 @@ export const ChangeAutoLayoutButton = () => {
     return { spline: callback('spline'), ortho: callback('ortho') }
   }, [])
 
+  const changeAutoLayout = (change: Partial<ViewChange.ChangeAutoLayout['layout']>) => {
+    // Read at the time of the call, spacing changes are debounced
+    const viewLayout = diagram.getContext().view.autoLayout
+    const queuedLayout = editorActor?.getSnapshot().context.queuedAutoLayout
+    diagram.triggerChange(nextAutoLayout(viewLayout, queuedLayout, change))
+  }
+
   const setAutoLayout = (direction: AutoLayoutDirection) => (event: ReactMouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     diagram.fitDiagram()
-    diagram.triggerChange({
-      op: 'change-autolayout',
-      layout: {
-        ...autoLayout,
-        direction,
-      },
-    })
+    changeAutoLayout({ direction })
   }
 
   const setSpacing = (nodeSep: number | null, rankSep: number | null) => {
     // Force fitDiagram
     diagram.fitDiagram()
-    diagram.triggerChange({
-      op: 'change-autolayout',
-      layout: {
-        ...autoLayout,
-        nodeSep,
-        rankSep,
-      },
-    })
+    changeAutoLayout({ nodeSep, rankSep })
   }
 
   const setRouting = (value: EdgeRouting) => (event: ReactMouseEvent<HTMLButtonElement>) => {

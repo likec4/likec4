@@ -65,6 +65,12 @@ export interface EditorActorContext {
 
   syncQueue: Array<SyncOp>
   processing: Exclude<SyncOp, 'sync-snapshot'> | null
+
+  /**
+   * Last auto layout accepted by the queue, until the queue is idle again.
+   * The view may not have it yet, so the next auto layout change must be based on it.
+   */
+  queuedAutoLayout: t.ViewChange.ChangeAutoLayout['layout'] | null
   unsyncedRevision: number
   processingRevision: number | null
 
