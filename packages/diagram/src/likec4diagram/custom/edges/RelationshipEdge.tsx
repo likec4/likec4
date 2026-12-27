@@ -12,7 +12,6 @@ import type { Types } from '../../types'
 import { css, cx } from '@likec4/styles/css'
 import { edgeControlPoints } from '@likec4/styles/recipes'
 import { useRafEffect } from '@react-hookz/web'
-import { EdgeLabelRenderer } from '@xyflow/react'
 import { type PointerEvent as ReactPointerEvent, useRef, useState } from 'react'
 import { isNumber } from 'remeda'
 import {
@@ -20,6 +19,7 @@ import {
   EdgeContainer,
   EdgeLabel,
   EdgeLabelContainer,
+  EdgeLabelPortal,
   EdgePath,
   memoEdge,
 } from '../../../base-primitives'
@@ -567,7 +567,7 @@ function ControlPoints({
   })
 
   return (
-    <EdgeLabelRenderer>
+    <EdgeLabelPortal>
       <EdgeContainer
         component="svg"
         className={controlPointsClasses.container}
@@ -589,7 +589,7 @@ function ControlPoints({
           ))}
         </g>
       </EdgeContainer>
-    </EdgeLabelRenderer>
+    </EdgeLabelPortal>
   )
 }
 
