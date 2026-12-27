@@ -136,7 +136,7 @@ export const compoundNode = defineRecipe({
       justifyContent: 'center',
       mixBlendMode: {
         base: 'hard-light',
-        _reduceGraphicsOnPan: 'normal',
+        _reduceGraphics: 'normal',
         _print: 'normal!',
       },
       [`& svg, & img`]: {
@@ -150,7 +150,7 @@ export const compoundNode = defineRecipe({
             'drop-shadow(0 1px 8px rgb(0 0 0 / 8%))',
             'drop-shadow(1px 1px 16px rgb(0 0 0 / 3%))',
           ].join('\n'),
-          _reduceGraphicsOnPan: 'none',
+          _reduceGraphics: 'none',
         },
       },
       [`& img`]: {
@@ -204,7 +204,6 @@ export const compoundNode = defineRecipe({
           boxShadow: {
             _noReduceGraphics: '0 4px 10px 0.5px rgb(0 0 0/10%) , 0 2px 2px -1px rgb(0 0 0/40%)',
             _whenSelected: 'none',
-            _whenPanning: 'none !important',
           },
           backgroundColor: __v('palette.fill'),
           borderColor: __v('palette.stroke'),

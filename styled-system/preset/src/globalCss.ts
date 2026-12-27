@@ -47,10 +47,8 @@ export const globalCss = defineGlobalStyles({
     width: 'auto',
     height: 'auto',
     display: {
-      _reduceGraphicsOnPan: 'none',
       _smallZoom: 'none',
     },
-    willChange: 'transform',
     zIndex: '{zIndex.diagram.edge.label}',
   },
   // Constrain edge label width in the relationship-details overlay,
