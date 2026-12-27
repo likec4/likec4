@@ -129,6 +129,7 @@ function openRelationshipsBrowser(scope?: 'global' | 'view') {
     type: 'update.view',
     layouted: {
       subject: scalar.Fqn('system'),
+      isLarge: false,
       subjectExistsInScope: true,
       nodes: [],
       edges: [],
