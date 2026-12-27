@@ -18,7 +18,7 @@ import {
 import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useLikeC4ProjectGroups, useLikeC4Projects } from 'likec4:projects'
-import { Activity, Fragment, memo, useState } from 'react'
+import { Activity, Fragment, memo, useEffect, useRef, useState } from 'react'
 import { useCurrentProject, useCurrentProjectId } from '../../hooks'
 import { menuLabelClass, menuRowClass } from './menu-styles'
 import { projectSections } from './project-sections'
@@ -58,13 +58,6 @@ const rowTitleClass = css({
   truncate: true,
   maxWidth: '[300px]',
 })
-
-const groupLabelClass = cx(
-  menuLabelClass,
-  css({
-    '&:not(:first-child)': { marginTop: '2' },
-  }),
-)
 
 /**
  * On the current row `caption` takes `accent.light.text.dimmed` from the `listItem` layer style.
@@ -143,6 +136,8 @@ export function ProjectsMenu({ target, projectRow, grouped = false, children }: 
       width={'max-content'}
       trigger="click"
       position="bottom-start"
+      keepMounted
+      keepMountedMode="activity"
       classNames={{
         item: menuRowClass,
       }}
@@ -163,10 +158,11 @@ export function ProjectsMenu({ target, projectRow, grouped = false, children }: 
         </Activity>
         <ScrollArea.Autosize mah={'min(65vh, 560px)'} type="auto">
           {isSearchEmpty && <div className={emptyClass}>No matching project</div>}
-          {sections.map(({ title: group, projects }) => (
-            <Fragment key={group}>
+          {sections.map(({ key, title: group, projects }, index) => (
+            <Fragment key={key}>
+              {index > 0 && <MenuDivider mt={'sm'} />}
               {group !== null && (
-                <MenuLabel className={groupLabelClass}>
+                <MenuLabel className={menuLabelClass}>
                   {group}
                 </MenuLabel>
               )}

@@ -86,6 +86,10 @@ export function ProjectPicker() {
             to="/project/$projectId/next/$viewId/"
             params={{ projectId: id, viewId: 'index' as ViewId }}
             search={prev => ({ ...prev, tab: tabId, dynamic: undefined })}
+            activeOptions={{
+              exact: false,
+              includeSearch: false,
+            }}
             viewTransition={false}
             resetScroll={false}
           />
