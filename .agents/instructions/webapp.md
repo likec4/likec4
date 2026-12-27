@@ -65,13 +65,14 @@ Imports flow upward only; never have a lower layer import from a higher one.
 - `customization/` is the UI slot mechanism: `customizable(name)` registers a slot, `CustomizationProvider` and `defineCustomComponents` override it. It is a utility layer, so any layer may register a slot. `customization-types.ts` lists the registered slots through type-only imports of their components; this is the only place where it may import from higher layers. The public API is re-exported from `custom/index.ts`.
 - `overlays/`, `navigationpanel/`, `search/`, and `projects-overview/` are sibling stateful features. Each owns its own XState actor.
 - `likec4diagram/` is the top-level diagram engine. It hosts the main machine in `state/machine.ts` and embeds the editor as a child actor when editing is enabled.
-- `editor/` is an orthogonal feature injected into `likec4diagram/` through an actor reference. Do not nest it inside `likec4diagram/`, and do not import from `likec4diagram/` here.
+- `editor/` is an orthogonal feature injected into `likec4diagram/` through an actor reference. Do not nest it inside `likec4diagram/`. `editor/actor/` already imports types, `typedSystem` and `createViewChange` from `likec4diagram/`; do not add other imports from there.
 - `context/`, `customization/`, `hooks/`, `components/`, `shadowroot/`, and `utils/` are utility layers used by everything above.
 - When adding a new feature, default to a sibling folder under `src/` with its own actor. Promote it into `likec4diagram/` only if it must coordinate with the main machine.
 
 State management:
 
 - XState machines are the default for coordinated or persistent state. Use file patterns such as `actor.ts`, `*Actor.ts`, and `state/machine.ts`.
+- To read the state of the diagram actor, define a selector at module level with `selectDiagramContext(fn, compare?)` or `selectDiagramSnapshot(fn, compare?)` and pass it to `useDiagramSelector`. Do not pass a function created during render. Select related values with one selector that returns an object, not with several hooks. The default comparison is shallow: pass `deepEqual` when the selected object contains nested objects. Do not add `useMemo` to keep the result stable, the comparison already does it. Example: `navigationpanel/editorpanel/ChangeAutoLayoutButton.tsx`.
 - `@xstate/store` is available as a dependency, but current source does not import it. Do not introduce it without a clear reason and keep any future usage local to one feature.
 - `nanostores` are reserved for ambient reactive concerns such as media queries and container size. Do not use them for feature or model state; that belongs in `@likec4/spa`.
 - `useState` and `useReducer` are for transient UI state only, such as hover, focus, and form inputs.
@@ -79,7 +80,7 @@ State management:
 Public API and app contract:
 
 - `packages/diagram/src/index.ts` is the public API.
-- Do not treat package shims or build output such as `packages/diagram/adhoc-editor/package.json`, `lib/`, or `dist/` as active source layers.
+- Do not treat build output such as `lib/` or `dist/` as active source layers.
 - Do not import Vite virtual modules (`likec4:*`) or call the language server from `packages/diagram`.
 - `packages/diagram` defines the consumer contract through `LikeC4ModelProvider` and `useLikeC4Model`-style hooks. Data wiring belongs in `packages/likec4-spa` and `packages/vite-plugin`.
 
@@ -142,7 +143,7 @@ Adding new functionality:
 - New virtual module: create a file in `src/virtuals/`, export a `VirtualModule` or `ProjectVirtualModule` with a unique `likec4:*` id and a `load()` returning generated code, register it in `src/plugin.ts`, and declare its module type in `src/modules.d.ts`.
 - New RPC method: add the signature to `src/rpc/protocol.ts`, implement the handler in `src/rpc/functions/`, and wire it into `createBirpc` in `src/rpc/rpc.ts`. The client wrapper in `src/virtuals/rpc.ts` picks up the new method through the protocol type.
 - All virtual ids use the `likec4:*` prefix. Project-scoped ids include the project id, such as `likec4:model/{projectId}`.
-- Application options (`title`, `theme`, `useHashHistory`, `webcomponentPrefix`, `customization`) are top-level plugin options validated by `LikeC4AppOptionsSchema` in `src/app-options.ts`; `appConfig` is a deprecated alias. `likec4:app-config` exposes them to the SPA, and `likec4:customization` default-imports the user's customization file. The plugin does not read `likec4.app.config.*`: the CLI loads that file in `packages/likec4/src/app-config/` and passes the result as plugin options. A new option shared by CLI commands goes to the schema there and to `resolveAppConfig`.
+- Application options (`title`, `theme`, `useHashHistory`, `webcomponentPrefix`, `customization`) are top-level plugin options validated by `LikeC4AppOptionsSchema` in `src/app-options.ts`; `appConfig` is a deprecated alias. `likec4:app-config` exposes them to the SPA, and `likec4:customization` default-imports the user's customization file. The plugin does not read `likec4.app.config.*`: the CLI loads that file with the code in `packages/likec4-spa/vite/app-config/` and passes the result as plugin options. A new option shared by CLI commands goes to the schema there and to `resolveAppConfig`.
 
 Boundaries:
 

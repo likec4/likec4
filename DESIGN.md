@@ -183,6 +183,21 @@ the main action, not "you are here".
 
 Shared components live in `packages/diagram` and are exported, so the app and VS Code build their shell from them.
 
+## Styles in code
+
+- Write styles as `styled.*` elements with style props or `css`, and name the parts that repeat:
+  `const Section = styled('section', { base: { ... } })`. Do not put `className={css({ ... })}` on plain tags in new code.
+- Do not wrap a part of a slot recipe component in `styled()`, such as `styled(SearchPanel.Footer)`: typing it takes
+  TypeScript minutes. Pass `className` with a `css()` constant from the same file.
+- Do not pass a Panda styled component to `createLink`: comparing its props with the link options takes TypeScript over
+  ten seconds. Pass a component with plain `<a>` props that renders the styled one, like `RowLink` in
+  `packages/likec4-spa/src/next/ui/rows.tsx`.
+- Add a class only when it can have an effect, even if its rules are guarded by a selector such as `:has()`:
+  `className={showDrifts ? compoundHasDrifts : undefined}`. Do not remove such a condition as redundant.
+
+If a typecheck suddenly becomes slow, run `tsc -p <config> --noEmit --tsBuildInfoFile <new file> --generateTrace <folder>`
+and look for the longest events in `trace.json`. With an existing build info file, TypeScript skips the check.
+
 ## Motion
 
 - When a mode opens (relationships, search, a description page), the diagram steps back:

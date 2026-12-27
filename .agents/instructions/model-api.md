@@ -54,7 +54,7 @@ Treat round trips such as `fromWorkspace → toDSL → fromSource` as one-way ge
 
 ### packages/language-server
 
-- Do not edit files in `packages/language-server/src/generated` or `packages/language-server/src/generated-lib`.
+- Do not edit files in `packages/language-server/src/generated`.
 - After changing `packages/language-server/src/like-c4.langium`, always run `pnpm generate`.
 - After grammar changes, update TextMate grammars in:
   - `packages/vscode/likec4.tmLanguage.json`
@@ -70,4 +70,6 @@ Treat round trips such as `fromWorkspace → toDSL → fromSource` as one-way ge
   - `modelBuilder.parseModel(projectId)` returns `LikeC4Model.Parsed`.
   - `modelBuilder.computeModel(projectId)` returns `LikeC4Model.Computed`.
   - `languageServices.layoutedModel(projectId)` returns `LikeC4Model.Layouted`.
-- Consumers must not import `@likec4/language-server` directly; go through this package's exports.
+- Consumers get models and services through this package's exports. They import `@likec4/language-server` directly only for
+  types, logger configuration, bundled icons and the icon library, and for starting a language server
+  (`packages/lsp`, `packages/vscode`, `likec4 lsp`).

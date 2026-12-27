@@ -8,6 +8,8 @@ LikeC4 is an architecture-as-code tool for visualizing software architecture. It
 
 AGENTS.md is the entry point and canonical shared policy. The linked references own the detailed rules;
 do not copy them into tool adapters. Paths below are relative to the repository root.
+Use the terms of the [glossary](GLOSSARY.md) in code, docs, UI texts and commits, and do not use the words it says to avoid.
+Existing names in the code and the public API may differ; do not rename them for this reason alone.
 Before planning, editing, or reviewing, read each reference that matches the task, including cross-package work.
 Read these files explicitly; do not depend on automatic nested instruction or skill discovery.
 
@@ -46,15 +48,23 @@ ask if drift behavior is unclear. Read model and API rules before downstream typ
 - `pnpm typecheck` validates TypeScript; run it after `pnpm generate`.
 - `pnpm test` runs Vitest suites. Use `pnpm test --no-typecheck` when only runtime tests are needed.
 - `pnpm test:e2e` runs Playwright tests from the isolated `e2e` workspace and takes longer than unit tests.
-- `pnpm check:agent-instructions` validates that this file remains canonical and that instruction and skill adapters do not drift.
+- `pnpm check:agent-instructions` validates that this file remains canonical, that instruction and skill adapters do not drift, and that paths and links in the guidance exist.
 - `pnpm check:react-bundle-deps` validates that `@likec4/spa`, `@likec4/react` and `likec4` declare the same runtime dependencies; see the webapp rules.
+
+While you work, check only the package you change, and run the full suite once before you finish.
+`<name>` is the package name, such as `@likec4/core` or `@likec4/spa`; `<path>` in the first line is relative to the package.
+
+- `pnpm --filter <name> exec vitest run --no-typecheck <path>` runs the tests of a package, a folder or a file.
+- `pnpm --filter <name> typecheck` checks a package together with the packages it references. Do not run `tsc -p tsconfig.json`
+  instead: in `packages/likec4-spa` that config only lists references, so the command checks nothing and always passes.
+- `pnpm exec oxlint --quiet <path>` and `pnpm exec dprint check <path>` check files, from the repository root.
+  CI runs `pnpm ci:lint` and fails on lint errors; warnings do not fail it.
 
 ## Generated Files
 
 Several packages have auto-generated files that must be generated before build or typecheck:
 
-- `packages/language-server/src/generated/*` is the Langium parser generated from grammar.
-- `packages/language-server/src/generated-lib/*` is the registry of bundled icons.
+- `packages/language-server/src/generated/*` is the Langium parser generated from grammar, and the registry of bundled icons.
 - `packages/vscode/src/meta.ts` is VSCode extension metadata.
 - `**/routeTree.gen.ts` files are TanStack Router routes.
 - `styled-system/preset/src/generated.ts` is the Panda CSS preset.
