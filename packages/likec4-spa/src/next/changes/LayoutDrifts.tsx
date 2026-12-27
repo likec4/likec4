@@ -249,7 +249,7 @@ function OtherLayoutRow({ kind }: { kind: 'added' | 'removed' }) {
   const isAdded = kind === 'added'
   return (
     <RowButton color="text.dimmed" onClick={() => switchLayout(isAdded ? 'auto' : 'manual')}>
-      <span>{isAdded ? 'New relationships added in Latest' : 'Removed relationships are in Manual'}</span>
+      <span>{isAdded ? 'New ones in Latest' : 'Others only in Manual'}</span>
       <ChangeDot aria-hidden kind={kind} />
     </RowButton>
   )
