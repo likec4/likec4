@@ -59,26 +59,30 @@ export const txt = definePattern({
     if (hasTextStyle && caption === true) {
       throw new Error('textStyle and caption are mutually exclusive')
     }
+    if (caption === true && dimmed === true) {
+      throw new Error('caption and dimmed are mutually exclusive')
+    }
 
     if (caption) {
       rest['textStyle'] = 'caption'
       hasTextStyle = true
-      dimmed = true
     }
 
-    const hasLhOrFw = !!lh || !!fw
-
-    if (!hasTextStyle && !hasLhOrFw) {
+    if (!hasTextStyle) {
       rest['textStyle'] = dimmed ? `dimmed.${size}` : size
       hasTextStyle = true
     }
 
     if (!hasTextStyle) {
-      rest['fontSize'] = size
+      rest['fontSize'] ??= size
+      if (dimmed) {
+        rest['color'] ??= 'text.dimmed'
+      }
     }
 
     return {
       cursor: 'default',
+      display: 'block',
       ...(inline && { display: 'inline-block' }),
       ...(likec4color && { 'data-likec4-color': likec4color }),
       ...(nouserselect && { userSelect: 'none' }),
