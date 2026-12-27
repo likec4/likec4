@@ -731,7 +731,7 @@ export function property<A, P extends keyof A & string>(
       return
     }
     if (!op) {
-      invariant(isPrintable(value), `Property ${propertyName} is not printable "${value}"`)
+      invariant(isPrintable(value), `Property ${propertyName} is not printable - got ${typeof value}`)
       out.append(propertyName, ' ', String(value))
       return
     }
