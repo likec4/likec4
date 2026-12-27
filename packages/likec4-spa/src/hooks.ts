@@ -6,7 +6,7 @@ import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
 import { notFound, useSearch } from '@tanstack/react-router'
 import { shallowEqual } from 'fast-equals'
-import { batched, computed } from 'nanostores'
+import { computed } from 'nanostores'
 import { useMemo } from 'react'
 import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
@@ -72,24 +72,25 @@ export function useViewContext() {
   const $compareViewAtom = $compareView(viewId)
 
   const $viewAtom = useMemo(() => {
-    const result = batched([$view, $compareViewAtom], (view, compareView) => {
+    const result = computed([$view, $compareViewAtom, $diffState], (view, compareView, { diffId }) => {
       return compareView ?
         {
           compareView,
+          diffId,
           view: compareView,
           isComparing: true,
         } as const :
         {
           view,
+          diffId,
           compareView: null,
           isComparing: false,
         } as const
     })
     result.eq = shallowEqual
     return result
-  }, [$view, $compareViewAtom])
+  }, [$view, $compareViewAtom, $diffState])
 
-  const diffState = useStore($diffState)
   const viewState = useStore($viewAtom)
 
   const dynamicViewVariant = useSearch({
@@ -103,7 +104,6 @@ export function useViewContext() {
     setLayoutType,
     $likec4model: $model,
     dynamicViewVariant,
-    diffState,
     ...viewState,
   }
 }

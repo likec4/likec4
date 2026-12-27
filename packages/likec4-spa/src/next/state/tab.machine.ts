@@ -238,7 +238,6 @@ export interface TabContext {
 }
 
 export type TabEvents =
-  | { type: 'tab.activated' }
   /**
    * The tab navigated to another view, or the model diff selected in the project changed:
    * the tab shows it on its diagram
@@ -576,7 +575,7 @@ export const diagram = machine.createStateConfig({
       }),
     },
     'fitPadding.changed': {
-      actions: enqueueActions(({ context, event, self, enqueue }) => {
+      actions: ({ context, event, self }) => {
         // not while the relationships browser or the details cover the diagram
         const snapshot = self.getSnapshot()
         if (snapshot.matches({ relationships: 'opened' })) {
@@ -595,7 +594,7 @@ export const diagram = machine.createStateConfig({
         } else {
           context.diagram.send({ type: 'xyflow.resized' })
         }
-      }),
+      },
     },
     'diagram.navigateTo': {
       actions: emit(({ context, event }) => ({
@@ -604,8 +603,6 @@ export const diagram = machine.createStateConfig({
           tabId: event.newTab ? undefined : context.id,
           projectId: event.projectId ?? context.projectId,
           viewId: event.viewId,
-          ...(context.diff ? { diffId: context.diff.id } : {}),
-          // ...(event.newTab ? { newTab: true } : {}),
         }),
       })),
     },

@@ -20,7 +20,8 @@ const diagramState = {
   /**
    * For the edit toggle (`selectEditToggle`): no editor, read-only
    */
-  view: { _type: 'element' },
+  view: { _type: 'element' } as object,
+  projectId: undefined as unknown,
   features: { enableEditor: false },
   toggledFeatures: { enableReadOnly: true },
 }
@@ -42,14 +43,23 @@ export const fakeDiagramMachine = setup({
     context: {} as FakeDiagramContext,
     events: {} as
       | { type: 'emit'; event: AnyEventObject }
-      | { type: 'set'; context: Partial<typeof diagramState> },
+      | { type: 'set'; context: Partial<typeof diagramState> }
+      | { type: 'update.view'; view: object },
     emitted: {} as AnyEventObject,
   },
 }).createMachine({
-  context: ({ input }) => ({ ...diagramState, input }),
+  context: ({ input }) => ({
+    ...diagramState,
+    view: { ...diagramState.view, ...input['view'] as object | undefined },
+    projectId: input['projectId'],
+    input,
+  }),
   on: {
     emit: {
       actions: emit(({ event }) => event.event),
+    },
+    'update.view': {
+      actions: assign(({ event }) => ({ view: { ...diagramState.view, ...event.view } })),
     },
     set: {
       actions: assign(({ event }) => event.context),

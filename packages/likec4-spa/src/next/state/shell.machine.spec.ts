@@ -1,6 +1,6 @@
 import type { DiagramView, DiffId, Fqn, ProjectId } from '@likec4/core/types'
 import type { SavedTab } from './tab.state'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
 import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
@@ -42,6 +42,13 @@ function createShell(leftOpen = false, saved: SavedTab[] = []) {
 }
 
 describe('shellMachine', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('creates the tab of the URL, with its diagram, and shows it', () => {
     const { shell, activeTab, url } = createShell()
 
@@ -101,38 +108,82 @@ describe('shellMachine', () => {
 
     shell.send({ type: 'tab.close', tabId: 't2' })
 
+    // still on the screen, however long the URL takes to leave it
+    vi.advanceTimersByTime(500)
+    expect(closed.getSnapshot().status).toBe('active')
+    expect(diagram.getSnapshot().status).toBe('active')
+
+    url('main')
+    vi.advanceTimersByTime(100)
+
     expect(closed.getSnapshot().status).toBe('stopped')
     expect(diagram.getSnapshot().status).toBe('stopped')
     // the layout follows the tab shown now
     expect(Object.keys(shell.getSnapshot().children)).toEqual(['main', 'activeTabLink:main'])
     expect(activeTab()?.id).toBe('main')
     expect(shell.getSnapshot().value).toBe('active')
-    // and so does the URL
+    // the URL was asked to go there, once
     expect(navigateTo.mock.calls).toEqual([[{ tabId: 'main', projectId: projectA, viewId: 'index' }]])
   })
 
-  it('is idle with no tab, and shows the last of the others when the active tab closes', () => {
-    const { shell, activeTab, url, navigateTo } = createShell()
+  it('is idle with no tab', () => {
+    const { shell, activeTab } = createShell()
+
     expect(shell.getSnapshot().value).toBe('idle')
     expect(activeTab()).toBeNull()
+  })
 
+  it('asks the URL to go to the next tab when the active one closes, and keeps the last one', () => {
+    const { shell, activeTab, url, navigateTo } = createShell()
     url('main')
     url('t2')
     url('t3')
     url('t2')
-    shell.send({ type: 'tab.close', tabId: 't2' })
-    expect(activeTab()?.id).toBe('t3')
 
+    shell.send({ type: 'tab.close', tabId: 't2' })
     expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ tabId: 't3', projectId: projectA, viewId: 'index' })
+    url('t3')
+    vi.advanceTimersByTime(100)
+    expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 't3'])
 
     // a background tab closes: the active one stays
     shell.send({ type: 'tab.close', tabId: 'main' })
+    expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['t3'])
     expect(activeTab()?.id).toBe('t3')
     expect(navigateTo).toHaveBeenCalledOnce()
 
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     shell.send({ type: 'tab.close', tabId: 't3' })
-    expect(shell.getSnapshot().value).toBe('idle')
-    expect(activeTab()).toBeNull()
+    vi.advanceTimersByTime(100)
+    error.mockRestore()
+    expect(activeTab()?.id).toBe('t3')
+  })
+
+  it('opens a new tab in the background, shows it with the inspector peeking once the URL comes to it', () => {
+    const { shell, activeTab, tab, diagramOf, url, dock, navigateTo } = createShell()
+    url('main')
+    // the inspector is pinned by default: closes it
+    shell.send({ type: 'dock.toggleRight' })
+    // the walkthrough opens the left dock of its own tab only
+    startWalkthrough(diagramOf('main'))
+
+    shell.send({ type: 'navigateTo.newtab', params: { projectId: projectA, view: otherView } })
+
+    const { tabId } = navigateTo.mock.calls[0]![0]
+    expect(navigateTo.mock.calls).toEqual([[{ tabId, projectId: projectA, viewId: 'other' }]])
+    expect(activeTab()?.id).toBe('main')
+    const opened = tab(tabId!)
+    expect(opened.getSnapshot().context.view).toBe(otherView)
+    expect(selectLeftDockOpen(opened.getSnapshot())).toBe(false)
+    // the page takes a while to load
+    vi.advanceTimersByTime(300)
+    expect(dock().right.mode).toBe('closed')
+
+    url(tabId!, otherView)
+    vi.advanceTimersByTime(50)
+
+    expect(activeTab()).toBe(opened)
+    expect(dock().right.mode).toBe('peek')
   })
 
   it('keeps the left dock of each tab, following its own diagram, also in the background', () => {
@@ -380,19 +431,19 @@ describe('shellMachine', () => {
       }, saved('t2', 'other')])
     })
 
-    it('is idle when the active tab closes and only dormant ones are left, until the URL wakes one up', () => {
+    it('wakes up a dormant tab when the active one closes and only dormant ones are left', () => {
       const { shell, activeTab, url, navigateTo } = createShell(false, [saved('t2', 'other')])
       url('main')
 
       shell.send({ type: 'tab.close', tabId: 'main' })
 
-      expect(shell.getSnapshot().value).toBe('idle')
       expect(activeTab()).toBeNull()
-      expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['t2'])
       expect(navigateTo).toHaveBeenCalledExactlyOnceWith({ tabId: 't2', projectId: projectA, viewId: 'other' })
 
       url('t2', otherView)
+      vi.advanceTimersByTime(100)
       expect(activeTab()?.id).toBe('t2')
+      expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['t2'])
     })
   })
 })

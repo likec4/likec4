@@ -70,14 +70,6 @@ export const txt = definePattern({
 
     if (!hasTextStyle) {
       rest['textStyle'] = dimmed ? `dimmed.${size}` : size
-      hasTextStyle = true
-    }
-
-    if (!hasTextStyle) {
-      rest['fontSize'] ??= size
-      if (dimmed) {
-        rest['color'] ??= 'text.dimmed'
-      }
     }
 
     return {

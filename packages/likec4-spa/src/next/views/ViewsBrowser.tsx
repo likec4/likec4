@@ -22,9 +22,9 @@ import {
   useState,
 } from 'react'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
-import { useCurrentViewId, useViewContext } from '../../hooks'
+import { useCurrentViewId } from '../../hooks'
 import { useShellActor } from '../state/ctx'
-import { newTabId, useNavigateToTab } from '../state/navigation'
+import { newTabId } from '../state/navigation'
 import { RowButton, RowCaption, RowLink, RowText } from '../ui/rows'
 import {
   type NavColumn,
@@ -100,8 +100,13 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     if (e.button !== 0) {
       return
     }
+    const inNewTab = mode === 'newTab' || e.metaKey || e.ctrlKey
+    if (!inNewTab && (e.shiftKey || e.altKey)) {
+      // the browser follows the link (Shift: a new window)
+      return
+    }
     e.preventDefault()
-    if (mode === 'newTab' || e.metaKey || e.ctrlKey) {
+    if (inNewTab) {
       if (view.isLayouted()) {
         shell.send({
           type: 'navigateTo.newtab',

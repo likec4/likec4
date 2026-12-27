@@ -58,8 +58,8 @@ export function LeftColumn() {
             <ViewsNav />
           </Activity>
         </Activity>
-        {/* with the dock closed too */}
-        {comparing && <KeepSelectionHighlighted />}
+        {/* comparing layouts: with the dock closed too */}
+        {(comparing || (open && mode === 'changes')) && <KeepSelectionHighlighted />}
       </SideDock>
       {open && <DockResizeHandle dock={mode === 'outline' ? 'steps' : 'views'} width={width} />}
     </>

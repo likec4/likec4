@@ -345,8 +345,6 @@ const ListItem = styled('li', {
     _last: {
       borderBottom: 'subtle',
     },
-    // '&:first-child': { paddingTop: '2' },
-    // '&:(:first-child)': { borderTop: 'subtle' },
   },
 }, {
   // for `_groupHover` of the names in it
@@ -380,6 +378,7 @@ function RelationshipEndpoint({ endpoint, node }: { endpoint: Endpoint; node: Li
 
 /** Name of an end: a button that shows its element in the inspector. A deployment node has none, its name is a text */
 function EndpointName({ endpoint, title, look }: { endpoint: Endpoint; title: string; look: ElementLook }) {
+  const tab = useTab()
   const fqn = endpointElement(endpoint)
   const label = (
     <ElementLabel look={look}>
@@ -393,7 +392,6 @@ function EndpointName({ endpoint, title, look }: { endpoint: Endpoint; title: st
       </styled.span>
     )
   }
-  const tab = useTab()
   return (
     <UnstyledButton
       type="button"
@@ -439,6 +437,10 @@ function NavigateTo({ view }: { view: LikeC4Model.View }) {
       viewId: view.id,
     },
     onClick: (e: MouseEvent) => {
+      // with a modifier the browser follows the link
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return
+      }
       e.preventDefault()
       tab.send({ type: 'diagram.navigateTo', viewId: view.id })
     },

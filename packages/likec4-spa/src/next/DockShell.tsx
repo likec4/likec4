@@ -1,21 +1,16 @@
-import type { ProjectId } from '@likec4/core'
-import type { LayoutedView } from '@likec4/core'
+import type { LayoutedView, ProjectId } from '@likec4/core'
 import type { LoadedViewContext } from '../hooks'
-import type { ShellSnapshot } from './state/shell.machine'
 import type { TabActorRef } from './state/tab.machine'
 import { useDiagramActorLogic } from '@likec4/diagram'
-import { useId } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { useSelector } from '@xstate/react'
 import { deepEqual } from 'fast-equals'
-import { type PropsWithChildren, useCallback } from 'react'
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { type Snapshot, createEmptyActor } from 'xstate'
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
 import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
-import { selectTabSnapshot, ShellActorContext, TabActorContext, useShellSelector } from './state/ctx'
+import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
 import { DockStorage, selectStoredDock } from './state/dock'
 import { useShellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
@@ -50,8 +45,7 @@ export function DockShell({ viewctx, tabId }: { viewctx: LoadedViewContext; tabI
 const [selectProject] = selectTabSnapshot(s => s.context.projectId)
 
 /**
- * Renders the children once the shell shows a tab (`active`), with that tab in `TabActorContext`.
- * When the URL asks for another tab, the shown one stays until the shell switches.
+ * The tab of the URL, in `TabActorContext`, once its diagram is of the project of the URL
  */
 function ActiveTab(
   { viewctx, tabActor }: {
@@ -65,7 +59,7 @@ function ActiveTab(
   )
   return (
     <TabActorContext value={tabActor}>
-      {tabActorProject == viewctx.projectId && (
+      {tabActorProject === viewctx.projectId && (
         <ShellDiagram>
           <ShellLayout />
         </ShellDiagram>
@@ -133,7 +127,7 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
  * is created if needed. The layout tells it where the diagrams fit.
  */
 function useShell(
-  { view, projectId, isComparing, diffState: { diffId }, dynamicViewVariant = 'sequence' }: LoadedViewContext,
+  { view, projectId, isComparing, diffId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()

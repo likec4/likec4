@@ -2,7 +2,7 @@ import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { ReactElement, ReactNode } from 'react'
 import { projectSearchHighlights } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
-import { styled, Txt } from '@likec4/styles/jsx'
+import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import {
   Highlight,
@@ -18,7 +18,7 @@ import {
 import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useLikeC4ProjectGroups, useLikeC4Projects } from 'likec4:projects'
-import { Activity, Fragment, memo, useEffect, useRef, useState } from 'react'
+import { Activity, Fragment, memo, useState } from 'react'
 import { useCurrentProject, useCurrentProjectId } from '../../hooks'
 import { menuLabelClass, menuRowClass } from './menu-styles'
 import { projectSections } from './project-sections'
