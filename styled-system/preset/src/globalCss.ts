@@ -131,9 +131,10 @@ export const globalCss = defineGlobalStyles({
       '& .react-flow__pane': {
         userSelect: 'none',
       },
-      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .react-flow__viewport-portal)': {
-        display: 'contents',
-      },
+      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .likec4-edge-label-layer, .react-flow__viewport-portal)':
+        {
+          display: 'contents',
+        },
       // Without its own layer all visible elements are painted again on every frame of pan and zoom.
       // It is faster only when there are many of them, so not when the diagram is zoomed in.
       // Do not add `will-change` to elements inside: each would get a layer too.
@@ -249,7 +250,7 @@ export const globalCss = defineGlobalStyles({
         transitionTimingFunction: 'cubic-bezier(0.50, 0, 0.2, 1)',
         transitionDuration: '400ms',
       },
-      '& :where(.react-flow__edgelabel-renderer) > *': {
+      '& :where(.likec4-edge-label-layer) > *': {
         mixBlendMode: {
           base: 'luminosity',
           _light: 'hard-light',

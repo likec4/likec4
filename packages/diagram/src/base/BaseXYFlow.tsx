@@ -13,11 +13,12 @@ import { useMantineColorScheme } from '@mantine/core'
 import {
   type ReactFlowProps,
   type ReactFlowState,
+  EdgeLabelRenderer,
   ReactFlow,
   useStore,
 } from '@xyflow/react'
 import { defaultAriaLabelConfig } from '@xyflow/system'
-import { type KeyboardEvent, useMemo } from 'react'
+import { type KeyboardEvent, useMemo, useState } from 'react'
 import { isEmptyish } from 'remeda'
 import { useCallbackRef } from '../hooks/useCallbackRef'
 import { useUpdateEffect } from '../hooks/useUpdateEffect'
@@ -27,6 +28,7 @@ import { stopPropagation } from '../utils/xyflow'
 import { type XYBackground, Background } from './Background'
 import { Base } from './Base'
 import { LargeGraphSize, MaxZoom, MinZoom } from './const'
+import { EdgeLabelLayerContext } from './EdgeLabelLayerContext'
 import { getKeyboardZoomAction } from './keyboardZoom'
 
 // React Flow renders a single, shared description element that every node (and
@@ -157,6 +159,7 @@ export function BaseXYFlow<
   const isBgWithPattern = background !== 'transparent' && background !== 'solid'
   const isZoomTooSmall = useIsZoomTooSmall()
   const isLargeGraph = nodes.length + edges.length >= LargeGraphSize
+  const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
   const { colorScheme } = useMantineColorScheme()
@@ -191,7 +194,7 @@ export function BaseXYFlow<
     }
   })
 
-  return (
+  const diagram = (
     <ReactFlow<NodeType, EdgeType>
       colorMode={colorMode}
       nodes={nodes}
@@ -313,8 +316,17 @@ export function BaseXYFlow<
     >
       {isBgWithPattern && <Background background={background} />}
       {onViewportResize && <ViewportResizeHanlder onViewportResize={onViewportResize} />}
+      <EdgeLabelRenderer>
+        <div ref={setEdgeLabelLayer} className="likec4-edge-label-layer" />
+      </EdgeLabelRenderer>
       {children}
     </ReactFlow>
+  )
+
+  return (
+    <EdgeLabelLayerContext.Provider value={edgeLabelLayer}>
+      {diagram}
+    </EdgeLabelLayerContext.Provider>
   )
 }
 
