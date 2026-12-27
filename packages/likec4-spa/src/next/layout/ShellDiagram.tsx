@@ -8,9 +8,10 @@ import {
   selectDiagramSnapshot,
   useDiagramSelector,
 } from '@likec4/diagram'
+import { useId } from '@likec4/diagram/custom'
 import { getRouteApi } from '@tanstack/react-router'
-import { type PropsWithChildren, useEffect, useEffectEvent, useId, useMemo, useState } from 'react'
-import { useViewContext } from '../../hooks'
+import { type PropsWithChildren, useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useLikeC4ViewContext } from '../../context/safeCtx'
 import { selectShellSnapshot, selectTabSnapshot, useCurrentTabId, useShellSelector, useTabSelector } from '../state/ctx'
 import { RelationshipsLayer } from './RelationshipsLayer'
 import { ZoomControlsSlot } from './zoom-slot'
@@ -35,8 +36,8 @@ const isBigDiagram = (view: DiagramView) =>
  * Shows the diagram of the tab, which the tab feeds: nothing here sends it anything.
  */
 export function ShellDiagram({ children }: PropsWithChildren) {
-  const { setLayoutType } = useViewContext()
   const id = useId()
+  const { setLayoutType } = useLikeC4ViewContext()
   const [zoomSlot, setZoomSlot] = useState<HTMLElement | null>(null)
 
   const { diagram, isReducedGraphicsMode } = useTabSelector(selectTabDiagram)
@@ -61,13 +62,13 @@ export function ShellDiagram({ children }: PropsWithChildren) {
         </LikeC4DiagramCanvas>
         {/* Over the whole diagram, under the docks */}
         <RelationshipsLayer />
-        {/* the URL says how a dynamic view is drawn */}
-        <DynamicViewVariantInUrl />
         {/* Only for the overlays (relationships), until the shell shows them itself */}
         <LikeC4DiagramUI />
         <ZoomControlsSlot value={setZoomSlot}>
           {children}
         </ZoomControlsSlot>
+        {/* the URL says how a dynamic view is drawn */}
+        <DynamicViewVariantInUrl />
       </DiagramActorProvider>
     </LikeC4DiagramContainer>
   )

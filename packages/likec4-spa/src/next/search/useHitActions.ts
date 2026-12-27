@@ -2,10 +2,8 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
 import { ifind, ihead } from '@likec4/core/utils'
-import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { useCurrentViewId } from '../../hooks'
-import { useTab } from '../state/ctx'
-import { newTabId, useNavigateToTab, useNavigateToView } from '../state/navigation'
+import { useShellActor, useTab } from '../state/ctx'
 import { selectTabDiagram } from '../state/tab.selectors'
 
 export interface Action {
@@ -27,12 +25,14 @@ function viewToReveal(element: LikeC4Model.Element, shownViewId: ViewId): LikeC4
 /**
  * What the hit offers, the first on Enter, the second on ⌘Enter, the third on ⌥Enter
  */
-export function useHitActions(hit: SearchHit | null, close: () => void): Action[] {
+export function useHitActions(
+  model: LikeC4Model.Layouted,
+  hit: SearchHit | null,
+  close: () => void,
+): Action[] {
   const tab = useTab()
-  const { projectId, $model } = useLikeC4ProjectContext()
   const viewId = useCurrentViewId()
-  const navigateToView = useNavigateToView()
-  const navigateToTab = useNavigateToTab()
+  const shell = useShellActor()
   const diagram = () => selectTabDiagram(tab.getSnapshot())
   const done = (fn: () => void) => () => {
     close()
@@ -43,7 +43,7 @@ export function useHitActions(hit: SearchHit | null, close: () => void): Action[
     return []
   }
   const reveal = (fqn: Fqn): Action | null => {
-    const element = $model.get().findElement(fqn)
+    const element = model.findElement(fqn)
     const view = element && viewToReveal(element, viewId)
     if (!element || !view) {
       return null
@@ -75,11 +75,14 @@ export function useHitActions(hit: SearchHit | null, close: () => void): Action[
     }
     case 'view':
       return [
-        { label: 'Open view', keys: '↵', run: done(() => navigateToView(hit.id)) },
+        { label: 'Open view', keys: '↵', run: done(() => diagram().send({ type: 'navigate.to', viewId: hit.id })) },
         {
           label: 'Open in new tab',
           keys: '⌘↵',
-          run: done(() => navigateToTab({ id: newTabId(), projectId, viewId: hit.id })),
+          run: done(() => {
+            const view = model.view(hit.id).$layouted
+            return shell.send({ type: 'navigateTo.newtab', params: { view, projectId: model.projectId } })
+          }),
         },
       ]
     case 'relationship':

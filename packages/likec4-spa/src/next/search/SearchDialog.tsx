@@ -86,7 +86,7 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
   const activeIndex = Math.min(active, items.length - 1)
   const item = items[activeIndex] ?? null
   const current = item?.type === 'hit' ? item.hit : null
-  const hitActions = useHitActions(current, onClose)
+  const hitActions = useHitActions(model, current, onClose)
   const actions: Action[] = item?.type === 'more'
     ? [{
       label: `Show all ${item.group.total} ${SCOPE_LABELS[item.group.scope].toLowerCase()}`,

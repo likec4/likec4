@@ -4,7 +4,7 @@ import {
   type LikeC4ViewsFolder,
   VIEW_FOLDERS_SEPARATOR,
 } from '@likec4/core/model'
-import { createFuzzySearch, ViewIcon } from '@likec4/diagram'
+import { createFuzzySearch, useDiagram, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
@@ -21,7 +21,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useViewContext } from '../../hooks'
+import { useLikeC4ProjectContext } from '../../context/safeCtx'
+import { useCurrentViewId, useViewContext } from '../../hooks'
+import { useShellActor } from '../state/ctx'
 import { newTabId, useNavigateToTab } from '../state/navigation'
 import { RowButton, RowCaption, RowLink, RowText } from '../ui/rows'
 import {
@@ -60,8 +62,11 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
   /** The query is not empty: Escape clears it instead of closing the browser */
   onSearchingChange?: (searching: boolean) => void
 }) {
-  const { projectId, viewId, $likec4model } = useViewContext()
-  const model = useStore($likec4model)
+  const { projectId, $model } = useLikeC4ProjectContext()
+  const viewId = useCurrentViewId()
+  const model = useStore($model)
+  const shell = useShellActor()
+  const diagram = useDiagram()
 
   const search = useMemo(() => {
     return createFuzzySearch(
@@ -81,8 +86,6 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
       ],
     )
   }, [model])
-
-  const navigateToTab = useNavigateToTab()
   const [query, setQuery] = useState('')
   const [folderPath, setFolderPath] = useState(() => model.findView(viewId)?.folder.path ?? '')
   // the row Tab goes to: the one focused last
@@ -97,9 +100,28 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
     if (e.button !== 0) {
       return
     }
+    e.preventDefault()
     if (mode === 'newTab' || e.metaKey || e.ctrlKey) {
-      e.preventDefault()
-      navigateToTab({ id: newTabId(), projectId, viewId: view.id })
+      if (view.isLayouted()) {
+        shell.send({
+          type: 'navigateTo.newtab',
+          params: {
+            projectId,
+            view: view.$layouted,
+          },
+        })
+      } else {
+        shell.send({
+          type: 'navigateTo',
+          params: {
+            tabId: newTabId(),
+            projectId,
+            viewId: view.id,
+          },
+        })
+      }
+    } else {
+      diagram.navigateTo(view.id)
     }
     onPicked()
   }

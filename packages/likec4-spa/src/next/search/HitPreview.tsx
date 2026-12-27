@@ -10,7 +10,7 @@ import { type ElementLook, useElementLook } from '../elements/element-look'
 import { ElementMark } from '../elements/ElementMark'
 import { RelationshipEnds, RelationshipRowLabel } from '../elements/RelationshipLabel'
 import { Tags } from '../elements/Tags'
-import { useNavigateToView } from '../state/navigation'
+import { useTab } from '../state/ctx'
 import { RowButton, RowCaption, RowList, RowMeta, RowText } from '../ui/rows'
 import { FactList, Section, SectionTitle } from '../ui/sections'
 
@@ -237,10 +237,10 @@ function ViewRows({ views, meta, onClose }: {
   meta: (view: LikeC4Model.View) => string | null
   onClose: () => void
 }) {
-  const navigateToView = useNavigateToView()
+  const tab = useTab()
   const open = (viewId: ViewId) => {
     onClose()
-    navigateToView(viewId)
+    tab.send({ type: 'diagram.navigateTo', viewId })
   }
   const hidden = views.length - VIEWS_LIMIT
   return (

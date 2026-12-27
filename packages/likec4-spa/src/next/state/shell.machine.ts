@@ -1,4 +1,4 @@
-import type { DiagramView, DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, DiffId, DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
 import type { SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
@@ -11,6 +11,7 @@ import { shallowEqual } from 'fast-equals'
 import { isString } from 'remeda'
 import { type ActorRefFrom, type SnapshotFrom, assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
+import { newTabId } from './navigation'
 import { type TabActorRef, type TabDiff, type TabInput, type TabSnapshot, tabMachine } from './tab.machine'
 import {
   selectInspectorHidden,
@@ -103,6 +104,7 @@ export type ShellEvents =
    */
   | { type: 'navigateTo'; params: NavigateToParams; tab?: never }
   | { type: 'navigateTo'; params?: never; tab: ShellTab | string }
+  | { type: 'navigateTo.newtab'; params: NavigateToNewTab }
   /**
    * The layout (see {@link DockState}): from the UI, and from the active tab through {@link activeTabLink}
    */
@@ -140,14 +142,7 @@ export const activeTabLink = fromCallback(({ input, sendBack }: {
       'search.requested',
       ({ search }) => sendBack({ type: 'dock.openSearch', request: search }),
     ),
-    tab.on('navigateTo', ({ projectId, viewId, newTab }) => sendBack({
-      type: 'navigateTo',
-      params: {
-        tabId: newTab ? undefined : tab.id,
-        projectId,
-        viewId,
-      },
-    })),
+    tab.on('navigateTo', ({ params }) => sendBack({ type: 'navigateTo', params })),
   ]
 
   if (!shallowEqual(snapshot.context.rightDockState, input.rightDock)) {
@@ -173,6 +168,17 @@ export type NavigateToParams = {
   projectId: ProjectId
   viewId: ViewId
   dynamicViewVariant?: DynamicViewDisplayVariant
+  diffId?: DiffId | null | undefined
+}
+
+/**
+ * Represents a request to navigate to a new tab.
+ * We prepare the tab first, then navigate to it.
+ */
+type NavigateToNewTab = {
+  tabId?: never
+  projectId: ProjectId
+  view: DiagramView
 }
 
 const machine = setup({
@@ -423,39 +429,50 @@ const closeTab = () =>
     if (!slot) {
       return
     }
-    enqueue.assign({
-      tabs: context.tabs.filter(t => t !== slot),
-    })
-
-    if (slot.actor) {
-      enqueue.stopChild(slot.actor)
-    }
-
-    // If the closed tab was active, switch to the next tab
+    // If closing active tab, ask navigator to switch to the next tab
     if (context.activeTabId === slot.id) {
       const nextTab = tabAfterClose(context.tabs, slot.id)
       if (!nextTab) {
         console.error('No next tab found after closing tab', slot.id)
         return
       }
-      enqueue.assign({ activeTabId: nextTab.id })
-      enqueue.raise({
+      enqueue({
         type: 'navigateTo',
-        tab: nextTab,
+        params: navigateToParams(nextTab),
       })
+      enqueue.assign({ activeTabId: null })
+    }
+
+    if (context.followedTabId === slot.id) {
+      // Re-raise tab.close after navigation to actually close the tab
+      enqueue.raise({
+        type: 'tab.close',
+        tabId: slot.id,
+      }, {
+        delay: 100,
+      })
+      return
+    }
+
+    enqueue.assign({
+      tabs: context.tabs.filter(t => t !== slot),
+    })
+    if (slot.actor) {
+      enqueue.stopChild(slot.actor)
     }
   })
 
 const navigateToParams = (tab: ShellTab): NavigateToParams => {
   if (tab.actor) {
-    const { id, projectId, view, diagram } = tab.actor.getSnapshot().context
+    const { id, diff, diagram } = tab.actor.getSnapshot().context
     // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
-    const { dynamicViewVariant } = diagram.getSnapshot().context
+    const { dynamicViewVariant, view, projectId } = diagram.getSnapshot().context
     return {
       tabId: id,
       projectId,
       viewId: view.id,
       ...view._type === 'dynamic' && { dynamicViewVariant },
+      ...diff && { diffId: diff.id },
     }
   }
   return {
@@ -495,6 +512,52 @@ const navigateTo = () =>
   })
 
 /**
+ * Changes the URL, through the `navigateTo` action the host provides: to a tab, as it is now,
+ * or to a view (in a new tab, unless the tab is given). The shell then follows the URL (see {@link showUrlTab})
+ */
+const navigateNewTab = () =>
+  machine.enqueueActions(({ context, event, enqueue }) => {
+    assertEvent(event, 'navigateTo.newtab')
+
+    const { view, projectId } = event.params
+    const tabId = newTabId()
+    const tabInput: TabInput = {
+      id: tabId,
+      projectId,
+      view,
+      diff: null,
+      diagram: startDiagramActor({
+        logic: context.diagramLogic,
+        projectId,
+        view,
+        input: context.diagramInput,
+      }),
+      leftOpen: context.dock.left.open,
+      rightDockState: context.dock.right,
+    }
+    enqueue.assign(({ context: ctx, spawn }) => ({
+      tabs: [
+        ...ctx.tabs,
+        {
+          id: tabId,
+          actor: spawn('tab', { id: tabId, input: tabInput }),
+          dormant: null,
+        },
+      ],
+    }))
+
+    enqueue({
+      type: 'navigateTo',
+      params: {
+        tabId,
+        viewId: event.params.view.id,
+        projectId: event.params.projectId,
+      },
+    })
+
+  })
+
+/**
  * The docking shell: the tabs, each an actor of its own ({@link tabMachine}) with its diagram and left dock,
  * the one shown, and the layout around it (the docks, the search: {@link DockState}), which follows the tab shown.
  *
@@ -519,6 +582,9 @@ export const shellMachine = machine.createMachine({
     'dock.*': {
       actions: updateDock(),
     },
+    'navigateTo.newtab': {
+      actions: navigateNewTab(),
+    },
     'navigateTo': {
       actions: navigateTo(),
     },
@@ -541,8 +607,8 @@ export const shellMachine = machine.createMachine({
       entry: machine.enqueueActions(({ context, enqueue }) => {
         if (context.followedTabId !== null) {
           enqueue.stopChild(linkId(context.followedTabId))
+          enqueue.assign({ followedTabId: null })
         }
-        enqueue.assign({ followedTabId: null })
       }),
       on: {
         'url.changed': {
@@ -562,7 +628,6 @@ export const shellMachine = machine.createMachine({
         },
         'tab.close': {
           actions: closeTab(),
-          target: 'decide',
         },
       },
     },

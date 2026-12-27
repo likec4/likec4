@@ -1,5 +1,16 @@
-import type { DiagramEdge, DiagramNode, DiagramView, DiffId, Fqn, NodeId, ProjectId, ViewId } from '@likec4/core/types'
 import type { DockState } from './dock'
+import type { NavigateToParams } from './shell.machine'
+import {
+  type DiagramEdge,
+  type DiagramNode,
+  type DiagramView,
+  type DiffId,
+  type Fqn,
+  type NodeId,
+  type ProjectId,
+  type ViewId,
+  exact,
+} from '@likec4/core/types'
 import { nonNullable } from '@likec4/core/utils'
 import {
   type DiagramActorRef,
@@ -227,6 +238,7 @@ export interface TabContext {
 }
 
 export type TabEvents =
+  | { type: 'tab.activated' }
   /**
    * The tab navigated to another view, or the model diff selected in the project changed:
    * the tab shows it on its diagram
@@ -338,7 +350,7 @@ export type TabEmitted =
   /**
    * The diagram asked to navigate to a view
    */
-  | { type: 'navigateTo'; projectId: ProjectId; viewId: ViewId; newTab?: boolean }
+  | { type: 'navigateTo'; params: NavigateToParams }
 
 const machine = setup({
   types: {
@@ -564,7 +576,7 @@ export const diagram = machine.createStateConfig({
       }),
     },
     'fitPadding.changed': {
-      actions: ({ context, event, self }) => {
+      actions: enqueueActions(({ context, event, self, enqueue }) => {
         // not while the relationships browser or the details cover the diagram
         const snapshot = self.getSnapshot()
         if (snapshot.matches({ relationships: 'opened' })) {
@@ -583,14 +595,18 @@ export const diagram = machine.createStateConfig({
         } else {
           context.diagram.send({ type: 'xyflow.resized' })
         }
-      },
+      }),
     },
     'diagram.navigateTo': {
       actions: emit(({ context, event }) => ({
         type: 'navigateTo',
-        projectId: event.projectId ?? context.projectId,
-        viewId: event.viewId,
-        ...(event.newTab ? { newTab: true } : {}),
+        params: exact({
+          tabId: event.newTab ? undefined : context.id,
+          projectId: event.projectId ?? context.projectId,
+          viewId: event.viewId,
+          ...(context.diff ? { diffId: context.diff.id } : {}),
+          // ...(event.newTab ? { newTab: true } : {}),
+        }),
       })),
     },
   },

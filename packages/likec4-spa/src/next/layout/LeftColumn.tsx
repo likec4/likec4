@@ -50,30 +50,14 @@ export function LeftColumn() {
         aria-label={diff && mode === 'views' ? 'Changed views' : labels[mode]}
         data-open={open}
         style={{ width }}>
-        {diff && <DiffTabs changes={mode === 'changes'} />}
-        {mode === 'changes' && open && (
-          <>
-            <DiffModeSwitch />
-            <ModelDiffChanges />
-            <KeepSelectionHighlighted />
-          </>
-        )}
-        {comparing && open && (
-          <DockHead>
-            <LayoutSwitch fullWidth />
-          </DockHead>
-        )}
-        {diff && (
-          <Activity mode={open && mode === 'views' ? 'visible' : 'hidden'}>
-            <ChangedViews />
+        <Activity mode={open ? 'visible' : 'hidden'}>
+          {diff && (mode === 'views' || mode === 'changes') && <DiffState mode={mode} />}
+          {mode === 'outline' && <SequenceOutline controls={false} />}
+          {comparing && <CompareLayoutsState />}
+          <Activity mode={mode === 'views' && !diff ? 'visible' : 'hidden'}>
+            <ViewsNav />
           </Activity>
-        )}
-        <Activity mode={open && mode === 'views' && !diff ? 'visible' : 'hidden'}>
-          <ViewsNav />
         </Activity>
-        {mode === 'outline' && <SequenceOutline controls={false} />}
-        {comparing && open && <LayoutDrifts />}
-        {diff && open && <DiffFooter />}
         {/* with the dock closed too */}
         {comparing && <KeepSelectionHighlighted />}
       </SideDock>
@@ -82,22 +66,43 @@ export function LeftColumn() {
   )
 }
 
-/**
- * With a model diff selected: switch between its changes and the views it changes
- */
-function DiffTabs({ changes }: {
-  /** The changes are shown, not the views */
-  changes: boolean
-}) {
+function DiffState({ mode }: { mode: 'changes' | 'views' }) {
   const tab = useTab()
   return (
-    <DockHead role="tablist" aria-label="Left dock">
-      <DockHeadButton role="tab" aria-selected={changes} onClick={() => tab.send({ type: 'leftDock.showChanges' })}>
-        Diff
-      </DockHeadButton>
-      <DockHeadButton role="tab" aria-selected={!changes} onClick={() => tab.send({ type: 'leftDock.showViews' })}>
-        Changed views
-      </DockHeadButton>
-    </DockHead>
+    <>
+      <DockHead role="tablist" aria-label="Left dock">
+        <DockHeadButton
+          role="tab"
+          aria-selected={mode === 'changes'}
+          onClick={() => tab.send({ type: 'leftDock.showChanges' })}>
+          Diff
+        </DockHeadButton>
+        <DockHeadButton
+          role="tab"
+          aria-selected={mode === 'views'}
+          onClick={() => tab.send({ type: 'leftDock.showViews' })}>
+          Changed views
+        </DockHeadButton>
+      </DockHead>
+      <Activity mode={mode === 'changes' ? 'visible' : 'hidden'}>
+        <DiffModeSwitch />
+        <ModelDiffChanges />
+      </Activity>
+      <Activity mode={mode === 'views' ? 'visible' : 'hidden'}>
+        <ChangedViews />
+      </Activity>
+      <DiffFooter />
+    </>
+  )
+}
+
+function CompareLayoutsState() {
+  return (
+    <>
+      <DockHead>
+        <LayoutSwitch fullWidth />
+      </DockHead>
+      <LayoutDrifts />
+    </>
   )
 }
