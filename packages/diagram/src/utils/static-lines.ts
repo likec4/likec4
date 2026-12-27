@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT
+//
+// Copyright (c) 2023-2026 Denis Davydkov
+// Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+//
+import type { XYPoint } from '@likec4/core/types'
+import { type Cubic, cutCubic, parseCubics, printCubic } from './cubic-path'
+
+/**
+ * Pieces of lines are not larger than this, and are grouped by position on a grid with this step
+ */
+const TILE = 4096
+
+/** Points on a piece to measure the distance to it */
+const SAMPLES = 16
+
+export type StaticLine = {
+  id: string
+  /**
+   * SVG path of cubic curves with absolute coordinates, like `M0,0 C1,1 2,2 3,3`
+   */
+  path: string
+  /**
+   * Lines with the same style are drawn together
+   */
+  style: string
+  isDashed: boolean
+}
+
+export type StaticLines = {
+  /**
+   * SVG paths, each has pieces of many lines
+   */
+  lines: Array<{ style: string; path: string }>
+  /**
+   * Arrows at the ends of the lines
+   */
+  arrows: Array<{ style: string; path: string }>
+  /**
+   * Line closest to the point, not further than the distance
+   */
+  lineAt: (point: XYPoint, distance: number) => string | null
+}
+
+const round = (n: number) => Math.round(n * 10) / 10
+
+/** Same size as the arrow of other edges */
+function arrow([, , , , x2, y2, x3, y3]: Cubic): string {
+  const length = Math.hypot(x3 - x2, y3 - y2) || 1
+  const dx = (x3 - x2) / length, dy = (y3 - y2) / length
+  const point = (along: number, across: number) =>
+    `${round(x3 + dx * along - dy * across)},${round(y3 + dy * along + dx * across)}`
+  return `M${point(-7.2, -5.4)}L${point(7.2, 0)}L${point(-7.2, 5.4)}L${point(-5.4, 0)}Z`
+}
+
+function distanceTo([x0, y0, x1, y1, x2, y2, x3, y3]: Cubic, { x, y }: XYPoint): number {
+  let min = Infinity
+  let px = x0, py = y0
+  for (let i = 1; i <= SAMPLES; i++) {
+    const t = i / SAMPLES, s = 1 - t
+    const qx = s ** 3 * x0 + 3 * s * s * t * x1 + 3 * s * t * t * x2 + t ** 3 * x3
+    const qy = s ** 3 * y0 + 3 * s * s * t * y1 + 3 * s * t * t * y2 + t ** 3 * y3
+    const vx = qx - px, vy = qy - py
+    const k = Math.max(0, Math.min(1, ((x - px) * vx + (y - py) * vy) / (vx * vx + vy * vy || 1)))
+    min = Math.min(min, Math.hypot(px + k * vx - x, py + k * vy - y))
+    px = qx
+    py = qy
+  }
+  return min
+}
+
+const tileOf = (n: number) => Math.floor(n / TILE)
+
+/**
+ * Prepares many lines to be drawn with a few SVG elements:
+ * pieces of the lines that are close to each other and have the same style become one path.
+ */
+export function staticLines(lines: StaticLine[]): StaticLines {
+  type Piece = { id: string; cubic: Cubic }
+  const pieces = new Map<string, Piece[]>()
+  const paths = new Map<string, { style: string; line: string[]; arrow: string[] }>()
+
+  const tileFor = ([x0, y0, , , , , x3, y3]: Cubic) => `${tileOf((x0 + x3) / 2)}:${tileOf((y0 + y3) / 2)}`
+
+  const pathsFor = (tile: string, style: string) => {
+    const key = `${tile}:${style}`
+    let found = paths.get(key)
+    if (!found) {
+      paths.set(key, found = { style, line: [], arrow: [] })
+    }
+    return found
+  }
+
+  for (const { id, path, style, isDashed } of lines) {
+    const curves = parseCubics(path) ?? []
+    const cubics = curves.flatMap(cubic => cutCubic(cubic, TILE))
+    // Same reason as in `cutDashedPath`
+    for (const cubic of isDashed ? cubics : curves) {
+      pathsFor(tileFor(cubic), style).line.push(printCubic(cubic))
+    }
+    for (const cubic of cubics) {
+      const tile = tileFor(cubic)
+      const tilePieces = pieces.get(tile)
+      if (tilePieces) {
+        tilePieces.push({ id, cubic })
+      } else {
+        pieces.set(tile, [{ id, cubic }])
+      }
+    }
+    const last = cubics.at(-1)
+    if (last) {
+      pathsFor(tileFor(last), style).arrow.push(arrow(last))
+    }
+  }
+
+  const collect = (kind: 'line' | 'arrow') =>
+    [...paths.values()].flatMap(tile => tile[kind].length > 0 ? { style: tile.style, path: tile[kind].join('') } : [])
+
+  return {
+    lines: collect('line'),
+    arrows: collect('arrow'),
+    lineAt: (point, distance) => {
+      let closest: string | null = null
+      let min = distance
+      // A piece is not larger than a tile, so it may only reach the next one
+      for (let tx = tileOf(point.x) - 1; tx <= tileOf(point.x) + 1; tx++) {
+        for (let ty = tileOf(point.y) - 1; ty <= tileOf(point.y) + 1; ty++) {
+          for (const { id, cubic } of pieces.get(`${tx}:${ty}`) ?? []) {
+            const [x0, y0, x1, y1, x2, y2, x3, y3] = cubic
+            if (
+              point.x < Math.min(x0, x1, x2, x3) - min || point.x > Math.max(x0, x1, x2, x3) + min
+              || point.y < Math.min(y0, y1, y2, y3) - min || point.y > Math.max(y0, y1, y2, y3) + min
+            ) {
+              continue
+            }
+            const d = distanceTo(cubic, point)
+            if (d < min) {
+              min = d
+              closest = id
+            }
+          }
+        }
+      }
+      return closest
+    },
+  }
+}

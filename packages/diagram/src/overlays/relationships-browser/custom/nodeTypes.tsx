@@ -15,6 +15,8 @@ import {
 import { useEnabledFeatures } from '../../../context/DiagramFeatures'
 import { useCallbackRef } from '../../../hooks'
 import { useDiagram } from '../../../hooks/useDiagram'
+import { useNodeDetail } from '../NodeDetailContext'
+import { portTop } from '../ports'
 import { ElementActions } from './ElementActions'
 
 function ElementTags(props: ElementTagsProps) {
@@ -48,22 +50,33 @@ const ElementDetailsButtonWithHandler = (
 
 export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'>) {
   const { enableElementTags } = useEnabledFeatures()
+  const detail = useNodeDetail()
+  if (detail === 'title') {
+    return (
+      <ElementNodeContainer key={props.id} nodeProps={props}>
+        <ElementShape {...props} />
+        <ElementData data={{ ...props.data, technology: null, description: null }} />
+      </ElementNodeContainer>
+    )
+  }
+  const isStatic = detail === 'static'
   return (
-    <ElementNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <ElementNodeContainer key={props.id} {...!isStatic && { layoutId: props.id }} nodeProps={props}>
       <ElementShape {...props} />
       <ElementData {...props} />
       {enableElementTags && <ElementTags {...props} />}
       <ElementDetailsButtonWithHandler {...props} />
       <ElementActions {...props} />
-      <ElementPorts {...props} />
+      {!isStatic && <ElementPorts {...props} />}
     </ElementNodeContainer>
   )
 }
 
 export function CompoundNode(props: RelationshipsBrowserTypes.NodeProps<'compound'>) {
   const diagram = useDiagram()
+  const isStatic = useNodeDetail() !== 'full'
   return (
-    <CompoundNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <CompoundNodeContainer key={props.id} {...!isStatic && { layoutId: props.id }} nodeProps={props}>
       <CompoundTitle {...props} />
       <CompoundDetailsButton
         {...props}
@@ -71,7 +84,7 @@ export function CompoundNode(props: RelationshipsBrowserTypes.NodeProps<'compoun
           e.stopPropagation()
           diagram.openNodeDetails({ type: 'element', element: props.data.fqn })
         }} />
-      <CompoundPorts {...props} />
+      {!isStatic && <CompoundPorts {...props} />}
     </CompoundNodeContainer>
   )
 }
@@ -95,7 +108,7 @@ export const ElementPorts = ({ data: { ports, height: h } }: ElementPortsProps) 
           position={Position.Left}
           style={{
             visibility: 'hidden',
-            top: `${15 + (i + 1) * ((h - 30) / (ports.in.length + 1))}px`,
+            top: `${portTop('element', h, i, ports.in.length)}px`,
           }} />
       ))}
       {ports.out.map((id, i) => (
@@ -106,7 +119,7 @@ export const ElementPorts = ({ data: { ports, height: h } }: ElementPortsProps) 
           position={Position.Right}
           style={{
             visibility: 'hidden',
-            top: `${15 + (i + 1) * ((h - 30) / (ports.out.length + 1))}px`,
+            top: `${portTop('element', h, i, ports.out.length)}px`,
           }} />
       ))}
     </>
