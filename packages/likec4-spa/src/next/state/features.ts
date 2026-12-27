@@ -1,5 +1,6 @@
-import { type EnabledFeatures, DefaultFeatures, useOptionalLikeC4Editor } from '@likec4/diagram'
-import { useMemo } from 'react'
+import { type EnabledFeatures, DefaultFeatures } from '@likec4/diagram'
+import { isAIAvailable, isRpcAvailable } from 'likec4:rpc'
+import { once } from 'remeda'
 
 /**
  * What the diagrams of the shell offer, the same for every view: the shell sets them when it creates
@@ -7,14 +8,11 @@ import { useMemo } from 'react'
  * With an editor (the dev server) the diagrams can be edited, once the edit toggle is on (see `EditToggle`);
  * without one they are read-only.
  */
-export const shellFeatures = ({ editor, semanticLayout }: {
-  editor: boolean
-  semanticLayout: boolean
-}): EnabledFeatures => ({
+export const shellFeatures = once((): EnabledFeatures => ({
   ...DefaultFeatures,
-  enableEditor: editor,
-  enableAISemanticLayout: editor && semanticLayout,
-  enableReadOnly: !editor,
+  enableEditor: isRpcAvailable,
+  enableAISemanticLayout: isRpcAvailable && isAIAvailable,
+  enableReadOnly: !isRpcAvailable,
   enableFitView: true,
   enableFocusMode: true,
   enableNavigateTo: true,
@@ -28,14 +26,4 @@ export const shellFeatures = ({ editor, semanticLayout }: {
   enableNotations: true,
   enableExperimentalViewTransitions: true,
   enableFitSequenceByWidth: true,
-})
-
-/**
- * The features of the shell, with the editor of the page (if any)
- */
-export function useShellFeatures(): EnabledFeatures {
-  const editor = useOptionalLikeC4Editor()
-  const hasEditor = editor !== null
-  const semanticLayout = !!editor?.applySemanticLayout
-  return useMemo(() => shellFeatures({ editor: hasEditor, semanticLayout }), [hasEditor, semanticLayout])
-}
+}))

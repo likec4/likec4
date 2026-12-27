@@ -12,7 +12,7 @@ import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
 import { DockStorage, selectStoredDock } from './state/dock'
-import { useShellFeatures } from './state/features'
+import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
 import { RecentViewsStorage } from './state/recent'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
@@ -131,7 +131,7 @@ function useShell(
   tabId: string,
 ): ShellActorRef {
   const pageLogic = useDiagramActorLogic()
-  const features = useShellFeatures()
+  const features = shellFeatures()
 
   const shell = useShellActorRef(() => ({
     // The shell shows the relationships browser and the relationship details itself, over the diagram,
