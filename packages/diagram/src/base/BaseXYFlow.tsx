@@ -26,7 +26,7 @@ import { roundDpr } from '../utils/roundDpr'
 import { stopPropagation } from '../utils/xyflow'
 import { type XYBackground, Background } from './Background'
 import { Base } from './Base'
-import { MaxZoom, MinZoom } from './const'
+import { LargeGraphSize, MaxZoom, MinZoom } from './const'
 import { getKeyboardZoomAction } from './keyboardZoom'
 
 // React Flow renders a single, shared description element that every node (and
@@ -156,6 +156,7 @@ export function BaseXYFlow<
 
   const isBgWithPattern = background !== 'transparent' && background !== 'solid'
   const isZoomTooSmall = useIsZoomTooSmall()
+  const isLargeGraph = nodes.length + edges.length >= LargeGraphSize
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
   const { colorScheme } = useMantineColorScheme()
@@ -201,6 +202,9 @@ export function BaseXYFlow<
       )}
       {...isZoomTooSmall && {
         ['data-likec4-zoom-small']: true,
+      }}
+      {...isLargeGraph && {
+        ['data-likec4-large-graph']: true,
       }}
       zoomOnPinch={zoomable}
       zoomOnScroll={!pannable && zoomable}

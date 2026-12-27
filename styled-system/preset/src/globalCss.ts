@@ -134,6 +134,15 @@ export const globalCss = defineGlobalStyles({
       '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .react-flow__viewport-portal)': {
         display: 'contents',
       },
+      // Without its own layer all visible elements are painted again on every frame of pan and zoom.
+      // It is faster only when there are many of them, so not when the diagram is zoomed in.
+      // Do not add `will-change` to elements inside: each would get a layer too.
+      '&:is([data-likec4-large-graph][data-likec4-zoom-small]) .react-flow__viewport': {
+        willChange: 'transform',
+        _print: {
+          willChange: 'auto',
+        },
+      },
       '& .react-flow__node.draggable:has(.likec4-compound-node)': {
         cursor: 'default',
       },
