@@ -4,13 +4,14 @@
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 import type { ReactFlowState } from '@xyflow/react'
+import type { XYDragParams } from '@xyflow/system'
 import type { HTMLAttributes, PropsWithChildren, Ref } from 'react'
 import type { StickyHeaders } from '../../base/StickyHeadersContext'
 import { cva, cx } from '@likec4/styles/css'
-import { useStore } from '@xyflow/react'
-import { getNodeDimensions } from '@xyflow/system'
+import { useStore, useStoreApi } from '@xyflow/react'
+import { getNodeDimensions, XYDrag } from '@xyflow/system'
 import { shallowEqual } from 'fast-equals'
-import { createContext, useCallback, useContext } from 'react'
+import { createContext, useCallback, useContext, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ZIndexes } from '../../base/const'
 import { isZoomTooSmall } from '../../hooks/useXYFlow'
@@ -41,24 +42,52 @@ function countAncestors(nodeLookup: NodeLookup, id: string): number {
   return count
 }
 
-function useStickyHeader(id: string, top: number): StickyHeader & { level: number } | null {
+type StickyHeaderState = StickyHeader & { level: number; draggable: boolean }
+
+/**
+ * @param isShown - whether the sticky header is rendered now
+ */
+function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeaderState | null {
   return useStore(
-    useCallback(({ nodeLookup, transform: [tx, ty, zoom], width, height }: ReactFlowState) => {
+    useCallback(({ nodeLookup, nodesDraggable, transform: [tx, ty, zoom], width, height }: ReactFlowState) => {
       const node = nodeLookup.get(id)
       if (!node || width === 0 || height === 0 || isZoomTooSmall(zoom)) {
         return null
       }
+      // Moving the title to another place replaces its element, and the drag by touch stops with the touched element
+      if (node.dragging && !isShown) {
+        return null
+      }
       const level = countAncestors(nodeLookup, id)
+      const compound = { ...node.internals.positionAbsolute, ...getNodeDimensions(node) }
       const header = stickyHeader(
-        { ...node.internals.positionAbsolute, ...getNodeDimensions(node) },
+        compound,
         { x: -tx / zoom, y: -ty / zoom, width: width / zoom, height: height / zoom },
         // Below headers of the ancestors
         (top - ty) / zoom + level * HEADER_HEIGHT,
-      )
-      return header && { ...header, level }
-    }, [id, top]),
+      ) ?? (node.dragging ? { x: compound.x, y: compound.y, width: compound.width, isOverContent: false } : null)
+      return header && { ...header, level, draggable: node.draggable ?? nodesDraggable }
+    }, [id, top, isShown]),
     shallowEqual,
   )
+}
+
+/**
+ * React Flow listens for the drag on the element of the node, but the sticky header is outside of it.
+ */
+function useDragByHeader(nodeId: string, header: HTMLElement | null, draggable: boolean) {
+  const store = useStoreApi()
+  useEffect(() => {
+    if (!header || !draggable) {
+      return
+    }
+    const drag = XYDrag({
+      // Types differ only because of `exactOptionalPropertyTypes`
+      getStoreItems: store.getState as XYDragParams['getStoreItems'],
+    })
+    drag.update({ domNode: header, nodeId, noDragClassName: 'nodrag', nodeClickDistance: 2 })
+    return () => drag.destroy()
+  }, [store, nodeId, header, draggable])
 }
 
 const stickyHeaderCss = cva({
@@ -106,11 +135,23 @@ const stickyHeaderCss = cva({
         },
       },
     },
+    draggable: {
+      true: {
+        '& .likec4-compound-title-container': {
+          pointerEvents: 'all',
+          cursor: 'grab',
+        },
+      },
+    },
   },
 })
 
 type CompoundStickyHeaderProps = HTMLAttributes<HTMLDivElement> & {
   ref: Ref<HTMLDivElement>
+  /**
+   * Current element of the {@link ref}
+   */
+  element: HTMLElement | null
   nodeId: string
   selectable: boolean
   headers: StickyHeaders
@@ -122,6 +163,7 @@ type CompoundStickyHeaderProps = HTMLAttributes<HTMLDivElement> & {
  * Rendered above the elements: the compound itself is below them.
  */
 export function CompoundStickyHeader({
+  element,
   nodeId,
   selectable,
   headers: { layer, top },
@@ -129,14 +171,16 @@ export function CompoundStickyHeader({
   style,
   ...rest
 }: CompoundStickyHeaderProps) {
-  const header = useStickyHeader(nodeId, top)
+  const header = useStickyHeader(nodeId, top, element !== null)
+  const draggable = header?.draggable ?? false
+  useDragByHeader(nodeId, element, draggable)
   if (!header) {
     return null
   }
   return createPortal(
     <div
       {...rest}
-      className={cx(className, stickyHeaderCss({ isOverContent: header.isOverContent, selectable }))}
+      className={cx(className, stickyHeaderCss({ isOverContent: header.isOverContent, selectable, draggable }))}
       style={{
         ...style,
         // Headers of the ancestors are above

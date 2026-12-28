@@ -100,6 +100,7 @@ export function CompoundNodeContainer({
       {stickyHeaders && (
         <CompoundStickyHeader
           ref={setStickyHeader}
+          element={stickyHeader}
           nodeId={id}
           selectable={selectable}
           headers={stickyHeaders}
