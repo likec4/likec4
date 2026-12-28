@@ -268,7 +268,7 @@ function ElementTreeNode(
             {element.summary || 'No description'}
           </Highlight>
         </Box>
-        {element.isDeployment && !node.parent && (
+        {element.isDeployment && (
           <span className={cx(btn.buttonChip, css({ alignSelf: 'flex-start' }))}>deployment</span>
         )}
         <ElementViewCount viewsCount={viewsCount} />

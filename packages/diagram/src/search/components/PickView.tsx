@@ -12,17 +12,33 @@ import { ActionIcon, FocusTrap, Group, ScrollAreaAutosize, Stack } from '@mantin
 import { useCallbackRef, useWindowEvent } from '@mantine/hooks'
 import { IconX } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
+import { useEffect } from 'react'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useSearchContext } from '../SearchContext'
 import * as styles from './styles.css'
 import { ViewButton } from './ViewsColum'
+
+/** A live update can remove the picked item from the model while the dialog is open. */
+function useClosePickViewWhenRemoved(isRemoved: boolean) {
+  const { closePickView } = useSearchContext()
+  useEffect(() => {
+    if (isRemoved) {
+      closePickView()
+    }
+  }, [isRemoved, closePickView])
+}
 
 export function PickView({
   elementFqn,
 }: {
   elementFqn: Fqn
 }) {
-  const element = useLikeC4Model().element(elementFqn)
+  const element = useLikeC4Model().findElement(elementFqn)
+  useClosePickViewWhenRemoved(!element)
+  if (!element) {
+    return null
+  }
+
   const scoped = [] as LikeC4ViewModel[]
   const others = [] as LikeC4ViewModel[]
 
@@ -50,7 +66,11 @@ export function PickDeploymentView({
 }: {
   deploymentFqn: DeploymentFqn
 }) {
-  const deploymentNode = useLikeC4Model().deployment.element(deploymentFqn)
+  const deploymentNode = useLikeC4Model().deployment.findElement(deploymentFqn)
+  useClosePickViewWhenRemoved(!deploymentNode)
+  if (!deploymentNode) {
+    return null
+  }
 
   return (
     <PickViewDialog
@@ -67,7 +87,11 @@ export function PickRelationshipView({
 }: {
   relationId: RelationId
 }) {
-  const relationship = useLikeC4Model().relationship(relationId, 'model')
+  const relationship = useLikeC4Model().findRelationship(relationId, 'model')
+  useClosePickViewWhenRemoved(!relationship)
+  if (!relationship) {
+    return null
+  }
 
   return (
     <PickViewDialog
