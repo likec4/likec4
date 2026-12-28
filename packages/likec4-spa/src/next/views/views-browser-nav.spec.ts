@@ -25,7 +25,7 @@ const ac: NavColumn = { path: 'a/c', rows: [view, folder('a/c/d')] }
 
 const acd: NavColumn = { path: 'a/c/d', rows: [view, view] }
 
-const nav = (...columns: NavColumn[]): NavColumns => ({ columns, visible: 3, follow: true })
+const nav = (...columns: NavColumn[]): NavColumns => ({ columns, follow: true })
 
 describe('views browser navigation', () => {
   describe('up and down', () => {
@@ -127,8 +127,7 @@ describe('views browser navigation', () => {
       expect(navigate(nav(root, a), { column: 0, row: 1 }, 'ArrowLeft')).toEqual({ type: 'stay' })
     })
 
-    it('shows a column hidden behind the folder path again', () => {
-      // root is hidden: a, a/c and a/c/d are shown
+    it('keeps the column it came from the last one, deep in the folders', () => {
       expect(navigate(nav(root, a, ac, acd), { column: 1, row: 1 }, 'ArrowLeft')).toEqual({
         type: 'focus',
         position: { column: 0, row: 0 },
@@ -138,7 +137,7 @@ describe('views browser navigation', () => {
   })
 
   describe('search results', () => {
-    const results: NavColumns = { columns: [{ path: '', rows: [view, view, view] }], visible: 1, follow: false }
+    const results: NavColumns = { columns: [{ path: '', rows: [view, view, view] }], follow: false }
 
     it('move through the results', () => {
       expect(navigate(results, { column: 0, row: 0 }, 'ArrowDown')).toEqual({
@@ -160,7 +159,7 @@ describe('views browser navigation', () => {
     })
 
     it('search results do not follow', () => {
-      const results: NavColumns = { columns: [{ path: '', rows: [view] }], visible: 1, follow: false }
+      const results: NavColumns = { columns: [{ path: '', rows: [view] }], follow: false }
       expect(followPath(results, { column: 0, row: 0 })).toBeUndefined()
     })
   })
@@ -172,10 +171,9 @@ describe('views browser navigation', () => {
       expect(entryPosition(nav())).toBeNull()
     })
 
-    it('Tab returns to the row focused last while it is shown', () => {
+    it('Tab returns to the row focused last while it is there', () => {
       expect(tabbablePosition(nav(root, a), { column: 0, row: 3 })).toEqual({ column: 0, row: 3 })
-      // hidden behind the folder path
-      expect(tabbablePosition(nav(root, a, ac, acd), { column: 0, row: 3 })).toEqual({ column: 3, row: 0 })
+      expect(tabbablePosition(nav(root, a, ac, acd), { column: 0, row: 3 })).toEqual({ column: 0, row: 3 })
       // gone
       expect(tabbablePosition(nav(root), { column: 1, row: 0 })).toEqual({ column: 0, row: 0 })
       expect(tabbablePosition(nav(root, a), null)).toEqual({ column: 1, row: 0 })

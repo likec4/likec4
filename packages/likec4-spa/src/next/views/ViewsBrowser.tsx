@@ -7,7 +7,6 @@ import {
 import { createFuzzySearch, useDiagram, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
-import { unstyledButton } from '@likec4/styles/patterns'
 import { ScrollAreaAutosize } from '@mantine/core'
 import { useStore } from '@nanostores/react'
 import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
@@ -43,7 +42,7 @@ import {
  */
 export type ViewsBrowserMode = 'tab' | 'newTab'
 
-/** Columns shown at once: the ones before are in the folder path above them */
+/** Columns shown at once: the others are a horizontal scroll away */
 const VISIBLE_COLUMNS = 3
 
 /**
@@ -134,8 +133,8 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
   const results = q.length < 2 ? null : search(q)
   const folders = folderChain(model, folderPath)
   const nav: NavColumns = results
-    ? { columns: [{ path: '', rows: results.map(() => ({ folder: null })) }], visible: 1, follow: false }
-    : { columns: folders.map(navColumn), visible: VISIBLE_COLUMNS, follow: true }
+    ? { columns: [{ path: '', rows: results.map(() => ({ folder: null })) }], follow: false }
+    : { columns: folders.map(navColumn), follow: true }
   const tabbable = tabbablePosition(nav, lastFocused)
 
   const updateQuery = (value: string) => {
@@ -378,65 +377,80 @@ type RowsProps = {
 }
 
 /**
- * The root and every folder down to the open one, a column each; the last three are shown,
- * the folders before them are in the path above (only then)
+ * The root and every folder down to the open one, a column each. As wide as the last three of them:
+ * with more it scrolls sideways, and starts from the last ones, where the open folder is
  */
 function FolderColumns({ folders, viewId, folderPath, onOpenFolder, pick, rowProps }: RowsProps & {
   folders: ReadonlyArray<LikeC4ViewsFolder>
   folderPath: string
   onOpenFolder: (path: string) => void
 }) {
-  const hidden = Math.max(0, folders.length - VISIBLE_COLUMNS)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const columnsRef = useRef<HTMLDivElement>(null)
+  const scrolls = folders.length > VISIBLE_COLUMNS
+
+  // before the browser focuses a row (the effect of the parent), which may scroll back to its column
+  useLayoutEffect(() => {
+    const box = boxRef.current
+    const columns = [...columnsRef.current?.children ?? []]
+    const last = columns.at(-1)
+    if (!box || !last) {
+      return
+    }
+    const first = columns.at(-VISIBLE_COLUMNS)
+    // the columns are as wide as their titles: only the layout knows how much three of them take
+    box.style.width = first && columns.length > VISIBLE_COLUMNS
+      ? `${last.getBoundingClientRect().right - contentLeft(first)}px`
+      : ''
+    last.scrollIntoView({ block: 'nearest', inline: 'end' })
+  }, [folderPath])
+
+  // the view of the tab may be down in its column
+  useLayoutEffect(() => {
+    columnsRef.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [])
 
   return (
-    <>
-      {hidden > 0 && (
-        <styled.nav
-          aria-label="Folder path"
-          display="flex"
-          alignItems="center"
-          gap="1"
-          marginBottom="-1"
-          textStyle="caption"
-          color="text.dimmed"
-        >
-          {folders.slice(0, hidden + 1).map((folder, i) => (
-            <styled.span key={folder.path} display="contents">
-              {i > 0 && <span aria-hidden="true">/</span>}
-              <CrumbButton type="button" onClick={() => onOpenFolder(folder.isRoot ? '' : folder.path)}>
-                {folder.isRoot ? 'All views' : folder.title}
-              </CrumbButton>
-            </styled.span>
+    <styled.div
+      ref={boxRef}
+      minWidth="full"
+      maxWidth="[calc(100vw - 48px)]"
+      // the scrollbar is at the very edge of the dropdown: over its padding (2)
+      marginBottom={scrolls ? '-2' : '0'}
+    >
+      <ScrollAreaAutosize
+        scrollbars="x"
+        type="auto"
+        // not "present": it hides the scrollbar until the box itself changes its size, and one more column may not
+        offsetScrollbars={scrolls ? 'x' : false}
+        overscrollBehavior="contain"
+      >
+        <styled.div ref={columnsRef} display="flex" gap="2.5">
+          {folders.map((folder, i) => (
+            <Column key={folder.path} divided={i > 0} label={folder.isRoot ? 'All views' : folder.title}>
+              <FolderItems
+                folder={folder}
+                column={i}
+                openPath={folderPath}
+                viewId={viewId}
+                onOpenFolder={onOpenFolder}
+                pick={pick}
+                rowProps={rowProps} />
+            </Column>
           ))}
-        </styled.nav>
-      )}
-      <styled.div display="flex" gap="2.5" minHeight="0">
-        {folders.slice(hidden).map((folder, i) => (
-          <Column key={folder.path} divided={i > 0} label={folder.isRoot ? 'All views' : folder.title}>
-            <FolderItems
-              folder={folder}
-              column={hidden + i}
-              openPath={folderPath}
-              viewId={viewId}
-              onOpenFolder={onOpenFolder}
-              pick={pick}
-              rowProps={rowProps} />
-          </Column>
-        ))}
-      </styled.div>
-    </>
+        </styled.div>
+      </ScrollAreaAutosize>
+    </styled.div>
   )
 }
 
-const CrumbButton = styled('button', {
-  base: unstyledButton.raw({
-    paddingInline: '1.5',
-    paddingBlock: '0.5',
-    borderRadius: 'sm',
-    cursor: 'pointer',
-    _hover: { backgroundColor: 'surface.hover', color: 'text' },
-  }),
-})
+/** Where the rows of a column start: after its divider */
+function contentLeft(column: Element): number {
+  const { borderInlineStartWidth, paddingInlineStart } = getComputedStyle(column)
+  return column.getBoundingClientRect().left
+    + Number.parseFloat(borderInlineStartWidth)
+    + Number.parseFloat(paddingInlineStart)
+}
 
 /**
  * A column: as wide as its rows, between 250px and 400px, fills the panel when the search makes it wider;

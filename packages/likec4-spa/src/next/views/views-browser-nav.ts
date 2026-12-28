@@ -1,9 +1,8 @@
 /**
  * Keyboard navigation of the views browser, as pure functions of its columns.
  *
- * The browser shows the folders from the root down to the open one, a column each (the last
- * {@link NavColumns.visible} of them), or one column of search results. Focus is on the rows themselves
- * (roving tabindex): a row is a link or a button, so it keeps its own semantics.
+ * The browser shows the folders from the root down to the open one, a column each, or one column of search results.
+ * Focus is on the rows themselves (roving tabindex): a row is a link or a button, so it keeps its own semantics.
  */
 
 /** A row of a column: a folder (its path) or a view (`null`) */
@@ -19,13 +18,10 @@ export type NavColumn = {
 }
 
 /**
- * Every column from the root down to the open folder (hidden ones included),
- * or one column of search results
+ * Every column from the root down to the open folder, or one column of search results
  */
 export type NavColumns = {
   columns: ReadonlyArray<NavColumn>
-  /** How many of the last columns are shown; the ones before are behind the folder path */
-  visible: number
   /**
    * The columns follow the focus (folder columns, not search results): a focused folder opens in the next column,
    * a focused view closes the columns after its own
@@ -33,7 +29,7 @@ export type NavColumns = {
   follow: boolean
 }
 
-/** A row by its column (in all columns, hidden ones included) and its index in the column */
+/** A row by its column and its index in the column */
 export type NavPosition = {
   column: number
   row: number
@@ -69,9 +65,6 @@ export type NavMove =
 
 const stay: NavMove = { type: 'stay' }
 
-/** Index of the first shown column */
-export const firstVisibleColumn = ({ columns, visible }: NavColumns): number => Math.max(0, columns.length - visible)
-
 const isValid = ({ columns }: NavColumns, { column, row }: NavPosition): boolean =>
   column >= 0 && column < columns.length && row >= 0 && row < (columns[column]?.rows.length ?? 0)
 
@@ -97,11 +90,11 @@ export function entryPosition({ columns }: NavColumns): NavPosition | null {
 }
 
 /**
- * The row reached with Tab (the one row with `tabIndex=0`): the row focused last, while it is shown,
+ * The row reached with Tab (the one row with `tabIndex=0`): the row focused last, while it is there,
  * otherwise the row the list starts from
  */
 export function tabbablePosition(nav: NavColumns, last: NavPosition | null): NavPosition | null {
-  if (last && isValid(nav, last) && last.column >= firstVisibleColumn(nav)) {
+  if (last && isValid(nav, last)) {
     return last
   }
   return entryPosition(nav)
@@ -114,12 +107,11 @@ export function tabbablePosition(nav: NavColumns, last: NavPosition | null): Nav
  * - in columns that follow the focus, the row reached by these shows its folder in the next column
  *   (or, for a view, closes the columns after it), as Finder does
  * - Right (and Enter) on a folder opens it and focuses its first row; Right on a view does nothing
- * - Left: the folder row of the column in the column before, which keeps the column it came from open;
- *   a column behind the folder path is shown again
+ * - Left: the folder row of the column in the column before, which keeps the column it came from open
  * - Enter on a view opens it
  */
 export function navigate(nav: NavColumns, from: NavPosition, key: NavKey): NavMove {
-  const { columns, visible } = nav
+  const { columns } = nav
   const column = columns[from.column]
   const row = column?.rows[from.row]
   if (!column || !row) {
@@ -162,16 +154,8 @@ export function navigate(nav: NavColumns, from: NavPosition, key: NavKey): NavMo
       const parent = columns[from.column - 1]
       const index = parent?.rows.findIndex(r => r.folder === column.path) ?? -1
       const position = { column: from.column - 1, row: Math.max(0, index) }
-      if (nav.follow) {
-        // the column it came from stays the last one (this also shows a parent behind the folder path)
-        return focus(position, column.path)
-      }
-      if (position.column >= firstVisibleColumn(nav)) {
-        return focus(position)
-      }
-      // the parent is behind the folder path: drop the deepest columns until it is shown
-      const deepest = columns[position.column + visible - 1]
-      return deepest ? focus(position, deepest.path) : focus(position)
+      // the column it came from stays the last one
+      return nav.follow ? focus(position, column.path) : focus(position)
     }
   }
 }
