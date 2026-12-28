@@ -28,8 +28,15 @@ const toSingleQuotes = (str: string): string => str.replace(/\\?"/g, `'`)
  */
 const toMarkdownStringText = (str: string): string => toSingleQuotes(str).replaceAll('`', `'`)
 
+/**
+ * A quoted string in Mermaid shape data (`@{ label: "..." }`). Mermaid ends the string at any double quote,
+ * even at an escaped one, so `\"` is written as `\u0022`, which Mermaid decodes back to a double quote.
+ */
+const toShapeDataString = (str: string): string =>
+  JSON.stringify(str).replace(/\\./g, escaped => escaped === '\\"' ? '\\u0022' : escaped)
+
 const mmdshape = ({ shape, title }: Node): string => {
-  const label = `label: ${JSON.stringify(title)}`
+  const label = `label: ${toShapeDataString(title)}`
   switch (shape) {
     case 'queue': {
       return `@{ shape: horizontal-cylinder, ${label} }`
