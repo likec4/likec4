@@ -1,13 +1,23 @@
 import { type RefObject, useEffect, useEffectEvent, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { createSwipe, GESTURE_GAP, pull } from './swipe'
+import { createSwipe, FLICK_VELOCITY, GESTURE_GAP, pull, SWIPE_HOLD } from './swipe'
 
 /** Past the edge, so no shadow of the panel stays in the window */
 const EDGE_MARGIN = 16
 
+/** How long the panel leaves, in ms: the shortest is for a flick */
+const LEAVE_DURATION = { min: 120, max: 220 }
+
+/**
+ * A thrown panel slows down, as anything that is thrown. It starts at `startSpeed` times its average speed,
+ * the slope of the easing at 0, and still moves a little when it goes past the edge: a full stop there looks stuck
+ */
+const THROW = { easing: 'cubic-bezier(0.333, 0.6, 0.667, 0.933)', startSpeed: 1.8 }
+
 /**
  * A swipe with two fingers on a trackpad, toward the edge of the window the panel is at, puts the panel away.
  * The panel follows the fingers with resistance, then lets go; it comes back if the swipe stops halfway.
+ * A flick throws it away at once, at the speed of the fingers.
  *
  * @param onAway closes the panel, called when it is out of the window; it must also set `enabled` to false
  * @returns ref for the panel
@@ -33,8 +43,11 @@ export function useSwipeAway<T extends HTMLElement>({ side, enabled, onAway }: {
 
     // Not a state: it changes on every event
     const follow = (distance: number) => {
-      comingBack?.cancel()
       const offset = pull(distance)
+      if (offset > 0) {
+        // else it goes on: a new swipe has not moved the panel yet
+        comingBack?.cancel()
+      }
       panel.style.translate = offset > 0 ? `${-direction * offset}px` : ''
     }
 
@@ -56,7 +69,7 @@ export function useSwipeAway<T extends HTMLElement>({ side, enabled, onAway }: {
      * The panel leaves as it is, with its content, and closes when nobody sees it:
      * a closed panel is empty at once, and has transitions of its own
      */
-    const leave = () => {
+    const leave = (velocity: number) => {
       if (prefersReducedMotion()) {
         follow(0)
         putAway()
@@ -66,10 +79,20 @@ export function useSwipeAway<T extends HTMLElement>({ side, enabled, onAway }: {
       const from = panel.style.translate || '0px'
       const { left, right } = panel.getBoundingClientRect()
       const rest = side === 'left' ? -right - EDGE_MARGIN : window.innerWidth - left + EDGE_MARGIN
+      const { min, max } = LEAVE_DURATION
       const animation = panel.animate(
         { translate: [from, `${Number.parseFloat(from) + rest}px`] },
-        // from a stop, as something that was held and is let go
-        { duration: 220, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' },
+        {
+          ...(velocity >= FLICK_VELOCITY
+            // starts at the speed of the fingers
+            ? {
+              duration: Math.min(max, Math.max(min, THROW.startSpeed * Math.abs(rest) / velocity)),
+              easing: THROW.easing,
+            }
+            // from a stop, as something that was held and is let go
+            : { duration: max, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)' }),
+          fill: 'forwards',
+        },
       )
       leaving = animation
       animation.onfinish = () => {
@@ -95,11 +118,11 @@ export function useSwipeAway<T extends HTMLElement>({ side, enabled, onAway }: {
       event.preventDefault()
       if (step.type === 'move') {
         follow(step.distance)
-        quiet = setTimeout(comeBack, GESTURE_GAP)
+        quiet = setTimeout(comeBack, SWIPE_HOLD)
         return
       }
       swallowMomentum()
-      leave()
+      leave(step.velocity)
     }
 
     // React adds its wheel listeners as passive, they can't prevent the default

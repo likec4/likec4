@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { type SwipeEvent, createSwipe, GESTURE_GAP, MAX_PULL, pull, SWIPE_DISTANCE } from './swipe'
+import { type SwipeEvent, createSwipe, GESTURE_GAP, MAX_PULL, pull, SWIPE_DISTANCE, SWIPE_HOLD } from './swipe'
 
 /** Sends events 16ms apart, returns what each of them was */
 function setup(direction: 1 | -1 = 1) {
@@ -20,21 +20,37 @@ function setup(direction: 1 | -1 = 1) {
 }
 
 const none = { type: 'none' }
-const done = { type: 'done' }
 
 describe('createSwipe', () => {
   it('is done after the distance, once per gesture', () => {
     const { send, wait } = setup()
-    expect([send(40), send(40), send(40), send(40)]).toEqual([
-      { type: 'move', distance: 40 },
-      { type: 'move', distance: 80 },
-      { type: 'move', distance: 120 },
-      done,
-    ])
+    const steps = Array.from({ length: 8 }, () => send(20))
+    expect(steps.slice(0, -1)).toEqual([20, 40, 60, 80, 100, 120, 140].map(distance => ({ type: 'move', distance })))
+    expect(steps.at(-1)).toEqual({ type: 'done', velocity: 1.25 })
     // the momentum
     expect([send(40), send(40), send(40), send(40)]).toEqual([none, none, none, none])
     wait(GESTURE_GAP)
     expect(send(30)).toEqual({ type: 'move', distance: 30 })
+  })
+
+  it('is done at once when the fingers are fast', () => {
+    const { send } = setup()
+    expect([send(10), send(40), send(80)]).toEqual([
+      { type: 'move', distance: 10 },
+      { type: 'move', distance: 50 },
+      { type: 'done', velocity: 120 / 32 },
+    ])
+    expect(send(80)).toEqual(none)
+  })
+
+  it('takes only the last events for the velocity', () => {
+    const { send, wait } = setup()
+    send(10)
+    send(10)
+    wait(100)
+    // fast, but there is one more event to come
+    expect([send(40), send(40)].map(s => s.type)).toEqual(['move', 'move'])
+    expect(send(40).type).toBe('done')
   })
 
   it('takes only its own direction', () => {
@@ -55,15 +71,45 @@ describe('createSwipe', () => {
     const { send, wait } = setup()
     send(40)
     send(40)
-    wait(GESTURE_GAP)
+    wait(SWIPE_HOLD)
     expect(send(40)).toEqual({ type: 'move', distance: 40 })
+  })
+
+  it('does not stop when slow fingers drift', () => {
+    const { send } = setup()
+    const steps = Array.from({ length: 10 }, () => [
+      send(2),
+      send(1, { deltaY: 1 }),
+      send(0, { deltaY: -1 }),
+      send(1, { deltaY: -1 }),
+      send(1, { deltaY: 1 }),
+    ]).flat()
+    const distances = steps.map(step => step.type === 'move' ? step.distance : step.type)
+    expect(distances).toEqual(distances.toSorted((a, b) => Number(a) - Number(b)))
+    expect(distances.at(-1)).toBe(50)
+  })
+
+  it('waits for slow fingers', () => {
+    const { send, wait } = setup()
+    send(40)
+    wait(GESTURE_GAP + 50)
+    expect(send(1)).toEqual({ type: 'move', distance: 41 })
   })
 
   it('is not a vertical scroll that drifts', () => {
     const { send } = setup()
-    send(40)
-    expect(send(20, { deltaY: 11 })).toEqual(none)
-    expect(send(20, { deltaY: 10 })).toEqual({ type: 'move', distance: 20 })
+    const steps = Array.from({ length: 20 }, () => [send(3, { deltaY: 10 }), send(1, { deltaY: 2 })]).flat()
+    expect(steps).toEqual(steps.map(() => none))
+    // and the same fingers can start a swipe after it
+    expect(send(20)).toEqual({ type: 'move', distance: 20 })
+  })
+
+  it('gives up when the fingers turn to scroll', () => {
+    const { send } = setup()
+    send(20)
+    expect(send(0, { deltaY: 20 })).toEqual({ type: 'move', distance: 20 })
+    expect(send(0, { deltaY: 20 })).toEqual(none)
+    expect(send(0, { deltaY: 20 })).toEqual(none)
   })
 
   it('is not a pinch or a mouse wheel', () => {
