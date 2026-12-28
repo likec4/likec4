@@ -29,7 +29,11 @@ export {
   DiagramActorProvider,
 } from './likec4diagram/state/DiagramActorProvider'
 
-export { startDiagramActor, useDiagramActorLogic } from './likec4diagram/state/useDiagramActorLogic'
+export {
+  extendDiagramActorLogic,
+  startDiagramActor,
+  useDiagramActorLogic,
+} from './likec4diagram/state/useDiagramActorLogic'
 
 export { selectEditToggle } from './likec4diagram/state/machine.setup'
 export type { DiagramActorRef } from './likec4diagram/state/types'
@@ -86,6 +90,10 @@ export {
   type LikeC4EditorCallbacks,
   type LikeC4EditorChangeResult,
 } from './editor/LikeC4EditorCallbacks'
+
+export {
+  useEditorActorLogic,
+} from './editor/useEditorActorLogic'
 
 export {
   LikeC4ProjectsProvider,

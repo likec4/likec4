@@ -16,12 +16,13 @@ import { type DiagramMachineLogic, diagramMachine } from './machine'
  * @param input what differs from the defaults: features, padding, zoom...
  */
 export function startDiagramActor({ logic, view, projectId = 'default' as ProjectId, input }: {
-  logic: DiagramMachineLogic
+  logic?: DiagramMachineLogic
   view: DiagramView
   projectId?: ProjectId | undefined
   input?: DiagramActorInput | undefined
 }): DiagramActorRef {
-  const actor = createActor(logic, {
+  const resolvedLogic = logic ?? diagramMachine
+  const actor = createActor(resolvedLogic, {
     systemId: 'diagram',
     input: {
       zoomable: true,
@@ -41,6 +42,12 @@ export function startDiagramActor({ logic, view, projectId = 'default' as Projec
   actor.start()
   // The system typed with the diagram's actors, as `useActorRef` gives it
   return actor as DiagramActorRef
+}
+
+export function extendDiagramActorLogic(
+  logic: (logic: DiagramMachineLogic) => DiagramMachineLogic,
+): DiagramMachineLogic {
+  return logic(diagramMachine)
 }
 
 /**

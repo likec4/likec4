@@ -1,7 +1,10 @@
 import type { LayoutedView, ProjectId } from '@likec4/core'
 import type { LoadedViewContext } from '../hooks'
 import type { TabActorRef } from './state/tab.machine'
-import { useDiagramActorLogic } from '@likec4/diagram'
+import {
+  extendDiagramActorLogic,
+  useEditorActorLogic,
+} from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useSelector } from '@xstate/react'
 import { deepEqual } from 'fast-equals'
@@ -130,14 +133,17 @@ function useShell(
   { view, projectId, isComparing, diffId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
 ): ShellActorRef {
-  const pageLogic = useDiagramActorLogic()
+  const editor = useEditorActorLogic()
   const features = shellFeatures()
 
   const shell = useShellActorRef(() => ({
     // The shell shows the relationships browser and the relationship details itself, over the diagram,
     // and the details of an element in the inspector: the diagram only asks for them.
     // The inspector shows no deployment node: those stay in the overlay
-    diagramLogic: pageLogic.provide({
+    diagramLogic: extendDiagramActorLogic(l => l.provide({
+      actors: {
+        editor,
+      },
       guards: {
         'relationshipsBrowser: in overlay': () => false,
         'relationshipDetails: in overlay': () => false,
@@ -148,7 +154,7 @@ function useShell(
           // Do nothing
         },
       },
-    }),
+    })),
     dock: DockStorage.read(),
     saved: SavedTabsStorage.read(),
     diagramInput: {
