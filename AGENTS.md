@@ -17,19 +17,29 @@ Read these files explicitly; do not depend on automatic nested instruction or sk
 - For model stages, Builder types, SDK APIs, DSL generation/writeback, core declarations, view drift,
   grammar, or language services: [model and API rules](.agents/instructions/model-api.md). Read for changes in
   `packages/core`, `packages/language-server`, `packages/language-services`, `packages/generators`, or `packages/likec4`.
-- For diagram UI, state, SPA, virtual modules, RPC, or app/language-server data flow:
-  [webapp rules](.agents/instructions/webapp.md). Read for changes in `packages/diagram`,
-  `packages/likec4-spa`, or `packages/vite-plugin`, and for `packages/likec4` static-site builds
-  or `./internal` consumers.
+- For data flow between the app and the language server, or to find which of `packages/diagram`,
+  `packages/likec4-spa` and `packages/vite-plugin` to change: [webapp overview](.agents/instructions/webapp.md).
+- For diagram UI and state, changes in `packages/diagram`: [diagram rules](.agents/instructions/diagram.md).
+- For pages, routes, app state and the docking shell, changes in `packages/likec4-spa`:
+  [SPA rules](.agents/instructions/spa.md).
+- For virtual modules, RPC and `./internal` consumers, changes in `packages/vite-plugin`:
+  [vite-plugin rules](.agents/instructions/vite-plugin.md).
+- For builds, dependencies and exports of the app, `packages/react` and `packages/likec4`, including static-site builds
+  and the bundled core and styles: [packaging rules](.agents/instructions/packaging.md).
 - For sequence layout in either `packages/diagram/src/likec4diagram/xyflow-sequence/` or
   `packages/layouts/src/sequence/`, including calls from `packages/layouts/src/graphviz/GraphvizLayoter.ts`:
-  [sequence rules](.agents/instructions/sequence.md). Also read webapp rules when
-  working in the diagram dev copy.
+  [sequence rules](.agents/instructions/sequence.md). Also read diagram rules when
+  working in the diagram copy.
 - For UI styling — colors, typography, surfaces, buttons and list rows in `packages/diagram`,
   `packages/likec4-spa`, `packages/vscode-preview`, or changes in `styled-system/preset`:
   [design rules](DESIGN.md).
 - For the documentation site in `apps/docs` (pages, translations, sidebar, redirects) or the public
   `skills/likec4-dsl` skill: [docs rules](.agents/instructions/docs.md).
+
+Decisions and their reasons are in `docs/adrs/`, requirements of features in `docs/requirements/`. Look through the titles
+before you change the architecture, a build or the conventions of a package. If your change goes against an accepted decision,
+tell the user before you make it. Propose a new record only for a decision that is hard to reverse, surprising without
+its context and made between real alternatives. Take the reasons from the history or from the user, do not guess them.
 
 Keep `DESIGN.md` in sync with the Panda preset: any change in `styled-system/preset` that adds, renames,
 removes or changes the meaning of a token, text style, layer style, recipe or condition must update `DESIGN.md`
@@ -41,6 +51,21 @@ production diagrams are read-only. Do not import `@likec4/language-server` into 
 `@likec4/layouts` into diagram. For core view changes, update drift detection and auto-applying logic;
 ask if drift behavior is unclear. Read model and API rules before downstream typechecks after core exports change.
 
+## Keep the guidance true
+
+The guidance is this file, its linked references, nested `CLAUDE.md` files, `GLOSSARY.md`, `DESIGN.md` and the skills
+in `.agents/skills/` and `skills/` that are tracked by git (the others come from npm packages).
+Agents act on it without checking, so a wrong statement is worse than a missing one.
+
+- When your change makes a statement in the guidance false, correct it in the same change. Before you finish,
+  search the guidance for the files, packages, commands and names that you moved, renamed, removed or gave another meaning.
+- When you find a statement that does not match the code and it is not part of your task, tell the user.
+  Do not change the code to match it, and do not just work around it.
+- Add a rule when a mistake is likely to repeat and the code does not show the reason. Put it in the one reference it belongs to.
+- Do not write down what is easy to see in the code, such as lists of files or counts. It is the first to become outdated.
+
+`pnpm check:agent-instructions` finds missing paths and broken links. It does not find a statement that is no longer true.
+
 ## Build, Test, and Development Commands
 
 - `pnpm generate` pre-generates sources; always run after checkout, big merges, refactors, and when generated files are missing.
@@ -49,7 +74,7 @@ ask if drift behavior is unclear. Read model and API rules before downstream typ
 - `pnpm test` runs Vitest suites. Use `pnpm test --no-typecheck` when only runtime tests are needed.
 - `pnpm test:e2e` runs Playwright tests from the isolated `e2e` workspace and takes longer than unit tests.
 - `pnpm check:agent-instructions` validates that this file remains canonical, that instruction and skill adapters do not drift, and that paths and links in the guidance exist.
-- `pnpm check:react-bundle-deps` validates that `@likec4/spa`, `@likec4/react` and `likec4` declare the same runtime dependencies; see the webapp rules.
+- `pnpm check:react-bundle-deps` validates that `@likec4/spa`, `@likec4/react` and `likec4` declare the same runtime dependencies; see the packaging rules.
 
 While you work, check only the package you change, and run the full suite once before you finish.
 `<name>` is the package name, such as `@likec4/core` or `@likec4/spa`; `<path>` in the first line is relative to the package.
@@ -107,7 +132,7 @@ Always run `pnpm generate` after checkout, when generated files are missing, aft
 
 - AGENTS.md is the canonical shared repository instruction file.
 - The root `CLAUDE.md` file is the Claude Code adapter and must contain exactly `@AGENTS.md`.
-- Nested `CLAUDE.md` files may import the relevant task references directly. Keep them scoped to their subtree and do not copy rules. Currently `packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md` imports sequence and webapp rules.
+- Nested `CLAUDE.md` files may import the relevant task references directly. Keep them scoped to their subtree and do not copy rules. Currently `packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md` imports sequence and diagram rules.
 - Tools with native `AGENTS.md` support should read `AGENTS.md` directly.
 - Tool-specific files with import support should import `AGENTS.md`.
 - Tools without import support may use generated plain-text adapters derived from `AGENTS.md`, but those adapters must be generated and checked for drift.

@@ -104,10 +104,15 @@ We wrote them for coding agents, but they are just as useful for people. No need
 - [Glossary](./GLOSSARY.md): what we call things, such as an element and a node, or a drift and a diff.
 - [Project map](./.agents/instructions/project-map.md): where things live in the repository.
 - [Model and API](./.agents/instructions/model-api.md): how a model goes from DSL to a layouted view, the public API, and the model builder. For `core`, `language-server`, `language-services` and `generators`.
-- [Webapp](./.agents/instructions/webapp.md): how the app gets its data from the language server, and where to make changes. For `diagram`, `likec4-spa` and `vite-plugin`.
+- [Webapp](./.agents/instructions/webapp.md): how the app gets its data from the language server, and where to make changes. Then open the package you need:
+  - [Diagram](./.agents/instructions/diagram.md): the layers and the state of the diagram.
+  - [SPA](./.agents/instructions/spa.md): the web app around the diagram.
+  - [Vite plugin](./.agents/instructions/vite-plugin.md): virtual modules and RPC between the app and the language server.
+  - [Packaging](./.agents/instructions/packaging.md): how all of it gets into the `likec4` package.
 - [Sequence layout](./.agents/instructions/sequence.md): how to work on the layout of sequence diagrams.
 - [Design rules](./DESIGN.md): colors, typography, surfaces and components of the UI.
 - [Documentation](./.agents/instructions/docs.md): how the docs site is organized, translations and redirects.
+- [Decisions](./docs/adrs): why some things are the way they are.
 
 [AGENTS.md](./AGENTS.md) has what applies to every change: commands, generated files, code style, tests, commits and changesets.\
 If you use a coding agent, it starts from this file too.
