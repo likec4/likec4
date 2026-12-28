@@ -84,6 +84,43 @@ describe('model', () => {
       }`
   }
 
+  // https://github.com/likec4/likec4/issues/3733
+  test('allow element named "order"').valid`
+    specification {
+      element service
+    }
+    model {
+      service order 'Order'
+      service other 'Other'
+      other -> order
+    }`
+
+  test('allow element named "order" next to view order property').valid`
+    specification {
+      element service
+    }
+    model {
+      service order 'Order'
+      service other 'Other'
+      other -> order
+    }
+    views {
+      view index {
+        order 1
+        include order
+      }
+    }`
+
+  test('allow element named "sizing"').valid`
+    specification {
+      element service
+    }
+    model {
+      service sizing 'Sizing'
+      service other 'Other'
+      other -> sizing
+    }`
+
   test('allow element "relationship" and relationship kind "element"').valid`
     specification {
       element relationship

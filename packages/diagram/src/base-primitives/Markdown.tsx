@@ -1,10 +1,9 @@
 import type { Tokens } from '@likec4/styles/types'
 import { type RichTextOrEmpty as RichTextType, isRichText } from '@likec4/core/types'
 import { nonNullable } from '@likec4/core/utils'
-import { cx } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
 import { markdownBlock } from '@likec4/styles/recipes'
-import { Text } from '@mantine/core'
 import { useMergedRef } from '@mantine/hooks'
 import {
   type ComponentPropsWithoutRef,
@@ -79,7 +78,7 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
       break
     default:
       content = {
-        children: <Text component="span" fz={'xs'} c="dimmed" style={{ userSelect: 'none' }}>{emptyText}</Text>,
+        children: <span className={css({ textStyle: 'caption', userSelect: 'none' })}>{emptyText}</span>,
       }
       break
   }

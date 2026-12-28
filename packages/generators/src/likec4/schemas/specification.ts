@@ -27,12 +27,17 @@ export const element = z
  */
 export const relationship = z
   .object({
+    tags: common.tags.nullable(),
+    title: z.string().nullable(),
+    description: common.markdownOrString.nullable(),
     technology: z.string().nullable(),
     notation: z.string().nullable(),
+    links: common.links.nullable(),
     color: common.color.nullable(),
     line: common.line.nullable(),
     head: common.arrow.nullable(),
     tail: common.arrow.nullable(),
+    multiple: z.boolean().nullable(),
   })
   .partial()
   .transform(pickBy(isNonNullish))
@@ -72,5 +77,10 @@ export const schema = z
       ),
       z.array(common.tag).transform(tags => mapToObj(tags, t => [t, {} as Record<string, any>] as const)),
     ]),
+
+    /**
+     * Custom colors, where key is the color name. Not printed, only their names are used
+     */
+    customColors: z.record(z.string(), z.unknown()),
   })
   .partial()

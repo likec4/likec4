@@ -73,11 +73,7 @@ export const OutlineHeader = () => {
           <styled.div
             css={{
               marginTop: '0.5',
-              textStyle: 'dimmed.xxs',
-              fontWeight: 'medium',
-              letterSpacing: 'caps.sm',
-              textTransform: 'uppercase',
-              fontVariantNumeric: 'tabular-nums',
+              textStyle: 'count',
               userSelect: 'none',
             }}
           >
@@ -96,7 +92,7 @@ export const OutlineHeader = () => {
               css={{
                 height: '100%',
                 rounded: 'xs',
-                bg: 'primary.body',
+                bg: 'accent.filled',
                 transitionProperty: '[width]',
                 transition: 'slow',
               }}
@@ -116,8 +112,8 @@ export const OutlineHeader = () => {
       </HStack>
       {description && (
         <Spoiler
-          showLabel={<Txt size="xxs">show description</Txt>}
-          hideLabel={<Txt size="xxs">hide</Txt>}
+          showLabel={<Txt textStyle="caption" color="inherit">show description</Txt>}
+          hideLabel={<Txt textStyle="caption" color="inherit">hide</Txt>}
           maxHeight={16}
         >
           <MarkdownWithRefs
@@ -125,7 +121,7 @@ export const OutlineHeader = () => {
             className={css({
               color: 'text.dimmed',
             })}
-            fontSize={'xxs'}
+            fontSize={'xs'}
           />
         </Spoiler>
       )}

@@ -1,6 +1,7 @@
 import type { LikeC4Theme, ThemeColor } from '@likec4/core'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import { Flex } from '@likec4/styles/jsx'
+import { token } from '@likec4/styles/tokens'
 import {
   type PopoverProps,
   Button,
@@ -110,8 +111,6 @@ export function ColorSwatches({
             <MantineTooltip
               key={color}
               label={color}
-              fz={'xs'}
-              color="dark"
               offset={2}
               withinPortal={false}
               transitionProps={{ duration: 140, transition: 'slide-up' }}>
@@ -141,8 +140,6 @@ export function ColorSwatches({
             <MantineTooltip
               key={key}
               label={key}
-              fz={'xs'}
-              color="dark"
               offset={2}
               transitionProps={{ duration: 140, transition: 'slide-up' }}>
               <ColorSwatch
@@ -177,7 +174,8 @@ export function OpacityOption({
   return (
     <Slider
       size={'sm'}
-      color={'dark'}
+      // neutral bar: follows the control text color in both themes
+      color={token.var('colors.control.text')}
       value={value}
       onChange={setValue}
       onChangeEnd={onOpacityChange} />
