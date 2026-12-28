@@ -3,7 +3,8 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useCallbackRef } from './useCallbackRef'
 
 const NONE: ReadonlySet<string> = new Set()
 
@@ -40,13 +41,22 @@ export function nextBatch(
  */
 export function useShownInBatches(visible: ReadonlySet<string>, batch: number): ReadonlySet<string> {
   const [shown, setShown] = useState(NONE)
+  const frame = useRef<number | null>(null)
+  const showNext = useCallbackRef(() => {
+    frame.current = null
+    setShown(nextBatch(shown, visible, batch))
+  })
   useEffect(() => {
-    const next = nextBatch(shown, visible, batch)
-    if (next === shown) {
-      return
+    // The pending frame is kept: if `visible` changes on every frame, a restarted one would never run
+    if (frame.current === null && nextBatch(shown, visible, batch) !== shown) {
+      frame.current = requestAnimationFrame(showNext)
     }
-    const frame = requestAnimationFrame(() => setShown(next))
-    return () => cancelAnimationFrame(frame)
-  }, [shown, visible, batch])
+  }, [shown, visible, batch, showNext])
+  useEffect(() => () => {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current)
+      frame.current = null
+    }
+  }, [])
   return shown
 }
