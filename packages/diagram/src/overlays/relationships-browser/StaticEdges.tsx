@@ -6,19 +6,19 @@
 import type { XYPoint } from '@likec4/core/types'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { RelationshipsBrowserSnapshot } from './actor'
-import { css } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { useReactFlow, useStore, ViewportPortal } from '@xyflow/react'
 import { Position } from '@xyflow/system'
-import { type MouseEvent, memo, useEffect, useMemo } from 'react'
+import { type MouseEvent, type ReactNode, memo, useEffect, useMemo } from 'react'
 import { EdgeLabelContainer } from '../../base-primitives'
 import { isInArea, useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { ZIndexes } from '../../base/const'
 import { absoluteBoxes } from '../../base/useNodesInArea'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useShownInBatches } from '../../hooks/useShownInBatches'
-import { isZoomTooSmall, useIsZoomTooSmall } from '../../hooks/useXYFlow'
+import { isZoomTooSmall, useCurrentZoomAtLeast, useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { edgePathThroughLabel } from '../../utils/edge-path-through-label'
-import { type StaticLine, type StaticLines, staticLines } from '../../utils/static-lines'
+import { type DashedPart, type StaticLine, type StaticLines, staticLines } from '../../utils/static-lines'
 import { edgeColor, RelationshipEdgeLabel, useColoredEdge } from './custom/RelationshipEdgeLabel'
 import { useRelationshipsBrowser, useRelationshipsBrowserState } from './hooks'
 
@@ -28,6 +28,11 @@ type Edge = RelationshipsBrowserTypes.Edge
  * How many labels may appear per frame
  */
 const LABELS_BATCH = 20
+
+/**
+ * Below this zoom dashes are too small to see, but there are too many of them to paint fast
+ */
+const MIN_DASHES_ZOOM = 0.25
 
 const isEmphasized = (edge: Edge) => edge.selected === true || edge.data.hovered === true
 
@@ -135,8 +140,12 @@ const linePath = css({
   stroke: 'var(--xy-edge-stroke)',
   strokeWidth: 'var(--xy-edge-stroke-width)',
   strokeLinecap: 'round',
-  _smallZoom: {
-    strokeDasharray: 'none',
+})
+
+// Replaced by dashed parts
+const wholeDashedLine = css({
+  '[data-with-dashes] &': {
+    display: 'none',
   },
 })
 
@@ -147,30 +156,51 @@ const arrowPath = css({
   },
 })
 
-const Lines = memo(({ lines: { lines, arrows }, dimmed }: { lines: StaticLines; dimmed: boolean }) => {
-  const paths = useMemo(() => {
-    const render = (kind: 'line' | 'arrow', { style, path }: { style: string; path: string }, i: number) => {
-      const [color, line = ''] = style.split(' ')
-      return (
-        <g key={kind + i} className="likec4-edge-container" data-likec4-color={color}>
-          {kind === 'line'
-            ? <path className={linePath} d={path} strokeDasharray={DASHES[line]} />
-            : <path className={arrowPath} d={path} />}
-        </g>
-      )
-    }
-    return [
-      ...lines.map((line, i) => render('line', line, i)),
-      ...arrows.map((arrow, i) => render('arrow', arrow, i)),
-    ]
-  }, [lines, arrows])
+const Colored = ({ color, children }: { color: string | undefined; children: ReactNode }) => (
+  <g className="likec4-edge-container" data-likec4-color={color}>{children}</g>
+)
+
+const Lines = memo(({ lines: { lines, dashed, arrows }, dimmed }: { lines: StaticLines; dimmed: boolean }) => {
+  const withDashes = useCurrentZoomAtLeast(MIN_DASHES_ZOOM)
   return (
-    <svg className={svg} style={{ zIndex: ZIndexes.Edge - 1 }} {...dimmed && { 'data-likec4-dimmed': true }}>
-      {paths}
+    <svg
+      className={svg}
+      style={{ zIndex: ZIndexes.Edge - 1 }}
+      {...dimmed && { 'data-likec4-dimmed': true }}
+      {...withDashes && { 'data-with-dashes': true }}
+    >
+      {useMemo(() =>
+        lines.map(({ style, path, isDashed }, i) => (
+          <Colored key={i} color={style.split(' ')[0]}>
+            <path className={cx(linePath, isDashed && wholeDashedLine)} d={path} />
+          </Colored>
+        )), [lines])}
+      {withDashes && dashed.length > 0 && <DashedLines parts={dashed} />}
+      {useMemo(() =>
+        arrows.map(({ style, path }, i) => (
+          <Colored key={i} color={style.split(' ')[0]}>
+            <path className={arrowPath} d={path} />
+          </Colored>
+        )), [arrows])}
     </svg>
   )
 })
 Lines.displayName = 'Lines'
+
+function DashedLines({ parts }: { parts: DashedPart[] }) {
+  const area = useAreaAroundViewport({ enabled: true })
+  return parts.map(part => area && isInArea(area, part.box) && <DashedLinesPart key={part.id} part={part} />)
+}
+
+const DashedLinesPart = memo(({ part: { style, path } }: { part: DashedPart }) => {
+  const [color, line = ''] = style.split(' ')
+  return (
+    <Colored color={color}>
+      <path className={linePath} d={path()} strokeDasharray={DASHES[line]} />
+    </Colored>
+  )
+})
+DashedLinesPart.displayName = 'DashedLinesPart'
 
 /**
  * How close the pointer should be to hover the line, same as for other edges

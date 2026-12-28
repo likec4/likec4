@@ -1,15 +1,22 @@
+import type { BBox, XYPoint } from '@likec4/core/types'
 // SPDX-License-Identifier: MIT
 //
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
-import type { XYPoint } from '@likec4/core/types'
+import { DefaultMap } from '@likec4/core'
 import { type Cubic, cutCubic, parseCubics, printCubic } from './cubic-path'
 
 /**
- * Pieces of lines are not larger than this, and are grouped by position on a grid with this step
+ * Lines are grouped by position on a grid with this step
  */
 const TILE = 4096
+
+/**
+ * To paint a small part of the screen, the browser makes dashes for the whole path, not only for the part that is
+ * visible there. So dashed paths have to be small.
+ */
+const DASHED_TILE = 256
 
 /** Points on a piece to measure the distance to it */
 const SAMPLES = 16
@@ -27,11 +34,23 @@ export type StaticLine = {
   isDashed: boolean
 }
 
+/** Pieces of dashed lines that are close to each other */
+export type DashedPart = {
+  id: string
+  style: string
+  box: BBox
+  path: () => string
+}
+
 export type StaticLines = {
   /**
-   * SVG paths, each has pieces of many lines
+   * SVG paths, each has many whole lines
    */
-  lines: Array<{ style: string; path: string }>
+  lines: Array<{ style: string; path: string; isDashed: boolean }>
+  /**
+   * Same dashed lines, cut into small parts. There are many of them, draw only visible ones
+   */
+  dashed: DashedPart[]
   /**
    * Arrows at the ends of the lines
    */
@@ -69,55 +88,91 @@ function distanceTo([x0, y0, x1, y1, x2, y2, x3, y3]: Cubic, { x, y }: XYPoint):
   return min
 }
 
-const tileOf = (n: number) => Math.floor(n / TILE)
+const tileOf = (n: number, size = TILE) => Math.floor(n / size)
+
+const tileFor = ([x0, y0, , , , , x3, y3]: Cubic) => `${tileOf((x0 + x3) / 2)}:${tileOf((y0 + y3) / 2)}`
+
+function boxOf(cubics: Cubic[]): BBox {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const [x0, y0, x1, y1, x2, y2, x3, y3] of cubics) {
+    left = Math.min(left, x0, x1, x2, x3)
+    top = Math.min(top, y0, y1, y2, y3)
+    right = Math.max(right, x0, x1, x2, x3)
+    bottom = Math.max(bottom, y0, y1, y2, y3)
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top }
+}
+
+function dashedParts(style: string, cubics: Cubic[]): DashedPart[] {
+  // Not one map with string keys, there may be hundreds of thousands of pieces
+  const columns = new DefaultMap<number, DefaultMap<number, Cubic[]>>(() => new DefaultMap(() => []))
+  for (const cubic of cubics) {
+    for (const piece of cutCubic(cubic, DASHED_TILE)) {
+      const [x0, y0, , , , , x3, y3] = piece
+      columns.get(tileOf((x0 + x3) / 2, DASHED_TILE)).get(tileOf((y0 + y3) / 2, DASHED_TILE)).push(piece)
+    }
+  }
+  return Array.from(columns).flatMap(([x, column]) =>
+    Array.from(column, ([y, pieces]) => ({
+      id: `${x}:${y}:${style}`,
+      style,
+      box: boxOf(pieces),
+      path: () => pieces.map(printCubic).join(''),
+    }))
+  )
+}
 
 /**
  * Prepares many lines to be drawn with a few SVG elements:
- * pieces of the lines that are close to each other and have the same style become one path.
+ * lines that are close to each other and have the same style become one path.
  */
 export function staticLines(lines: StaticLine[]): StaticLines {
   type Piece = { id: string; cubic: Cubic }
   const pieces = new Map<string, Piece[]>()
-  const paths = new Map<string, { style: string; line: string[]; arrow: string[] }>()
+  const paths = new Map<string, { style: string; isDashed: boolean; line: string[]; arrow: string[] }>()
+  const dashed = new DefaultMap<string, Cubic[]>(() => [])
 
-  const tileFor = ([x0, y0, , , , , x3, y3]: Cubic) => `${tileOf((x0 + x3) / 2)}:${tileOf((y0 + y3) / 2)}`
-
-  const pathsFor = (tile: string, style: string) => {
-    const key = `${tile}:${style}`
+  const pathsFor = (cubic: Cubic, { style, isDashed }: StaticLine) => {
+    const key = `${tileFor(cubic)}:${style}`
     let found = paths.get(key)
     if (!found) {
-      paths.set(key, found = { style, line: [], arrow: [] })
+      paths.set(key, found = { style, isDashed, line: [], arrow: [] })
     }
     return found
   }
 
-  for (const { id, path, style, isDashed } of lines) {
-    const curves = parseCubics(path) ?? []
+  for (const line of lines) {
+    const curves = parseCubics(line.path) ?? []
     const cubics = curves.flatMap(cubic => cutCubic(cubic, TILE))
-    // Same reason as in `cutDashedPath`
-    for (const cubic of isDashed ? cubics : curves) {
-      pathsFor(tileFor(cubic), style).line.push(printCubic(cubic))
+    for (const cubic of curves) {
+      pathsFor(cubic, line).line.push(printCubic(cubic))
+    }
+    if (line.isDashed) {
+      dashed.get(line.style).push(...cubics)
     }
     for (const cubic of cubics) {
       const tile = tileFor(cubic)
       const tilePieces = pieces.get(tile)
       if (tilePieces) {
-        tilePieces.push({ id, cubic })
+        tilePieces.push({ id: line.id, cubic })
       } else {
-        pieces.set(tile, [{ id, cubic }])
+        pieces.set(tile, [{ id: line.id, cubic }])
       }
     }
     const last = cubics.at(-1)
     if (last) {
-      pathsFor(tileFor(last), style).arrow.push(arrow(last))
+      pathsFor(last, line).arrow.push(arrow(last))
     }
   }
 
   const collect = (kind: 'line' | 'arrow') =>
-    [...paths.values()].flatMap(tile => tile[kind].length > 0 ? { style: tile.style, path: tile[kind].join('') } : [])
+    [...paths.values()].flatMap(({ style, isDashed, [kind]: parts }) =>
+      parts.length > 0 ? { style, isDashed, path: parts.join('') } : []
+    )
 
   return {
     lines: collect('line'),
+    dashed: Array.from(dashed).flatMap(([style, cubics]) => dashedParts(style, cubics)),
     arrows: collect('arrow'),
     lineAt: (point, distance) => {
       let closest: string | null = null

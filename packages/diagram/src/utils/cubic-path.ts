@@ -58,12 +58,21 @@ function halves([x0, y0, x1, y1, x2, y2, x3, y3]: Cubic): [Cubic, Cubic] {
 
 /**
  * Cuts the curve into pieces that are not larger than the given size
+ *
+ * @param pieces - Where to add the pieces, there may be hundreds of thousands of them
  */
-export function cutCubic(cubic: Cubic, size: number): Cubic[] {
+export function cutCubic(cubic: Cubic, size: number, pieces: Cubic[] = []): Cubic[] {
   const [x0, y0, x1, y1, x2, y2, x3, y3] = cubic
   const width = Math.max(x0, x1, x2, x3) - Math.min(x0, x1, x2, x3),
     height = Math.max(y0, y1, y2, y3) - Math.min(y0, y1, y2, y3)
-  return width <= size && height <= size ? [cubic] : halves(cubic).flatMap(half => cutCubic(half, size))
+  if (width <= size && height <= size) {
+    pieces.push(cubic)
+  } else {
+    const [first, second] = halves(cubic)
+    cutCubic(first, size, pieces)
+    cutCubic(second, size, pieces)
+  }
+  return pieces
 }
 
 const round = (n: number) => Math.round(n * 10) / 10

@@ -22,13 +22,27 @@ describe('staticLines', () => {
     expect(arrows[0]?.path.match(/M/g)).toHaveLength(2)
   })
 
-  it('cuts dashed lines and groups pieces by position', () => {
-    const { lines } = staticLines([horizontal('a', 0, true), horizontal('b', 100, true)])
-    expect(lines.length).toBeGreaterThan(1)
-    for (const { style, path } of lines) {
+  it('has whole and cut dashed lines', () => {
+    const { lines, dashed } = staticLines([
+      horizontal('a', 0, true),
+      horizontal('b', 100, true),
+      horizontal('c', 200),
+    ])
+    expect(lines.map(({ style, isDashed }) => ({ style, isDashed }))).toEqual([
+      { style: 'gray dashed', isDashed: true },
+      { style: 'gray solid', isDashed: false },
+    ])
+    expect(lines[0]?.path.match(/M/g)).toHaveLength(2)
+
+    expect(dashed.length).toBeGreaterThan(10)
+    for (const { style, box, path } of dashed) {
       expect(style).toBe('gray dashed')
-      expect(path.match(/M/g)?.length).toBeGreaterThanOrEqual(2)
+      expect(box).toMatchObject({ y: 0, height: 100 })
+      expect(box.width).toBeLessThanOrEqual(512)
+      expect(path().match(/M/g)?.length).toBeGreaterThanOrEqual(2)
     }
+    expect(Math.min(...dashed.map(({ box }) => box.x))).toBe(0)
+    expect(Math.max(...dashed.map(({ box }) => box.x + box.width))).toBe(10000)
   })
 
   it('finds the closest line', () => {
