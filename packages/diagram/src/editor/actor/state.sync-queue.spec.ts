@@ -4,6 +4,7 @@ import { scalar } from '@likec4/core/types'
 import { describe, expect, it, vi } from 'vitest'
 import { type ActorRefFrom, type AnyEventObject, createActor, fromPromise, setup, waitFor } from 'xstate'
 import { shouldWaitForViewSync } from '../LikeC4EditorCallbacks'
+import { nextAutoLayout } from './actions'
 import { editorActorLogic } from './machine'
 
 const change = {
@@ -44,7 +45,10 @@ const stubNode = {
 /**
  * Runs the editor under a stub `diagram` actor, so that edits can take snapshots
  */
-function createActorWithDiagram(executeChange: EditorCalls.ExecuteChange) {
+function createActorWithDiagram(
+  executeChange: EditorCalls.ExecuteChange,
+  applyLatest?: EditorCalls.ApplyLatestToManual,
+) {
   const received: AnyEventObject[] = []
   const diagramStub = setup({
     types: {
@@ -54,6 +58,7 @@ function createActorWithDiagram(executeChange: EditorCalls.ExecuteChange) {
       editor: editorActorLogic.provide({
         actors: {
           executeChange: fromPromise(executeChange),
+          ...(applyLatest && { applyLatest: fromPromise(applyLatest) }),
         },
       }),
     },
@@ -276,6 +281,112 @@ describe('editor sync queue', () => {
     expect(actor.getSnapshot().hasTag('busy')).toBe(true)
     expect(actor.getSnapshot().context.syncQueue).toEqual(['sync-snapshot'])
     actor.stop()
+  })
+
+  it.each(['executeChanges', 'waitViewSynced'])('saves view changes received during %s', async state => {
+    let finishFirst!: () => void
+    const firstSaved = new Promise<void>(resolve => {
+      finishFirst = resolve
+    })
+    const executeChange = vi.fn<EditorCalls.ExecuteChange>(async ({ input }) => {
+      await firstSaved
+      return { requested: input.changes, applied: input.changes, waitForViewSync: true }
+    })
+    const actor = createTestActor(executeChange)
+    const styleChange = (style: { color: 'amber' } | { shape: 'cylinder' } | { border: 'dashed' }) => ({
+      op: 'change-element-style' as const,
+      targets: [scalar.Fqn('customer')] as [scalar.Fqn],
+      style,
+    })
+
+    actor.send({ type: 'change.view', change: styleChange({ color: 'amber' }) })
+    if (state === 'waitViewSynced') {
+      finishFirst()
+    }
+    await waitFor(
+      actor,
+      snapshot => (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === state,
+      { timeout: 500 },
+    )
+
+    actor.send({ type: 'change.view', change: styleChange({ shape: 'cylinder' }) })
+    actor.send({ type: 'change.view', change: styleChange({ border: 'dashed' }) })
+    finishFirst()
+    await waitFor(
+      actor,
+      snapshot =>
+        (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === 'waitViewSynced',
+      { timeout: 500 },
+    )
+    actor.send({ type: 'view.synched' })
+    await waitFor(actor, () => executeChange.mock.calls.length === 2, { timeout: 500 })
+
+    // Both changes are saved, once and in the order they were made
+    expect(executeChange.mock.calls[1]![0].input.changes).toEqual([
+      styleChange({ shape: 'cylinder' }),
+      styleChange({ border: 'dashed' }),
+    ])
+    await waitFor(
+      actor,
+      snapshot =>
+        (snapshot.value as unknown as { syncQueue: { process: string } }).syncQueue.process === 'waitViewSynced',
+      { timeout: 500 },
+    )
+    actor.send({ type: 'view.synched' })
+    await waitFor(actor, snapshot => !snapshot.hasTag('busy'), { timeout: 500 })
+    expect(actor.getSnapshot().context.syncQueue).toEqual([])
+    expect(executeChange).toHaveBeenCalledTimes(2)
+    actor.stop()
+  })
+
+  it.each(
+    [
+      ['direction, then spacing', [{ direction: 'TB' }, { nodeSep: 200, rankSep: 300 }]],
+      ['spacing, then direction', [{ nodeSep: 200, rankSep: 300 }, { direction: 'TB' }]],
+    ] as const,
+  )('keeps both auto layout changes made before the view is refreshed: %s', async (_, [first, second]) => {
+    let finishFirst!: () => void
+    const firstSaved = new Promise<void>(resolve => {
+      finishFirst = resolve
+    })
+    const executeChange = vi.fn<EditorCalls.ExecuteChange>(async ({ input }) => {
+      await firstSaved
+      return { requested: input.changes, applied: input.changes, waitForViewSync: false }
+    })
+    const actor = createTestActor(executeChange)
+    // As the layout controls do, while the view still has the old auto layout
+    const viewLayout = { direction: 'LR' as const, nodeSep: 100, rankSep: 120 }
+    const changeAutoLayout = (change: typeof first | typeof second) =>
+      actor.send({
+        type: 'change.view',
+        change: nextAutoLayout(viewLayout, actor.getSnapshot().context.queuedAutoLayout, change),
+      })
+
+    changeAutoLayout(first)
+    await waitFor(actor, () => executeChange.mock.calls.length === 1, { timeout: 500 })
+    changeAutoLayout(second)
+    finishFirst()
+    await waitFor(actor, snapshot => !snapshot.hasTag('busy'), { timeout: 500 })
+
+    expect(executeChange.mock.calls.map(([{ input }]) => input.changes)).toEqual([
+      [{ op: 'change-autolayout', layout: { ...viewLayout, ...first } }],
+      [{ op: 'change-autolayout', layout: { direction: 'TB', nodeSep: 200, rankSep: 300 } }],
+    ])
+    // Once idle, the view is the source of truth again
+    expect(actor.getSnapshot().context.queuedAutoLayout).toBeNull()
+    actor.stop()
+  })
+
+  it('does not queue view changes while applying latest to manual', async () => {
+    const { root, editor } = createActorWithDiagram(vi.fn<EditorCalls.ExecuteChange>(), () => new Promise(() => {}))
+
+    editor.send({ type: 'change.latest-to-manual' })
+    await waitFor(editor, snapshot => snapshot.hasTag('locked'), { timeout: 500 })
+    editor.send({ type: 'change.view', change })
+
+    expect(editor.getSnapshot().hasTag('locked')).toBe(true)
+    expect(editor.getSnapshot().context.syncQueue).toEqual([])
+    root.stop()
   })
 
   it.each<[string, EditorActorEvent]>(

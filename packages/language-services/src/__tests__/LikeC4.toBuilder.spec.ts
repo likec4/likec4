@@ -280,6 +280,73 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.element('b').title).toBe('B')
   })
 
+  it('round-trips the properties of relationship kinds', async () => {
+    const source = `
+      specification {
+        element system
+        tag internal
+        relationship async {
+          #internal
+          title 'publishes to'
+          description 'Events sent through Kafka'
+          technology 'Kafka'
+          link https://kafka.apache.org 'Kafka'
+          line dotted
+          multiple true
+        }
+      }
+      model {
+        a = system
+        b = system
+        a -[async]-> b
+        a -[async]-> b 'orders'
+      }
+      views {
+        view index {
+          include *
+        }
+      }
+    `
+    const original = (await fromSource(source, { throwIfInvalid: true })).syncComputedModel()
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+
+    expect(reloaded.$data.specification.relationships).toEqual(original.$data.specification.relationships)
+    const labels = [...reloaded.view('index').edges()].map(e => e.label)
+    expect(labels).toEqual([...original.view('index').edges()].map(e => e.label))
+    expect(labels).toHaveLength(2)
+  })
+
+  it('round-trips tags without a color', async () => {
+    const source = `
+      specification {
+        element system
+        tag v1
+        tag v2
+        tag v3
+        tag v10
+        tag brand {
+          color #FFC107
+        }
+        tag cold {
+          color blue
+        }
+      }
+      model {
+        a = system {
+          #v1, #brand
+        }
+      }
+    `
+    const original = await (await fromSource(source, { throwIfInvalid: true })).parsedModel()
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const reloaded = await (await fromSource(dsl, { throwIfInvalid: true })).parsedModel()
+
+    expect(reloaded.specification.tags).toEqual(original.specification.tags)
+  })
+
   it('round-trips the metadata of element kinds', async () => {
     const source = `
       specification {
