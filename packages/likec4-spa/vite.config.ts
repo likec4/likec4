@@ -38,7 +38,7 @@ export default defineConfig({
     mainFields: ['module', 'main'],
     conditions: ['sources', 'module', 'import', 'default'],
     alias: {
-      '@likec4/styles': resolve('styled-system'),
+      '@likec4/styles': 'likec4/styles',
       '@likec4/core': 'likec4/core',
       '@likec4/vite-plugin/internal': 'likec4/vite-plugin/internal',
       '@likec4/diagram/custom': 'likec4/react',
@@ -81,7 +81,6 @@ export default defineConfig({
             codeSplittingGroup(/@tabler/, '@tabler-icons', { priority: 10, minShareCount: 1 }),
             codeSplittingGroup(/node_modules\/@tanstack\/ai/, '@tanstack/ai', { priority: 10, minShareCount: 1 }),
             codeSplittingGroup(/node_modules\/@tanstack/, '@tanstack', { priority: 9, minShareCount: 1 }),
-            codeSplittingGroup(/styled-system/, 'styled-system', { priority: 8, minShareCount: 1 }),
             codeSplittingGroup(/html-to-image/, 'html-to-image', { priority: 7, minShareCount: 1 }),
             codeSplittingGroup(/node_modules/, 'vendor', { priority: 6, minShareCount: 1 }),
           ],

@@ -92,7 +92,7 @@ export default defineConfig({
         },
         {
           find: /@likec4\/styles\/(.*)/,
-          replacement: join(process.cwd(), 'styled-system', '$1', 'index.mjs'),
+          replacement: 'likec4/styles/$1',
         },
       ],
     }),

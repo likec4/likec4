@@ -136,6 +136,14 @@ export default defineConfig([
           fs.writeFileSync(file, updated)
         }
 
+        logger.info('\n----- Shipping panda ------\n')
+        await emptyDir('./styles')
+        await $({
+          preferLocal: true,
+          stdio: 'inherit',
+          cwd: process.cwd(),
+        })`pnpm pandacss codegen`
+
         logger.info('\n----- Copy artifacts ------\n')
 
         await mkdir('./config', { recursive: true })

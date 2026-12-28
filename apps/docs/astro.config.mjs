@@ -231,6 +231,10 @@ export default defineConfig({
           find: /^likec4\/react$/,
           replacement: new URL('../../packages/react/dist/index.mjs', import.meta.url).pathname,
         },
+        {
+          find: /^likec4\/styles\/(.+)$/,
+          replacement: new URL('../../styled-system/styles/dist/', import.meta.url).pathname + '$1/index.mjs',
+        },
         // Bundled React components import the core from `likec4/core/*`,
         // but they are outside of the `likec4` package here
         {

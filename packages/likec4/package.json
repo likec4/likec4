@@ -154,6 +154,27 @@
       "import": "./react/index.mjs",
       "default": "./react/index.mjs"
     },
+    "./styles/css": {
+      "types": "./styles/css/index.d.mts",
+      "default": "./styles/css/index.mjs"
+    },
+    "./styles/tokens": {
+      "types": "./styles/tokens/index.d.mts",
+      "default": "./styles/tokens/index.mjs"
+    },
+    "./styles/types": "./styles/types/index.d.mts",
+    "./styles/patterns": {
+      "types": "./styles/patterns/index.d.mts",
+      "default": "./styles/patterns/index.mjs"
+    },
+    "./styles/recipes": {
+      "types": "./styles/recipes/index.d.mts",
+      "default": "./styles/recipes/index.mjs"
+    },
+    "./styles/jsx": {
+      "types": "./styles/jsx/index.d.mts",
+      "default": "./styles/jsx/index.mjs"
+    },
     "./vite-plugin-modules": {
       "types": "./vite-plugin-modules.d.ts"
     },
