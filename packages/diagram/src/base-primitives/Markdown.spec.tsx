@@ -5,6 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Markdown } from './Markdown'
 import { useMarkdownMath } from './markdown-math'
 
+vi.hoisted(() => {
+  // With `--no-isolate` another spec may have loaded the component already, without the mock below
+  vi.resetModules()
+})
 vi.mock('./markdown-math', async importOriginal => {
   const original = await importOriginal<typeof import('./markdown-math')>()
   return { ...original, useMarkdownMath: vi.fn<typeof original.useMarkdownMath>(original.useMarkdownMath) }
