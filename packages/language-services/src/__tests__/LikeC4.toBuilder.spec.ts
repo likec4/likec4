@@ -312,6 +312,96 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.element('events').$element.metadata).toEqual({ module: 'custom-module' })
   })
 
+  it('round-trips backward steps of dynamic views', async () => {
+    const source = `
+      specification {
+        element system
+        relationship async
+      }
+      model {
+        ui = system
+        api = system
+        db = system
+      }
+      views {
+        dynamic view index {
+          ui -> api 'requests'
+          ui <- api 'responds' {
+            color gray
+          }
+          ui
+            -> api
+            -[async]-> db 'reads'
+            -> api 'rows'
+            -[async]-> ui 'page'
+          parallel {
+            api <- db 'notifies'
+            ui -> api
+          }
+        }
+      }
+    `
+    const edgesOf = async (dsl: string) => {
+      const model = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+      return [...model.view('index').edges()].map(({ $edge }) => {
+        const { source, target, dir, label, kind, color } = $edge
+        return { source, target, dir, label, kind, color }
+      })
+    }
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const edges = await edgesOf(dsl)
+
+    expect(edges).toEqual(await edgesOf(source))
+    expect(edges.filter(e => e.dir === 'back')).toHaveLength(4)
+  })
+
+  it('round-trips properties overridden in view predicates', async () => {
+    const source = `
+      specification {
+        element system
+        relationship async
+      }
+      model {
+        a = system
+        b = system
+        a -[async]-> b 'publishes'
+        a -> b 'calls'
+        b -> a 'replies'
+      }
+      views {
+        view index {
+          include
+            a,
+            b with {
+              technology 'Go'
+            }
+          include
+            a -> b with {
+              technology 'HTTP'
+              multiple true
+            },
+            b -> a where kind is not async with {
+              technology 'gRPC'
+            }
+        }
+      }
+    `
+    const viewOf = async (dsl: string) => {
+      const view = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel().view('index')
+      return {
+        nodes: [...view.nodes()].map(n => [n.id, n.technology]),
+        edges: [...view.edges()].map(e => [e.source.id, e.target.id, e.label, e.technology]),
+      }
+    }
+
+    const view = await viewOf(await (await fromSource(source)).toDSL())
+
+    expect(view).toEqual(await viewOf(source))
+    expect(view.nodes).toContainEqual(['b', 'Go'])
+    expect(view.edges.map(([, , , technology]) => technology).sort()).toEqual(['HTTP', 'HTTP', 'gRPC'])
+  })
+
   it('round-trips compoundSep with an unset nodeSep', async () => {
     const source = `
       specification {

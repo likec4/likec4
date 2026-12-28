@@ -13,6 +13,10 @@ import { createMarkdownRefResolver } from './markdown-refs'
 import { MarkdownRefPreviewCard, MarkdownWithRefs } from './MarkdownWithRefs'
 import { useMarkdownRefsInteractivity } from './useMarkdownRefsInteractivity'
 
+vi.hoisted(() => {
+  // With `--no-isolate` another spec may have loaded the component already, without the mocks below
+  vi.resetModules()
+})
 vi.mock('../../hooks/useDiagram', async importOriginal => ({
   ...await importOriginal<typeof import('../../hooks/useDiagram')>(),
   useDiagram: () => ({}),
