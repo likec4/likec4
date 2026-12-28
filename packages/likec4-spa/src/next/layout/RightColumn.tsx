@@ -11,6 +11,7 @@ import { useShellActions } from '../state/useShellActions'
 import { IconButton } from '../ui/buttons'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
+import { useSwipeAway } from './useSwipeAway'
 
 const selectRight = selectTabSnapshot(s => ({
   ...selectInspector(s),
@@ -43,9 +44,15 @@ export function RightColumn() {
   }
 
   useDismissOnEscape(peek, trigger.dismissRight)
+  const ref = useSwipeAway<HTMLElement>({
+    side: 'right',
+    enabled: open,
+    onAway: trigger.toggleRight,
+  })
 
   return (
     <SideDock
+      ref={ref}
       side="right"
       aria-label="Inspector"
       data-open={open}

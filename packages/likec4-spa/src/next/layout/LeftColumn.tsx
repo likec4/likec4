@@ -14,6 +14,7 @@ import { DockHead, DockHeadButton } from '../ui/dock'
 import { ViewsNav } from '../views/ViewsNav'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
+import { useSwipeAway } from './useSwipeAway'
 
 const selectDock = selectTabSnapshot(s => ({
   open: selectLeftDockOpen(s),
@@ -42,10 +43,17 @@ const selectLeftWidthValue = selectDockShell(selectLeftWidth)
 export function LeftColumn() {
   const width = useShellSelector(selectLeftWidthValue)
   const { open, mode, comparing, diff } = useTabSelector(selectDock)
+  const tab = useTab()
+  const ref = useSwipeAway<HTMLElement>({
+    side: 'left',
+    enabled: open,
+    onAway: () => tab.send({ type: 'leftDock.toggle' }),
+  })
 
   return (
     <>
       <SideDock
+        ref={ref}
         side="left"
         aria-label={diff && mode === 'views' ? 'Changed views' : labels[mode]}
         data-open={open}
