@@ -36,10 +36,8 @@ export const OutlineBody = () => {
         <styled.div
           css={{
             flex: '1',
-            textStyle: 'dimmed.xs',
-            fontWeight: 'semibold',
-            letterSpacing: 'caps.sm',
-            textTransform: 'uppercase',
+            textStyle: 'caption',
+            fontWeight: 'medium',
             userSelect: 'none',
           }}>
           Outline
@@ -48,7 +46,7 @@ export const OutlineBody = () => {
           tabIndex={-1}
           size="compact-xs"
           variant="light"
-          className={css({ fontSize: 'xxs' })}
+          className={css({ fontSize: 'xs' })}
           leftSection={<IconPlayerSkipBackFilled size={10} />}
           onClick={() => prev && diagram.walkthroughStep({ step: prev })}
           disabled={!prev}>
@@ -58,7 +56,7 @@ export const OutlineBody = () => {
           tabIndex={-1}
           size="compact-xs"
           variant="light"
-          className={css({ fontSize: 'xxs' })}
+          className={css({ fontSize: 'xs' })}
           rightSection={<IconPlayerSkipForwardFilled size={10} />}
           onClick={() => next && diagram.walkthroughStep({ step: next })}
           disabled={!next}

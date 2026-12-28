@@ -64,10 +64,7 @@ const chip = css({
   maxWidth: '100%',
   backgroundColor: {
     base: 'transparent',
-    _hover: {
-      base: 'mantine.gray[1]',
-      _dark: 'mantine.dark[5]',
-    },
+    _hover: 'control.hover',
   },
 })
 

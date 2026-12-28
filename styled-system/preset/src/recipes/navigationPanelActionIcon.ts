@@ -6,10 +6,10 @@ export const navigationPanelActionIcon = defineRecipe({
   description: 'ActionIcon for navigation panel',
   base: {
     color: {
-      base: 'likec4.panel.action',
-      _disabled: 'likec4.panel.action.disabled',
+      base: 'control.text',
+      _disabled: 'control.text.disabled',
       _notDisabled: {
-        _hover: 'likec4.panel.action.hover',
+        _hover: 'control.text.hover',
       },
     },
     _disabled: {
@@ -22,25 +22,21 @@ export const navigationPanelActionIcon = defineRecipe({
         backgroundColor: {
           base: 'transparent',
           _notDisabled: {
-            _hover: 'likec4.panel.action.bg.hover',
+            _hover: 'control.hover',
           },
         },
       },
       'filled': {
-        backgroundColor: {
-          base: 'likec4.panel.action.bg',
-          _notDisabled: {
-            _hover: 'likec4.panel.action.bg.hover',
-          },
-        },
+        // the fill is already one step above hover: only the text reacts
+        backgroundColor: 'control',
       },
     },
     type: {
       'default': {},
       'warning': {
         color: {
-          base: 'likec4.panel.action.warning',
-          _hover: 'likec4.panel.action.warning.hover',
+          base: 'status.warning.light.text',
+          _hover: 'status.warning.light.text',
         },
       },
     },
@@ -50,8 +46,8 @@ export const navigationPanelActionIcon = defineRecipe({
     variant: 'filled',
     css: {
       backgroundColor: {
-        base: 'likec4.panel.action.warning.bg',
-        _hover: 'likec4.panel.action.warning.bg.hover',
+        base: 'status.warning.light',
+        _hover: 'status.warning.light.hover',
       },
     },
   }],

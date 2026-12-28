@@ -14,12 +14,15 @@ const borderColors = {
   }),
 } as const
 
+// compare colors are status-like marks: text on them as on the matching status fill
 const bgColors = {
   manual: css({
     backgroundColor: 'likec4.compare.manual',
+    color: 'status.warning.filled.text',
   }),
   auto: css({
     backgroundColor: 'likec4.compare.latest',
+    color: 'status.success.filled.text',
   }),
 } as const
 
@@ -37,7 +40,7 @@ export const LayoutDriftFrame = ({ layout, onClose }: {
           width: 'full',
           height: 'full',
           border: `default`,
-          borderWidth: '4',
+          borderWidth: 'extra',
           pointerEvents: 'none',
           alignItems: 'flex-start',
           justifyContent: 'center',
@@ -71,7 +74,6 @@ const Btn = UnstyledButton.withProps({
       borderBottomRightRadius: 'sm',
       transform: 'translateY(-4px)',
       px: '4',
-      color: 'mantine.gray[9]',
       pointerEvents: 'all',
       transition: '[transform 100ms ease-out]',
       _active: {

@@ -41,16 +41,6 @@ export const tabPanel = css({
   padding: 'xxs',
 })
 
-// export const description = css({
-//   whiteSpaceCollapse: 'preserve-breaks',
-//   color: mantine.colors.gray[7],
-//   selectors: {
-//     [`${whereDark} &`]: {
-//       color: mantine.colors.gray[5]
-//     }
-//   }
-// })
-
 export const elementNotation = css({
   backgroundColor: 'transparent',
   transition: '[all 100ms ease-in]',
