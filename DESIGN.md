@@ -185,6 +185,11 @@ Shared components live in `packages/diagram` and are exported, so the app and VS
 - Buttons (`button` recipe) change hover and press at once too. The `transition` utility sets only
   duration and easing, so `transition-property` stays `all` and would also animate `transform`, which
   Motion owns: panel buttons with `layout="position"` would stretch while the panel resizes.
+- Panning does not hide or restyle anything in the diagram: labels, buttons, icons, shadows and dashes stay,
+  only animations pause (`_whenPanning`). Panels over the canvas may drop their shadow while panning.
+- Small zoom hides what is too small to read (`_smallZoom`).
+- Large diagrams are in reduced graphics mode all the time, not only while panning (`_reduceGraphics`): icons
+  have no blend mode and no `drop-shadow`, shapes have no transition.
 
 ## Adding to the preset
 
