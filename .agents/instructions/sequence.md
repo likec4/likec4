@@ -14,6 +14,8 @@ The layout of a sequence view is calculated by `calcSequenceLayout()` in `packag
 - This code is bundled into the browser. Import only `@likec4/core` and small libraries that work in any platform; nothing from the rest of `packages/layouts`, which brings Graphviz.
 - The result must depend only on the arguments. A difference between the server and the browser shows up as a layout that jumps when the user collapses a subflow.
 
+- `sequence-view.spec.ts` draws the layouts as SVG files in `__snapshots__/`. When a test fails, run it with `-u` and look at the changed pictures: they are the review of a layout change. Commit them only if they look right. For a new case, add a dynamic view to the model in the spec.
+
 ### packages/diagram/src/likec4diagram/xyflow-sequence
 
 - `sequence-view-to-xy.ts` contains `sequenceLayoutToXY()`, which converts the layout into XYFlow nodes and edges for `../convert-to-xyflow.ts`. Rendering details, such as the z-index, belong here and not in the layouter.

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1080 646" width="1080" height="646">
+<style>
+  text { font: 12px sans-serif; fill: #222 }
+  .bounds { fill: #fff; stroke: #bbb; stroke-dasharray: 2 4 }
+  .compound { fill: #8883; stroke: #888 }
+  .subflow { fill: #a4d1; stroke: #a4d }
+  .subflow-title { fill: #a4d }
+  .lifeline { stroke: #999; stroke-dasharray: 4 4 }
+  .actor { fill: #cde; stroke: #468 }
+  .port { fill: #468 }
+  .label { fill: #ffec; stroke: #cc8 }
+  .step { fill: none; stroke: #222; marker-end: url(#arrow) }
+</style>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>
+<rect x="0" y="0" width="1040" height="606" class="bounds"/>
+<path d="M 100 100 V 606" class="lifeline"/>
+<rect x="0" y="0" width="200" height="100" class="actor"/>
+<text x="100" y="50" text-anchor="middle">shop.api</text>
+<path d="M 380 100 V 606" class="lifeline"/>
+<rect x="280" y="0" width="200" height="100" class="actor"/>
+<text x="380" y="50" text-anchor="middle">bank.payments</text>
+<path d="M 660 100 V 606" class="lifeline"/>
+<rect x="560" y="0" width="200" height="100" class="actor"/>
+<text x="660" y="50" text-anchor="middle">shop.db</text>
+<path d="M 940 100 V 606" class="lifeline"/>
+<rect x="840" y="0" width="200" height="100" class="actor"/>
+<text x="940" y="50" text-anchor="middle">customer</text>
+<rect x="10" y="160" width="970" height="140" class="subflow"/>
+<text x="16" y="174" class="subflow-title">try-block</text>
+<rect x="10" y="300" width="970" height="140" class="subflow"/>
+<text x="16" y="314" class="subflow-title">try-catch</text>
+<rect x="10" y="440" width="970" height="140" class="subflow"/>
+<text x="16" y="454" class="subflow-title">try-finally</text>
+<rect x="10" y="130" width="970" height="460" class="subflow"/>
+<text x="16" y="144" class="subflow-title">try</text>
+<rect x="97" y="210" width="6" height="40" class="port"/>
+<rect x="377" y="218" width="6" height="24" class="port"/>
+<rect x="97" y="350" width="6" height="40" class="port"/>
+<rect x="657" y="358" width="6" height="24" class="port"/>
+<rect x="97" y="490" width="6" height="40" class="port"/>
+<rect x="937" y="498" width="6" height="24" class="port"/>
+<path d="M 100 230 L 380 230" class="step"/>
+<rect x="112" y="236" width="65" height="26" class="label"/>
+<text x="116" y="250">1 charges</text>
+<path d="M 100 370 L 660 370" class="step"/>
+<rect x="112" y="376" width="121" height="26" class="label"/>
+<text x="116" y="390">2 saves the error</text>
+<path d="M 100 510 L 940 510" class="step"/>
+<rect x="112" y="516" width="72" height="26" class="label"/>
+<text x="116" y="530">3 responds</text>
+</svg>
