@@ -1,0 +1,54 @@
+---
+title: Sphinx extension
+description: Sphinx extension for embedding LikeC4 views in Sphinx documentation, as interactive diagrams or static images.
+---
+
+import { LinkCard, CardGrid, LinkButton } from '@astrojs/starlight/components';
+
+`sphinx-likec4` embeds LikeC4 views in [Sphinx](https://www.sphinx-doc.org/) documentation: interactive in HTML, static images in PDF and EPUB.
+
+:::note[Community project]
+sphinx-likec4 is a community-maintained project, not an official LikeC4 package.
+:::
+
+<LinkButton
+  href="https://github.com/ckeller42/sphinx-likec4"
+  variant="minimal"
+  icon="external"
+  iconPlacement="start"
+>
+  {'https://github.com/ckeller42/sphinx-likec4'}
+</LinkButton>
+
+<CardGrid>
+  <LinkCard title="Documentation" href="https://ckeller42.github.io/sphinx-likec4/" />
+  <LinkCard title="PyPI package" href="https://pypi.org/project/sphinx-likec4/" />
+</CardGrid>
+
+## Quick start
+
+1. Ensure Python 3.10+ and Node.js 22.24+ are available where the documentation is built. The extension runs the LikeC4 CLI through `npx`.
+
+2. Install the extension:
+   ```shell
+   pip install sphinx-likec4
+   ```
+
+3. Enable it in `conf.py` and point it to the directory with your LikeC4 sources, relative to `conf.py`:
+   ```python
+   extensions = ["sphinx_likec4"]
+   likec4_source_dir = "model"
+   ```
+
+4. Embed a view by its id:
+   ```rst
+   .. likec4-view:: index
+   ```
+
+   Or in Markdown, with [MyST](https://myst-parser.readthedocs.io/) enabled (`myst_parser` in `extensions`):
+   ````markdown
+   ```{likec4-view} index
+   ```
+   ````
+
+See the project's [documentation](https://ckeller42.github.io/sphinx-likec4/) for sequence diagrams, static images and all options.
