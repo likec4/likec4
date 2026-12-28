@@ -79,7 +79,7 @@ export const SelectEdge = ({
           >
             <Text component="span" truncate>{edgeSource.title}</Text>
           </Box>
-          <ThemeIcon color="dark" variant="transparent" size={'xs'}>
+          <ThemeIcon variant="transparent" size={'xs'} className={css.arrowIcon}>
             <IconArrowRight style={{ width: '80%' }} />
           </ThemeIcon>
           <Box
@@ -116,7 +116,7 @@ export const SelectEdge = ({
                   <Text component="span" truncate>{e.source.title}</Text>
                 </Box>
                 <Box className={css.edgeArrow}>
-                  <ThemeIcon color="dark" variant="transparent" size={'xs'}>
+                  <ThemeIcon variant="transparent" size={'xs'} className={css.arrowIcon}>
                     <IconArrowRight style={{ width: '80%' }} />
                   </ThemeIcon>
                 </Box>

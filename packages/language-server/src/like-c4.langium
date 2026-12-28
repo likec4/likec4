@@ -1304,7 +1304,8 @@ Id returns string:
   RankValue |
   EdgeRoutingValue |
   // Allow reserved keywords as Id
-  'element' | 'model' | 'group' | 'node' | 'deployment' | 'instance' | 'relationship' | 'diff' | 'add' | 'remove' | 'routing';
+  'element' | 'model' | 'group' | 'node' | 'deployment' | 'instance' | 'relationship' |
+  'diff' | 'add' | 'remove' | 'routing' | 'order' | 'sizing';
 
 HashId returns string:
   Hash Id;

@@ -5,17 +5,16 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import { css, cx } from '@likec4/styles/css'
+import { button } from '@likec4/styles/recipes'
 import {
-  Button,
-  Divider,
   Menu,
   MenuDropdown,
   MenuItem,
   MenuLabel,
   MenuTarget,
-  useMantineTheme,
 } from '@mantine/core'
-import { useDisclosure, useMediaQuery } from '@mantine/hooks'
+import { useDisclosure } from '@mantine/hooks'
 import { useStore } from '@nanostores/react'
 import { IconChevronDown, IconShare } from '@tabler/icons-react'
 import {
@@ -29,9 +28,33 @@ import { enabledWebappExportFormats } from '../../export-formats'
 import { useCurrentProject, useCurrentViewId } from '../../hooks'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from '../NavigationPanel'
+import { menuLabelClass, menuRowClass } from './menu-styles'
 import { SelectProject } from './SelectProject'
 import { ShareModal } from './ShareModal'
 import { useHeaderVisible } from './state'
+
+const iconClass = css({
+  boxSize: 'icon.sm',
+})
+
+const chevronClass = css({
+  boxSize: 'icon.sm',
+  color: 'text.dimmed',
+})
+
+const separatorClass = css({
+  hideBelow: 'md',
+  alignSelf: 'stretch',
+  marginBlock: '0.5',
+  borderInlineStart: 'default',
+})
+
+const menuTargetClass = cx(
+  button({ size: 'md' }),
+  css({
+    hideBelow: 'md',
+  }),
+)
 
 export const Header = memo(() => {
   const { $projects } = useRouteContext({ from: '__root__' })
@@ -41,8 +64,6 @@ export const Header = memo(() => {
       return matches.some(({ routeId }) => routeId === '/project/$projectId/view/$viewId/')
     },
   })
-  const { breakpoints } = useMantineTheme()
-  const isTablet = useMediaQuery(`(min-width: ${breakpoints.md})`) ?? false
   const [opened, { open, close }] = useDisclosure(false)
 
   const headerVisible = useHeaderVisible()
@@ -63,30 +84,26 @@ export const Header = memo(() => {
                   <>
                     <SelectProject />
                     {projects.length <= 1 && (
-                      <Button
-                        size={isTablet ? 'compact-md' : 'xs'}
-                        fz={isTablet ? 'sm' : 'xs'}
-                        leftSection={<IconShare size={14} />}
+                      <button
+                        type="button"
+                        className={button({ variant: 'accent', size: 'md' })}
                         onClick={open}>
+                        <IconShare className={iconClass} />
                         Share
-                      </Button>
+                      </button>
                     )}
                     <ExportButton />
                   </>
                 )
                 : (
-                  <Button
-                    component={Link}
+                  <Link
                     to={'../'}
-                    size={isTablet ? 'compact-md' : 'xs'}
-                    fz={isTablet ? 'sm' : 'xs'}
-                    variant="subtle"
-                    color="gray">
+                    className={button({ size: 'md' })}>
                     Back to diagram
-                  </Button>
+                  </Link>
                 )}
 
-              <Divider orientation="vertical" visibleFrom="md" />
+              <div role="separator" aria-orientation="vertical" className={separatorClass} />
               <ColorSchemeToggle />
             </NavigationPanel.Body>
           </NavigationPanel.Root>
@@ -133,24 +150,19 @@ function ExportButton() {
   }
 
   return (
-    <Menu shadow="md" width={200} trigger="click-hover" openDelay={300}>
+    <Menu width={200} trigger="click-hover" openDelay={300}>
       <MenuTarget>
-        <Button
-          variant="subtle"
-          size="compact-md"
-          fz="sm"
-          color="gray"
-          px={'sm'}
-          rightSection={<IconChevronDown opacity={0.5} size={14} />}
-          visibleFrom="md">
+        <button type="button" className={menuTargetClass}>
           Export
-        </Button>
+          <IconChevronDown className={chevronClass} />
+        </button>
       </MenuTarget>
 
       <MenuDropdown>
-        <MenuLabel>Current view</MenuLabel>
+        <MenuLabel className={menuLabelClass}>Current view</MenuLabel>
         {enabledFormats.has('png') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 target="_blank"
@@ -165,6 +177,7 @@ function ExportButton() {
         )}
         {enabledFormats.has('jpg') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 target="_blank"
@@ -179,6 +192,7 @@ function ExportButton() {
         )}
         {enabledFormats.has('dot') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 to="/project/$projectId/view/$viewId/dot/"
@@ -192,6 +206,7 @@ function ExportButton() {
         )}
         {enabledFormats.has('d2') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 to="/project/$projectId/view/$viewId/d2"
@@ -205,6 +220,7 @@ function ExportButton() {
         )}
         {enabledFormats.has('mmd') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 to="/project/$projectId/view/$viewId/mmd"
@@ -217,6 +233,7 @@ function ExportButton() {
         )}
         {enabledFormats.has('puml') && (
           <MenuItem
+            className={menuRowClass}
             renderRoot={(props) => (
               <Link
                 to="/project/$projectId/view/$viewId/puml"
@@ -228,7 +245,9 @@ function ExportButton() {
           </MenuItem>
         )}
         {enabledFormats.has('drawio') && (
-          <MenuItem disabled={isDrawioLoading} onClick={handleDrawioExport}>Export to Draw.io</MenuItem>
+          <MenuItem className={menuRowClass} disabled={isDrawioLoading} onClick={handleDrawioExport}>
+            Export to Draw.io
+          </MenuItem>
         )}
         {/*
           <MenuItem disabled>Export to Miro</MenuItem>

@@ -17,7 +17,7 @@ export const borders = defineTokens.borders({
   default: { value: '{borderWidths.default} solid {colors.border.default}' },
   strong: { value: '{borderWidths.strong} solid {colors.border.strong}' },
   outline: { value: '{borderWidths.strong} solid {colors.border.outline}' },
-  panel: { value: '{borderWidths.default} solid {colors.likec4.panel.border}' },
+  panel: { value: '{borderWidths.default} solid {colors.border.subtle}' },
 })
 
 export const zIndex = defineTokens.zIndex({

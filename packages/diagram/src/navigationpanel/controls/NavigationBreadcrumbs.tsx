@@ -70,7 +70,7 @@ export function NavigationBreadcrumbs({ viewTitle, viewModel }: NavigationBreadc
       >
         {title}
         <IconChevronRight
-          className={css({ color: 'text.non-essential' })}
+          className={css({ color: 'text.subtle' })}
           style={{ verticalAlign: 'text-bottom', height: '16px' }}
           size={16} />
       </StyledNavigationPanel.Breadcrumb>,

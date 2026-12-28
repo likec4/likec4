@@ -150,13 +150,13 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>(
         </Group>
         <Grid>
           <GridCol span={4} pl={'md'}>
-            <Txt textStyle={'h6'} color={'text.non-essential'}>Elements</Txt>
+            <Txt textStyle={'caption'}>Elements</Txt>
           </GridCol>
           <GridCol span={4}>
-            <Txt textStyle={'h6'} color={'text.non-essential'}>Relationships</Txt>
+            <Txt textStyle={'caption'}>Relationships</Txt>
           </GridCol>
           <GridCol span={4}>
-            <Txt textStyle={'h6'} color={'text.non-essential'}>Views</Txt>
+            <Txt textStyle={'caption'}>Views</Txt>
           </GridCol>
         </Grid>
         <Grid

@@ -1,4 +1,3 @@
-import type { SemanticToken, TokenDataTypes } from '@pandacss/types'
 import type { DefaultTagColors } from '../defaults/types.ts'
 import {
   amber,
@@ -32,19 +31,15 @@ import {
   yellow,
   yellowDark,
 } from '@radix-ui/colors'
-import { value } from './value.ts'
-
-type ColorToken = SemanticToken<TokenDataTypes['colors'], 'base' | '_dark'>
+import { type ColorToken, value } from './value.ts'
 
 /**
  * Semantic tokens of a default tag color.
- * Mirrors the shape of `likec4.tag` (bg, bg.hover, border, text).
+ * Mirrors the shape of `likec4.tag`: the token itself is the background, then `hover`, `border`, `text`.
  */
 export type TagColorTokens = {
-  bg: {
-    DEFAULT: ColorToken
-    hover: ColorToken
-  }
+  DEFAULT: ColorToken
+  hover: ColorToken
   border: ColorToken
   text: ColorToken
 }
@@ -68,20 +63,25 @@ function tagColorTokens<N extends DefaultTagColors>(
   light: RadixScale<N>,
   dark: RadixScale<N>,
 ): TagColorTokens {
-  const grade = (g: Grade) => value(light[`${name}${g}`], dark[`${name}${g}`])
+  const grade = (g: Grade, description: string) =>
+    value({
+      description,
+      value: light[`${name}${g}`],
+      dark: dark[`${name}${g}`],
+    })
   return {
-    bg: {
-      DEFAULT: grade(9),
-      hover: grade(10),
-    },
-    border: grade(8),
-    text: withDarkText.has(name) ? value('rgba(0 0 0 / 0.85)') : grade(12),
+    DEFAULT: grade(9, `Background of a model tag with color ${name}`),
+    hover: grade(10, `Hovered background of a model tag with color ${name}`),
+    border: grade(8, `Border of a model tag with color ${name}`),
+    text: withDarkText.has(name)
+      ? value({ description: `Text of a model tag with color ${name}`, value: 'rgba(0 0 0 / 0.85)' })
+      : grade(12, `Text of a model tag with color ${name}`),
   }
 }
 
 /**
  * Semantic tokens for default tag colors, spread into `likec4.tag`:
- * `likec4.tag.<color>.bg`, `likec4.tag.<color>.bg.hover`, `likec4.tag.<color>.border`, `likec4.tag.<color>.text`
+ * `likec4.tag.<color>`, `likec4.tag.<color>.hover`, `likec4.tag.<color>.border`, `likec4.tag.<color>.text`
  */
 export const tagColors = {
   tomato: tagColorTokens('tomato', tomato, tomatoDark),

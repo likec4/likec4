@@ -10,12 +10,11 @@ import {
   nameFromFqn,
 } from '@likec4/core/utils'
 import { css, cx, cx as clsx } from '@likec4/styles/css'
-import { Box, Txt } from '@likec4/styles/jsx'
+import { Box } from '@likec4/styles/jsx'
 import { searchOverlay } from '@likec4/styles/recipes'
 import {
   type RenderTreeNodePayload,
   ActionIcon,
-  Badge,
   flattenTreeData,
   FlatTreeNode,
   Highlight,
@@ -269,7 +268,9 @@ function ElementTreeNode(
             {element.summary || 'No description'}
           </Highlight>
         </Box>
-        {element.isDeployment && !node.parent && <Badge size="xs" fz={9} radius={'sm'} flex={'none'}>deployment</Badge>}
+        {element.isDeployment && !node.parent && (
+          <span className={cx(btn.buttonChip, css({ alignSelf: 'flex-start' }))}>deployment</span>
+        )}
         <ElementViewCount viewsCount={viewsCount} />
       </button>
     </div>
@@ -337,28 +338,17 @@ const ElementTitle = Highlight.withProps({
 
 const ElementId = ({ elementId, highlight }: { elementId: string; highlight: [string, ...string[]] }) => {
   return (
-    <Tooltip label={elementId} withinPortal={false} fz={'xs'} disabled={!elementId.includes('.')}>
+    <Tooltip label={elementId} withinPortal={false} disabled={!elementId.includes('.')}>
       <Highlight
         component="div"
         highlight={last(highlight)}
         className={cx(
+          btn.buttonChip,
           css({
-            fontSize: 'xxs',
-            lineHeight: 'sm',
-            display: 'block',
-            fontWeight: 'medium',
-            whiteSpace: 'nowrap',
-            padding: '[1px 5px]',
-            borderRadius: 'sm',
-            background: `mantine.dark[9]/30`,
-            _light: {
-              background: `mantine.gray[3]/20`,
-            },
             [whenContainerIsNarrow]: {
               display: 'none',
             },
           }),
-          btn.buttonMeta,
         )}>
         {nameFromFqn(elementId)}
       </Highlight>
@@ -374,23 +364,16 @@ export const ElementViewCount = ({ viewsCount }: { viewsCount: number }) => {
     label = `${viewsCount} view${viewsCount > 1 ? 's' : ''}`
   }
   return (
-    <Txt
-      as={'div'}
+    <div
       className={cx(
+        btn.buttonCount,
         css({
-          flex: 'none',
-          fontSize: 'xxs',
-          fontWeight: 'medium',
-          whiteSpace: 'nowrap',
-          lineHeight: '[1.1]',
           [styles.whenContainerIsNarrow]: {
             display: 'none',
           },
         }),
-        btn.buttonMeta,
-      )}
-      size={'xs'}>
+      )}>
       {label}
-    </Txt>
+    </div>
   )
 }
