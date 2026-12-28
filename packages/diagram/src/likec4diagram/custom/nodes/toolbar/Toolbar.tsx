@@ -5,7 +5,9 @@ import { Box, HStack, VStack } from '@likec4/styles/jsx'
 import { Paper, Text } from '@mantine/core'
 import { useDebouncedValue } from '@mantine/hooks'
 import { type NodeToolbarProps, NodeToolbar } from '@xyflow/react'
+import { useCallback } from 'react'
 import { type DiagramContext, selectDiagramContext, useDiagramSelector } from '../../../../hooks/useDiagram'
+import { type XYStoreState, useXYStore } from '../../../../hooks/useXYFlow'
 import { stopPropagation } from '../../../../utils/xyflow'
 import * as styles from './styles.css'
 
@@ -24,12 +26,16 @@ const useSelectedNodesCount = () => {
 export function Toolbar({ title, children, nodeProps, ...props }: ToolbarProps) {
   const selectedNodesCount = useSelectedNodesCount()
   const {
+    id,
     selected,
-    dragging,
     data: {
       hovered = false,
     },
   } = nodeProps
+  // `nodeProps.dragging` misses the drag of a compound by its sticky header
+  const dragging = useXYStore(
+    useCallback(({ nodeLookup }: XYStoreState) => nodeLookup.get(id)?.dragging ?? false, [id]),
+  )
 
   const _isToolbarVisible = (hovered && selectedNodesCount === 0) || (selected && selectedNodesCount === 1)
   let delay = 150

@@ -14,6 +14,10 @@ export type StickyHeaders = {
    * Space at the top of the viewport taken by panels, in pixels
    */
   top: number
+  /**
+   * Same as for nodes: mouse moves within this distance are a click, not a drag
+   */
+  nodeClickDistance: number
 }
 
 /**

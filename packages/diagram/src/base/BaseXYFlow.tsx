@@ -139,6 +139,7 @@ export function BaseXYFlow<
     fitViewPadding = 0,
     stickyHeadersTop = 0,
     zoomOnDoubleClick = false,
+    nodeClickDistance = 2,
     onViewportResize,
     onMoveEnd,
     onNodeMouseEnter,
@@ -169,8 +170,8 @@ export function BaseXYFlow<
   const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
   const [stickyHeadersLayer, setStickyHeadersLayer] = useState<HTMLElement | null>(null)
   const stickyHeaders = useMemo(
-    () => stickyHeadersLayer && { layer: stickyHeadersLayer, top: stickyHeadersTop },
-    [stickyHeadersLayer, stickyHeadersTop],
+    () => stickyHeadersLayer && { layer: stickyHeadersLayer, top: stickyHeadersTop, nodeClickDistance },
+    [stickyHeadersLayer, stickyHeadersTop, nodeClickDistance],
   )
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
@@ -250,7 +251,7 @@ export function BaseXYFlow<
         ...ariaLabelConfig,
       }}
       nodeDragThreshold={4}
-      nodeClickDistance={2}
+      nodeClickDistance={nodeClickDistance}
       paneClickDistance={2}
       elevateNodesOnSelect={false} // or edges are not visible after select\
       selectNodesOnDrag={false}

@@ -73,9 +73,30 @@ function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeade
 }
 
 /**
+ * What React Flow does with `selectNodesOnDrag`, it does not export this handler.
+ */
+function selectOnDragStart(store: ReturnType<typeof useStoreApi>, id: string) {
+  const { addSelectedNodes, unselectNodesAndEdges, multiSelectionActive, nodeLookup } = store.getState()
+  const node = nodeLookup.get(id)
+  if (!node) {
+    return
+  }
+  store.setState({ nodesSelectionActive: false })
+  if (!node.selected) {
+    addSelectedNodes([id])
+  } else if (multiSelectionActive) {
+    unselectNodesAndEdges({ nodes: [node], edges: [] })
+  }
+}
+
+/**
  * React Flow listens for the drag on the element of the node, but the sticky header is outside of it.
  */
-function useDragByHeader(nodeId: string, header: HTMLElement | null, draggable: boolean) {
+function useDragByHeader(
+  nodeId: string,
+  header: HTMLElement | null,
+  { draggable, selectable, nodeClickDistance }: { draggable: boolean; selectable: boolean; nodeClickDistance: number },
+) {
   const store = useStoreApi()
   useEffect(() => {
     if (!header || !draggable) {
@@ -84,10 +105,11 @@ function useDragByHeader(nodeId: string, header: HTMLElement | null, draggable: 
     const drag = XYDrag({
       // Types differ only because of `exactOptionalPropertyTypes`
       getStoreItems: store.getState as XYDragParams['getStoreItems'],
+      onNodeMouseDown: id => selectOnDragStart(store, id),
     })
-    drag.update({ domNode: header, nodeId, noDragClassName: 'nodrag', nodeClickDistance: 2 })
+    drag.update({ domNode: header, nodeId, isSelectable: selectable, noDragClassName: 'nodrag', nodeClickDistance })
     return () => drag.destroy()
-  }, [store, nodeId, header, draggable])
+  }, [store, nodeId, header, draggable, selectable, nodeClickDistance])
 }
 
 const stickyHeaderCss = cva({
@@ -166,14 +188,14 @@ export function CompoundStickyHeader({
   element,
   nodeId,
   selectable,
-  headers: { layer, top },
+  headers: { layer, top, nodeClickDistance },
   className,
   style,
   ...rest
 }: CompoundStickyHeaderProps) {
   const header = useStickyHeader(nodeId, top, element !== null)
   const draggable = header?.draggable ?? false
-  useDragByHeader(nodeId, element, draggable)
+  useDragByHeader(nodeId, element, { draggable, selectable, nodeClickDistance })
   if (!header) {
     return null
   }
