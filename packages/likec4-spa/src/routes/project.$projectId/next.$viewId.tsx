@@ -2,16 +2,23 @@ import type { ViewId } from '@likec4/core/types'
 import { createLikeC4Editor, LikeC4EditorProvider } from '@likec4/diagram'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { isAIAvailable, isRpcAvailable, likec4rpc } from 'likec4:rpc'
-import React, { useMemo } from 'react'
+import React, { lazy, Suspense, useMemo } from 'react'
 import z from 'zod'
 import { ErrorComponent } from '../../components/ErrorComponent'
 import { NotFound } from '../../components/NotFound'
 import { LikeC4ViewContext } from '../../context/LikeC4ViewContext'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { isLoadedViewContext, useViewContext } from '../../hooks'
-import { DockShell } from '../../next/DockShell'
-import { DEFAULT_TAB_ID } from '../../next/state/shell.machine'
 import { ViewNotFoundOrDiffPanel } from '../../pages/ViewReact'
+
+const DockShell = lazy(async () => {
+  const { DockShell } = await import('../../next/DockShell')
+  return {
+    default: DockShell,
+  }
+})
+
+const DEFAULT_TAB_ID = 'main'
 
 /**
  * Prototype of the docking shell (see the "LikeC4 shell prototype" artifact).
@@ -63,7 +70,11 @@ function LoadedView() {
   if (!isLoadedViewContext(viewctx)) {
     return <ViewNotFoundOrDiffPanel viewId={viewctx.viewId} />
   }
-  return <DockShell viewctx={viewctx} tabId={tabId} />
+  return (
+    <Suspense>
+      <DockShell viewctx={viewctx} tabId={tabId} />
+    </Suspense>
+  )
 }
 
 function WithEditorContext({ children }: { children: React.ReactNode }) {

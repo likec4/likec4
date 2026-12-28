@@ -3,7 +3,7 @@ import { Box } from '@likec4/styles/jsx'
 import { createFileRoute, redirect, stripSearchParams } from '@tanstack/react-router'
 import { pageTitle } from 'likec4:app-config'
 import { isSingleProject } from 'likec4:projects'
-import { lazy } from 'react'
+import { lazy, Suspense } from 'react'
 import { z } from 'zod'
 
 const WorkspaceHome = lazy(async () => {
@@ -46,7 +46,6 @@ export const Route = createFileRoute('/next')({
       },
     ],
   }),
-  wrapInSuspense: true,
 })
 
 function RouteComponent() {
@@ -54,12 +53,14 @@ function RouteComponent() {
   const navigate = Route.useNavigate()
   return (
     <Box w={'100%'} h={'100%'} overflow={'hidden'}>
-      <WorkspaceHome
-        layout={layout}
-        onLayoutChange={next => {
-          void navigate({ search: prev => ({ ...prev, layout: next }), replace: true })
-        }}
-      />
+      <Suspense>
+        <WorkspaceHome
+          layout={layout}
+          onLayoutChange={next => {
+            void navigate({ search: prev => ({ ...prev, layout: next }), replace: true })
+          }}
+        />
+      </Suspense>
     </Box>
   )
 }

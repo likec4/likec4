@@ -55,8 +55,8 @@ export default defineConfig({
     cssCodeSplit: true,
     lib: {
       entry: {
-        'src/main': 'src/main.tsx',
         'src/aichat/index': 'src/aichat/index.tsx',
+        'src/main': 'src/main.tsx',
         'codegen/react': 'codegen/react.tsx',
         'codegen/webcomponent': 'codegen/webcomponent.tsx',
         'src/style': 'src/style.css',
@@ -93,7 +93,9 @@ export default defineConfig({
     },
   },
   plugins: [
-    tanstackRouter(),
+    tanstackRouter({
+      autoCodeSplitting: true,
+    }),
     react({
       compiler: true,
       exclude: [/\.d\.[cm]?ts$/],
