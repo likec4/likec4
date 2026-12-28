@@ -28,12 +28,13 @@ export function Toolbar({ title, children, nodeProps, ...props }: ToolbarProps) 
   const {
     id,
     selected,
+    dragging,
     data: {
       hovered = false,
     },
   } = nodeProps
   // `nodeProps.dragging` misses the drag of a compound by its sticky header
-  const dragging = useXYStore(
+  const isMovedByDrag = useXYStore(
     useCallback(({ nodeLookup }: XYStoreState) => nodeLookup.get(id)?.dragging ?? false, [id]),
   )
 
@@ -55,7 +56,7 @@ export function Toolbar({ title, children, nodeProps, ...props }: ToolbarProps) 
   }
   // TODO: This is a workaround to prevent the toolbar from flickering when the node unhovered
   const [isToolbarVisible] = useDebouncedValue(_isToolbarVisible, delay)
-  if (!isToolbarVisible || dragging) {
+  if (!isToolbarVisible || dragging || isMovedByDrag) {
     return null
   }
 
