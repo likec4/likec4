@@ -41,7 +41,7 @@ export type {
 
 export { Base } from '../base/Base'
 
-export type { XYStoreState } from '../hooks/useXYFlow'
+export type { XYFlowInstance, XYStoreApi, XYStoreState } from '../hooks/useXYFlow'
 export type { Types } from '../likec4diagram/types'
 
 export {
@@ -84,12 +84,21 @@ export { BaseXYFlow } from '../base/BaseXYFlow'
 
 // The SPA and diagram are bundled separately. These must share BaseXYFlow's store context.
 export {
+  applyEdgeChanges,
+  applyNodeChanges,
+  getViewportForBounds,
   ReactFlowProvider,
   useReactFlow,
   useStore as useReactFlowStore,
   useStoreApi as useReactFlowStoreApi,
   ViewportPortal,
 } from '@xyflow/react'
+
+export {
+  useXYFlow,
+  useXYStore,
+  useXYStoreApi,
+} from '../hooks/useXYFlow'
 
 export { ZIndexes } from '../base/const'
 

@@ -5,5 +5,43 @@
   ],
   "rules": {
     "typescript/no-floating-promises": "off"
-  }
+  },
+  "overrides": [
+    {
+      // `likec4/react` bundles xyflow. A value imported here comes from a second copy,
+      // which does not see the React context of the diagram (only in the built app, dev works).
+      // `shims/` is not listed: it stands for `likec4/react` in dev
+      "files": [
+        "src/**",
+        "codegen/**"
+      ],
+      "rules": {
+        // Replaces the options of the root config, so its paths are repeated
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "type-fest",
+                "allowTypeImports": true
+              },
+              {
+                "name": "."
+              },
+              {
+                "name": "@xyflow/react",
+                "allowTypeImports": true,
+                "message": "Import values from '@likec4/diagram/custom', only types are allowed from here."
+              },
+              {
+                "name": "@xyflow/system",
+                "allowTypeImports": true,
+                "message": "Import values from '@likec4/diagram/custom', only types are allowed from here."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

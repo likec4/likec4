@@ -1,9 +1,9 @@
 import type { MouseEvent } from 'react'
 import { useDiagram } from '@likec4/diagram'
+import { type XYStoreState, useXYFlow, useXYStore } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { IconMaximize, IconMinus, IconPlus } from '@tabler/icons-react'
-import { type ReactFlowState, useReactFlow, useStore } from '@xyflow/react'
 import { createPortal } from 'react-dom'
 import { selectTabSnapshot, useTabSelector } from '../state/ctx'
 import { selectIsCovered } from '../state/tab.selectors'
@@ -13,11 +13,11 @@ import { IconButton } from '../ui/buttons'
 const selectCovered = selectTabSnapshot(selectIsCovered)
 
 // each a primitive: panning changes the store on every frame
-const selectPercent = (s: ReactFlowState) => Math.round(s.transform[2] * 100)
+const selectPercent = (s: XYStoreState) => Math.round(s.transform[2] * 100)
 
-const selectIsMin = (s: ReactFlowState) => s.transform[2] <= s.minZoom
+const selectIsMin = (s: XYStoreState) => s.transform[2] <= s.minZoom
 
-const selectIsMax = (s: ReactFlowState) => s.transform[2] >= s.maxZoom
+const selectIsMax = (s: XYStoreState) => s.transform[2] >= s.maxZoom
 
 // React events go up the React tree, not the DOM one: through the portal to the canvas,
 // where a double click fits the diagram
@@ -50,10 +50,10 @@ const PercentButton = styled('button', {
 
 function ZoomPanel() {
   const diagram = useDiagram()
-  const { zoomIn, zoomOut, zoomTo, getViewport } = useReactFlow()
-  const percent = useStore(selectPercent)
-  const isMin = useStore(selectIsMin)
-  const isMax = useStore(selectIsMax)
+  const { zoomIn, zoomOut, zoomTo, getViewport } = useXYFlow()
+  const percent = useXYStore(selectPercent)
+  const isMin = useXYStore(selectIsMin)
+  const isMax = useXYStore(selectIsMax)
 
   // the percent goes to 100%, and from there back to the whole diagram
   const isActualSize = percent === 100
