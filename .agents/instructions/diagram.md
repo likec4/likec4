@@ -4,7 +4,7 @@ Canonical task guidance referenced by root AGENTS.md. Read the sections that app
 
 ## Layers
 
-Imports flow upward only; never have a lower layer import from a higher one.
+Imports flow upward only; never have a lower layer import from a higher one. The linter checks this, see `packages/diagram/oxlint.config.ts`. It lists the few files that already break the rule; do not add new ones.
 
 - `base/` is the ReactFlow foundation for types, constants, and `BaseXYFlow`; it contains no business logic.
 - `base-primitives/` contains concrete Element, Compound, Edge, and Markdown components built on `base/`. New diagram building blocks go here.
@@ -12,7 +12,7 @@ Imports flow upward only; never have a lower layer import from a higher one.
 - `customization/` is the UI slot mechanism: `customizable(name)` registers a slot, `createCustomization` and `customizeComponents` override it. It is a utility layer, so any layer may register a slot. `customization-types.ts` lists the registered slots through type-only imports of their components; this is the only place where it may import from higher layers. The public API is re-exported from `custom/index.ts`.
 - `overlays/`, `navigationpanel/`, `search/`, and `projects-overview/` are sibling stateful features. Each owns its own XState actor.
 - `likec4diagram/` is the top-level diagram engine. It hosts the main machine in `state/machine.ts` and embeds the editor as a child actor when editing is enabled.
-- `editor/` is an orthogonal feature injected into `likec4diagram/` through an actor reference. Do not nest it inside `likec4diagram/`. `editor/actor/` already imports types, `typedSystem` and `createViewChange` from `likec4diagram/`; do not add other imports from there.
+- `editor/` is an orthogonal feature injected into `likec4diagram/` through an actor reference. Do not nest it inside `likec4diagram/`. From `likec4diagram/` it takes only types, `typedSystem` and `createViewChange`.
 - `context/`, `customization/`, `hooks/`, `components/`, `shadowroot/`, and `utils/` are utility layers used by everything above.
 - When adding a new feature, default to a sibling folder under `src/` with its own actor. Promote it into `likec4diagram/` only if it must coordinate with the main machine.
 

@@ -2,7 +2,7 @@
 
 Canonical task guidance referenced by root AGENTS.md. Read the sections that apply to the task.
 
-This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagram` into a runnable Vite SPA. Imports flow upward only.
+This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagram` into a runnable Vite SPA. Imports flow upward only. The linter checks this, see `packages/likec4-spa/oxlint.config.ts`.
 
 ## Layers
 

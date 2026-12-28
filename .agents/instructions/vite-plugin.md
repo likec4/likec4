@@ -23,7 +23,7 @@ This package is the data and RPC bridge between `@likec4/spa` and other consumer
 ## Boundaries
 
 - Do not import from `@likec4/diagram`; this is a Vite/Node-side package, not a UI package.
-- Imports from `@likec4/language-server` in `packages/vite-plugin` must be type-only.
+- Imports from `@likec4/language-server` in `packages/vite-plugin` must be type-only. The linter checks this rule and the one above, see `packages/vite-plugin/oxlint.config.ts`.
 - The runtime language service instance comes from `@likec4/language-services/node` (`fromWorkspace`) or through the `languageServices` plugin option.
 - RPC is dev-only. Generated code in `virtuals/rpc.ts` guards on `import.meta.hot`, and handlers are registered in `configureServer` only.
 - Do not assume RPC is available in production builds; in build mode virtual modules are inlined as static JSON.

@@ -106,6 +106,9 @@ Always run `pnpm generate` after checkout, when generated files are missing, aft
 - TypeScript-first repository; use explicit types.
 - Avoid `any` and avoid casts with `as` unless there is no safer alternative.
 - Use oxlint for linting; keep imports sorted and type-only imports grouped first.
+- The linter reports an import that crosses a layer (`no-restricted-imports`). Move the code or pass it from above;
+  do not disable the rule. When a boundary itself changes, change the `oxlint.config.ts` of the package and its reference together.
+  It does not see dynamic `import()`, follow the rules there yourself.
 - Use JSDoc to document public classes and methods.
 - Favor `switch (true)` over if-else chains.
 - Use Context7 MCP tools when looking up external library or framework documentation.
