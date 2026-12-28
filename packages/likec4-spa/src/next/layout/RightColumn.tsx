@@ -1,7 +1,7 @@
 import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowLeft, IconPin, IconX } from '@tabler/icons-react'
-import { type CSSProperties, Activity, useEffect } from 'react'
+import { type CSSProperties, Activity, useEffect, useState } from 'react'
 import { EdgeInspector } from '../inspector/EdgeInspector'
 import { ElementInspector } from '../inspector/ElementInspector'
 import { ViewInspector } from '../inspector/ViewInspector'
@@ -11,6 +11,7 @@ import { useShellActions } from '../state/useShellActions'
 import { IconButton } from '../ui/buttons'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
+import { useLingering } from './useLingering'
 import { useSwipeAway } from './useSwipeAway'
 
 const selectRight = selectTabSnapshot(s => ({
@@ -36,6 +37,11 @@ export function RightColumn() {
   const { subject, canGoBack, viewId } = useTabSelector(selectRight)
   const open = mode !== 'closed'
   const peek = mode === 'peek'
+  // on its way out it stays where it was: in its column, or over the diagram
+  const [place, setPlace] = useState<'pinned' | 'peek'>('peek')
+  if (mode !== 'closed' && mode !== place) {
+    setPlace(mode)
+  }
   // the buttons in the corner (32px each, with the gap): the title of the inspector keeps clear of them
   const actions = 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0)
   const style: CSSProperties & Record<'--inspector-actions', string> = {
@@ -49,6 +55,7 @@ export function RightColumn() {
     enabled: open,
     onAway: trigger.toggleRight,
   })
+  const visible = useLingering(open, ref)
 
   return (
     <SideDock
@@ -56,7 +63,7 @@ export function RightColumn() {
       side="right"
       aria-label="Inspector"
       data-open={open}
-      data-mode={mode}
+      data-mode={place}
       style={style}
     >
       <DockActions>
@@ -74,7 +81,7 @@ export function RightColumn() {
           </IconButton>
         )}
       </DockActions>
-      <Activity mode={open ? 'visible' : 'hidden'}>
+      <Activity mode={visible ? 'visible' : 'hidden'}>
         {subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
         {subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
         {subject.type === 'view' && <ViewInspector viewId={viewId} />}

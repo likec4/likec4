@@ -21,8 +21,9 @@ export const ShellGrid = styled('div', {
     // (with 'hidden' focus or scrollIntoView could scroll the whole shell sideways)
     overflow: 'clip',
     transitionProperty: 'grid-template-columns',
-    transitionDuration: '[300ms]',
-    transitionTimingFunction: '[cubic-bezier(0.2, 0, 0, 1)]',
+    // not an ease-out: most of its way is in the first frames, and a dock that closes seems to vanish
+    transitionDuration: '[260ms]',
+    transitionTimingFunction: '[cubic-bezier(0.4, 0, 0.2, 1)]',
     _motionReduce: {
       transitionDuration: '0',
     },
@@ -37,7 +38,7 @@ export const ShellGrid = styled('div', {
 
 /**
  * Side dock. It keeps its width while its column collapses,
- * so it slides out over the window edge and fades.
+ * so it slides out over the window edge. It fades only at the end, when it is almost out.
  */
 export const SideDock = styled('aside', {
   base: {
@@ -54,6 +55,11 @@ export const SideDock = styled('aside', {
     '&[data-open=false]': {
       opacity: '0',
       pointerEvents: 'none',
+      transitionDuration: '[80ms]',
+      transitionDelay: '[180ms]',
+    },
+    _motionReduce: {
+      transitionDelay: '0!',
     },
   },
   variants: {
@@ -65,7 +71,18 @@ export const SideDock = styled('aside', {
         justifySelf: 'start',
         marginLeft: '2',
         // floating over the diagram (its column is collapsed): at the edge, over the center
-        '&[data-mode=peek]': { justifySelf: 'end', marginLeft: '0' },
+        '&[data-mode=peek]': {
+          justifySelf: 'end',
+          marginLeft: '0',
+          // No column takes it out, it slides itself. Not `translate`: that one follows the fingers (`useSwipeAway`)
+          _motionSafe: {
+            transition: '[opacity 200ms, transform 260ms cubic-bezier(0.4, 0, 0.2, 1)]',
+            '&[data-open=false]': {
+              transform: '[translateX(calc(100% + 16px))]',
+              transition: '[opacity 80ms 180ms, transform 260ms cubic-bezier(0.4, 0, 0.2, 1)]',
+            },
+          },
+        },
       },
     },
   },

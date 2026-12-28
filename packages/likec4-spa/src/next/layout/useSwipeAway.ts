@@ -66,8 +66,8 @@ export function useSwipeAway<T extends HTMLElement>({ side, enabled, onAway }: {
     }
 
     /**
-     * The panel leaves as it is, with its content, and closes when nobody sees it:
-     * a closed panel is empty at once, and has transitions of its own
+     * The panel leaves from where the fingers left it, and closes when nobody sees it:
+     * a panel that closes has transitions of its own
      */
     const leave = (velocity: number) => {
       if (prefersReducedMotion()) {

@@ -14,6 +14,7 @@ import { DockHead, DockHeadButton } from '../ui/dock'
 import { ViewsNav } from '../views/ViewsNav'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
+import { useLingering } from './useLingering'
 import { useSwipeAway } from './useSwipeAway'
 
 const selectDock = selectTabSnapshot(s => ({
@@ -49,6 +50,7 @@ export function LeftColumn() {
     enabled: open,
     onAway: () => tab.send({ type: 'leftDock.toggle' }),
   })
+  const visible = useLingering(open, ref)
 
   return (
     <>
@@ -58,7 +60,7 @@ export function LeftColumn() {
         aria-label={diff && mode === 'views' ? 'Changed views' : labels[mode]}
         data-open={open}
         style={{ width }}>
-        <Activity mode={open ? 'visible' : 'hidden'}>
+        <Activity mode={visible ? 'visible' : 'hidden'}>
           {diff && (mode === 'views' || mode === 'changes') && <DiffState mode={mode} />}
           {mode === 'outline' && <SequenceOutline controls={false} />}
           {comparing && <CompareLayoutsState />}
