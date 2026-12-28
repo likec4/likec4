@@ -16,6 +16,7 @@ import {
   EdgeLabelRenderer,
   ReactFlow,
   useStore,
+  ViewportPortal,
 } from '@xyflow/react'
 import { defaultAriaLabelConfig } from '@xyflow/system'
 import { type KeyboardEvent, useMemo, useState } from 'react'
@@ -30,6 +31,7 @@ import { Base } from './Base'
 import { LargeGraphSize, MaxZoom, MinZoom } from './const'
 import { EdgeLabelLayerContext } from './EdgeLabelLayerContext'
 import { getKeyboardZoomAction } from './keyboardZoom'
+import { StickyHeadersContext } from './StickyHeadersContext'
 
 // React Flow renders a single, shared description element that every node (and
 // every edge) references via `aria-describedby`, so this wording must hold for
@@ -93,6 +95,10 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     showControls?: boolean
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
+    /**
+     * Space at the top of the viewport, where headers of compounds do not stick, in pixels
+     */
+    stickyHeadersTop?: number
     onViewportResize?: undefined | (() => void)
   }
   & SetRequired<
@@ -131,6 +137,7 @@ export function BaseXYFlow<
     children,
     colorMode,
     fitViewPadding = 0,
+    stickyHeadersTop = 0,
     zoomOnDoubleClick = false,
     onViewportResize,
     onMoveEnd,
@@ -160,6 +167,11 @@ export function BaseXYFlow<
   const isZoomTooSmall = useIsZoomTooSmall()
   const isLargeGraph = nodes.length + edges.length >= LargeGraphSize
   const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
+  const [stickyHeadersLayer, setStickyHeadersLayer] = useState<HTMLElement | null>(null)
+  const stickyHeaders = useMemo(
+    () => stickyHeadersLayer && { layer: stickyHeadersLayer, top: stickyHeadersTop },
+    [stickyHeadersLayer, stickyHeadersTop],
+  )
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
   const { colorScheme } = useMantineColorScheme()
@@ -319,13 +331,20 @@ export function BaseXYFlow<
       <EdgeLabelRenderer>
         <div ref={setEdgeLabelLayer} className="likec4-edge-label-layer" />
       </EdgeLabelRenderer>
+      {pannable && (
+        <ViewportPortal>
+          <div ref={setStickyHeadersLayer} className="likec4-sticky-headers-layer" />
+        </ViewportPortal>
+      )}
       {children}
     </ReactFlow>
   )
 
   return (
     <EdgeLabelLayerContext.Provider value={edgeLabelLayer}>
-      {diagram}
+      <StickyHeadersContext.Provider value={stickyHeaders}>
+        {diagram}
+      </StickyHeadersContext.Provider>
     </EdgeLabelLayerContext.Provider>
   )
 }

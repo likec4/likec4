@@ -18,6 +18,7 @@ import { AnimatePresence, LayoutGroup, m } from 'motion/react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
+import { TopPanelsHeight } from '../../base/const'
 import { useNodesInArea } from '../../base/useNodesInArea'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useIsZoomTooSmall } from '../../hooks/useXYFlow'
@@ -128,6 +129,7 @@ const RelationshipsBrowserXYFlow = memo(() => {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView={false}
+        stickyHeadersTop={TopPanelsHeight}
         onNodeClick={useCallbackRef((_e, node) => {
           _e.stopPropagation()
           browser.send({ type: 'xyflow.nodeClick', node })

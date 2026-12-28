@@ -17,10 +17,15 @@ export const MaxZoom = 3
  */
 export const LargeGraphSize = 250
 
+/**
+ * Space at the top of the viewport taken by panels
+ */
+export const TopPanelsHeight = 58
+
 export const FitViewPaddings = {
   default: '16px',
   withControls: {
-    top: '58px',
+    top: `${TopPanelsHeight}px`,
     left: '16px',
     right: '16px',
     bottom: '16px',
