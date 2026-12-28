@@ -44,11 +44,15 @@
     "@floating-ui/dom": "catalog:react",
     "@mantine/core": "catalog:mantine",
     "@mantine/hooks": "catalog:mantine",
+    "@xstate/react": "catalog:xstate",
+    "@xstate/store": "catalog:xstate",
+    "@xstate/store-react": "catalog:xstate",
     "immer": "catalog:utils",
     "motion": "catalog:react",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "type-fest": "catalog:externals",
+    "xstate": "catalog:xstate",
     "zod": "catalog:externals"
   },
   "devDependencies": {
@@ -80,9 +84,6 @@
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitejs/plugin-react": "catalog:vite",
-    "@xstate/react": "catalog:xstate",
-    "@xstate/store": "catalog:xstate",
-    "@xstate/store-react": "catalog:xstate",
     "@xyflow/react": "catalog:xyflow",
     "@xyflow/system": "catalog:xyflow",
     "autoprefixer": "^10.6.2",
@@ -119,7 +120,6 @@
     "vite-plugin-dts": "catalog:vite",
     "vite-plugin-singlefile": "^2.3.3",
     "vitest": "catalog:vitest",
-    "xstate": "catalog:xstate",
     "zx": "catalog:"
   }
 }
