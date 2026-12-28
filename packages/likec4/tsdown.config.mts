@@ -33,7 +33,14 @@ export default defineConfig([
       onlyBundle: false,
       neverBundle: [
         /^likec4\/core/,
+        /^likec4\/react/,
       ],
+      dts: {
+        neverBundle: [
+          /^likec4\/react/,
+          /^@likec4\/language(.*)?$/,
+        ],
+      },
     },
     plugins: [aliasCore()],
   },
