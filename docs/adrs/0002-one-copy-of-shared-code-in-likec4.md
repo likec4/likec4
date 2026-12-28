@@ -30,14 +30,15 @@ They show up only in the built app.
 
 Code that is shared between the outputs has one owner. All other outputs import it and keep the import external.
 
-| Code                                                                            | Owner                                              | How the others get it                                               |
-| ------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------- |
-| `@likec4/core`                                                                  | `likec4/core/*`, a separate build for any platform | the import is rewritten to `likec4/core/*`                          |
-| `@likec4/diagram` and xyflow                                                    | `likec4/react`                                     | from `likec4/react`; xyflow values through `@likec4/diagram/custom` |
-| Generated Panda functions                                                       | `likec4/styles/*`                                  | the import is rewritten to `likec4/styles/*`                        |
-| React, Mantine, xstate and other libraries used by both the app and the diagram | `dependencies` of `likec4`                         | external in both bundles                                            |
+| Code                                                                            | Owner                                              | How the others get it                                                    |
+| ------------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------ |
+| `@likec4/core`                                                                  | `likec4/core/*`, a separate build for any platform | the import is rewritten to `likec4/core/*`                               |
+| `@likec4/layouts`                                                               | `likec4/layouts`                                   | the import is rewritten; the browser uses only `likec4/layouts/sequence` |
+| `@likec4/diagram` and xyflow                                                    | `likec4/react`                                     | from `likec4/react`; xyflow values through `@likec4/diagram/custom`      |
+| Generated Panda functions                                                       | `likec4/styles/*`                                  | the import is rewritten to `likec4/styles/*`                             |
+| React, Mantine, xstate and other libraries used by both the app and the diagram | `dependencies` of `likec4`                         | external in both bundles                                                 |
 
-Packages in the monorepo still import `@likec4/core`, `@likec4/diagram` and `@likec4/styles`. Only the builds rewrite
+Packages in the monorepo still import `@likec4/core`, `@likec4/layouts`, `@likec4/diagram` and `@likec4/styles`. Only the builds rewrite
 the imports.
 
 The way to do it for each package is in the [packaging rules](../../.agents/instructions/packaging.md).

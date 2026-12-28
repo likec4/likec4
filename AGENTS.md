@@ -29,7 +29,7 @@ Read these files explicitly; do not depend on automatic nested instruction or sk
 - For sequence layout in either `packages/diagram/src/likec4diagram/xyflow-sequence/` or
   `packages/layouts/src/sequence/`, including calls from `packages/layouts/src/graphviz/GraphvizLayoter.ts`:
   [sequence rules](.agents/instructions/sequence.md). Also read diagram rules when
-  working in the diagram copy.
+  working in the diagram.
 - For UI styling — colors, typography, surfaces, buttons and list rows in `packages/diagram`,
   `packages/likec4-spa`, `packages/vscode-preview`, or changes in `styled-system/preset`:
   [design rules](DESIGN.md).
@@ -48,7 +48,7 @@ in the same change.
 Critical boundaries: DSL writeback loses comments, source positions, and formatting; it is generation, not formatting.
 Keep data access out of `packages/diagram`; wire it through SPA and vite-plugin. RPC is dev-only;
 production diagrams are read-only. Do not import `@likec4/language-server` into SPA or
-`@likec4/layouts` into diagram. For core view changes, update drift detection and auto-applying logic;
+`@likec4/layouts` into diagram, except `@likec4/layouts/sequence`. For core view changes, update drift detection and auto-applying logic;
 ask if drift behavior is unclear. Read model and API rules before downstream typechecks after core exports change.
 
 ## Keep the guidance true

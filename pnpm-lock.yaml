@@ -1445,12 +1445,12 @@ importers:
       '@likec4/core':
         specifier: workspace:*
         version: link:../core
+      '@likec4/layouts':
+        specifier: workspace:*
+        version: link:../layouts
       '@likec4/styles':
         specifier: workspace:*
         version: link:../../styled-system/styles
-      '@lume/kiwi':
-        specifier: catalog:utils
-        version: 0.4.4
       '@mantine/core':
         specifier: catalog:mantine
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1496,9 +1496,6 @@ importers:
       d3-shape:
         specifier: ^3.2.0
         version: 3.2.0
-      defu:
-        specifier: catalog:utils
-        version: 6.1.7
       fast-equals:
         specifier: catalog:utils
         version: 6.4.4

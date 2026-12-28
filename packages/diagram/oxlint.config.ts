@@ -8,8 +8,12 @@ const everywhere: RestrictedImport[] = [
     message: 'The diagram does not know where the data comes from. Wire it in `packages/likec4-spa`.',
   },
   {
-    regex: '^@likec4/(language-server|language-services|vite-plugin|layouts|spa)(/|$)',
-    message: 'The diagram depends only on the core and the styles.',
+    regex: '^@likec4/(language-server|language-services|vite-plugin|spa)(/|$)',
+    message: 'The diagram depends only on the core, the styles and `@likec4/layouts/sequence`.',
+  },
+  {
+    group: ['@likec4/layouts', '@likec4/layouts/**', '!@likec4/layouts/sequence'],
+    message: 'Only \'@likec4/layouts/sequence\' is allowed, the rest brings Graphviz into the browser.',
   },
 ]
 

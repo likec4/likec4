@@ -245,6 +245,10 @@ export default defineConfig({
           find: /^likec4\/core\/(.+)$/,
           replacement: new URL('../../packages/likec4/dist/core/', import.meta.url).pathname + '$1.mjs',
         },
+        {
+          find: /^likec4\/layouts\/sequence$/,
+          replacement: new URL('../../packages/likec4/dist/layouts/sequence.mjs', import.meta.url).pathname,
+        },
         { find: '@', replacement: new URL('./src', import.meta.url).pathname },
       ],
     },
