@@ -4,7 +4,6 @@ import { nameFromFqn } from '@likec4/core'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
-import { unstyledButton } from '@likec4/styles/patterns'
 import { Collapse } from '@mantine/core'
 import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries } from 'remeda'
@@ -16,7 +15,7 @@ import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { useShellActions } from '../state/useShellActions'
-import { RecipeButton } from '../ui/buttons'
+import { InlineButton, RecipeButton } from '../ui/buttons'
 import { DockBody, StickyHead } from '../ui/dock'
 import { RowButton, RowLink, RowList, RowMeta, RowText } from '../ui/rows'
 import { FactList } from '../ui/sections'
@@ -344,21 +343,6 @@ function metadataValues(value: string | ReadonlyArray<string>): string[] {
   return list.map(v => v.trim()).filter(Boolean)
 }
 
-const MetadataValue = styled('button', {
-  base: unstyledButton.raw({
-    display: 'inline',
-    textStyle: 'control',
-    textAlign: 'left',
-    overflowWrap: 'anywhere',
-    cursor: 'pointer',
-    borderRadius: 'xs',
-    marginInline: '-1',
-    paddingInline: '1',
-    _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
-    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
-  }),
-})
-
 /** Metadata of the element: each value opens the search, filtered by it */
 function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
   const { openSearch } = useShellActions()
@@ -367,16 +351,19 @@ function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | Read
       {metadata.map(([key, value]) => (
         <Fragment key={key}>
           <styled.dt textStyle="caption" truncate title={key}>{key}</styled.dt>
-          <styled.dd display="flex" flexWrap="wrap" alignItems="baseline">
+          <styled.dd display="flex" flexWrap="wrap" alignItems="baseline" textStyle="control">
             {metadataValues(value).map((v, i, all) => (
               <Fragment key={v}>
-                <MetadataValue
+                <InlineButton
                   type="button"
+                  display="inline"
+                  textAlign="left"
+                  overflowWrap="anywhere"
                   title={`Find everything with ${key} ${v}`}
                   onClick={() => openSearch({ request: `${METADATA_SEARCH_PREFIX}${key}=${v}` })}
                 >
                   {v}
-                </MetadataValue>
+                </InlineButton>
                 {i < all.length - 1 && <styled.span aria-hidden="true" marginInlineEnd="1.5">,</styled.span>}
               </Fragment>
             ))}
@@ -409,9 +396,18 @@ function FqnPath(
     >
       {ancestors.map(ancestor => (
         <Fragment key={ancestor.id}>
-          <FqnSegment type="button" title={`Show ${ancestor.title}`} onClick={() => onShow(ancestor)}>
+          <InlineButton
+            type="button"
+            title={`Show ${ancestor.title}`}
+            onClick={() => onShow(ancestor)}
+            display="inline"
+            dimmed
+            // the ancestors are links, the element itself is not
+            textDecoration="[underline dotted {colors.text.subtle}]"
+            textUnderlineOffset="[3px]"
+          >
             {nameFromFqn(ancestor.id)}
-          </FqnSegment>
+          </InlineButton>
           <styled.span aria-hidden="true" paddingInline="[1px]">.</styled.span>
         </Fragment>
       ))}
@@ -419,23 +415,6 @@ function FqnPath(
     </HStack>
   )
 }
-
-const FqnSegment = styled('button', {
-  base: unstyledButton.raw({
-    display: 'inline',
-    fontFamily: 'mono',
-    color: 'text.dimmed',
-    cursor: 'pointer',
-    borderRadius: 'xs',
-    // the ancestors are links, the element itself is not
-    textDecorationLine: 'underline',
-    textDecorationStyle: 'dotted',
-    textDecorationColor: 'text.subtle',
-    textUnderlineOffset: '[3px]',
-    _hover: { color: 'text', textDecorationStyle: 'solid', textDecorationColor: 'currentColor' },
-    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
-  }),
-})
 
 /** Row of another element: shows it in the inspector */
 function ElementRow(

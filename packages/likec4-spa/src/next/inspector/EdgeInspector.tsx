@@ -3,7 +3,7 @@ import type { EdgeId, ViewId } from '@likec4/core/types'
 import type { SystemProperties } from '@likec4/styles/types'
 import type { ElementLook } from '../elements/element-look'
 import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
-import { HStack, styled, Txt, UnstyledButton, VStack } from '@likec4/styles/jsx'
+import { HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
 import { vstack } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
 import { type DataListItemLabelProps, type DataListItemProps, Alert, DataList } from '@mantine/core'
@@ -16,6 +16,7 @@ import { RelationshipEnds } from '../elements/RelationshipLabel'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
+import { InlineButton } from '../ui/buttons'
 import { DockBody } from '../ui/dock'
 import { Section, SectionTitle } from '../ui/sections'
 import { type Endpoint, endpointElement, isNodeDirectEndpoint } from './edge-endpoints'
@@ -393,38 +394,20 @@ function EndpointName({ endpoint, title, look }: { endpoint: Endpoint; title: st
     )
   }
   return (
-    <UnstyledButton
+    <InlineButton
       type="button"
       onClick={(e: MouseEvent) => {
         e.stopPropagation()
         tab.send({ type: 'inspector.show', subject: { type: 'element', fqn } })
       }}
-      minWidth="0"
-      maxWidth="full"
       paddingInlineEnd="1"
-      rounded="xs"
-      textStyle="control"
+      fontSize="sm"
+      lineHeight="sm"
       fontWeight="medium"
-      color={{
-        base: 'text.dimmed',
-        _groupHover: 'control.text',
-        _hover: 'control.text.hover!',
-      }}
-      backgroundColor={{
-        base: 'transparent',
-        _hover: 'control.hover',
-      }}
-      _focus={{
-        outline: 'outline',
-      }}
-      _hover={{
-        outlineStyle: 'solid',
-        outlineColor: 'control.hover',
-        outlineWidth: 'extra',
-      }}
+      dimmed
     >
       {label}
-    </UnstyledButton>
+    </InlineButton>
   )
 }
 
@@ -446,40 +429,20 @@ function NavigateTo({ view }: { view: LikeC4Model.View }) {
     },
   }) as {}
   return (
-    <UnstyledButton
-      as={'a'}
-      display={'inline-flex'}
+    <InlineButton
+      as="a"
+      display="inline-flex"
       alignItems="center"
-      gap={'1'}
-      minWidth="0"
-      maxWidth="full"
-      rounded="xs"
+      gap="1"
       fontWeight="medium"
       fontSize="md"
-      color={{
-        base: 'control.text',
-        _hover: 'control.text.hover',
-      }}
-      backgroundColor={{
-        base: 'transparent',
-        _hover: 'control.hover',
-      }}
-      _focus={{
-        outline: 'outline',
-        outlineOffset: '0.5',
-      }}
-      _hover={{
-        outlineStyle: 'solid',
-        outlineColor: 'control.hover',
-        outlineWidth: 'extra',
-      }}
       {...props}
     >
       <ViewIcon view={view} colored size={16} />
       <span>
         {view.titleOrId}
       </span>
-    </UnstyledButton>
+    </InlineButton>
   )
 }
 

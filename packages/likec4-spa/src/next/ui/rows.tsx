@@ -25,6 +25,8 @@ const ListRowAnchor = styled('a', {
     textStyle: 'control',
     textDecoration: 'none',
     '& > span:first-child': { truncate: true, flex: '1' },
+    // as every control of the shell: the fill of the layer style, and the text goes bright
+    _hover: { color: { base: 'control.text.hover', _activated: 'accent.light.text' } },
   },
 })
 
@@ -57,6 +59,7 @@ export function RowButton(props: UnstyledButtonProps) {
       paddingBlock="1"
       borderRadius="sm"
       textAlign="left"
+      _hover={{ color: { base: 'control.text.hover', _activated: 'accent.light.text' } }}
       css={{ '& > span:first-child': { truncate: true, flex: '1' } }}
       {...props}
     />

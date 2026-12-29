@@ -86,7 +86,7 @@ const ClearFilters = styled('button', {
     textStyle: 'caption',
     color: 'text.dimmed',
     cursor: 'pointer',
-    _hover: { color: 'text', backgroundColor: 'control.hover' },
+    _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
     _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
   }),
 })

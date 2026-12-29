@@ -1,9 +1,12 @@
 import { type UnstyledButtonProps, styled, UnstyledButton } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import { button } from '@likec4/styles/recipes'
+import { button, inlineButton } from '@likec4/styles/recipes'
 
 /** A button of the `button` recipe */
 export const RecipeButton = styled('button', button)
+
+/** A name or a value in the text that acts, of the `inlineButton` recipe. With `as="a"`, a link */
+export const InlineButton = styled('button', inlineButton)
 
 /** Square icon button in the top bar */
 export const IconButton = styled('button', {

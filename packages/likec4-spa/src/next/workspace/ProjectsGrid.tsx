@@ -112,7 +112,7 @@ const AreaSection = styled('section', {
 
 const AreaToggle = styled('button', {
   base: unstyledButton.raw({
-    _hover: { backgroundColor: 'control.hover' },
+    _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
     display: 'inline-flex',
     alignItems: 'center',
     gap: '1.5',

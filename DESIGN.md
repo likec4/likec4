@@ -160,6 +160,9 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   The label sits 1px above the geometric middle (2px of bottom padding): centered by its line box, the
   lowercase letters of IBM Plex Sans read low. Icon-only buttons are not nudged.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
+- **`inlineButton`** — a name or a value in the text that acts. It takes the font of the text around it, so set only the font
+  beside it: `color` and `textStyle` win over the recipe, and its hover is lost. `dimmed` is quiet until it or the row around it
+  (`group`) is hovered.
 
 A button that does not fit the recipe (a tab, a custom toggle) starts from the **`unstyledButton`** pattern
 (`<UnstyledButton>` in JSX), never from a bare `<button>`: the pattern drops the browser look (border, padding,
@@ -175,6 +178,18 @@ Recipes and layer styles react to it through the `_activated` condition: the var
 always 500).
 A button that opens a menu is marked expanded (`aria-expanded`, which Mantine sets on its targets) while the
 menu is open, and keeps the gray `control` fill.
+
+Hover is the same everywhere in the shell: the fill `control.hover`, and the text goes bright (`control.text.hover`).
+So a tab, a row, a tool and a name in the text answer the pointer alike, whatever their color at rest:
+
+- What answers is the target itself. Captions and metadata inside a row keep their color, only its name goes bright.
+- A name or a value inside text (an end of a relationship, a parent in the path of an element, a metadata value)
+  has no padding, so its fill goes 3px past it as an outline: the `inlineButton` recipe.
+  At rest it may be dimmed, or have a dotted underline when plain text beside it looks the same. Hover does not add
+  or change an underline.
+- Rows are `RowLink` and `RowButton` in `packages/likec4-spa/src/next/ui/rows.tsx`. The current row keeps its accent text on hover.
+- Exceptions: in a switch with segments only the text goes bright, a fill there marks the segment that is on;
+  a card changes its border; filled and warning controls go to the `hover` of their own color.
 
 One accent point per list. In nested lists (a folder column next to its contents), the path is not a selection:
 open folders are marked expanded (`aria-expanded` / `data-expanded`) and get the gray `control` fill; only the

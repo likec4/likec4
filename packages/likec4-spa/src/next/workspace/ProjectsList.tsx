@@ -54,10 +54,10 @@ const ListBox = styled('div', {
       paddingInline: '3.5',
       paddingBlock: '2.5',
       textDecoration: 'none',
-      color: 'text',
+      color: 'text.heading',
       borderBottom: 'subtle',
       _last: { borderBottom: 'none' },
-      _hover: { backgroundColor: 'control.hover' },
+      _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
       _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[-2px]' },
     },
   },
@@ -68,7 +68,8 @@ const ListTitle = styled('span', {
     truncate: true,
     fontSize: 'md',
     fontWeight: 'medium',
-    color: 'text.heading',
+    // of the row: bright on hover
+    color: 'inherit',
   },
 })
 
