@@ -37,8 +37,9 @@ export const ShellGrid = styled('div', {
 })
 
 /**
- * Side dock. It keeps its width while its column collapses,
- * so it slides out over the window edge. It fades only at the end, when it is almost out.
+ * Side dock. It keeps its width while its column collapses, and slides out over the window edge:
+ * the left one with its column, the right one by itself (see its variant).
+ * It fades only at the end, when it is almost out.
  */
 export const SideDock = styled('aside', {
   base: {
@@ -68,13 +69,13 @@ export const SideDock = styled('aside', {
       left: { gridArea: 'left', justifySelf: 'end', marginRight: '2', ...hiddenWhenCovered },
       right: {
         gridArea: 'right',
-        justifySelf: 'start',
-        marginLeft: '2',
-        // floating over the diagram (its column is collapsed): at the edge, over the center
-        '&[data-mode=peek]': {
+        // At the edge of the window in both modes, so it stays in place when it is pinned or let go:
+        // pinned, its column is as wide as the dock with its gap to the center; floating over the diagram,
+        // the column is collapsed and the dock is over the center
+        '&:not([data-mode=expanded])': {
           justifySelf: 'end',
-          marginLeft: '0',
-          // No column takes it out, it slides itself. Not `translate`: that one follows the fingers (`useSwipeAway`)
+          marginLeft: '2',
+          // It slides itself, in step with its column. Not `translate`: that one follows the fingers (`useSwipeAway`)
           _motionSafe: {
             transition: '[opacity 200ms, transform 260ms cubic-bezier(0.4, 0, 0.2, 1)]',
             '&[data-open=false]': {
