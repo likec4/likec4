@@ -15,7 +15,14 @@ export const LEFT_WIDTH = { min: 220, default: 300, max: 480 } as const
 /** The left dock while it shows the steps of a walkthrough: has its own width (notes need the room) */
 export const WALKTHROUGH_WIDTH = { min: 280, default: 400, max: 640 } as const
 
-export const RIGHT_WIDTH = { min: 280, default: 340, max: 560 } as const
+/** The inspector has no widest: it is as wide as the shell lets it be (see {@link selectRightMaxWidth}) */
+export const RIGHT_WIDTH = { min: 280, default: 340 } as const
+
+/** The room the diagram keeps beside the inspector, however wide the inspector is dragged */
+const CENTER_MIN = 320
+
+/** Padding of the shell around its docks, on each side */
+const SHELL_PADDING = 8
 
 /**
  * Distances from the shell edges to the free center, in px
@@ -70,6 +77,10 @@ export interface DockState {
    * Where the free center is, measured after the docks settle
    */
   readonly center: Insets
+  /**
+   * How wide the shell is: the inspector is no wider than it leaves room for (not kept between visits)
+   */
+  readonly shellWidth: number
   /**
    * A walkthrough runs in the active tab: the left dock has its other width meanwhile (not kept between visits)
    */
@@ -149,7 +160,10 @@ export type DockEvent =
    */
   | { type: 'dock.showLeftSection'; section: LeftDockSection }
   | { type: 'dock.resizeRight'; width: number }
-  | { type: 'dock.centerMeasured'; insets: Insets }
+  /**
+   * The free center was measured, and the shell around it (the window was resized, a dock moved)
+   */
+  | { type: 'dock.centerMeasured'; insets: Insets; shellWidth: number }
   | { type: 'dock.openSearch'; request?: string | undefined }
   /**
    * The search closes, as it was left (to open with it again), or cancelled (`last` is null: it is forgotten)
@@ -169,6 +183,8 @@ export const initialDock: DockState = {
     bottom: DOCK_GAP,
     left: DOCK_GAP,
   },
+  // until the shell is measured: as the window
+  shellWidth: typeof window === 'undefined' ? Number.POSITIVE_INFINITY : window.innerWidth,
   walkthrough: false,
   resizing: false,
   search: false,
@@ -199,9 +215,16 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
     case 'dock.showLeftSection':
       return event.section === dock.left.section ? dock : { ...dock, left: { ...dock.left, section: event.section } }
     case 'dock.resizeRight':
-      return { ...dock, right: { ...dock.right, width: clamp(event.width, RIGHT_WIDTH) } }
-    case 'dock.centerMeasured':
-      return shallowEqual(dock.center, event.insets) ? dock : { ...dock, center: event.insets }
+      return {
+        ...dock,
+        right: { ...dock.right, width: clamp(event.width, { min: RIGHT_WIDTH.min, max: selectRightMaxWidth(dock) }) },
+      }
+    case 'dock.centerMeasured': {
+      const sameCenter = shallowEqual(dock.center, event.insets)
+      return sameCenter && event.shellWidth === dock.shellWidth
+        ? dock
+        : { ...dock, center: sameCenter ? dock.center : event.insets, shellWidth: event.shellWidth }
+    }
     case 'dock.openSearch':
       return dock.search ? dock : { ...dock, search: true, searchRequest: event.request ?? '' }
     case 'dock.closeSearch':
@@ -232,11 +255,28 @@ export function selectLeftWidth(dock: DockState): number {
 }
 
 /**
+ * The widest the inspector can be: the shell but the left dock, if open, and the room the diagram keeps.
+ * Never under its minimum, in a shell too narrow for all three
+ */
+export function selectRightMaxWidth(dock: DockState): number {
+  const left = dock.left.open ? selectLeftWidth(dock) + DOCK_GAP : 0
+  return Math.max(RIGHT_WIDTH.min, dock.shellWidth - 2 * SHELL_PADDING - left - CENTER_MIN - DOCK_GAP)
+}
+
+/**
+ * Width of the inspector: as the user left it, as far as the shell has room for it now
+ * (a window made narrower, the left dock opened)
+ */
+export function selectRightWidth(dock: DockState): number {
+  return Math.min(dock.right.width, selectRightMaxWidth(dock))
+}
+
+/**
  * Grid columns: a closed dock is a zero-width column, and so is the inspector that floats (`peek`)
  */
 export function selectGridColumns(dock: DockState): string {
   const left = dock.left.open ? selectLeftWidth(dock) + DOCK_GAP : 0
-  const right = dock.right.mode === 'pinned' ? dock.right.width + DOCK_GAP : 0
+  const right = dock.right.mode === 'pinned' ? selectRightWidth(dock) + DOCK_GAP : 0
   return `${left}px minmax(0, 1fr) ${right}px`
 }
 

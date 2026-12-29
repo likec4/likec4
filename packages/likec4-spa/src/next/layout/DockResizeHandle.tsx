@@ -1,6 +1,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { styled } from '@likec4/styles/jsx'
-import { LEFT_WIDTH, RIGHT_WIDTH, WALKTHROUGH_WIDTH } from '../state/dock'
+import { selectDockShell, useShellSelector } from '../state/ctx'
+import { LEFT_WIDTH, RIGHT_WIDTH, selectRightMaxWidth, WALKTHROUGH_WIDTH } from '../state/dock'
 import { useShellActions } from '../state/useShellActions'
 import { hiddenWhenCovered } from './hidden-when-covered'
 
@@ -9,6 +10,8 @@ const docks = {
   steps: { side: 'left', limits: WALKTHROUGH_WIDTH },
   inspector: { side: 'right', limits: RIGHT_WIDTH },
 } as const
+
+const selectRightMax = selectDockShell(selectRightMaxWidth)
 
 /**
  * The inner edge of a dock, to resize it: drag it, or with the focus the arrow keys
@@ -21,7 +24,11 @@ export function DockResizeHandle({ dock, width }: {
   width: number
 }) {
   const trigger = useShellActions()
-  const { side, limits: { min, max, default: defaultWidth } } = docks[dock]
+  const { side, limits } = docks[dock]
+  const { min, default: defaultWidth } = limits
+  // the inspector has no widest of its own: as wide as the shell lets it be
+  const rightMax = useShellSelector(selectRightMax)
+  const max = 'max' in limits ? limits.max : rightMax
   const resize = side === 'left'
     ? (next: number) => trigger.resizeLeft({ width: next })
     : (next: number) => trigger.resizeRight({ width: next })

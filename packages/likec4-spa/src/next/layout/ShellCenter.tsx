@@ -7,7 +7,7 @@ import { Center } from './ShellGrid'
 import { ZoomControlsSlot } from './zoom-slot'
 
 /**
- * The free area between the docks. Reports where it is, once the docks settle,
+ * The free area between the docks. Reports where it is and how wide the shell is, once the docks settle,
  * so the diagram does not re-render on every frame of the column transition.
  * Holds the tools of the diagram: the layout ones while it is edited at its top left, the zoom at its bottom left.
  */
@@ -30,6 +30,8 @@ export function ShellCenter() {
           right: grid.clientWidth - center.offsetLeft - center.offsetWidth,
           bottom: grid.clientHeight - center.offsetTop - center.offsetHeight,
         },
+        // the room the docks share: the center changes with it
+        shellWidth: grid.clientWidth,
       })
     },
   )

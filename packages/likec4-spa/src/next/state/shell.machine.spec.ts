@@ -218,9 +218,9 @@ describe('shellMachine', () => {
     const insets = { top: 10, right: 10, bottom: 10, left: 10 }
     const padding = selectFitPadding({ ...initialDock, center: insets })
 
-    shell.send({ type: 'dock.centerMeasured', insets })
+    shell.send({ type: 'dock.centerMeasured', insets, shellWidth: 1200 })
     // the same center again: nothing to tell
-    shell.send({ type: 'dock.centerMeasured', insets: { ...insets } })
+    shell.send({ type: 'dock.centerMeasured', insets: { ...insets }, shellWidth: 1200 })
 
     expect(t2.mock.calls).toEqual([
       [{ type: 'update.inputs', inputs: { fitViewPadding: padding } }],

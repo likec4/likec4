@@ -6,8 +6,10 @@ import {
   DockStorage,
   initialDock,
   reduceDock,
+  RIGHT_WIDTH,
   selectGridColumns,
   selectLeftWidth,
+  selectRightWidth,
   WALKTHROUGH_WIDTH,
 } from './dock'
 
@@ -113,6 +115,45 @@ describe('dock: the tab shown', () => {
     expect(selectLeftWidth(dock.state)).toBe(250)
     dock.followTab({ leftOpen: true, walkthrough: true })
     expect(selectLeftWidth(dock.state)).toBe(600)
+  })
+})
+
+describe('dock: the width of the inspector', () => {
+  // the center is measured again, in a shell of another width
+  const shellWidth = (dock: ReturnType<typeof createDock>, width: number) =>
+    dock.send({ type: 'dock.centerMeasured', insets: dock.state.center, shellWidth: width })
+
+  it('has no widest of its own: as wide as the shell leaves room for the diagram', () => {
+    const dock = createDock()
+    shellWidth(dock, 1600)
+    dock.send({ type: 'dock.resizeRight', width: 900 })
+    expect(selectRightWidth(dock.state)).toBe(900)
+
+    // the shell but its padding (8 on each side), the room of the diagram (320) and the gap to it (8)
+    dock.send({ type: 'dock.resizeRight', width: 5000 })
+    expect(selectRightWidth(dock.state)).toBe(1600 - 16 - 320 - 8)
+
+    // never under its minimum
+    dock.send({ type: 'dock.resizeRight', width: 10 })
+    expect(selectRightWidth(dock.state)).toBe(RIGHT_WIDTH.min)
+  })
+
+  it('yields to a narrower shell and to the left dock, and comes back as it was left', () => {
+    const dock = createDock()
+    shellWidth(dock, 1600)
+    dock.send({ type: 'dock.resizeRight', width: 900 })
+
+    shellWidth(dock, 1000)
+    expect(selectRightWidth(dock.state)).toBe(1000 - 16 - 320 - 8)
+    dock.followTab({ leftOpen: true })
+    expect(selectRightWidth(dock.state)).toBe(1000 - 16 - 320 - 8 - selectLeftWidth(dock.state) - 8)
+    // in a shell too narrow for all three it keeps its minimum
+    shellWidth(dock, 600)
+    expect(selectRightWidth(dock.state)).toBe(RIGHT_WIDTH.min)
+
+    dock.followTab({ leftOpen: false })
+    shellWidth(dock, 1600)
+    expect(selectRightWidth(dock.state)).toBe(900)
   })
 })
 
