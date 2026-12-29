@@ -9,7 +9,7 @@ import type { LikeC4ProjectJsonConfig } from '@likec4/config'
 import type { ProjectId } from '@likec4/core'
 import type { LogRecord } from '@likec4/log'
 import { configureLogger, getNoopSink } from '@likec4/log'
-import { UriUtils } from 'langium'
+import { TextDocument, UriUtils } from 'langium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { URI } from 'vscode-uri'
 import { createMultiProjectTestServices, mockMethod } from '../test'
@@ -382,6 +382,101 @@ describe('ProjectsManager', () => {
     expect(projectsManager.getProject('test-project-1' as ProjectId).folderUri.toString()).toBe(
       'file:///test/workspace/src/test-project-2/',
     )
+  })
+
+  describe('nested projects', () => {
+    const source = `
+      specification {
+        element component
+      }
+      model {
+        component c1
+      }
+      views {
+        view index {
+          include *
+        }
+      }
+    `
+
+    it('keeps documents of a nested project out of the parent project', async ({ expect }) => {
+      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+
+      const parent = await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      const child = await projectsManager.registerProject({
+        config: { name: 'child' },
+        ...folderAt('parent/child'),
+      })
+
+      const parentDoc = await addDocument('parent/model.c4', source)
+      const childDoc = await addDocument('parent/child/model.c4', source)
+
+      expect(projectsManager.ownerProjectId(parentDoc)).toBe('parent')
+      expect(projectsManager.ownerProjectId(childDoc)).toBe('child')
+      expect(projectsManager.isIncluded(parent.id, childDoc)).toBe(false)
+      expect(projectsManager.isIncluded(child.id, childDoc)).toBe(true)
+
+      const documents = services.shared.workspace.LangiumDocuments
+      expect(documents.projectDocuments(parent.id).toArray().map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/parent/model.c4',
+      ])
+      expect(documents.projectDocuments(child.id).toArray().map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/parent/child/model.c4',
+      ])
+
+      // same names in both projects are not duplicates
+      const { errors } = await validateAll()
+      expect(errors).toHaveLength(0)
+    })
+
+    it('keeps a file excluded by a nested project out of the parent project', async ({ expect }) => {
+      const { projectsManager, addDocument } = await createMultiProjectTestServices({})
+
+      const parent = await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      const child = await projectsManager.registerProject({
+        config: { name: 'child', exclude: ['excluded/'] },
+        ...folderAt('parent/child'),
+      })
+      const excludedDoc = await addDocument('parent/child/excluded/model.c4', 'model { }')
+
+      expect(projectsManager.isIncluded(parent.id, excludedDoc)).toBe(false)
+      expect(projectsManager.isIncluded(child.id, excludedDoc)).toBe(false)
+      expect(projectsManager.isExcluded(excludedDoc)).toBe(true)
+    })
+
+    it('revalidates the parent project when a nested project is added', async ({ expect }) => {
+      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+      // a rebuild reads the text again, and the test services have no file system
+      const addOpenDocument = async (path: string, text: string) => {
+        const doc = await addDocument(path, text)
+        services.shared.workspace.TextDocuments?.set(TextDocument.create(doc.uri.toString(), 'likec4', 1, text))
+        return doc
+      }
+
+      await projectsManager.registerProject({
+        config: { name: 'parent' },
+        ...folderAt('parent'),
+      })
+      // no references between the files, so only the project change can revalidate the parent
+      const parentDoc = await addOpenDocument('parent/model.c4', 'specification { element a } model { x = a }')
+      await addOpenDocument('parent/child/model.c4', 'specification { element b } model { x = b }')
+
+      const { errors } = await validateAll()
+      expect(errors).toContain('Duplicate element name x')
+
+      // validateAll would revalidate every document, so read what the rebuild left
+      await projectsManager.registerProject({
+        config: { name: 'child' },
+        ...folderAt('parent/child'),
+      })
+      expect(parentDoc.diagnostics?.map(d => d.message)).toEqual([])
+    })
   })
 
   describe('exclude paths', () => {

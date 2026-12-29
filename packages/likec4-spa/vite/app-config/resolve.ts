@@ -99,6 +99,7 @@ export async function resolveAppConfig(
     useHashHistory: flags.useHashHistory ?? file.useHashHistory,
     webcomponentPrefix: flags.webcomponentPrefix ?? file.webcomponentPrefix,
     customization: flags.customization ?? file.customization,
+    projectsOverview: file.projectsOverview,
     base: flags.base ?? file.base,
     publicDir: flags.publicDir ?? file.publicDir,
     build: {

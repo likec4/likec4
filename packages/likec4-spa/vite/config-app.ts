@@ -32,6 +32,7 @@ export type AppViteOptions =
     | 'ai'
     | 'title'
     | 'theme'
+    | 'projectsOverview'
   > &
   {
     /**

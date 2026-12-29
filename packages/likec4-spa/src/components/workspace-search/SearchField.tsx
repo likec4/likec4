@@ -46,8 +46,8 @@ const ScopeToken = styled('span', {
     paddingLeft: '[3px]',
     paddingRight: '1',
     borderRadius: 'sm',
-    backgroundColor: 'primary.body.light',
-    color: 'primary.text.light',
+    backgroundColor: 'accent.light',
+    color: 'accent.light.text',
     fontSize: 'sm',
     fontWeight: 'medium',
     whiteSpace: 'nowrap',
@@ -66,7 +66,7 @@ const ScopeTokenClear = styled('button', {
     color: 'inherit',
     cursor: 'pointer',
     _hover: {
-      backgroundColor: 'primary.body.lightHover',
+      backgroundColor: 'accent.light.hover',
     },
   },
 })

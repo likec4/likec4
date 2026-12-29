@@ -36,10 +36,8 @@ export const OutlineBody = () => {
         <styled.div
           css={{
             flex: '1',
-            textStyle: 'dimmed.xs',
-            fontWeight: 'semibold',
-            letterSpacing: 'caps.sm',
-            textTransform: 'uppercase',
+            textStyle: 'caption',
+            fontWeight: 'medium',
             userSelect: 'none',
           }}>
           Outline
@@ -48,7 +46,7 @@ export const OutlineBody = () => {
           tabIndex={-1}
           size="compact-xs"
           variant="light"
-          className={css({ fontSize: 'xxs' })}
+          className={css({ fontSize: 'xs' })}
           leftSection={<IconPlayerSkipBackFilled size={10} />}
           onClick={() => prev && diagram.walkthroughStep({ step: prev })}
           disabled={!prev}>
@@ -58,7 +56,7 @@ export const OutlineBody = () => {
           tabIndex={-1}
           size="compact-xs"
           variant="light"
-          className={css({ fontSize: 'xxs' })}
+          className={css({ fontSize: 'xs' })}
           rightSection={<IconPlayerSkipForwardFilled size={10} />}
           onClick={() => next && diagram.walkthroughStep({ step: next })}
           disabled={!next}
@@ -72,7 +70,8 @@ export const OutlineBody = () => {
         overscrollBehavior="contain"
         scrollbars="y"
         offsetScrollbars={'present'}
-        className={css({ flex: '1', width: '100%', minHeight: '0' })}
+        // Leave the panel's right edge to the resize handle, so it doesn't cover the scrollbar
+        className={css({ flex: '1', width: '[calc(100% - 6px)]', alignSelf: 'flex-start', minHeight: '0' })}
         classNames={{
           viewport: css(shadedPanelBg, {
             paddingInline: '2',

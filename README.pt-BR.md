@@ -53,8 +53,6 @@ Resultado:
 Repositório de template — [likec4/template](https://github.com/likec4/template)\
 Disponível em — [https://template.likec4.dev](https://template.likec4.dev/view/index)
 
-[![Abrir no StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
-
 Confira o [Tutorial](https://likec4.dev/pt-br/tutorial/) para ter uma visão geral rápida do LikeC4.
 
 ## Como obter ajuda

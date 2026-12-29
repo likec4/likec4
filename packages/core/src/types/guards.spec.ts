@@ -39,6 +39,7 @@ describe('hasProp', () => {
     })
 
     it('returns false for missing property', () => {
+      // @ts-expect-error - other is not a valid property
       expect(hasProp('some')({ other: 1 })).toBe(false)
     })
   })

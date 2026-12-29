@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../test/testServices'
+import { describe } from 'vitest'
+import { test as it } from '../test'
 
 const model = `
   specification {
@@ -13,8 +13,8 @@ const model = `
 `
 
 describe('view routing validation', () => {
-  it('warns when routing is set both as a property and as autoLayout sugar', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('warns when routing is set both as a property and as autoLayout sugar', async ({ expect, t }) => {
+    const { validate } = t
     const { errors, warnings } = await validate(`
       ${model}
       views {
@@ -29,8 +29,8 @@ describe('view routing validation', () => {
     expect(warnings.join('\n')).toMatch(/routing/i)
   })
 
-  it('does not warn for a property alone or for sugar alone', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('does not warn for a property alone or for sugar alone', async ({ expect, t }) => {
+    const { validate } = t
     const { errors, warnings } = await validate(`
       ${model}
       views {

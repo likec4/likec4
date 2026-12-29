@@ -5,6 +5,7 @@ import { PortalToContainer } from '../../../components/PortalToContainer'
 import { SEQ_TRANSITION } from './motion'
 import { OutlineBody } from './OutlineBody'
 import { OutlineHeader } from './OutlineHeader'
+import { OutlinePanelResizeHandle } from './OutlinePanelResizeHandle'
 import { StoreProvider, useOutlinePanelWidth } from './StoreProvider'
 
 /**
@@ -36,11 +37,13 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
   return (
     <m.div
       layout="position"
+      // docked to the left edge: no panel shadow
+      data-docked
       className={vstack({
         position: 'absolute',
         top: '0',
         left: '0',
-        layerStyle: 'likec4.panel',
+        layerStyle: 'surface.panel',
         rounded: '0',
         gap: '0',
         padding: '0',
@@ -60,6 +63,7 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
       exit={{ opacity: 0, translateX: -40 }}
     >
       {children}
+      <OutlinePanelResizeHandle width={outlinePanelWidth} />
     </m.div>
   )
 }

@@ -1,5 +1,5 @@
-import { type ExpectStatic, describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { type ExpectStatic, describe } from 'vitest'
+import { type TestServices, test as it } from '../../test'
 
 const model = `
     specification {
@@ -21,9 +21,9 @@ const model = `
     }
   `
 
-function mkTestServices(expect: ExpectStatic) {
+function mkTestServices(expect: ExpectStatic, t: TestServices) {
   expect.hasAssertions()
-  const { validate } = createTestServices()
+  const { validate } = t
 
   const validateView = (view: string) =>
     validate(`
@@ -79,8 +79,8 @@ function mkTestServices(expect: ExpectStatic) {
 }
 
 describe('checkFqnRefExpr', () => {
-  it('should not warn', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should not warn', async ({ expect, t }) => {
+    const { validate } = t
     const { errors } = await validate(`${model}
       views {
         deployment view dep1 {
@@ -91,32 +91,32 @@ describe('checkFqnRefExpr', () => {
     expect(errors).toEqual([])
   })
 
-  it('should error if include model element', async ({ expect }) => {
-    const { invalid } = mkTestServices(expect)
+  it('should error if include model element', async ({ expect, t }) => {
+    const { invalid } = mkTestServices(expect, t)
     const { errors } = await invalid(`
         include e2
       `)
     expect(errors).toEqual(['Deployment view predicate must reference deployment model'])
   })
 
-  it('should error if include model element with selector', async ({ expect }) => {
-    const { invalid } = mkTestServices(expect)
+  it('should error if include model element with selector', async ({ expect, t }) => {
+    const { invalid } = mkTestServices(expect, t)
     const { errors } = await invalid(`
         include e2.**
       `)
     expect(errors).toEqual(['Deployment view predicate must reference deployment model'])
   })
 
-  it('should error if include instances internals', async ({ expect }) => {
-    const { invalid } = mkTestServices(expect)
+  it('should error if include instances internals', async ({ expect, t }) => {
+    const { invalid } = mkTestServices(expect, t)
     const { errors } = await invalid(`
         include i1.e2
       `)
     expect(errors).toEqual(['Must reference deployment nodes or instances, but not internals'])
   })
 
-  it('should warn if instance with selector', async ({ expect }) => {
-    const { onlyWarnings } = mkTestServices(expect)
+  it('should warn if instance with selector', async ({ expect, t }) => {
+    const { onlyWarnings } = mkTestServices(expect, t)
     const { warnings } = await onlyWarnings(`
         include i1._
       `)
@@ -125,15 +125,15 @@ describe('checkFqnRefExpr', () => {
     ])
   })
 
-  it('should not warn if node with selector', async ({ expect }) => {
-    const { valid } = mkTestServices(expect)
+  it('should not warn if node with selector', async ({ expect, t }) => {
+    const { valid } = mkTestServices(expect, t)
     await valid(`
         include n1._
       `)
   })
 
-  it('should not warn inside style', async ({ expect }) => {
-    const { valid } = mkTestServices(expect)
+  it('should not warn inside style', async ({ expect, t }) => {
+    const { valid } = mkTestServices(expect, t)
     await valid(`
       style e1 {
         color red
@@ -141,8 +141,8 @@ describe('checkFqnRefExpr', () => {
     `)
   })
 
-  it('should not warn inside style (instanceOf)', async ({ expect }) => {
-    const { valid } = mkTestServices(expect)
+  it('should not warn inside style (instanceOf)', async ({ expect, t }) => {
+    const { valid } = mkTestServices(expect, t)
     await valid(`
       style i1.e2 {
         color red

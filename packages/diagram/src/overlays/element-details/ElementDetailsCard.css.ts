@@ -40,7 +40,7 @@ export const card = css({
     transparent 80px
     ),
     linear-gradient(180deg, var(--likec4-palette-fill), var(--likec4-palette-fill) 4px, transparent 4px),
-    {colors.likec4.overlay.body}
+    {colors.surface.default}
   ]`,
   '& .react-flow__attribution': {
     display: 'none',
@@ -107,24 +107,17 @@ export const viewButton = hstack({
   transition: 'fast',
   border: `default`,
   borderStyle: 'dashed',
-  [viewTitleColor]: '{colors.mantine.dark[1]}',
+  [viewTitleColor]: '{colors.text.dimmed}',
+  [iconColor]: '{colors.text.subtle}',
   _hover: {
     background: 'surface.hover',
-    [iconColor]: '{colors.mantine.dark[1]}',
+    [iconColor]: '{colors.text.dimmed}',
     [viewTitleColor]: '{colors.text}',
-  },
-  _light: {
-    [iconColor]: '{colors.mantine.gray[6]}',
-    [viewTitleColor]: '{colors.mantine.gray[7]}',
-    _hover: {
-      [iconColor]: '{colors.mantine.gray[7]}',
-    },
   },
 
   '& .mantine-ThemeIcon-root': {
     transition: 'fast',
-    // color: fallbackVar(iconColor, 'mantine.dark[2])',
-    color: `[var(${iconColor}, {colors.mantine.dark[2]})]`,
+    color: `[var(${iconColor}, {colors.text.subtle})]`,
     '--ti-size': '22px',
     _hover: {
       color: 'text',
@@ -139,7 +132,7 @@ export const viewButton = hstack({
 export const ViewButtonTitle = styled('div', {
   base: {
     transition: 'fast',
-    color: `[var(${viewTitleColor}, {colors.mantine.gray[7]})]`,
+    color: `[var(${viewTitleColor}, {colors.text.dimmed})]`,
     fontSize: '[15px]',
     fontWeight: 'medium',
     lineHeight: '[1.4]',
@@ -173,7 +166,7 @@ export const facts = css({
 })
 
 export const factLabel = css({
-  textStyle: 'fieldLabel',
+  textStyle: 'caption',
   margin: '0',
   marginBottom: '2',
 })
@@ -193,7 +186,7 @@ export const technologyBadge = css({
 export const resizeHandle = css({
   position: 'absolute',
   boxSize: '[14px]',
-  border: `[3.5px solid {colors.mantine.dark[3]}]`,
+  border: `[3.5px solid {colors.border.strong}]`,
   borderTop: 'none',
   borderLeft: 'none',
   borderRadius: 'xs',
@@ -203,7 +196,7 @@ export const resizeHandle = css({
   cursor: '[se-resize]',
   _hover: {
     borderWidth: '[4px]',
-    borderColor: 'mantine.dark[1]',
+    borderColor: 'text.dimmed',
   },
 })
 
@@ -226,35 +219,28 @@ export const tabs = sva({
       gap: '1.5', // 6px
       padding: '1',
     },
+    // Tabs are buttons: the current tab is activated (Mantine sets aria-selected) and gets the gray "on" fill
     tab: {
+      textStyle: 'control',
       fontSize: 'xs',
-      fontWeight: 'medium',
       flexGrow: 1,
       padding: '[6px 8px]',
       transition: 'fast',
       borderRadius: 'sm',
-      color: 'mantine.gray[7]',
+      color: 'control.text',
       _hover: {
         transitionTimingFunction: 'out',
-        color: 'text',
-        background: 'mantine.gray[3]',
+        color: 'control.text.hover',
+        background: 'control.hover',
       },
-      ['&[data-active]']: {
+      _activated: {
         transition: 'none',
-        background: 'white',
-        shadow: 'xs',
+        fontWeight: 'medium',
         color: 'text',
-      },
-      _dark: {
-        color: 'mantine.dark[1]',
+        background: 'control',
         _hover: {
-          color: 'white',
-          background: 'mantine.dark[6]',
-        },
-
-        [`&:is([data-active])`]: {
-          color: 'white',
-          background: 'mantine.dark[5]',
+          color: 'text',
+          background: 'control',
         },
       },
     },
@@ -276,11 +262,7 @@ export const tabs = sva({
       },
     },
     tabLabel: {
-      fontSize: 'xxs',
-      fontFamily: 'body',
-      textTransform: 'uppercase',
-      fontWeight: 'medium',
-      letterSpacing: 'caps.sm',
+      textStyle: 'caption',
     },
   },
 })

@@ -86,7 +86,7 @@ export const ManualLayoutToolsButton = memo(() => {
       <PopoverDropdown
         className={hstack({
           gap: '0.5',
-          layerStyle: 'likec4.panel',
+          layerStyle: 'surface.popover',
           padding: '1',
           pointerEvents: 'all',
         })}>

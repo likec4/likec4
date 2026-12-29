@@ -153,6 +153,9 @@ for (const e of elements) {
     const hit = e.lang === 'py'
       // Symbol candidates (pkg.mod.Symbol) fall back to their module file.
       ? pyModules.get(spec) ?? pyModules.get(spec.split('.').slice(0, -1).join('.')) ?? null
+      : e.lang === 'java'
+      // scan.mjs already resolved Java imports to the files declaring the types.
+      ? (fileFqn.has(spec) ? spec : null)
       : resolveRel(e.file, spec, (c) => fileFqn.has(c))
     if (hit) wire(hit)
   }

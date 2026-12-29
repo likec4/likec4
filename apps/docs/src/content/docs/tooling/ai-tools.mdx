@@ -29,7 +29,7 @@ This uses the <a href="https://www.skillsdk.dev/" target="_blank">Agent Skills D
 | Skill | Description |
 |-------|-------------|
 | `likec4-dsl` | Complete DSL reference — specification, model, views, deployment, predicates, examples |
-| `code-to-likec4` | Scan a TypeScript/JavaScript or Python codebase and generate a validated LikeC4 model |
+| `code-to-likec4` | Scan a TypeScript/JavaScript, Python or Java codebase and generate a validated LikeC4 model |
 
 Works with Claude Code, Cursor, Windsurf, and other agents that support the protocol.
 
@@ -166,8 +166,26 @@ When the server is shared, leave out the tools that write to the workspace (`app
 likec4 mcp --http --read-only
 ```
 
-Read-only mode does not restrict who can call the server: the http server has no authentication,
-and the remaining tools return the model. Restrict network access to it, or put it behind an authenticated proxy.
+Read-only mode does not restrict who can call the server, and the remaining tools return the model:
+restrict network access to it, or require users to sign in.
+
+To require users to sign in, point the server to the OAuth authorization server of your identity provider.
+`/mcp` then answers 401 without a valid access token of that issuer, and serves the
+[protected resource metadata](https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization)
+MCP clients start the sign-in from. Register a public client (authorization code with PKCE) with the
+provider, and give its id to the clients (e.g. `claude mcp add --client-id`):
+
+```sh
+likec4 mcp --http \
+  --auth-issuer https://example.okta.com/oauth2/default \
+  --auth-resource https://architecture.example.com/mcp \
+  --auth-audience api://default \
+  --auth-client-ids 0oa1234567890 \
+  --auth-scopes openid,profile,offline_access
+```
+
+`--auth-audience` defaults to the resource URL; `--auth-client-ids` restricts the tokens accepted to
+those issued to the listed clients, when the audience is shared with other applications.
 
 #### Using `@likec4/mcp` package
 

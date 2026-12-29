@@ -146,17 +146,13 @@ export const markdownBlock = defineRecipe({
 
     '& :where(mark)': {
       fontSize: 'var(--text-fz-md)',
-      backgroundColor: mantine.colors.yellow[2],
-      color: 'inherit',
-      _dark: {
-        backgroundColor: mantine.colors.yellow[5],
-        color: mantine.colors.black,
-      },
+      backgroundColor: 'mark',
+      color: 'mark.text',
     },
 
     '& :where(a)': {
       fontSize: 'var(--text-fz-md)',
-      color: mantine.colors.anchor,
+      color: 'text.link',
       textDecoration: 'none',
       fontWeight: '450',
       _hover: {
@@ -298,18 +294,12 @@ export const markdownBlock = defineRecipe({
       captionSide: 'bottom',
       marginBottom: 'var(--typography-spacing)',
 
-      _light: {
-        ['--table-border-color']: '{colors.gray[3]}',
-      },
-
-      _dark: {
-        ['--table-border-color']: '{colors.dark[4]}',
-      },
+      ['--table-border-color']: '{colors.border.default}',
 
       '& :where(caption)': {
         marginTop: 'calc(.5 * var(--typography-spacing) + 1px)',
         fontSize: 'var(--text-fz-sm)',
-        color: 'var(--mantine-color-dimmed)',
+        color: 'text.dimmed',
       },
 
       '& :where(th)': {

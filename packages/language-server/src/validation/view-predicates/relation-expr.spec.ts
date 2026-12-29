@@ -1,5 +1,5 @@
-import { type ExpectStatic, describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { type ExpectStatic, describe } from 'vitest'
+import { type TestServices, test as it } from '../../test'
 
 const model = `
     specification {
@@ -21,9 +21,9 @@ const model = `
     }
   `
 
-function mkTestServices(expect: ExpectStatic) {
+function mkTestServices(expect: ExpectStatic, t: TestServices) {
   expect.hasAssertions()
-  const { validate } = createTestServices()
+  const { validate } = t
 
   const validateView = (view: string) =>
     validate(`
@@ -80,23 +80,23 @@ function mkTestServices(expect: ExpectStatic) {
 
 describe('ExpressionV2', () => {
   describe('DirectedRelationExpr', () => {
-    it('should not warn', async ({ expect }) => {
-      const { valid } = mkTestServices(expect)
+    it('should not warn', async ({ expect, t }) => {
+      const { valid } = mkTestServices(expect, t)
       await valid(`
         include n1 <-> n2
       `)
     })
 
-    it('should error if model reference in include', async ({ expect }) => {
-      const { invalid } = mkTestServices(expect)
+    it('should error if model reference in include', async ({ expect, t }) => {
+      const { invalid } = mkTestServices(expect, t)
       const { errors } = await invalid(`
         include * -> e2
       `)
       expect(errors).toEqual(['Model reference is allowed in exclude predicate only'])
     })
 
-    it('should not warn if model reference in exclude', async ({ expect }) => {
-      const { valid } = mkTestServices(expect)
+    it('should not warn if model reference in exclude', async ({ expect, t }) => {
+      const { valid } = mkTestServices(expect, t)
       await valid(`
         exclude e2 -> *
       `)
@@ -104,23 +104,23 @@ describe('ExpressionV2', () => {
   })
 
   describe('IncomingRelationExpr', () => {
-    it('should not warn', async ({ expect }) => {
-      const { valid } = mkTestServices(expect)
+    it('should not warn', async ({ expect, t }) => {
+      const { valid } = mkTestServices(expect, t)
       await valid(`
         include -> n1._
       `)
     })
 
-    it('should error if model reference in include', async ({ expect }) => {
-      const { invalid } = mkTestServices(expect)
+    it('should error if model reference in include', async ({ expect, t }) => {
+      const { invalid } = mkTestServices(expect, t)
       const { errors } = await invalid(`
         include -> e2
       `)
       expect(errors).toEqual(['Model reference is allowed in exclude predicate only'])
     })
 
-    it('should not warn if model reference in exclude', async ({ expect }) => {
-      const { valid } = mkTestServices(expect)
+    it('should not warn if model reference in exclude', async ({ expect, t }) => {
+      const { valid } = mkTestServices(expect, t)
       await valid(`
         exclude -> e2
       `)

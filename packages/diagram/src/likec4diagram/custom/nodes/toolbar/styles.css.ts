@@ -1,9 +1,8 @@
 import { css } from '@likec4/styles/css'
 
 export const toolbarTitle = css({
-  color: 'text.dimmed',
-  fontSize: 'xxs',
-  fontWeight: 'bold',
+  textStyle: 'caption',
+  fontWeight: 'medium',
   maxWidth: '[220px]',
   cursor: 'default',
   userSelect: 'all',

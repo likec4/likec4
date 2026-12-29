@@ -1,9 +1,9 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { createTestServices, test as it } from '../../test'
 
 describe('parseIconProperty', () => {
-  it('should parse working library icon references', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should parse working library icon references', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -31,8 +31,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp7').icon).toBe('md:account-circle')
   })
 
-  it('should handle "none" value as literal string', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should handle "none" value as literal string', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -47,8 +47,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp1').icon).toBe('none')
   })
 
-  it('should parse HTTP/HTTPS/FTP URLs correctly', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should parse HTTP/HTTPS/FTP URLs correctly', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -66,8 +66,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp3').icon).toBe('ftp://ftp.example.com/icon.gif')
   })
 
-  it('should reject file:// URLs with validation error', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should reject file:// URLs with validation error', async ({ expect, t }) => {
+    const { validate } = t
     const result = await validate(`
       specification {
         element component
@@ -80,8 +80,8 @@ describe('parseIconProperty', () => {
     expect(result.errors).toContain('Icon URI must not start with file://')
   })
 
-  it('should cause parsing errors for data: URLs', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should cause parsing errors for data: URLs', async ({ expect, t }) => {
+    const { validate } = t
     const result = await validate(`
       specification {
         element component
@@ -96,8 +96,8 @@ describe('parseIconProperty', () => {
     expect(result.errors[0]).toContain('but found: \'data\'')
   })
 
-  it('should resolve relative paths with workspace prefix', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should resolve relative paths with workspace prefix', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -118,8 +118,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp3').icon).toBeNull()
   })
 
-  it('should resolve absolute paths with workspace prefix', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should resolve absolute paths with workspace prefix', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -136,8 +136,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp2').icon).toBe('file:///test/workspace/global/icon.gif')
   })
 
-  it('should return null for invalid image aliases', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should return null for invalid image aliases', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -251,8 +251,8 @@ describe('parseIconProperty', () => {
     )
   })
 
-  it('should parse icons from style blocks (not return null)', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should parse icons from style blocks (not return null)', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -276,8 +276,8 @@ describe('parseIconProperty', () => {
     expect(element.shape).toBe('cylinder')
   })
 
-  it('should handle unsupported URL schemes', async ({ expect }) => {
-    const { validate } = createTestServices()
+  it('should handle unsupported URL schemes', async ({ expect, t }) => {
+    const { validate } = t
     const result = await validate(`
       specification {
         element component
@@ -292,8 +292,8 @@ describe('parseIconProperty', () => {
     expect(result.errors.some(error => error.includes('but found: \'mailto\''))).toBe(true)
   })
 
-  it('should demonstrate comprehensive icon parsing behavior', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should demonstrate comprehensive icon parsing behavior', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -347,8 +347,8 @@ describe('parseIconProperty', () => {
     expect(model.element('style_icon').icon).toBe('https://example.com/styled.svg')
   })
 
-  it('should validate explicit relative path resolution', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should validate explicit relative path resolution', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component
@@ -368,8 +368,8 @@ describe('parseIconProperty', () => {
     expect(model.element('comp3').icon).toBe('file:///test/workspace/abs/icon.webp')
   })
 
-  it('should return null for implicit relative paths', async ({ expect }) => {
-    const { validate, buildLikeC4Model } = createTestServices()
+  it('should return null for implicit relative paths', async ({ expect, t }) => {
+    const { validate, buildLikeC4Model } = t
     await validate(`
       specification {
         element component

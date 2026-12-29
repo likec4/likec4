@@ -7,11 +7,11 @@ export function ihead<T>(): (iterable: Iterable<T>) => T | undefined
  */
 export function ihead<T>(iterable: Iterable<T>): T | undefined
 
-export function ihead<T>(iterable?: Iterable<T>) {
-  if (!iterable) {
+export function ihead<T>(...args: [] | [Iterable<T>]) {
+  if (args.length === 0) {
     return _head
   }
-  return _head(iterable)
+  return _head(args[0])
 }
 
 function _head<T>(iter: Iterable<T>) {

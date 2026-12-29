@@ -23,6 +23,7 @@ import {
   notationProperty,
   notesProperty,
   styleProperties,
+  technologyProperty,
   titleProperty,
 } from './properties'
 
@@ -229,6 +230,7 @@ export const fqnExprCustom = zodOp(schemas.fqnExprCustom)(({ ctx: { custom }, ex
     body('with')(
       titleProperty(),
       descriptionProperty(),
+      technologyProperty(),
       notationProperty(),
       notesProperty(),
       property('navigateTo'),
@@ -366,6 +368,7 @@ export const relationExprCustom = zodOp(schemas.relationExprCustom)(({ ctx: { cu
     body('with')(
       titleProperty(),
       descriptionProperty(),
+      technologyProperty(),
       notationProperty(),
       markdownProperty('notes'),
       property('navigateTo'),
