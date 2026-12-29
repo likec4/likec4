@@ -6,7 +6,7 @@ import { IconArrowRight } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useState } from 'react'
 import { ShapeMark } from '../elements/ShapeMark'
-import { type ListRow, hitDomId, SCOPE_LABELS } from './list-rows'
+import { type ListRow, deploymentCaption, GROUP_HITS, hitDomId, SCOPE_LABELS } from './list-rows'
 import { type SearchGroup, type SearchHit, splitMatch } from './model-search'
 
 const TITLE_HEIGHT = 30
@@ -173,7 +173,7 @@ function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
         <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
       </styled.span>
       <styled.span flex="1" minWidth="0" textStyle="control" color="text.dimmed" truncate>
-        Show all {group.total} {SCOPE_LABELS[group.scope].toLowerCase()}
+        Show all {group.total} {GROUP_HITS[group.scope]}
       </styled.span>
       {selected && <Kbd size="xs">↵</Kbd>}
     </Row>
@@ -193,7 +193,9 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   const styles = useLikeC4Styles()
   const icon = (() => {
     switch (hit.type) {
-      case 'element': {
+      case 'element':
+      // a deployed instance and a deployment node by their shape too: the caption tells what they are
+      case 'deployment': {
         return <ShapeMark shape={hit.shape} fill={styles.colors(hit.color).elements.fill} />
       }
       case 'view': {
@@ -218,6 +220,8 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
         return hit.title
           ? [hit.title, `${hit.source.title} → ${hit.target.title}`]
           : [`${hit.source.title} → ${hit.target.title}`, hit.technology]
+      case 'deployment':
+        return [hit.title, deploymentCaption(hit)]
     }
   })()
   return (

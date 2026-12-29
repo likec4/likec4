@@ -1,4 +1,4 @@
-import type { Color, ElementShape, Fqn, RelationId, ViewId } from '@likec4/core/types'
+import type { Color, DeploymentFqn, ElementShape, Fqn, RelationId, ViewId } from '@likec4/core/types'
 import type { Writable } from 'type-fest'
 import { parentFqn } from '@likec4/core'
 import { type LikeC4Model, isLikeC4ViewsFolder } from '@likec4/core/model'
@@ -6,10 +6,10 @@ import { compareNatural } from '@likec4/core/utils'
 import { createFuzzySearch, matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
 import { entries, sort } from 'remeda'
 
-export type SearchScope = 'all' | 'elements' | 'views' | 'relationships'
+export type SearchScope = 'all' | 'elements' | 'views' | 'relationships' | 'deployment'
 
 /** Scopes in the order Tab goes through them */
-export const SEARCH_SCOPES: ReadonlyArray<SearchScope> = ['all', 'elements', 'views', 'relationships']
+export const SEARCH_SCOPES: ReadonlyArray<SearchScope> = ['all', 'elements', 'views', 'relationships', 'deployment']
 
 type Metadata = Readonly<Record<string, string | ReadonlyArray<string>>>
 
@@ -55,7 +55,30 @@ export interface RelationshipHit {
   readonly metadata: Metadata
 }
 
-export type SearchHit = ElementHit | ViewHit | RelationshipHit
+/** A deployed instance or a deployment node, of the deployment model */
+export interface DeploymentHit {
+  readonly type: 'deployment'
+  readonly id: DeploymentFqn
+  /** What it is, named as the subjects of the inspector are */
+  readonly is: 'instance' | 'deploymentNode'
+  readonly name: string
+  readonly title: string
+  /** The kind of a deployment node; a deployed instance has the kind of its element */
+  readonly kind: string
+  readonly summary: string | null
+  readonly technology: string | null
+  readonly color: Color
+  readonly shape: ElementShape
+  /** A deployed instance has the tags of its element too, and its metadata unless it sets its own */
+  readonly tags: ReadonlyArray<string>
+  readonly metadata: Metadata
+  /** The element a deployed instance is an instance of, null for a deployment node */
+  readonly element: { readonly id: Fqn; readonly title: string } | null
+  /** Titles of the deployment nodes it is in, from the top */
+  readonly path: ReadonlyArray<string>
+}
+
+export type SearchHit = ElementHit | ViewHit | RelationshipHit | DeploymentHit
 
 export interface SearchGroup<T extends SearchHit = SearchHit> {
   readonly scope: Exclude<SearchScope, 'all'>
@@ -66,7 +89,8 @@ export interface SearchGroup<T extends SearchHit = SearchHit> {
 }
 
 /**
- * A filter of the search: a tag, a kind (of elements and relationships) or a metadata value.
+ * A filter of the search: a tag, a kind (of elements, relationships, deployment nodes and deployed instances)
+ * or a metadata value.
  * Picked from the suggestions, a filter is exact; typed in the text (`#ap`, `kind:app`, `meta:owner=ch`),
  * it is partial and matches as the text goes.
  */
@@ -94,7 +118,7 @@ export function filterToken(filter: SearchFilter): string {
 
 export interface Facet {
   readonly filter: SearchFilter
-  /** How many elements, views and relationships have it */
+  /** How many hits of the index have it */
   readonly count: number
 }
 
@@ -102,11 +126,14 @@ export interface ModelSearchIndex {
   readonly elements: ReadonlyArray<ElementHit>
   readonly views: ReadonlyArray<ViewHit>
   readonly relationships: ReadonlyArray<RelationshipHit>
+  /** Deployment nodes and deployed instances, in the order of the tree of the deployment model */
+  readonly deployment: ReadonlyArray<DeploymentHit>
   /** Tags, kinds and metadata values of the model, the most used first */
   readonly facets: ReadonlyArray<Facet>
   fuzzyElements(text: string): ElementHit[]
   fuzzyViews(text: string): ViewHit[]
   fuzzyRelationships(text: string): RelationshipHit[]
+  fuzzyDeployment(text: string): DeploymentHit[]
 }
 
 /** How many hits of each group the scope of all shows */
@@ -204,11 +231,31 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       description: relation.description.text,
     })
   }
+  const deployment: DeploymentHit[] = []
+  for (const deployed of model.deployment.elements()) {
+    deployment.push({
+      type: 'deployment',
+      id: deployed.id,
+      is: deployed.isInstance() ? 'instance' : 'deploymentNode',
+      name: deployed.name,
+      title: deployed.title,
+      kind: deployed.kind,
+      color: deployed.color,
+      shape: deployed.shape,
+      summary: deployed.summary.text,
+      technology: deployed.technology,
+      tags: deployed.tags,
+      metadata: deployed.metadata,
+      element: deployed.isInstance() ? { id: deployed.element.id, title: deployed.element.title } : null,
+      path: [...deployed.ancestors()].reverse().map(a => a.title),
+    })
+  }
   return {
     elements: inTreeOrder(elements),
     views,
     relationships,
-    facets: collectFacets([...elements, ...views, ...relationships]),
+    deployment: inTreeOrder(deployment),
+    facets: collectFacets([...elements, ...views, ...relationships, ...deployment]),
     fuzzyElements: createFuzzySearch(elements, [
       { name: 'name', weight: 8, getFn: e => e.name },
       { name: 'title', weight: 4, getFn: e => e.title },
@@ -236,21 +283,33 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
       { name: 'kind', getFn: r => r.kind },
       { name: 'tags', getFn: r => r.tags },
     ]),
+    // as the elements, and a deployed instance by its element too
+    fuzzyDeployment: createFuzzySearch(deployment, [
+      { name: 'name', weight: 8, getFn: d => d.name },
+      { name: 'title', weight: 4, getFn: d => d.title },
+      { name: 'id', weight: 3, getFn: d => d.id },
+      { name: 'elementTitle', weight: 2, getFn: d => d.element?.title },
+      { name: 'elementId', weight: 2, getFn: d => d.element?.id },
+      { name: 'summary', weight: 2, getFn: d => d.summary },
+      { name: 'technology', weight: 1, getFn: d => d.technology },
+      { name: 'kind', getFn: d => d.kind },
+      { name: 'tags', getFn: d => d.tags },
+    ]),
   }
 }
 
 /**
- * Elements as the tree of the model goes: each one followed by its children
+ * Elements as the tree of the model goes (or of the deployment model): each one followed by its children
  * (an element whose parent is left out is at the top)
  */
-function inTreeOrder(elements: ReadonlyArray<ElementHit>): ElementHit[] {
-  const ids = new Set<Fqn>(elements.map(e => e.id))
-  const children = Map.groupBy(elements, e => {
+function inTreeOrder<T extends ElementHit | DeploymentHit>(elements: ReadonlyArray<T>): T[] {
+  const ids = new Set<string>(elements.map(e => e.id))
+  const children = Map.groupBy(elements, (e): string | null => {
     const parent = parentFqn(e.id)
     return parent && ids.has(parent) ? parent : null
   })
-  const ordered: ElementHit[] = []
-  const visit = (parent: Fqn | null) => {
+  const ordered: T[] = []
+  const visit = (parent: string | null) => {
     for (const element of children.get(parent) ?? []) {
       ordered.push(element)
       visit(element.id)
@@ -269,6 +328,9 @@ function shortMatchFields(hit: SearchHit): ReadonlyArray<string> {
       return [hit.title, hit.id]
     case 'relationship':
       return [hit.title, hit.technology, hit.source.title, hit.target.title]
+    case 'deployment':
+      // a deployed instance is found by its element too: it may have a title of its own
+      return hit.element ? [hit.title, hit.name, hit.element.title] : [hit.title, hit.name]
   }
 }
 
@@ -381,8 +443,9 @@ function group<T extends SearchHit>(
 
 /**
  * Searches the model: the groups of the scope, empty ones left out.
- * With neither text nor filters it browses: every element, in the order of the tree, and every view
- * (so typing only narrows what is shown); every relationship only in their own scope (too many to go with the rest).
+ * With neither text nor filters it browses: every element, in the order of the tree, every view, and the deployment
+ * model, in the order of its tree (so typing only narrows what is shown); every relationship only in their own scope
+ * (too many to go with the rest).
  * A word of a letter or two matches the start of a word, a longer one anywhere in a word;
  * if nothing matches, the search is fuzzy (for typos).
  * `counts` has what each scope shows, for the scope switch.
@@ -409,6 +472,7 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
     : find(index.relationships, index.fuzzyRelationships, words, filterByConditions)
   // browsing, all the scopes but their own leave the relationships out
   const relationshipsShown = browsing && scope !== 'relationships' ? [] : relationships
+  const deployment = find(index.deployment, index.fuzzyDeployment, words, filterByConditions)
 
   const limit = scope === 'all' ? ALL_SCOPE_LIMIT : SCOPE_LIMIT
   const groups: SearchGroup[] = []
@@ -421,14 +485,18 @@ export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: 
   if (scope === 'all' || scope === 'relationships') {
     groups.push(group('relationships', relationshipsShown, limit))
   }
+  if (scope === 'all' || scope === 'deployment') {
+    groups.push(group('deployment', deployment, limit))
+  }
   return {
     groups: groups.filter(g => g.total > 0),
     counts: {
       // what the All scope shows
-      all: elements.length + views.length + (browsing ? 0 : relationships.length),
+      all: elements.length + views.length + (browsing ? 0 : relationships.length) + deployment.length,
       elements: elements.length,
       views: views.length,
       relationships: relationships.length,
+      deployment: deployment.length,
     },
   }
 }

@@ -1,10 +1,29 @@
-import type { SearchGroup, SearchHit, SearchScope } from './model-search'
+import type { DeploymentHit, SearchGroup, SearchHit, SearchScope } from './model-search'
 
 export const SCOPE_LABELS: Record<SearchScope, string> = {
   all: 'All',
   elements: 'Elements',
   views: 'Views',
   relationships: 'Relationships',
+  deployment: 'Deployment',
+}
+
+/** What the hits of a group are, in a sentence: "Show all 12 views" */
+export const GROUP_HITS: Record<SearchGroup['scope'], string> = {
+  elements: 'elements',
+  views: 'views',
+  relationships: 'relationships',
+  // the deployment model has no one word for both
+  deployment: 'deployment nodes and instances',
+}
+
+/**
+ * What a deployment hit is, then where: the element of a deployed instance or the kind of a deployment node,
+ * and the deployment nodes it is in
+ */
+export function deploymentCaption(hit: DeploymentHit): string {
+  const what = hit.element ? `instance of ${hit.element.title}` : hit.kind
+  return hit.path.length > 0 ? `${what} · ${hit.path.join(' / ')}` : what
 }
 
 export const hitDomId = (index: number) => `likec4-search-hit-${index}`

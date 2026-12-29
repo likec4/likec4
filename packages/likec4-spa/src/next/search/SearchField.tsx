@@ -147,7 +147,7 @@ export function SearchField({
             ref={ref}
             autoFocus
             role="combobox"
-            aria-label="Search elements, views and relationships"
+            aria-label="Search elements, views, relationships and the deployment model"
             aria-expanded="true"
             aria-controls="likec4-search-results"
             aria-autocomplete="list"

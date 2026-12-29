@@ -68,7 +68,7 @@ describe('searchModel', () => {
     expect(relationships).toBeGreaterThan(0)
     const result = searchModel(index, '', 'relationships')
     expect(ids(result, 'relationships')).toHaveLength(relationships)
-    expect(result.counts).toEqual({ all: 8, elements: 6, views: 2, relationships })
+    expect(result.counts).toEqual({ all: 8, elements: 6, views: 2, relationships, deployment: 0 })
     expect(searchModel(index, '', 'all').counts).toEqual(result.counts)
   })
 
@@ -113,7 +113,7 @@ describe('searchModel', () => {
   it('counts every scope, whatever the scope shown', () => {
     const result = searchModel(index, '#legacy', 'views')
     expect(result.groups).toEqual([])
-    expect(result.counts).toEqual({ all: 2, elements: 1, views: 0, relationships: 1 })
+    expect(result.counts).toEqual({ all: 2, elements: 1, views: 0, relationships: 1, deployment: 0 })
   })
 
   it('keeps the path of an element and the folder of a view', () => {
@@ -147,6 +147,136 @@ describe('searchModel', () => {
     expect(all).toMatchObject({ total: ALL_SCOPE_LIMIT + 4 })
     expect(all?.hits).toHaveLength(ALL_SCOPE_LIMIT)
     expect(searchModel(many, 'card', 'elements').groups[0]?.hits).toHaveLength(ALL_SCOPE_LIMIT + 4)
+  })
+})
+
+describe('deployment model', () => {
+  const deployed = createModelSearchIndex(
+    Builder
+      .specification({
+        elements: { system: {}, component: {} },
+        deployments: { environment: {}, zone: { tags: ['managed'] } },
+        tags: { legacy: {}, managed: {} },
+        metadataKeys: ['owner', 'region'],
+      })
+      .model(({ system, component }, _) =>
+        _(
+          system('shop', 'Shop'),
+          component('shop.api', { title: 'Shop API', technology: 'Go', metadata: { owner: 'checkout' } }),
+          component('shop.db', { title: 'Orders DB', tags: ['legacy'] }),
+        )
+      )
+      .deployment(({ environment, zone, instanceOf }, _) =>
+        _(
+          environment('prod', 'Production').with(
+            zone('eu', { title: 'Europe', technology: 'AWS', metadata: { region: 'eu-west-1' } }).with(
+              instanceOf('shop.api'),
+              instanceOf('primary', 'shop.db', { title: 'Primary' }),
+            ),
+          ),
+          environment('staging', 'Staging').with(
+            instanceOf('shop.api'),
+          ),
+        )
+      )
+      .views(({ deploymentView, $include }, _) => _(deploymentView('production', $include('prod.**'))))
+      .toLikeC4Model(),
+  )
+
+  it('browses deployment nodes and deployed instances in the order of their tree, as a group of their own', () => {
+    const all = searchModel(deployed, '', 'all')
+    expect(all.groups.map(g => g.scope)).toEqual(['elements', 'views', 'deployment'])
+    expect(ids(all, 'deployment')).toEqual([
+      'prod',
+      'prod.eu',
+      'prod.eu.api',
+      'prod.eu.primary',
+      'staging',
+      'staging.api',
+    ])
+    expect(all.counts).toEqual({ all: 10, elements: 3, views: 1, relationships: 0, deployment: 6 })
+    // only them in their scope
+    const scoped = searchModel(deployed, '', 'deployment')
+    expect(scoped.groups.map(g => g.scope)).toEqual(['deployment'])
+    expect(scoped.counts).toEqual(all.counts)
+  })
+
+  it('finds them by title and by id', () => {
+    expect(ids(searchModel(deployed, 'europe', 'deployment'), 'deployment')).toEqual(['prod.eu'])
+    // the last part of the id, as an element
+    expect(ids(searchModel(deployed, 'eu', 'deployment'), 'deployment')).toEqual(['prod.eu'])
+    // the whole id is no title: the fuzzy search has it
+    expect(ids(searchModel(deployed, 'prod.eu.primary', 'deployment'), 'deployment')[0]).toBe('prod.eu.primary')
+  })
+
+  it('tells a deployed instance from a deployment node, its element and the nodes it is in', () => {
+    const hit = (id: string) => deployed.deployment.find(d => d.id === id)
+    expect(hit('prod.eu')).toMatchObject({ is: 'deploymentNode', kind: 'zone', element: null, path: ['Production'] })
+    expect(hit('prod.eu.primary')).toMatchObject({
+      is: 'instance',
+      title: 'Primary',
+      kind: 'component',
+      element: { id: 'shop.db', title: 'Orders DB' },
+      path: ['Production', 'Europe'],
+    })
+    // an instance has the title of its element, unless it has its own
+    expect(hit('staging.api')).toMatchObject({ title: 'Shop API', technology: 'Go', path: ['Staging'] })
+  })
+
+  it('finds a deployed instance by its element, whatever its own title', () => {
+    expect(ids(searchModel(deployed, 'orders', 'deployment'), 'deployment')).toEqual(['prod.eu.primary'])
+    expect(ids(searchModel(deployed, 'shop api', 'deployment'), 'deployment')).toEqual(['prod.eu.api', 'staging.api'])
+    // the element is a hit of its own group
+    expect(ids(searchModel(deployed, 'orders', 'all'), 'elements')).toEqual(['shop.db'])
+  })
+
+  it('applies the filters: tags, kinds and metadata, of a deployed instance those of its element too', () => {
+    // the tag of the element, and of the kind of a deployment node
+    expect(ids(searchModel(deployed, '#legacy', 'deployment'), 'deployment')).toEqual(['prod.eu.primary'])
+    expect(ids(searchModel(deployed, '', 'deployment', [{ type: 'tag', tag: 'managed' }]), 'deployment'))
+      .toEqual(['prod.eu'])
+    expect(ids(searchModel(deployed, 'kind:environment', 'deployment'), 'deployment')).toEqual(['prod', 'staging'])
+    expect(ids(searchModel(deployed, '', 'all', [{ type: 'kind', kind: 'component' }]), 'deployment'))
+      .toEqual(['prod.eu.api', 'prod.eu.primary', 'staging.api'])
+    expect(ids(searchModel(deployed, 'meta:region=eu-west', 'deployment'), 'deployment')).toEqual(['prod.eu'])
+    expect(ids(searchModel(deployed, 'meta:owner=checkout', 'deployment'), 'deployment'))
+      .toEqual(['prod.eu.api', 'staging.api'])
+    // words and a filter: both
+    expect(ids(searchModel(deployed, 'api #legacy', 'deployment'), 'deployment')).toEqual([])
+  })
+
+  it('counts them in the facets', () => {
+    const count = (token: string) => suggestFilters(deployed.facets, token, []).map(f => [f.filter, f.count])
+    expect(count('kind:env')).toEqual([[{ type: 'kind', kind: 'environment' }, 2]])
+    // the element and its two instances
+    expect(count('meta:owner')).toEqual([[{ type: 'metadata', key: 'owner', value: 'checkout' }, 3]])
+    expect(count('#man')).toEqual([[{ type: 'tag', tag: 'managed' }, 1]])
+  })
+
+  it('shows a few of them in the scope of all, every match in their scope', () => {
+    const many = createModelSearchIndex(
+      Builder
+        .specification({ elements: { component: {} }, deployments: { vm: {} } })
+        .deployment(({ vm }, _) =>
+          _(
+            vm('vm0', 'Machine 0'),
+            vm('vm1', 'Machine 1'),
+            vm('vm2', 'Machine 2'),
+            vm('vm3', 'Machine 3'),
+            vm('vm4', 'Machine 4'),
+            vm('vm5', 'Machine 5'),
+            vm('vm6', 'Machine 6'),
+            vm('vm7', 'Machine 7'),
+            vm('vm8', 'Machine 8'),
+            vm('vm9', 'Machine 9'),
+          )
+        )
+        .toLikeC4Model(),
+    )
+    const all = searchModel(many, 'machine', 'all').groups[0]
+    expect(all).toMatchObject({ scope: 'deployment', total: ALL_SCOPE_LIMIT + 2 })
+    expect(all?.hits).toHaveLength(ALL_SCOPE_LIMIT)
+    expect(searchModel(many, 'machine', 'deployment').groups[0]?.hits).toHaveLength(ALL_SCOPE_LIMIT + 2)
   })
 })
 

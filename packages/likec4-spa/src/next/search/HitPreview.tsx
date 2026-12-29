@@ -1,24 +1,28 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { AnyLayouted, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
-import { LikeC4ViewThumbnail, MarkdownWithRefs, ViewIcon } from '@likec4/diagram'
+import { LikeC4ViewThumbnail, MarkdownWithRefs, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { HStack, styled } from '@likec4/styles/jsx'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
-import { type ElementLook, useElementLook } from '../elements/element-look'
+import { type ElementLook, useElementLook, useInstanceLook } from '../elements/element-look'
+import { ElementLabel, ElementRowLabel } from '../elements/ElementLabel'
 import { ElementMark } from '../elements/ElementMark'
 import { RelationshipEnds, RelationshipRowLabel } from '../elements/RelationshipLabel'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { RowButton, RowCaption, RowList, RowMeta, RowText } from '../ui/rows'
-import { FactList, Section, SectionTitle } from '../ui/sections'
+import { Fact, FactList, Section, SectionTitle } from '../ui/sections'
 
 /** How many relationships of each direction the preview lists, the inspector has them all */
 const RELATIONSHIPS_LIMIT = 5
 
 /** How many views the preview lists */
 const VIEWS_LIMIT = 6
+
+/** How many of those deployed in a deployment node the preview lists */
+const INSIDE_LIMIT = 6
 
 /**
  * What the active hit is, read only: the header, the actions under it, then what the inspector would show.
@@ -48,6 +52,10 @@ export function HitPreview({ hit, actions, onClose }: {
       return relation?.isModelRelation()
         ? <RelationshipPreview relation={relation} actions={actions} onClose={onClose} />
         : null
+    }
+    case 'deployment': {
+      const deployed = model.deployment.findElement(hit.id)
+      return deployed ? <DeploymentPreview deployed={deployed} actions={actions} onClose={onClose} /> : null
     }
   }
 }
@@ -176,6 +184,117 @@ function RelationshipPreview({ relation, actions, onClose }: {
       {facts.length > 0 && (
         <Section>
           <Facts entries={facts} />
+        </Section>
+      )}
+
+      {views.length > 0 && <ViewRows views={views} meta={() => null} onClose={onClose} />}
+    </>
+  )
+}
+
+/**
+ * A deployed instance or a deployment node, as the inspector shows them: what it is and where,
+ * then what an element has. An instance has the relationships of its element
+ */
+function DeploymentPreview({ deployed, actions, onClose }: {
+  deployed: LikeC4Model.DeploymentElement
+  actions: ReactNode
+  onClose: () => void
+}) {
+  const styles = useLikeC4Styles()
+  const elementLook = useElementLook()
+  const instanceLook = useInstanceLook()
+  const look = (of: LikeC4Model.DeploymentElement): ElementLook =>
+    of.isInstance() ? instanceLook(of) : { shape: of.shape, fill: styles.colors(of.color).elements.fill }
+  const element = deployed.isInstance() ? deployed.element : null
+  const technologies = deployed.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
+  // the deployment nodes it is in, from the top
+  const path = [...deployed.ancestors()].reverse().map(a => a.title)
+  const inside = deployed.isDeploymentNode() ? [...deployed.children()] : []
+  const incoming = element ? [...element.incoming()] : []
+  const outgoing = element ? [...element.outgoing()] : []
+  const metadata = entries(deployed.metadata).sort(([a], [b]) => a.localeCompare(b))
+  const views = [...deployed.views()]
+  const hidden = inside.length - INSIDE_LIMIT
+
+  return (
+    <>
+      <header>
+        <HStack gap="3">
+          <ElementMark element={deployed} fill={look(deployed).fill} />
+          <styled.h2 margin="0" minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
+            {deployed.title}
+          </styled.h2>
+        </HStack>
+        <Caption>
+          {[element && 'instance', deployed.kind, ...technologies].filter(Boolean).join(' · ')} ·{' '}
+          <styled.span fontFamily="mono">{deployed.id}</styled.span>
+        </Caption>
+        <Tags tags={deployed.tags} marginTop="2.5" />
+      </header>
+
+      {actions}
+
+      {(element || path.length > 0) && (
+        <Section>
+          <FactList>
+            {element && (
+              <Fact label="instance of">
+                <styled.span textStyle="control">
+                  <ElementLabel look={elementLook(element)}>
+                    <styled.span overflowWrap="anywhere">{element.title}</styled.span>
+                  </ElementLabel>
+                </styled.span>
+              </Fact>
+            )}
+            {path.length > 0 && (
+              <Fact label={element ? 'deployed to' : 'in'}>
+                <styled.span textStyle="control" overflowWrap="anywhere">{path.join(' / ')}</styled.span>
+              </Fact>
+            )}
+          </FactList>
+        </Section>
+      )}
+
+      {deployed.description.nonEmpty && (
+        <Section>
+          <MarkdownWithRefs value={deployed.description} style={{ fontSize: 15 }} />
+        </Section>
+      )}
+
+      {metadata.length > 0 && (
+        <Section>
+          <Facts entries={metadata} />
+        </Section>
+      )}
+
+      {inside.length > 0 && (
+        <Section>
+          <SectionTitle>Inside · {inside.length}</SectionTitle>
+          <RowList>
+            {inside.slice(0, INSIDE_LIMIT).map(child => (
+              <StaticRow key={child.id}>
+                <ElementRowLabel
+                  look={look(child)}
+                  name={child.title}
+                  caption={[child.isInstance() && 'instance', child.kind, child.technology].filter(Boolean).join(' · ')}
+                />
+              </StaticRow>
+            ))}
+            {hidden > 0 && (
+              <StaticRow>
+                <RowCaption color="text.dimmed">and {hidden} more</RowCaption>
+              </StaticRow>
+            )}
+          </RowList>
+        </Section>
+      )}
+
+      {element && (incoming.length > 0 || outgoing.length > 0) && (
+        <Section>
+          <SectionTitle>Relationships of {element.title} · {incoming.length} in, {outgoing.length} out</SectionTitle>
+          <RelationshipRows element={element} relationships={incoming} direction="incoming" look={elementLook} />
+          <RelationshipRows element={element} relationships={outgoing} direction="outgoing" look={elementLook} />
         </Section>
       )}
 

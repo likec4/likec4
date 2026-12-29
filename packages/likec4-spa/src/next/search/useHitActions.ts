@@ -23,6 +23,15 @@ function viewToReveal(element: LikeC4Model.Element, shownViewId: ViewId): LikeC4
 }
 
 /**
+ * The deployment view to open for a deployed instance or a deployment node: the first with it,
+ * none if the view shown has it already
+ */
+function viewToOpen(deployed: LikeC4Model.DeploymentElement, shownViewId: ViewId): LikeC4Model.View | null {
+  const views = [...deployed.views()]
+  return views.some(v => v.id === shownViewId) ? null : views[0] ?? null
+}
+
+/**
  * What the hit offers, the first on Enter, the second on ⌘Enter, the third on ⌥Enter
  */
 export function useHitActions(
@@ -58,7 +67,7 @@ export function useHitActions(
     label: 'Show in inspector',
     keys,
     // as the details the diagram asks for: shown with a way back, the inspector opens if closed
-    run: done(() => tab.send({ type: 'diagram.openElementDetails', fqn })),
+    run: done(() => tab.send({ type: 'diagram.openElementDetails', subject: { type: 'element', fqn } })),
   })
   const relationships = (fqn: Fqn, keys: Action['keys']): Action => ({
     label: 'Relationships',
@@ -100,5 +109,25 @@ export function useHitActions(
         { ...(reveal(hit.source.id) ?? inspect(hit.source.id, '⌘↵')), label: `Show ${hit.source.title}`, keys: '⌘↵' },
         { ...(reveal(hit.target.id) ?? inspect(hit.target.id, '⌥↵')), label: `Show ${hit.target.title}`, keys: '⌥↵' },
       ]
+    case 'deployment': {
+      const deployed = model.deployment.findElement(hit.id)
+      const view = deployed && viewToOpen(deployed, viewId)
+      const show: Action = {
+        label: 'Show in inspector',
+        keys: '↵',
+        // as an element: with a way back, the inspector opens if closed
+        run: done(() => tab.send({ type: 'diagram.openElementDetails', subject: { type: hit.is, fqn: hit.id } })),
+      }
+      if (!view) {
+        return [show]
+      }
+      // the view opens as it is: the tab reveals only elements of the model on a view (see `element.reveal`)
+      const open: Action = {
+        label: `Open ${view.titleOrId}`,
+        keys: '⌘↵',
+        run: done(() => diagram().send({ type: 'navigate.to', viewId: view.id })),
+      }
+      return [show, open]
+    }
   }
 }

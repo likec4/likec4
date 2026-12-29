@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { ListItem } from './list-rows'
 import { styled } from '@likec4/styles/jsx'
 import { HitPreview } from './HitPreview'
-import { SCOPE_LABELS } from './list-rows'
+import { GROUP_HITS } from './list-rows'
 
 /**
  * What the active row is, beside the results. The active option is announced already: it is not a live region
@@ -20,7 +20,7 @@ export function SearchPreview({ item, actions, onClose }: {
         <>
           <styled.p margin="0" textStyle="control" color="text.dimmed">
             {`${item.group.hits.length} of ${item.group.total} ${
-              SCOPE_LABELS[item.group.scope].toLowerCase()
+              GROUP_HITS[item.group.scope]
             } are shown here. Show all of them in their own scope, or press Tab to switch scopes.`}
           </styled.p>
           {actions}

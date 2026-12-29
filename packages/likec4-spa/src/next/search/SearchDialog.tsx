@@ -7,7 +7,7 @@ import { useProjectModel } from '../../hooks'
 import { selectDockShell, useShellSelector } from '../state/ctx'
 import { FilterChips } from './FilterChips'
 import { HitActions } from './HitActions'
-import { hitDomId, listRows, SCOPE_LABELS } from './list-rows'
+import { GROUP_HITS, hitDomId, listRows } from './list-rows'
 import {
   type SearchFilter,
   type SearchScope,
@@ -89,7 +89,7 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
   const hitActions = useHitActions(model, current, onClose)
   const actions: Action[] = item?.type === 'more'
     ? [{
-      label: `Show all ${item.group.total} ${SCOPE_LABELS[item.group.scope].toLowerCase()}`,
+      label: `Show all ${item.group.total} ${GROUP_HITS[item.group.scope]}`,
       keys: '↵',
       // as Tab to its scope, on the first of those that were not shown
       run: () => {
