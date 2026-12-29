@@ -44,6 +44,10 @@ describe('splitTypeArrays', () => {
     })
   })
 
+  it('leaves an empty type array unchanged', () => {
+    expect(splitTypeArrays({ type: [] })).toEqual({ type: [] })
+  })
+
   it('converts the schemas of properties named like data keywords', () => {
     expect(
       splitTypeArrays({

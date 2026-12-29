@@ -11,7 +11,6 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { pipe, piped } from 'remeda'
 import packageJson from '../../package.json' with { type: 'json' }
 import { setMcpServerCtx } from '../ctx'
-import { withPortableToolSchemas } from '../utils'
 import { applySemanticLayoutPrompt } from '../prompts/applySemanticLayout'
 import { projectResource } from '../resource/project'
 import { renderViewResource } from '../resource/render-view'
@@ -37,6 +36,7 @@ import { removalImpact } from '../tools/removal-impact'
 import { renderViewTool } from '../tools/render-view'
 import { searchElement } from '../tools/search-element'
 import { subgraphSummary } from '../tools/subgraph-summary'
+import { withPortableToolSchemas } from '../utils'
 
 const instructions = `LikeC4 MCP – query and navigate LikeC4 models.
 

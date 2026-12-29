@@ -178,7 +178,7 @@ export function splitTypeArrays<T>(node: T): T {
     return node
   }
   const record = node as Record<string, unknown>
-  const typeList = isStringArray(record.type) ? record.type : undefined
+  const typeList = isStringArray(record.type) && record.type.length > 0 ? record.type : undefined
   const converted: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(record)) {
     if (SCHEMA_MAPS.has(key) && isRecord(value)) {
