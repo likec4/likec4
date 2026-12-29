@@ -48,6 +48,17 @@ describe('treeRows', () => {
       ['amazon', false, false],
     ])
   })
+
+  it('tells the place of a row among the elements nested with it', () => {
+    const rows = treeRows(roots, set('cloud', 'cloud.next'))
+    expect(rows.map(r => `${r.element.id} ${r.posInSet}/${r.setSize}`)).toEqual([
+      'cloud 1/2',
+      'cloud.ui 1/2',
+      'cloud.next 2/2',
+      'cloud.next.backend 1/1',
+      'amazon 2/2',
+    ])
+  })
 })
 
 describe('expanded', () => {

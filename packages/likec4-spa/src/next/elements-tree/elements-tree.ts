@@ -20,6 +20,9 @@ export type TreeRow<E> = {
   hasChildren: boolean
   /** Its nested elements are shown (never without them) */
   expanded: boolean
+  /** Its place among the elements nested with it, from 1, and how many they are: only some rows are rendered */
+  posInSet: number
+  setSize: number
 }
 
 /**
@@ -27,18 +30,25 @@ export type TreeRow<E> = {
  */
 export function treeRows<E extends TreeElement<E>>(roots: Iterable<E>, expanded: ReadonlySet<Fqn>): TreeRow<E>[] {
   const rows: TreeRow<E>[] = []
-  const walk = (elements: Iterable<E>, level: number): void => {
-    for (const element of elements) {
+  const walk = (elements: ReadonlyArray<E>, level: number): void => {
+    elements.forEach((element, index) => {
       const children = [...element.children()]
       const hasChildren = children.length > 0
       const isExpanded = hasChildren && expanded.has(element.id)
-      rows.push({ element, level, hasChildren, expanded: isExpanded })
+      rows.push({
+        element,
+        level,
+        hasChildren,
+        expanded: isExpanded,
+        posInSet: index + 1,
+        setSize: elements.length,
+      })
       if (isExpanded) {
         walk(children, level + 1)
       }
-    }
+    })
   }
-  walk(roots, 1)
+  walk([...roots], 1)
   return rows
 }
 
@@ -81,7 +91,7 @@ export const isTreeKey = (key: string): key is TreeKey => treeKeys.has(key)
 
 /**
  * What a key does on a row
- * - `focus`: focus another row
+ * - `focus`: focus another row (it may be out of sight, and not rendered)
  * - `expand`, `collapse`: of the row itself, the focus stays on it
  * - `stay`: nothing to move to (an end of the tree, a leaf), the key is still taken
  */

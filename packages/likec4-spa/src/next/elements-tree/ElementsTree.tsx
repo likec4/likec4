@@ -4,7 +4,19 @@ import { useLikeC4Model } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { IconChevronRight } from '@tabler/icons-react'
-import { type FocusEvent, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { type Range, defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { useCurrentViewId } from '../../hooks'
 import { useElementLook } from '../elements/element-look'
 import { ElementLabel } from '../elements/ElementLabel'
@@ -20,10 +32,17 @@ const selectCurrent = selectTabSnapshot(selectInspectedElement)
 const LEVEL_INDENT = 16
 const ROOT_INDENT = 2
 
+/** Height of a row: its title is one line, cut */
+const ROW_HEIGHT = 30
+
+/** Room above the first row and below the last one */
+const TREE_PADDING = 8
+
 /**
  * Left dock: the elements of the project as the model nests them.
  * A row shows its element in the inspector, and on the diagram when the view has it;
  * the element the inspector shows is the current row, whatever picked it.
+ * Only the rows in sight are rendered.
  */
 export function ElementsTree() {
   const model = useLikeC4Model()
@@ -42,12 +61,14 @@ function Tree({ model }: { model: LikeC4Model }) {
   const viewId = useCurrentViewId()
   const look = useElementLook()
   const current = useTabSelector(selectCurrent)
-  const rootRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
 
   // the roots start expanded: two levels tell what the project is made of
   const [expanded, setExpandedState] = useState<ReadonlySet<Fqn>>(() => new Set([...model.roots()].map(r => r.id)))
   // the row with the focus, or the one that had it last: the tab stop of the tree
   const [focused, setFocused] = useState<Fqn | null>(null)
+  // the row to focus once it is rendered
+  const pendingFocus = useRef<Fqn | null>(null)
 
   // the current element is in the tree, wherever it was picked: its ancestors expand
   const [followed, setFollowed] = useState<Fqn | null>(null)
@@ -59,35 +80,84 @@ function Tree({ model }: { model: LikeC4Model }) {
   }
 
   const rows = useMemo(() => treeRows(model.roots(), expanded), [model, expanded])
+  const indexOf = useMemo(() => new Map(rows.map((row, index) => [row.element.id, index])), [rows])
 
-  const rowOf = (fqn: Fqn) => rootRef.current?.querySelector<HTMLElement>(`[data-fqn="${CSS.escape(fqn)}"]`)
+  const tabStop = [focused, current]
+    .map(fqn => (fqn === null ? undefined : indexOf.get(fqn)))
+    .find(index => index !== undefined) ?? 0
 
-  // ...and in sight (also when the tree is shown again)
-  useEffect(() => {
-    if (current) {
-      rootRef.current
-        ?.querySelector(`[data-fqn="${CSS.escape(current)}"]`)
-        ?.scrollIntoView({ block: 'nearest' })
+  // only the rows in sight (and a few more) are rendered: a model may have thousands of elements
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollRef.current,
+    getItemKey: index => rows[index]?.element.id ?? index,
+    estimateSize: () => ROW_HEIGHT,
+    paddingStart: TREE_PADDING,
+    paddingEnd: TREE_PADDING,
+    // a row brought into sight keeps this room too: the first and the last one show the ends of the tree
+    scrollPaddingStart: TREE_PADDING,
+    scrollPaddingEnd: TREE_PADDING,
+    overscan: 8,
+    // the tab stop is rendered out of sight too: Tab finds the tree, and the row with the focus keeps it
+    rangeExtractor: useCallback((range: Range) => {
+      const indexes = defaultRangeExtractor(range)
+      return tabStop >= range.count || indexes.includes(tabStop)
+        ? indexes
+        : [...indexes, tabStop].sort((a, b) => a - b)
+    }, [tabStop]),
+  })
+
+  const rowOf = (fqn: Fqn) => scrollRef.current?.querySelector<HTMLElement>(`[data-fqn="${CSS.escape(fqn)}"]`)
+
+  /** Brings a row into sight and focuses it: at once, or after it is rendered (it becomes the tab stop for that) */
+  const focusRow = (fqn: Fqn) => {
+    const index = indexOf.get(fqn)
+    if (index === undefined) {
+      return
     }
-  }, [current])
+    virtualizer.scrollToIndex(index, { align: 'auto' })
+    const row = rowOf(fqn)
+    if (row) {
+      row.focus({ preventScroll: true })
+    } else {
+      pendingFocus.current = fqn
+      setFocused(fqn)
+    }
+  }
 
-  const tabStop = [focused, current].find(fqn => fqn !== null && rows.some(r => r.element.id === fqn))
-    ?? rows[0]?.element.id
+  useLayoutEffect(() => {
+    const row = pendingFocus.current && rowOf(pendingFocus.current)
+    if (row) {
+      pendingFocus.current = null
+      row.focus({ preventScroll: true })
+    }
+  }, [focused])
+
+  // the current element is in sight (also when the tree is shown again), not when the rows around it change
+  const scrollToCurrent = useEffectEvent(() => {
+    const index = current === null ? undefined : indexOf.get(current)
+    if (index !== undefined) {
+      virtualizer.scrollToIndex(index, { align: 'auto' })
+    }
+  })
+  useEffect(() => {
+    scrollToCurrent()
+  }, [current])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!isTreeKey(e.key) || e.altKey || e.ctrlKey || e.metaKey) {
       return
     }
     const fqn = fqnOfRow(e.target)
-    const index = rows.findIndex(r => r.element.id === fqn)
-    if (index === -1) {
+    const index = fqn === null ? undefined : indexOf.get(fqn)
+    if (index === undefined) {
       return
     }
     e.preventDefault()
     const move = moveInTree(rows, index, e.key)
     switch (move.type) {
       case 'focus':
-        rowOf(move.id)?.focus()
+        focusRow(move.id)
         break
       case 'expand':
       case 'collapse':
@@ -123,43 +193,60 @@ function Tree({ model }: { model: LikeC4Model }) {
   }
 
   return (
-    <DockBody
-      ref={rootRef}
-      role="tree"
-      aria-label="Elements"
-      padding="2"
-      onKeyDown={onKeyDown}
-      onFocus={onFocus}
-    >
-      {rows.map(({ element, level, hasChildren, expanded: isExpanded }) => (
-        <RowButton
-          key={element.id}
-          role="treeitem"
-          aria-level={level}
-          aria-selected={element.id === current}
-          {...hasChildren && { 'aria-expanded': isExpanded }}
-          tabIndex={element.id === tabStop ? 0 : -1}
-          data-fqn={element.id}
-          gap="0.5"
-          css={treeRowCss}
-          style={{ paddingInlineStart: ROOT_INDENT + (level - 1) * LEVEL_INDENT }}
-          onClick={() => show(element.id)}
-        >
-          {/* the arrows do it from the keyboard */}
-          <Expander
-            aria-hidden
-            {...isExpanded && { 'data-expanded': true }}
-            {...hasChildren
-              ? { onClick: (e: MouseEvent) => toggle(e, element.id, !isExpanded) }
-              : { visibility: 'hidden' }}
-          >
-            <IconChevronRight size={14} stroke={1.75} />
-          </Expander>
-          <ElementLabel look={look(element)} flex="1">
-            <styled.span truncate>{element.title}</styled.span>
-          </ElementLabel>
-        </RowButton>
-      ))}
+    <DockBody ref={scrollRef} onKeyDown={onKeyDown} onFocus={onFocus}>
+      <styled.div
+        role="tree"
+        aria-label="Elements"
+        position="relative"
+        marginInline="2"
+        style={{ height: virtualizer.getTotalSize() }}
+      >
+        {virtualizer.getVirtualItems().map(item => {
+          const row = rows[item.index]
+          if (!row) {
+            return null
+          }
+          const { element, level, hasChildren, expanded: isExpanded, posInSet, setSize } = row
+          return (
+            <RowButton
+              key={item.key}
+              role="treeitem"
+              aria-level={level}
+              aria-posinset={posInSet}
+              aria-setsize={setSize}
+              aria-selected={element.id === current}
+              {...hasChildren && { 'aria-expanded': isExpanded }}
+              tabIndex={item.index === tabStop ? 0 : -1}
+              data-fqn={element.id}
+              position="absolute"
+              top="0"
+              left="0"
+              gap="0.5"
+              css={treeRowCss}
+              style={{
+                height: item.size,
+                transform: `translateY(${item.start}px)`,
+                paddingInlineStart: ROOT_INDENT + (level - 1) * LEVEL_INDENT,
+              }}
+              onClick={() => show(element.id)}
+            >
+              {/* the arrows do it from the keyboard */}
+              <Expander
+                aria-hidden
+                {...isExpanded && { 'data-expanded': true }}
+                {...hasChildren
+                  ? { onClick: (e: MouseEvent) => toggle(e, element.id, !isExpanded) }
+                  : { visibility: 'hidden' }}
+              >
+                <IconChevronRight size={14} stroke={1.75} />
+              </Expander>
+              <ElementLabel look={look(element)} flex="1">
+                <styled.span truncate>{element.title}</styled.span>
+              </ElementLabel>
+            </RowButton>
+          )
+        })}
+      </styled.div>
     </DockBody>
   )
 }
