@@ -181,7 +181,12 @@ export function splitTypeArrays<T>(node: T): T {
   const typeList = isStringArray(record.type) ? record.type : undefined
   const converted: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(record)) {
-    if (DATA_KEYWORDS.has(key)) {
+    if (SCHEMA_MAPS.has(key) && isRecord(value)) {
+      // Each value is a schema, whatever its name (e.g. a property called `default`)
+      converted[key] = Object.fromEntries(
+        Object.entries(value).map(([name, schema]) => [name, splitTypeArrays(schema)]),
+      )
+    } else if (DATA_KEYWORDS.has(key)) {
       converted[key] = value
     } else if (key === 'type' && typeList) {
       continue
@@ -203,6 +208,19 @@ export function splitTypeArrays<T>(node: T): T {
 }
 
 const DATA_KEYWORDS = new Set(['enum', 'const', 'default', 'examples'])
+
+// Keywords whose object value maps names to schemas
+const SCHEMA_MAPS = new Set([
+  'properties',
+  'patternProperties',
+  '$defs',
+  'definitions',
+  'dependentSchemas',
+])
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(v => typeof v === 'string')

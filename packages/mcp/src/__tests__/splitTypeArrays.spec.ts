@@ -43,4 +43,19 @@ describe('splitTypeArrays', () => {
       items: { anyOf: [{ type: 'number' }, { type: 'null' }] },
     })
   })
+
+  it('converts the schemas of properties named like data keywords', () => {
+    expect(
+      splitTypeArrays({
+        type: 'object',
+        properties: { default: { type: ['string', 'null'] }, enum: { type: ['number', 'null'] } },
+      }),
+    ).toEqual({
+      type: 'object',
+      properties: {
+        default: { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        enum: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+      },
+    })
+  })
 })
