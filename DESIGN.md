@@ -154,6 +154,11 @@ because text styles live in the lower `compositions` layer.
 - `h1`–`h6` are for markdown. The size-based and uppercase styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`,
   `eyebrow`, `likec4.panel*`) are deprecated.
 - `--md-scale` is only for markdown on nodes; the shell uses whole sizes.
+- Headings of the `markdownBlock` recipe are steps over the size of its text (h1 1.476 … h6 1.067), with a line height
+  of 1.25 and more space above than below. Under a title of its own (the expanded inspector) the host sets
+  `--md-h1`…`--md-h6` on an ancestor, so that no heading of the text is as large as that title.
+  Its line height is the theme's, unless the host sets `--md-line-height` (a description to read: 1.55).
+  Links in it are underlined, quietly: a link in a text is not told by its color alone.
 
 ## Components
 
