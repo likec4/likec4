@@ -16,6 +16,12 @@ Imports flow upward only; never have a lower layer import from a higher one. The
 - `context/`, `customization/`, `hooks/`, `components/`, `shadowroot/`, and `utils/` are utility layers used by everything above.
 - When adding a new feature, default to a sibling folder under `src/` with its own actor. Promote it into `likec4diagram/` only if it must coordinate with the main machine.
 
+## Component files
+
+- `.tsx` files export only components and types, so React Fast Refresh keeps the state. Hooks, functions and constants go to `.ts` files, also when only one component uses them outside its file. The linter reports it; `packages/diagram/oxlint.config.ts` lists the files that already break the rule, do not add new ones.
+- The exception is a context: keep it, its provider and its hooks in one `.tsx` file, do not split it. Files in `src/context/` are allowed, add one from another folder to the config.
+- A function that returns a component, such as `customizable`, must be listed there in `wrappers`, or the linter does not see a component.
+
 ## State management
 
 - XState machines are the default for coordinated or persistent state. Use file patterns such as `actor.ts`, `*Actor.ts`, and `state/machine.ts`.

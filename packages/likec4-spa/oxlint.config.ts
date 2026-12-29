@@ -1,4 +1,4 @@
-import { type RestrictedImport, noFolders, packageConfig, zone } from '../../devops/oxlint.ts'
+import { type RestrictedImport, noFolders, onlyComponents, packageConfig, zone } from '../../devops/oxlint.ts'
 
 // The layers are described in `.agents/instructions/spa.md`
 
@@ -87,5 +87,6 @@ export default packageConfig({
         ),
       ],
     ),
+    onlyComponents(['src/next/**/*.tsx'], { wrappers: ['createLink'] }),
   ],
 })

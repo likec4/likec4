@@ -48,6 +48,25 @@ export function noFolders(
 }
 
 /**
+ * Files that export only components, the way React Fast Refresh keeps their state:
+ * hooks, functions, constants and contexts go to `.ts` files.
+ *
+ * @param options.wrappers functions of the package that return a component, besides `styled` and those of React
+ */
+export function onlyComponents(
+  files: string[],
+  options?: { wrappers?: string[]; excludeFiles?: string[] },
+): Override {
+  return {
+    files,
+    excludeFiles: ['**/*.spec.tsx', ...(options?.excludeFiles ?? [])],
+    rules: {
+      'react/only-export-components': ['error', { customHOCs: ['styled', ...(options?.wrappers ?? [])] }],
+    },
+  }
+}
+
+/**
  * Forbids imports in the files. oxlint takes the options of the last override that matches a file and does not merge them,
  * so a zone lists everything that is not allowed in it. The restrictions of the root config are added here.
  */

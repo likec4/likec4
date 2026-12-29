@@ -1,4 +1,4 @@
-import { type RestrictedImport, noFolders, packageConfig, zone } from '../../devops/oxlint.ts'
+import { type RestrictedImport, noFolders, onlyComponents, packageConfig, zone } from '../../devops/oxlint.ts'
 
 // The layers are described in `.agents/instructions/diagram.md`
 
@@ -92,5 +92,19 @@ export default packageConfig({
       }, noFolders(['custom', ...features], 'The editor does not depend on other features.')],
       { excludeFiles: ['**/*.spec.ts'] },
     ),
+    onlyComponents(['src/**/*.tsx'], {
+      wrappers: ['customizable', 'memoEdge', 'withProps'],
+      excludeFiles: [
+        // A context, its provider and its hooks stay in one file
+        'src/context/**',
+        'src/editor/LikeC4EditorProvider.tsx',
+        'src/hooks/safeContext.tsx',
+        'src/likec4diagram/ui/sequence-outline/OutlineHost.tsx',
+        'src/likec4diagram/ui/sequence-outline/StoreProvider.tsx',
+        // Components as an object: Fast Refresh does not see them. Do not add other files here
+        'src/base-primitives/edge/EdgeMarkers.tsx',
+        'src/components/NavigationPanel.tsx',
+      ],
+    }),
   ],
 })
