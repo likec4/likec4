@@ -165,7 +165,8 @@ export function likec4Tool(
  * Zod compacts nullable types into a `type` array, which clients that map tool schemas onto a
  * single-`type` dialect (e.g. the OpenAI subset used for Gemini function declarations) may reject.
  * The contract is unchanged: nullable stays nullable, `required` is untouched.
- * Values of `enum`, `const`, `default`, `examples` and `dependentRequired` are data, not schemas: they are copied as-is.
+ * Values of `enum`, `const`, `default`, `examples` and `dependentRequired` are data, not schemas:
+ * they are copied as-is.
  * A `type` key is a keyword only when its value is a string or an array of strings; otherwise it is
  * a property named `type` and is rewritten like any other key. When the schema already has an
  * `anyOf`, both lists must match, so the original one is kept under `allOf`.
@@ -178,7 +179,8 @@ export function splitTypeArrays<T>(node: T): T {
     return node
   }
   const record = node as Record<string, unknown>
-  const typeList = isStringArray(record['type']) && record['type'].length > 0 ? record['type'] : undefined
+  const rawType = record['type']
+  const typeList = isStringArray(rawType) && rawType.length > 0 ? rawType : undefined
   const converted: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(record)) {
     if (SCHEMA_MAPS.has(key) && isRecord(value)) {
@@ -189,7 +191,10 @@ export function splitTypeArrays<T>(node: T): T {
     } else if (key === 'dependencies' && isRecord(value)) {
       // Each value is either a list of property names (copied) or a schema
       converted[key] = Object.fromEntries(
-        Object.entries(value).map(([name, dep]) => [name, Array.isArray(dep) ? dep : splitTypeArrays(dep)]),
+        Object.entries(value).map(([name, dep]) => [
+          name,
+          Array.isArray(dep) ? dep : splitTypeArrays(dep),
+        ]),
       )
     } else if (DATA_KEYWORDS.has(key)) {
       converted[key] = value
