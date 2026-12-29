@@ -1,4 +1,5 @@
 import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { DockedInspectorMode, TabDiff, TabInput } from './tab.machine.setup'
 import type { ExpandedElement, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
@@ -12,9 +13,10 @@ import { isString } from 'remeda'
 import { type ActorRefFrom, type SnapshotFrom, assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import { newTabId } from './navigation'
-import { type TabActorRef, type TabDiff, type TabInput, type TabSnapshot, tabMachine } from './tab.machine'
+import { type TabActorRef, type TabSnapshot, tabMachine } from './tab.machine'
 import {
-  selectInspectorHidden,
+  selectInspectorMode,
+  selectInspectorPinned,
   selectIsWalkthrough,
   selectLeftDockOpen,
   selectLeftDockPreferredOpen,
@@ -121,18 +123,18 @@ export type ShellEvents =
 const selectTabLayout = (snapshot: TabSnapshot): TabLayout => ({
   walkthrough: selectIsWalkthrough(snapshot),
   leftOpen: selectLeftDockOpen(snapshot),
-  inspectorHidden: selectInspectorHidden(snapshot),
+  inspector: selectInspectorMode(snapshot),
+  inspectorPinned: selectInspectorPinned(snapshot),
 })
 
 type ActiveTabLinkInput = {
   tab: TabActorRef
   fitViewPadding: ViewPaddings
-  rightDock: DockState['right']
 }
 
 /**
- * The layout follows the active tab: its walkthrough, its left dock, whether it hides the inspector,
- * and what it asks of the layout (the inspector, the search). The shell runs one for the active tab.
+ * The layout follows the active tab: its walkthrough, its left dock, its inspector,
+ * and what it asks of the shell (the search, its URL). The shell runs one for the active tab.
  */
 export const activeTabLink = fromCallback(({ input, sendBack }: {
   input: ActiveTabLinkInput
@@ -144,8 +146,6 @@ export const activeTabLink = fromCallback(({ input, sendBack }: {
   follow(selectTabLayout(snapshot))
   const subscriptions = [
     tab.select(selectTabLayout, shallowEqual).subscribe(follow),
-    tab.on('inspector.requested', () => sendBack({ type: 'dock.peekRight' })),
-    tab.on('inspector.dismissed', () => sendBack({ type: 'dock.dismissRight' })),
     tab.on(
       'search.requested',
       ({ search }) => sendBack({ type: 'dock.openSearch', request: search }),
@@ -153,9 +153,6 @@ export const activeTabLink = fromCallback(({ input, sendBack }: {
     tab.on('navigateTo', ({ params }) => sendBack({ type: 'navigateTo', params })),
   ]
 
-  if (!shallowEqual(snapshot.context.rightDockState, input.rightDock)) {
-    tab.send({ type: 'dock.right.changed', state: input.rightDock })
-  }
   // We opened a new tab, so the diagram needs to be resized to fit the new content
   // Immediately fit the diagram with the new padding
   tab.send({ type: 'fitPadding.changed', padding: input.fitViewPadding, immediate: true })
@@ -235,11 +232,6 @@ const updateDock = () =>
 
     const activeTab = findActiveTab(context)
 
-    // Send dock right state to the active tab if it exists and the state has changed
-    if (activeTab && !shallowEqual(context.dock.right, dock.right)) {
-      enqueue.sendTo(activeTab, { type: 'dock.right.changed', state: dock.right })
-    }
-
     const padding = selectFitPadding(dock)
     if (shallowEqual(padding, selectFitPadding(context.dock))) {
       enqueue.assign({ dock })
@@ -255,7 +247,7 @@ const updateDock = () =>
 
 /**
  * The layout follows the active tab (see {@link activeTabLink}); another tab: the inspector that floated
- * over the one left goes
+ * in the one left goes
  */
 const followActiveTab = () =>
   machine.enqueueActions(({ context, enqueue }) => {
@@ -266,7 +258,10 @@ const followActiveTab = () =>
     }
     if (context.followedTabId !== null) {
       enqueue.stopChild(linkId(context.followedTabId))
-      enqueue.raise({ type: 'dock.dismissRight' })
+      const left = findLiveTab(context, context.followedTabId)
+      if (left) {
+        enqueue.sendTo(left, { type: 'inspector.dismiss' })
+      }
     }
     if (activeTab) {
       enqueue.spawnChild('activeTabLink', {
@@ -274,7 +269,6 @@ const followActiveTab = () =>
         input: {
           tab: activeTab,
           fitViewPadding: context.diagramInput.fitViewPadding ?? selectFitPadding(context.dock),
-          rightDock: context.dock.right,
         } satisfies ActiveTabLinkInput,
       })
     }
@@ -329,6 +323,24 @@ const leftOpenOfNewTab = (context: ShellContext): boolean => {
 }
 
 /**
+ * How the inspector of a tab starts: pinned, if the user keeps it so in the active tab (in the last visit,
+ * with no tab yet). Else a new tab opened beside another one shows it floating, for what it opens with;
+ * the first tab and a tab woken up have it closed
+ */
+const inspectorOfTab = (context: ShellContext, isNew: boolean): DockedInspectorMode => {
+  const active = findActiveTab(context)
+  const pinned = (active ? selectInspectorPinned(active.getSnapshot()) : null) ?? context.dock.right.pinned
+  switch (true) {
+    case pinned:
+      return 'pinned'
+    case isNew && active !== null:
+      return 'peek'
+    default:
+      return 'closed'
+  }
+}
+
+/**
  * Keeps the main tab the first one, wherever it was opened
  */
 const mainTabFirst = () =>
@@ -373,7 +385,7 @@ const showUrlTab = () =>
         diagram,
         expandedElement,
         leftOpen: leftOpenOfNewTab(context),
-        rightDockState: context.dock.right,
+        inspectorStartsAs: inspectorOfTab(context, true),
       }
       enqueue.assign(({ context, spawn }) => ({
         tabs: [
@@ -416,7 +428,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
-                  rightDockState: context.dock.right,
+                  inspectorStartsAs: inspectorOfTab(context, false),
                 },
               }),
               dormant: null,
@@ -434,11 +446,6 @@ const showUrlTab = () =>
     } else {
       enqueue.sendTo(slot.actor, { type: 'view.changed', view, diff })
       enqueue.sendTo(slot.actor, { type: 'expandedElement.changed', element: expandedElement })
-    }
-    const isNewTab = !slot || context.openedTabId === tabId
-    // Peek right dock if this is a new tab
-    if (isNewTab && findActiveTab(context) && context.dock.right.mode === 'closed') {
-      enqueue.raise({ type: 'dock.peekRight' }, { delay: 50 })
     }
     if (context.activeTabId !== tabId || context.openedTabId !== null) {
       enqueue.assign({ activeTabId: tabId, openedTabId: null })
@@ -562,7 +569,7 @@ const navigateNewTab = () =>
         input: { ...context.diagramInput, dynamicViewVariant: 'sequence' },
       }),
       leftOpen: leftOpenOfNewTab(context),
-      rightDockState: context.dock.right,
+      inspectorStartsAs: inspectorOfTab(context, true),
     }
     enqueue.assign(({ context: ctx, spawn }) => ({
       tabs: [

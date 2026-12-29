@@ -163,7 +163,7 @@ describe('shellMachine', () => {
     const { shell, activeTab, tab, diagramOf, url, dock, navigateTo } = createShell()
     url('main')
     // the inspector is pinned by default: closes it
-    shell.send({ type: 'dock.toggleRight' })
+    tab('main').send({ type: 'inspector.toggle' })
     // the walkthrough opens the left dock of its own tab only
     startWalkthrough(diagramOf('main'))
 
@@ -254,20 +254,38 @@ describe('shellMachine', () => {
       expect(dock().left.open).toBe(false)
     })
 
-    it('opens the inspector over the diagram for what the tab shown picked, and lets it go on another tab', () => {
-      const { shell, diagramOf, url, dock } = createShell()
+    it('has the inspector of the tab shown: it floats for what that tab picked, and goes when the tab is left', () => {
+      const { tab, diagramOf, url, dock } = createShell()
       url('main')
+      tab('main').send({ type: 'inspector.toggle' })
+      // a new tab beside it shows the inspector floating, for what it opens with
       url('t2', otherView)
-      shell.send({ type: 'dock.toggleRight' })
+      expect(dock().right.mode).toBe('peek')
+      tab('t2').send({ type: 'inspector.dismiss' })
       expect(dock().right.mode).toBe('closed')
 
-      nodeClick(diagramOf('main'))
-      expect(dock().right.mode).toBe('closed')
       nodeClick(diagramOf('t2'))
       expect(dock().right.mode).toBe('peek')
 
       url('main')
       expect(dock().right.mode).toBe('closed')
+      // it went when the tab was left
+      url('t2', otherView)
+      expect(dock().right.mode).toBe('closed')
+    })
+
+    it('starts a tab with the inspector pinned if the user keeps it so in the one shown', () => {
+      const { tab, url, dock } = createShell()
+      url('main')
+      expect(dock().right).toMatchObject({ mode: 'pinned', pinned: true })
+      url('t2', otherView)
+      expect(dock().right.mode).toBe('pinned')
+
+      // each tab has its own
+      tab('t2').send({ type: 'inspector.toggle' })
+      expect(dock().right).toMatchObject({ mode: 'closed', pinned: false })
+      url('main')
+      expect(dock().right).toMatchObject({ mode: 'pinned', pinned: true })
     })
 
     it('hides the inspector during a walkthrough of the tab shown, and puts it back on another tab', () => {
@@ -369,11 +387,12 @@ describe('shellMachine', () => {
 
       s.urlWith(backend)
       expect(subject()).toEqual({ type: 'element', fqn: backend.fqn })
-      // the dock is as it was: expanded, the inspector is shown whatever its mode
-      expect(s.dock().right.mode).toBe('pinned')
+      // the layout follows: in place of the diagram, and the user still keeps the inspector pinned
+      expect(s.dock().right).toMatchObject({ mode: 'expanded', pinned: true })
 
       s.urlWith(null)
       expect(subject()).toEqual({ type: 'element', fqn: backend.fqn })
+      expect(s.dock().right.mode).toBe('pinned')
     })
 
     it('follows the links of the inspector through the URL', () => {

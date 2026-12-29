@@ -53,15 +53,18 @@ export interface DockState {
   }
   readonly right: {
     /**
-     * The inspector, the same for all tabs (see {@link RightDockMode})
+     * The inspector of the active tab, as it is shown (see {@link InspectorMode}): each tab has its own,
+     * this mirrors the active one for the layout
      */
-    readonly mode: RightDockMode
-    readonly width: number
+    readonly mode: InspectorMode
     /**
-     * The active tab hid the inspector (a walkthrough, the relationships over the diagram):
-     * how it was, to put it back
+     * Whether the user keeps the inspector pinned: a new tab starts with it, and so does the next visit
      */
-    readonly hiddenFrom?: RightDockMode | undefined
+    readonly pinned: boolean
+    /**
+     * The same for all tabs
+     */
+    readonly width: number
   }
   /**
    * Where the free center is, measured after the docks settle
@@ -96,14 +99,15 @@ export interface DockState {
 export type LeftDockSection = 'views' | 'elements'
 
 /**
- * How the inspector is shown:
+ * How the inspector is shown. The tab owns it (the states of its `inspector` region), the layout follows:
  * - `pinned`: the user opened it. It stays until the user closes it, and the diagram fits beside it.
  * - `peek`: what the user picked opened it (an element, a relationship, a search result, the details of an element).
  *   It floats over the diagram, which does not move, and goes on Escape, a click on the empty canvas,
- *   another view or tab. Its pin keeps it (`pinned`).
+ *   another tab, a walkthrough or the relationships. Its pin keeps it (`pinned`).
+ * - `expanded`: on an element, in place of the diagram (see `ExpandedElement`).
  * - `closed`
  */
-export type RightDockMode = 'closed' | 'peek' | 'pinned'
+export type InspectorMode = 'closed' | 'peek' | 'pinned' | 'expanded'
 
 /**
  * The search as it was left: its text, filters and scope, in a project
@@ -125,28 +129,16 @@ export interface TabLayout {
   readonly walkthrough: boolean
   readonly leftOpen: boolean
   /**
-   * The tab hides the inspector (see `selectInspectorHidden`)
+   * The inspector as the tab shows it now (see `selectInspectorMode`)
    */
-  readonly inspectorHidden: boolean
+  readonly inspector: InspectorMode
+  /**
+   * Whether the user keeps it pinned in the tab; `null` while that cannot be told (it is expanded)
+   */
+  readonly inspectorPinned: boolean | null
 }
 
 export type DockEvent =
-  /**
-   * The inspector toggle (the top bar, the close button of the dock): opens it pinned, or closes it
-   */
-  | { type: 'dock.toggleRight' }
-  /**
-   * Keeps the inspector that floats: it pins it
-   */
-  | { type: 'dock.pinRight' }
-  /**
-   * The user picked something to inspect: a closed inspector opens over the diagram (`peek`)
-   */
-  | { type: 'dock.peekRight' }
-  /**
-   * Escape, a click on the empty canvas, another view or tab: the inspector that floats goes
-   */
-  | { type: 'dock.dismissRight' }
   | { type: 'dock.setResizing'; resizing: boolean }
   /**
    * Resizes what the left dock shows: the steps of a walkthrough have their own width
@@ -170,7 +162,7 @@ export type DockEvent =
 
 export const initialDock: DockState = {
   left: { open: false, width: LEFT_WIDTH.default, walkthroughWidth: WALKTHROUGH_WIDTH.default, section: 'views' },
-  right: { mode: 'pinned', width: RIGHT_WIDTH.default },
+  right: { mode: 'pinned', pinned: true, width: RIGHT_WIDTH.default },
   center: {
     top: 60,
     right: RIGHT_WIDTH.default + DOCK_GAP,
@@ -187,57 +179,11 @@ export const initialDock: DockState = {
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
   Math.min(max, Math.max(min, Math.round(value)))
 
-const setRightMode = (dock: DockState, mode: RightDockMode): DockState =>
-  mode === dock.right.mode ? dock : { ...dock, right: { ...dock.right, mode } }
-
-/**
- * The inspector that floats goes, also one the tab hid: it does not come back
- */
-function dismissRight(dock: DockState): DockState {
-  const { mode, hiddenFrom } = dock.right
-  if (mode !== 'peek' && hiddenFrom !== 'peek') {
-    return dock
-  }
-  return {
-    ...dock,
-    right: {
-      ...dock.right,
-      mode: mode === 'peek' ? 'closed' : mode,
-      ...hiddenFrom === 'peek' && { hiddenFrom: 'closed' },
-    },
-  }
-}
-
-/**
- * Hides the inspector, keeping how it was; or puts it back as it was
- */
-function suspendRight(dock: DockState, hide: boolean): DockState {
-  if (hide) {
-    if (dock.right.hiddenFrom !== undefined) {
-      return dock
-    }
-    return { ...dock, right: { ...dock.right, mode: 'closed', hiddenFrom: dock.right.mode } }
-  }
-  const hiddenFrom = dock.right.hiddenFrom
-  if (hiddenFrom === undefined) {
-    return dock
-  }
-  return { ...dock, right: { mode: hiddenFrom, width: dock.right.width } }
-}
-
 /**
  * The dock after `event`: the same object if nothing changed
  */
 export function reduceDock(dock: DockState, event: DockEvent): DockState {
   switch (event.type) {
-    case 'dock.toggleRight':
-      return setRightMode(dock, dock.right.mode === 'closed' ? 'pinned' : 'closed')
-    case 'dock.pinRight':
-      return dock.right.mode === 'peek' ? setRightMode(dock, 'pinned') : dock
-    case 'dock.peekRight':
-      return dock.right.mode === 'closed' ? setRightMode(dock, 'peek') : dock
-    case 'dock.dismissRight':
-      return dismissRight(dock)
     case 'dock.setResizing':
       return event.resizing === dock.resizing ? dock : { ...dock, resizing: event.resizing }
     case 'dock.resizeLeft':
@@ -261,17 +207,19 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
     case 'dock.closeSearch':
       return dock.search ? { ...dock, search: false, lastSearch: event.last ?? null } : dock
     case 'dock.followTab': {
-      const { walkthrough, leftOpen, inspectorHidden } = event.layout
+      const { walkthrough, leftOpen, inspector, inspectorPinned } = event.layout
       let next = dock
       if (walkthrough !== next.walkthrough) {
-        // a walkthrough is long, and moves on from what the inspector floated for
-        next = { ...walkthrough ? dismissRight(next) : next, walkthrough }
+        next = { ...next, walkthrough }
       }
       if (leftOpen !== next.left.open) {
         next = { ...next, left: { ...next.left, open: leftOpen } }
       }
-      // idempotent: puts back only what it hid
-      return suspendRight(next, inspectorHidden)
+      const pinned = inspectorPinned ?? next.right.pinned
+      if (inspector !== next.right.mode || pinned !== next.right.pinned) {
+        next = { ...next, right: { ...next.right, mode: inspector, pinned } }
+      }
+      return next
     }
   }
 }
@@ -341,7 +289,7 @@ type StoredRight = z.infer<typeof StoredDockSchema>['context']['right']
 /**
  * The stored inspector: a floating one is not kept (the next visit has it closed)
  */
-function storedRightMode(right: StoredRight): RightDockMode | undefined {
+function storedRightMode(right: StoredRight): 'pinned' | 'closed' | undefined {
   switch (true) {
     case right.mode !== undefined:
       return right.mode === 'pinned' ? 'pinned' : 'closed'
@@ -353,15 +301,15 @@ function storedRightMode(right: StoredRight): RightDockMode | undefined {
 }
 
 /**
- * What {@link DockStorage} keeps of the dock: the widths, the left dock and what it lists, the pinned inspector
- * (as it was if the tab hid it), where the center was
+ * What {@link DockStorage} keeps of the dock: the widths, the left dock and what it lists, whether the user keeps
+ * the inspector pinned, where the center was
  */
 export function selectStoredDock(dock: DockState) {
   return {
     center: dock.center,
     left: dock.left,
     right: {
-      mode: dock.right.hiddenFrom ?? dock.right.mode,
+      mode: dock.right.pinned ? 'pinned' as const : 'closed' as const,
       width: dock.right.width,
     },
   }
@@ -383,11 +331,13 @@ export const DockStorage = {
         return initialDock
       }
       const { center, left, right } = parsed.data.context
+      // until a tab is shown: as the user kept it
+      const pinned = (storedRightMode(right) ?? 'pinned') === 'pinned'
       return {
         ...initialDock,
         center,
         left,
-        right: { mode: storedRightMode(right) ?? defaultRight.mode, width: right.width },
+        right: { mode: pinned ? 'pinned' : 'closed', pinned, width: right.width },
       }
     } catch {
       return initialDock

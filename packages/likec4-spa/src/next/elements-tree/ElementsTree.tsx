@@ -72,14 +72,17 @@ function Tree({ model }: { model: LikeC4Model }) {
   // the row to focus once it is rendered
   const pendingFocus = useRef<Fqn | null>(null)
 
-  // the current element is in the tree, wherever it was picked: its ancestors expand
-  const [followed, setFollowed] = useState<Fqn | null>(null)
-  if (current !== followed) {
-    setFollowed(current)
+  // the row to bring into sight once the tree shows it
+  const pendingScroll = useRef<Fqn | null>(null)
+
+  // The current element is in the tree, wherever it was picked: its ancestors expand, once per element
+  // (they can be collapsed after that). Before the paint, so the tree is not seen without them
+  useLayoutEffect(() => {
     if (current) {
-      setExpandedState(expandTo(expanded, current))
+      pendingScroll.current = current
+      setExpandedState(expanded => expandTo(expanded, current))
     }
-  }
+  }, [current])
 
   const rows = useMemo(() => treeRows(model.roots(), expanded), [model, expanded])
   const indexOf = useMemo(() => new Map(rows.map((row, index) => [row.element.id, index])), [rows])
@@ -135,16 +138,19 @@ function Tree({ model }: { model: LikeC4Model }) {
     }
   }, [focused])
 
-  // the current element is in sight (also when the tree is shown again), not when the rows around it change
-  const scrollToCurrent = useEffectEvent(() => {
-    const index = current === null ? undefined : indexOf.get(current)
+  // ...and its row comes into sight, once it is among the rows (also when the tree is shown again).
+  // Only then: not when the rows around it change later
+  const scrollToPending = useEffectEvent(() => {
+    const fqn = pendingScroll.current
+    const index = fqn === null ? undefined : indexOf.get(fqn)
     if (index !== undefined) {
+      pendingScroll.current = null
       virtualizer.scrollToIndex(index, { align: 'auto' })
     }
   })
   useEffect(() => {
-    scrollToCurrent()
-  }, [current])
+    scrollToPending()
+  }, [current, indexOf])
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (!isTreeKey(e.key) || e.altKey || e.ctrlKey || e.metaKey) {

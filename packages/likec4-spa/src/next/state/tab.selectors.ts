@@ -1,5 +1,6 @@
 import type { Fqn } from '@likec4/core/types'
 import type { DiagramActorRef, RelationshipDetailsActorRef, RelationshipsBrowserActorRef } from '@likec4/diagram'
+import type { InspectorMode } from './dock'
 import type { TabSnapshot } from './tab.machine'
 import { viewTitle } from '@likec4/core/model'
 import {
@@ -89,11 +90,35 @@ export function selectIsCovered(snapshot: TabSnapshot): boolean {
 }
 
 /**
- * Whether the inspector is hidden: while a walkthrough runs, or the relationships browser or details
- * cover the diagram. A state, not an event: the shell follows it on any tab it shows, also one that woke up so
+ * How the inspector is shown now: the state of its region. A pinned one that is put away (a walkthrough,
+ * the relationships over the diagram) is not shown, and an expanded one not under the relationships.
  */
-export function selectInspectorHidden(snapshot: TabSnapshot): boolean {
-  return selectIsWalkthrough(snapshot) || selectIsCovered(snapshot)
+export function selectInspectorMode(snapshot: TabSnapshot): InspectorMode {
+  switch (true) {
+    case snapshot.matches({ inspector: 'expanded' }):
+      return selectIsCovered(snapshot) ? 'closed' : 'expanded'
+    case snapshot.matches({ inspector: { docked: 'peek' } }):
+      return 'peek'
+    case snapshot.matches({ inspector: { docked: { pinned: 'shown' } } }):
+      return 'pinned'
+    default:
+      return 'closed'
+  }
+}
+
+/**
+ * How the inspector was shown last, also while it is closed: it goes away from there, with what it showed
+ */
+export function selectInspectorShownAs(snapshot: TabSnapshot): Exclude<InspectorMode, 'closed'> {
+  return snapshot.context.inspector.shownAs
+}
+
+/**
+ * Whether the user keeps the inspector pinned in the tab, hidden or not: a new tab starts with it.
+ * `null` while it is expanded: it cannot be told then
+ */
+export function selectInspectorPinned(snapshot: TabSnapshot): boolean | null {
+  return snapshot.matches({ inspector: 'expanded' }) ? null : snapshot.matches({ inspector: { docked: 'pinned' } })
 }
 
 /**

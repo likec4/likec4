@@ -1,71 +1,86 @@
 import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowLeft, IconArrowsDiagonal, IconChevronLeft, IconPin, IconX } from '@tabler/icons-react'
-import { type CSSProperties, Activity, useCallback, useEffect, useState } from 'react'
+import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react'
 import { EdgeInspector } from '../inspector/EdgeInspector'
 import { ElementInspector } from '../inspector/ElementInspector'
 import { ViewInspector } from '../inspector/ViewInspector'
 import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from '../state/ctx'
-import { selectExpandedElement, selectInspector, selectIsCovered } from '../state/tab.selectors'
-import { useShellActions } from '../state/useShellActions'
+import {
+  selectExpandedElement,
+  selectInspector,
+  selectInspectorMode,
+  selectInspectorShownAs,
+} from '../state/tab.selectors'
 import { IconButton, RecipeButton } from '../ui/buttons'
+import { DockContent } from './DockContent'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
-import { useLingering } from './useLingering'
 import { useSwipeAway } from './useSwipeAway'
 
 const selectRight = selectTabSnapshot(s => ({
   ...selectInspector(s),
+  mode: selectInspectorMode(s),
+  shownAs: selectInspectorShownAs(s),
   viewId: s.context.view.id,
   viewTitle: s.context.view.title ?? s.context.view.id,
   expandedOn: selectExpandedElement(s),
-  covered: selectIsCovered(s),
 }))
 
-const selectRightDock = selectDockShell(d => ({
-  mode: d.right.mode,
-  width: d.right.width,
-}))
+const selectWidth = selectDockShell(d => d.right.width)
 
 /**
  * Right dock: the inspector of the tab shown. Shows what the tab's inspector picked:
  * an element, a relationship, or the view of the tab.
- * Pinned it is a column the diagram fits beside; opened by what the user picked it floats over the diagram
- * (see `RightDockMode`), with a pin to keep it, and goes on Escape.
- * Expanded on an element (see `ExpandedElement`) it takes the place of the diagram, whatever the dock is,
- * and shows only that element; Escape, or its way back to the view, collapses it.
+ * The tab says how (see `InspectorMode`), and its buttons only tell the tab: pinned it is a column the diagram
+ * fits beside; floating over the diagram it has a pin to keep it, and goes on Escape; expanded on an element
+ * it takes the place of the diagram and shows only that element, with a way back to the view.
+ * Its width is the same for all tabs, the layout's.
  */
 export function RightColumn() {
-  const trigger = useShellActions()
-  const { mode, width } = useShellSelector(selectRightDock)
+  const width = useShellSelector(selectWidth)
   const tab = useTab()
-  const { subject, canGoBack, viewId, viewTitle, expandedOn, covered } = useTabSelector(selectRight)
-  const expanded = expandedOn !== null
-  // not under a layer that covers the shell (the relationships)
-  const open = expanded ? !covered : mode !== 'closed'
-  const peek = mode === 'peek' && !expanded
-  const collapse = useCallback(() => tab.send({ type: 'inspector.collapse' }), [tab])
-  // on its way out it stays where it was: in its column, or over the diagram
-  const [place, setPlace] = useState<'pinned' | 'peek'>('peek')
-  if (mode !== 'closed' && mode !== place) {
-    setPlace(mode)
-  }
+  const { mode, shownAs, subject, canGoBack, viewId, viewTitle, expandedOn } = useTabSelector(selectRight)
+  const open = mode !== 'closed'
+  const peek = mode === 'peek'
+  const expanded = mode === 'expanded'
+  // On its way out it stays where it was shown (in its column, over the diagram, or in place of it), with what
+  // it showed: the element it was expanded on is the one the inspector is left on
+  const expandedFqn = expandedOn?.fqn ?? (subject.type === 'element' ? subject.fqn : null)
+  const showsExpanded = shownAs === 'expanded' && expandedFqn !== null
   // the buttons in the corner (32px each, with the gap): the title of the inspector keeps clear of them
-  const actions = expanded ? 0 : 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (subject.type === 'element' ? 1 : 0)
+  const actions = showsExpanded ? 0 : 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (subject.type === 'element' ? 1 : 0)
   const style: CSSProperties & Record<'--inspector-actions', string> = {
     // expanded, as wide as the place it takes
-    ...!expanded && { width },
+    ...shownAs !== 'expanded' && { width },
     '--inspector-actions': `${actions * 32}px`,
   }
 
-  useDismissOnEscape(peek, trigger.dismissRight)
-  useDismissOnEscape(expanded && open, collapse)
+  const dismiss = useCallback(() => tab.send({ type: 'inspector.dismiss' }), [tab])
+  const collapse = useCallback(() => tab.send({ type: 'inspector.collapse' }), [tab])
+  const toggle = useCallback(() => tab.send({ type: 'inspector.toggle' }), [tab])
+  // A double click on the inspector itself, not on what has its own click (a link, a button, a field,
+  // the resize handle) and not in a menu it opened: the tab expands or collapses it
+  const onDoubleClick = (event: MouseEvent<HTMLElement>) => {
+    const target = event.target
+    if (
+      !(target instanceof Element)
+      || !event.currentTarget.contains(target)
+      || target.closest(HAS_OWN_CLICK) !== null
+    ) {
+      return
+    }
+    // the word the double click selected
+    window.getSelection()?.removeAllRanges()
+    tab.send({ type: 'inspector.dblclick' })
+  }
+  useDismissOnEscape(peek, dismiss)
+  useDismissOnEscape(expanded, collapse)
   const ref = useSwipeAway<HTMLElement>({
     side: 'right',
     enabled: open && !expanded,
-    onAway: trigger.toggleRight,
+    onAway: toggle,
   })
-  const visible = useLingering(open, ref)
 
   return (
     <SideDock
@@ -73,11 +88,11 @@ export function RightColumn() {
       side="right"
       aria-label="Inspector"
       data-open={open}
-      // expanded it is in its own place, neither a column nor floating
-      data-mode={expanded ? 'expanded' : place}
+      data-mode={shownAs}
       style={style}
+      onDoubleClick={onDoubleClick}
     >
-      {expanded && (
+      {showsExpanded && (
         <ExpandedBar>
           <RecipeButton type="button" variant="outline" size="sm" onClick={collapse}>
             <IconChevronLeft size={14} stroke={1.75} aria-hidden />
@@ -85,13 +100,17 @@ export function RightColumn() {
           </RecipeButton>
         </ExpandedBar>
       )}
-      {!expanded && (
+      {!showsExpanded && (
         <DockActions>
-          <IconButton aria-label="Hide inspector" onClick={() => trigger.toggleRight()}>
+          <IconButton aria-label="Hide inspector" onClick={toggle}>
             <IconX size={16} stroke={1.5} />
           </IconButton>
           {peek && (
-            <IconButton key="pin" aria-label="Keep inspector open" title="Keep open" onClick={() => trigger.pinRight()}>
+            <IconButton
+              key="pin"
+              aria-label="Keep inspector open"
+              title="Keep open"
+              onClick={() => tab.send({ type: 'inspector.pin' })}>
               <IconPin size={16} stroke={1.5} />
             </IconButton>
           )}
@@ -111,16 +130,20 @@ export function RightColumn() {
           )}
         </DockActions>
       )}
-      <Activity mode={visible ? 'visible' : 'hidden'}>
-        {expandedOn && <ElementInspector key={expandedOn.fqn} fqn={expandedOn.fqn} expanded />}
-        {!expanded && subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
-        {!expanded && subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
-        {!expanded && subject.type === 'view' && <ViewInspector viewId={viewId} />}
-      </Activity>
+      <DockContent open={open}>
+        {showsExpanded && <ElementInspector key={expandedFqn} fqn={expandedFqn} expanded />}
+        {!showsExpanded && subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
+        {!showsExpanded && subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
+        {!showsExpanded && subject.type === 'view' && <ViewInspector viewId={viewId} />}
+      </DockContent>
       {open && !expanded && <DockResizeHandle dock="inspector" width={width} />}
     </SideDock>
   )
 }
+
+/** What handles its own clicks: a double click there is not one on the inspector */
+const HAS_OWN_CLICK =
+  'a, button, input, textarea, select, label, summary, [contenteditable=true], [role=button], [role=separator], [role=slider], [role=tab]'
 
 /**
  * Escape closes the inspector that floats: after what handles it first (the relationships browser,

@@ -29,106 +29,56 @@ function createDock(dock: DockState = initialDock) {
     followTab: (layout: Partial<TabLayout>) =>
       send({
         type: 'dock.followTab',
-        layout: { walkthrough: false, leftOpen: false, inspectorHidden: false, ...layout },
+        layout: { walkthrough: false, leftOpen: false, inspector: 'pinned', inspectorPinned: true, ...layout },
       }),
   }
 }
 
 describe('dock: the inspector', () => {
-  it('starts pinned, and the toggle closes and pins it', () => {
+  it('is as the tab shown has it: pinned it takes a column, floating or expanded it takes none', () => {
     const dock = createDock()
     expect(dock.mode()).toBe('pinned')
+    const pinnedColumns = dock.columns()
 
-    dock.send({ type: 'dock.toggleRight' })
+    dock.followTab({ inspector: 'closed', inspectorPinned: false })
     expect(dock.mode()).toBe('closed')
-    dock.send({ type: 'dock.toggleRight' })
-    expect(dock.mode()).toBe('pinned')
-  })
-
-  it('floats over the diagram when what the user picked opens it, and goes when dismissed', () => {
-    const dock = createDock()
-    dock.send({ type: 'dock.toggleRight' })
     const closedColumns = dock.columns()
+    expect(closedColumns).not.toBe(pinnedColumns)
 
-    dock.send({ type: 'dock.peekRight' })
+    // over the diagram, which does not move
+    dock.followTab({ inspector: 'peek', inspectorPinned: false })
     expect(dock.mode()).toBe('peek')
-    // its column stays collapsed: the diagram does not move
     expect(dock.columns()).toBe(closedColumns)
 
-    dock.send({ type: 'dock.dismissRight' })
-    expect(dock.mode()).toBe('closed')
+    // in place of the diagram
+    dock.followTab({ inspector: 'expanded', inspectorPinned: null })
+    expect(dock.mode()).toBe('expanded')
+    expect(dock.columns()).toBe(closedColumns)
+
+    dock.followTab({ inspector: 'pinned', inspectorPinned: true })
+    expect(dock.columns()).toBe(pinnedColumns)
   })
 
-  it('stays pinned: picking and dismissing do not change it', () => {
+  it('remembers whether the user keeps it pinned, also while the tab hides or expands it', () => {
     const dock = createDock()
-    const pinned = dock.state
-    dock.send({ type: 'dock.peekRight' })
-    dock.send({ type: 'dock.dismissRight' })
-    // the same state: nothing changed
-    expect(dock.state).toBe(pinned)
+    // hidden by a walkthrough: still pinned
+    dock.followTab({ inspector: 'closed', inspectorPinned: true, walkthrough: true })
+    expect(dock.state.right).toMatchObject({ mode: 'closed', pinned: true })
+
+    // expanded: the tab cannot tell, the last answer stays
+    dock.followTab({ inspector: 'expanded', inspectorPinned: null })
+    expect(dock.state.right.pinned).toBe(true)
+
+    dock.followTab({ inspector: 'closed', inspectorPinned: false })
+    dock.followTab({ inspector: 'expanded', inspectorPinned: null })
+    expect(dock.state.right.pinned).toBe(false)
   })
 
-  it('is kept by its pin, or closed by the toggle', () => {
+  it('is the same state when the tab shown changes nothing', () => {
     const dock = createDock()
-    dock.send({ type: 'dock.toggleRight' })
-    const closedColumns = dock.columns()
-
-    dock.send({ type: 'dock.peekRight' })
-    dock.send({ type: 'dock.pinRight' })
-    expect(dock.mode()).toBe('pinned')
-    expect(dock.columns()).not.toBe(closedColumns)
-    dock.send({ type: 'dock.dismissRight' })
-    expect(dock.mode()).toBe('pinned')
-
-    dock.send({ type: 'dock.toggleRight' })
-    dock.send({ type: 'dock.peekRight' })
-    dock.send({ type: 'dock.toggleRight' })
-    expect(dock.mode()).toBe('closed')
-  })
-
-  it('is hidden by the tab shown and put back as it was, pinned or floating', () => {
-    const dock = createDock()
-    dock.followTab({ inspectorHidden: true })
-    expect(dock.mode()).toBe('closed')
-    dock.followTab({ inspectorHidden: false })
-    expect(dock.mode()).toBe('pinned')
-
-    dock.send({ type: 'dock.toggleRight' })
-    dock.send({ type: 'dock.peekRight' })
-    dock.followTab({ inspectorHidden: true })
-    expect(dock.mode()).toBe('closed')
-    dock.followTab({ inspectorHidden: false })
-    expect(dock.mode()).toBe('peek')
-  })
-
-  it('does not float again after a walkthrough, or when dismissed while hidden (another tab)', () => {
-    const dock = createDock()
-    dock.send({ type: 'dock.toggleRight' })
-    dock.send({ type: 'dock.peekRight' })
-    // the walkthrough starts over the relationships
-    dock.followTab({ inspectorHidden: true })
-    dock.followTab({ inspectorHidden: true, walkthrough: true })
-    dock.followTab({ inspectorHidden: false })
-    expect(dock.mode()).toBe('closed')
-
-    dock.send({ type: 'dock.peekRight' })
-    dock.followTab({ inspectorHidden: true })
-    dock.send({ type: 'dock.dismissRight' })
-    dock.followTab({ inspectorHidden: false })
-    expect(dock.mode()).toBe('closed')
-  })
-
-  it('stays as the user opens it while hidden, until the tab puts it back', () => {
-    const dock = createDock()
-    dock.followTab({ inspectorHidden: true })
-    // picked over the relationships
-    dock.send({ type: 'dock.peekRight' })
-    // the left dock of the tab moves: the inspector stays
-    dock.followTab({ inspectorHidden: true, leftOpen: true })
-    expect(dock.mode()).toBe('peek')
-
-    dock.followTab({ inspectorHidden: false, leftOpen: true })
-    expect(dock.mode()).toBe('pinned')
+    const state = dock.state
+    dock.followTab({})
+    expect(dock.state).toBe(state)
   })
 })
 
@@ -139,7 +89,7 @@ describe('dock: the tab shown', () => {
     const columns = dock.columns()
     expect(dock.state.left.open).toBe(true)
 
-    dock.followTab({ leftOpen: true, walkthrough: true, inspectorHidden: true })
+    dock.followTab({ leftOpen: true, walkthrough: true, inspector: 'closed' })
     expect(dock.columns()).not.toBe(columns)
 
     dock.followTab({ leftOpen: false })
@@ -198,28 +148,31 @@ describe('dock: storage', () => {
     vi.unstubAllGlobals()
   })
 
-  it('keeps the widths, the left dock and the pinned inspector, not a floating one', () => {
+  it('keeps the widths, the left dock and whether the inspector is pinned, not a floating one', () => {
     DockStorage.write({
       ...initialDock,
       left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
-      right: { mode: 'peek', width: 400 },
+      right: { mode: 'peek', pinned: false, width: 400 },
       search: true,
     })
     expect(DockStorage.read()).toEqual({
       ...initialDock,
       left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
-      right: { mode: 'closed', width: 400 },
+      right: { mode: 'closed', pinned: false, width: 400 },
     })
   })
 
-  it('keeps the inspector the tab hid as it was', () => {
-    DockStorage.write({ ...initialDock, right: { mode: 'closed', width: 400, hiddenFrom: 'pinned' } })
-    expect(DockStorage.read().right).toEqual({ mode: 'pinned', width: 400 })
+  it('keeps the inspector pinned while the tab shown hides or expands it', () => {
+    DockStorage.write({ ...initialDock, right: { mode: 'closed', pinned: true, width: 400 } })
+    expect(DockStorage.read().right).toEqual({ mode: 'pinned', pinned: true, width: 400 })
+
+    DockStorage.write({ ...initialDock, right: { mode: 'expanded', pinned: true, width: 400 } })
+    expect(DockStorage.read().right).toEqual({ mode: 'pinned', pinned: true, width: 400 })
   })
 
   it('reads a value stored before the modes, and starts over from one it does not know', () => {
     stored.set('likec4.next.dock-shell', JSON.stringify({ version: 1, context: { right: { open: false } } }))
-    expect(DockStorage.read().right).toEqual({ mode: 'closed', width: initialDock.right.width })
+    expect(DockStorage.read().right).toEqual({ mode: 'closed', pinned: false, width: initialDock.right.width })
 
     // stored before the left dock listed the elements
     stored.set(

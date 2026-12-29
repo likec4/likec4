@@ -1,4 +1,5 @@
 import type { DiagramView, DiffId, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
+import type { TabDiff } from './tab.machine.setup'
 import type { DiagramTabState } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
@@ -11,10 +12,11 @@ import {
   stopComparing,
   stopWalkthrough,
 } from './fakeDiagram'
-import { type TabDiff, tabMachine } from './tab.machine'
+import { tabMachine } from './tab.machine'
 import {
   selectInspector,
-  selectInspectorHidden,
+  selectInspectorMode,
+  selectInspectorShownAs,
   selectIsCompareView,
   selectIsComparing,
   selectIsDiffDock,
@@ -32,10 +34,12 @@ const view = { id: 'index' } as DiagramView
 
 const otherView = { id: 'other' } as DiagramView
 
-/** The right dock of the shell, closed */
-const rightDockState = { mode: 'closed', width: 436 } as const
-
-function createTab(leftOpen: boolean, restore: DiagramTabState | null = null, diff: TabDiff | null = null) {
+function createTab(
+  leftOpen: boolean,
+  restore: DiagramTabState | null = null,
+  diff: TabDiff | null = null,
+  inspectorStartsAs: 'closed' | 'peek' | 'pinned' = 'closed',
+) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
     input: {
@@ -46,13 +50,15 @@ function createTab(leftOpen: boolean, restore: DiagramTabState | null = null, di
       diagram: diagramRef,
       leftOpen,
       restore,
-      rightDockState,
+      inspectorStartsAs,
     },
   }).start()
   const diagram = asFake(diagramRef)
   return {
     tab,
     diagram,
+    /** How the inspector is shown */
+    inspectorMode: () => selectInspectorMode(tab.getSnapshot()),
     open: () => selectLeftDockOpen(tab.getSnapshot()),
     mode: () => selectLeftDockMode(tab.getSnapshot()),
     walkthrough: () => selectIsWalkthrough(tab.getSnapshot()),
@@ -186,7 +192,14 @@ describe('tabMachine', () => {
         actors: { relationshipsBrowser: browserStub as unknown as typeof relationshipsBrowserLogic },
       })
       const tab = createActor(logic, {
-        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen, rightDockState },
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: diagramRef,
+          leftOpen,
+          inspectorStartsAs: 'closed',
+        },
       }).start()
       return { tab, diagram: asFake(diagramRef) }
     }
@@ -268,7 +281,7 @@ describe('tabMachine', () => {
           view,
           diagram: createFakeDiagram(),
           leftOpen: false,
-          rightDockState,
+          inspectorStartsAs: 'closed',
           relationships: { subject: 'amazon' as Fqn, scope: 'global' },
         },
       }).start()
@@ -307,7 +320,14 @@ describe('tabMachine', () => {
         },
       })
       const tab = createActor(logic, {
-        input: { id: 'tab-1', projectId: 'a' as ProjectId, view, diagram: diagramRef, leftOpen: false, rightDockState },
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: diagramRef,
+          leftOpen: false,
+          inspectorStartsAs: 'closed',
+        },
       }).start()
       return { tab, diagram: asFake(diagramRef) }
     }
@@ -368,23 +388,34 @@ describe('tabMachine', () => {
       expect(selectSavedTab(tab.getSnapshot()).relationshipDetails).toBeNull()
     })
 
-    it('hides the inspector while the details or the browser are open, until both are closed', () => {
-      const { tab, diagram } = createTab()
-      const hidden = () => selectInspectorHidden(tab.getSnapshot())
-      expect(hidden()).toBe(false)
+    it('puts the pinned inspector away while the details or the browser are open, until both are closed', () => {
+      const diagramRef = createFakeDiagram()
+      const tab = createActor(tabMachine, {
+        input: {
+          id: 'tab-1',
+          projectId: 'a' as ProjectId,
+          view,
+          diagram: diagramRef,
+          leftOpen: false,
+          inspectorStartsAs: 'pinned',
+        },
+      }).start()
+      const diagram = asFake(diagramRef)
+      const mode = () => selectInspectorMode(tab.getSnapshot())
+      expect(mode()).toBe('pinned')
 
       openBrowser(diagram)
       openDetails(diagram, { edgeId: 'e1' })
       tab.send({ type: 'relationshipDetails.close' })
-      expect(hidden()).toBe(true)
+      expect(mode()).toBe('closed')
 
       tab.send({ type: 'relationships.close' })
-      expect(hidden()).toBe(false)
+      expect(mode()).toBe('pinned')
 
       openDetails(diagram, { edgeId: 'e1' })
-      expect(hidden()).toBe(true)
+      expect(mode()).toBe('closed')
       tab.send({ type: 'relationshipDetails.close' })
-      expect(hidden()).toBe(false)
+      expect(mode()).toBe('pinned')
     })
 
     it('closes on another view or project, and on a walkthrough', () => {
@@ -427,7 +458,7 @@ describe('tabMachine', () => {
           view,
           diagram: createFakeDiagram(),
           leftOpen: false,
-          rightDockState,
+          inspectorStartsAs: 'closed',
           relationshipDetails: { source: 'cloud' as Fqn, target: 'amazon' as Fqn },
         },
       }).start()
@@ -482,17 +513,15 @@ describe('tabMachine', () => {
       expect(inspector(tab)).toEqual({ subject: element('d'), canGoBack: false })
     })
 
-    it('shows the element the diagram asks the details of, with a way back, and asks for the inspector', () => {
-      const { tab, diagram } = createTab(false)
-      const requested = vi.fn<() => void>()
+    it('shows the element the diagram asks the details of, with a way back, in the inspector it opens', () => {
+      const { tab, diagram, inspectorMode } = createTab(false)
       const openDetails = (subject: object) =>
         diagram.send({ type: 'emit', event: { type: 'openElementDetails', subject, viewId: 'index' } })
 
       nodeClick(diagram, 'a')
-      tab.on('inspector.requested', requested)
       openDetails({ type: 'element', element: 'b' })
       expect(inspector(tab)).toEqual({ subject: element('b'), canGoBack: true })
-      expect(requested).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('peek')
 
       tab.send({ type: 'inspector.back' })
       expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
@@ -500,88 +529,176 @@ describe('tabMachine', () => {
       // a deployment node: its details stay in the overlay of the diagram
       openDetails({ type: 'deployment', deployment: 'prod' })
       expect(inspector(tab).subject).toEqual(element('a'))
-      expect(requested).toHaveBeenCalledOnce()
     })
 
-    it('toggles the details of the element shown: lets the peeked inspector go, opens it again', () => {
-      const diagramRef = createFakeDiagram()
-      const tab = createActor(tabMachine, {
-        input: {
-          id: 'tab-1',
-          projectId: 'a' as ProjectId,
-          view,
-          diagram: diagramRef,
-          leftOpen: false,
-          rightDockState: { mode: 'peek', width: 436 },
-        },
-      }).start()
-      const diagram = asFake(diagramRef)
-      const requested = vi.fn<() => void>()
-      const dismissed = vi.fn<() => void>()
+    it('toggles the details of the element shown: lets the floating inspector go, opens it again', () => {
+      const { tab, diagram, inspectorMode } = createTab(false, null, null, 'peek')
       const openDetails = (element: string) =>
         diagram.send({
           type: 'emit',
           event: { type: 'openElementDetails', subject: { type: 'element', element }, viewId: 'index' },
         })
-      tab.on('inspector.requested', requested)
-      tab.on('inspector.dismissed', dismissed)
 
       openDetails('b')
-      expect(requested).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('peek')
       openDetails('b')
       expect(inspector(tab).subject).toEqual(element('b'))
-      expect(dismissed).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('closed')
 
       // with the inspector closed, the same element opens it
-      tab.send({ type: 'dock.right.changed', state: { mode: 'closed', width: 436 } })
       openDetails('b')
-      expect(requested).toHaveBeenCalledTimes(2)
-      expect(dismissed).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('peek')
     })
 
-    it('asks for the inspector when an element or a relationship is clicked, lets it go on a click on the pane', () => {
-      const { tab, diagram } = createTab(false)
-      const requested = vi.fn<() => void>()
-      const dismissed = vi.fn<() => void>()
-      tab.on('inspector.requested', requested)
-      tab.on('inspector.dismissed', dismissed)
+    it('opens floating when an element or a relationship is clicked, and goes on a click on the pane', () => {
+      const { tab, diagram, inspectorMode } = createTab(false)
+      expect(inspectorMode()).toBe('closed')
 
       nodeClick(diagram, 'a')
-      expect(requested).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('peek')
       // a node with no element (a deployment node) shows the view, in the inspector as well
       nodeClick(diagram, null)
       expect(inspector(tab).subject).toEqual({ type: 'view' })
-      expect(requested).toHaveBeenCalledTimes(2)
       diagram.send({ type: 'emit', event: { type: 'edgeClick', edge: { id: 'e1' } } })
-      expect(requested).toHaveBeenCalledTimes(3)
-      expect(dismissed).not.toHaveBeenCalled()
+      expect(inspector(tab).subject).toEqual({ type: 'edge', id: 'e1' })
+      expect(inspectorMode()).toBe('peek')
 
-      // it peeks, as asked
-      tab.send({ type: 'dock.right.changed', state: { mode: 'peek', width: 436 } })
       paneClick(diagram)
-      expect(dismissed).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('closed')
       expect(inspector(tab).subject).toEqual({ type: 'view' })
     })
 
-    it.each(['closed', 'pinned'] as const)(
-      'shows the view on a click on the pane while the inspector is %s, and does not let it go',
-      mode => {
-        const { tab, diagram } = createTab(false)
-        const dismissed = vi.fn<() => void>()
-        tab.on('inspector.dismissed', dismissed)
-        tab.send({ type: 'dock.right.changed', state: { mode, width: 436 } })
+    it('is pinned by its toggle or its pin, and closed by its toggle; Escape lets only a floating one go', () => {
+      const { tab, diagram, inspectorMode } = createTab(false)
 
-        nodeClick(diagram, 'a')
-        paneClick(diagram)
-        expect(inspector(tab).subject).toEqual({ type: 'view' })
-        expect(dismissed).not.toHaveBeenCalled()
-      },
-    )
+      tab.send({ type: 'inspector.toggle' })
+      expect(inspectorMode()).toBe('pinned')
+      tab.send({ type: 'inspector.dismiss' })
+      expect(inspectorMode()).toBe('pinned')
+      tab.send({ type: 'inspector.toggle' })
+      expect(inspectorMode()).toBe('closed')
+
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'inspector.pin' })
+      expect(inspectorMode()).toBe('pinned')
+      // pinned, a click on what it shows does not let it go
+      nodeClick(diagram, 'a')
+      expect(inspectorMode()).toBe('pinned')
+
+      tab.send({ type: 'inspector.toggle' })
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'inspector.dismiss' })
+      expect(inspectorMode()).toBe('closed')
+
+      nodeClick(diagram, 'a')
+      tab.send({ type: 'inspector.toggle' })
+      expect(inspectorMode()).toBe('closed')
+    })
+
+    it('goes when the user moves on from what it floated for: a walkthrough, the relationships', () => {
+      const { tab, diagram, inspectorMode } = createTab(false)
+      nodeClick(diagram, 'a')
+      startWalkthrough(diagram)
+      expect(inspectorMode()).toBe('closed')
+      // and does not float again after it
+      stopWalkthrough(diagram)
+      expect(inspectorMode()).toBe('closed')
+
+      nodeClick(diagram, 'a')
+      diagram.send({ type: 'emit', event: { type: 'openRelationshipsBrowser', fqn: 'a', scope: 'view' } })
+      expect(inspectorMode()).toBe('closed')
+      // what is picked over the relationships opens it again, over them
+      diagram.send({
+        type: 'emit',
+        event: { type: 'openElementDetails', subject: { type: 'element', element: 'b' }, viewId: 'index' },
+      })
+      expect(inspectorMode()).toBe('peek')
+      tab.send({ type: 'relationships.close' })
+      expect(inspectorMode()).toBe('peek')
+    })
+
+    it('is put away while pinned and a walkthrough runs, and shown meanwhile when the user asks for it', () => {
+      const { tab, diagram, inspectorMode } = createTab(false, null, null, 'pinned')
+      startWalkthrough(diagram)
+      expect(inspectorMode()).toBe('closed')
+      stopWalkthrough(diagram)
+      expect(inspectorMode()).toBe('pinned')
+
+      startWalkthrough(diagram)
+      tab.send({ type: 'inspector.toggle' })
+      expect(inspectorMode()).toBe('pinned')
+      // then its toggle closes it, as ever
+      tab.send({ type: 'inspector.toggle' })
+      stopWalkthrough(diagram)
+      expect(inspectorMode()).toBe('closed')
+    })
+
+    it('expands on the element of the URL, and comes back as it was when it collapses', () => {
+      const backend = { fqn: 'cloud.backend' as Fqn, title: 'Backend' }
+      for (const startsAs of ['closed', 'peek', 'pinned'] as const) {
+        const { tab, inspectorMode } = createTab(false, null, null, startsAs)
+
+        tab.send({ type: 'expandedElement.changed', element: backend })
+        expect(inspectorMode()).toBe('expanded')
+        expect(inspector(tab).subject).toEqual(element('cloud.backend'))
+
+        tab.send({ type: 'expandedElement.changed', element: null })
+        expect(inspectorMode()).toBe(startsAs)
+      }
+    })
+
+    it('asks for its URL with the element it shows on a double click, and without it while expanded', () => {
+      const { tab, diagram } = createTab(false, null, null, 'pinned')
+      const asked = vi.fn<(element: Fqn | undefined) => void>()
+      tab.on('navigateTo', event => asked(event.params.element))
+
+      // the view: nothing to expand on
+      tab.send({ type: 'inspector.dblclick' })
+      expect(asked).not.toHaveBeenCalled()
+
+      nodeClick(diagram, 'cloud.backend')
+      tab.send({ type: 'inspector.dblclick' })
+      expect(asked).toHaveBeenLastCalledWith('cloud.backend')
+
+      tab.send({ type: 'expandedElement.changed', element: { fqn: 'cloud.backend' as Fqn, title: 'Backend' } })
+      tab.send({ type: 'inspector.dblclick' })
+      expect(asked).toHaveBeenLastCalledWith(undefined)
+    })
+
+    it('knows how it was shown last, while it is closed too: it goes away from there', () => {
+      const { tab, diagram } = createTab(false)
+      const shownAs = () => selectInspectorShownAs(tab.getSnapshot())
+      // closed from the start: it comes floating first
+      expect(shownAs()).toBe('peek')
+
+      tab.send({ type: 'inspector.toggle' })
+      expect(shownAs()).toBe('pinned')
+      tab.send({ type: 'inspector.toggle' })
+      expect(shownAs()).toBe('pinned')
+
+      nodeClick(diagram, 'a')
+      expect(shownAs()).toBe('peek')
+      tab.send({ type: 'inspector.dismiss' })
+
+      tab.send({ type: 'expandedElement.changed', element: { fqn: 'cloud.backend' as Fqn, title: 'Backend' } })
+      expect(shownAs()).toBe('expanded')
+      // collapsed into a closed inspector: it leaves from the place of the diagram
+      tab.send({ type: 'expandedElement.changed', element: null })
+      expect(selectInspectorMode(tab.getSnapshot())).toBe('closed')
+      expect(shownAs()).toBe('expanded')
+    })
+
+    it('shows the view on a click on the pane while the inspector is pinned, and keeps it', () => {
+      const { tab, diagram, inspectorMode } = createTab(false, null, null, 'pinned')
+
+      nodeClick(diagram, 'a')
+      paneClick(diagram)
+      expect(inspector(tab).subject).toEqual({ type: 'view' })
+      expect(inspectorMode()).toBe('pinned')
+    })
 
     it('keeps the inspector on another view: the element revealed, or the one the diagram came from, else the view', () => {
-      const { tab, diagram } = createTab(false)
-      const dismissed = vi.fn<() => void>()
-      tab.on('inspector.dismissed', dismissed)
+      const { tab, diagram, inspectorMode } = createTab(false)
       const shown = { id: 'other', nodes: [{ id: 'n2', modelRef: 'b' }] } as unknown as DiagramView
 
       tab.send({ type: 'element.reveal', fqn: 'b' as Fqn, viewId: 'other' as ViewId })
@@ -598,7 +715,8 @@ describe('tabMachine', () => {
 
       tab.send({ type: 'view.changed', view })
       expect(inspector(tab).subject).toEqual({ type: 'view' })
-      expect(dismissed).not.toHaveBeenCalled()
+      // opened for the element revealed, it stays through the views
+      expect(inspectorMode()).toBe('peek')
     })
 
     it('shows the relationships of an edge clicked, and the view again on a click on the pane', () => {
@@ -612,9 +730,7 @@ describe('tabMachine', () => {
     })
 
     it('leaves an edge clicked while the diagram is edited', () => {
-      const { tab, diagram } = createTab(false)
-      const requested = vi.fn<() => void>()
-      tab.on('inspector.requested', requested)
+      const { tab, diagram, inspectorMode } = createTab(false)
       const edit = (editing: boolean) =>
         diagram.send({
           type: 'set',
@@ -625,13 +741,13 @@ describe('tabMachine', () => {
       edit(true)
       edgeClick()
       expect(inspector(tab).subject).toEqual({ type: 'view' })
-      expect(requested).not.toHaveBeenCalled()
+      expect(inspectorMode()).toBe('closed')
 
       // there is an editor, but the diagram is locked
       edit(false)
       edgeClick()
       expect(inspector(tab).subject).toEqual({ type: 'edge', id: 'e1' })
-      expect(requested).toHaveBeenCalledOnce()
+      expect(inspectorMode()).toBe('peek')
     })
 
     it('asks the shell for its search with what the diagram asks to search', () => {
@@ -658,7 +774,7 @@ describe('tabMachine', () => {
       expect(inspector(tab).subject).toEqual({ type: 'view' })
     })
 
-    it('reveals an element of the search: focused on the view shown, in the inspector, which is asked for', () => {
+    it('reveals an element of the search: focused on the view shown, in the inspector, which opens for it', () => {
       const diagramRef = createFakeDiagram()
       const shown = { id: 'index', nodes: [{ id: 'n1', modelRef: 'a' }] } as unknown as DiagramView
       const tab = createActor(tabMachine, {
@@ -668,18 +784,16 @@ describe('tabMachine', () => {
           view: shown,
           diagram: diagramRef,
           leftOpen: false,
-          rightDockState,
+          inspectorStartsAs: 'closed',
         },
       }).start()
       const send = vi.spyOn(asFake(diagramRef), 'send')
-      const requested = vi.fn<() => void>()
-      tab.on('inspector.requested', requested)
 
       tab.send({ type: 'element.reveal', fqn: 'a' as Fqn, viewId: 'index' as ViewId })
 
       expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'focus.node', nodeId: 'n1', autoUnfocus: true })
       expect(inspector(tab).subject).toEqual(element('a'))
-      expect(requested).toHaveBeenCalledOnce()
+      expect(selectInspectorMode(tab.getSnapshot())).toBe('peek')
     })
 
     it('reveals an element on another view: the diagram goes there, the inspector shows it once it is shown', () => {
@@ -709,7 +823,7 @@ describe('tabMachine', () => {
           view,
           diagram,
           leftOpen: false,
-          rightDockState,
+          inspectorStartsAs: 'closed',
           inspector: element('x'),
         },
       }).start()
@@ -830,7 +944,7 @@ describe('tabMachine', () => {
           diff: onCompareView,
           diagram: diagramRef,
           leftOpen: false,
-          rightDockState,
+          inspectorStartsAs: 'closed',
         },
       }).start()
       expect(send.mock.calls.map(([e]) => e)).toMatchObject([{ type: 'update.features', features: locked }])
@@ -875,15 +989,6 @@ describe('tabMachine', () => {
       stopWalkthrough(diagram)
       expect(mode()).toBe('views')
       expect(open()).toBe(false)
-    })
-
-    it('hides the inspector while a walkthrough runs', () => {
-      const { tab, diagram } = createTab(false)
-      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
-      startWalkthrough(diagram)
-      expect(selectInspectorHidden(tab.getSnapshot())).toBe(true)
-      stopWalkthrough(diagram)
-      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
     })
 
     it('leaves an open dock open', () => {
@@ -935,7 +1040,7 @@ describe('tabMachine', () => {
     })
 
     it('opens for a comparison of layouts with its drifts, then is put back', () => {
-      const { tab, diagram, open, mode } = createTab(false)
+      const { tab, diagram, open, mode } = createTab(false, null, null, 'pinned')
 
       startComparing(diagram)
       expect(selectIsComparing(tab.getSnapshot())).toBe(true)
@@ -943,7 +1048,7 @@ describe('tabMachine', () => {
       expect(open()).toBe(true)
       expect(selectLeftDockPreferredOpen(tab.getSnapshot())).toBe(false)
       // the inspector stays: it has the controls of the comparison
-      expect(selectInspectorHidden(tab.getSnapshot())).toBe(false)
+      expect(selectInspectorMode(tab.getSnapshot())).toBe('pinned')
 
       stopComparing(diagram)
       expect(selectIsComparing(tab.getSnapshot())).toBe(false)

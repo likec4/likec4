@@ -125,7 +125,7 @@ export function ShellHeader() {
         <IconButton
           aria-label={rightOpened ? 'Hide inspector' : 'Show inspector'}
           {...rightOpened && { 'aria-pressed': 'true' }}
-          onClick={() => trigger.toggleRight()}
+          onClick={() => tab.send({ type: 'inspector.toggle' })}
         >
           <IconLayoutSidebarRight size={16} stroke={1.5} />
         </IconButton>

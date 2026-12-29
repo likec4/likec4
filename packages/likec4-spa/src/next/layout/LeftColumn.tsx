@@ -14,9 +14,9 @@ import { selectIsComparing, selectIsDiffDock, selectLeftDockMode, selectLeftDock
 import { useShellActions } from '../state/useShellActions'
 import { DockHead, DockHeadButton } from '../ui/dock'
 import { ViewsNav } from '../views/ViewsNav'
+import { DockContent } from './DockContent'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
-import { useLingering } from './useLingering'
 import { useSwipeAway } from './useSwipeAway'
 
 const selectDock = selectTabSnapshot(s => ({
@@ -56,7 +56,6 @@ export function LeftColumn() {
     enabled: open,
     onAway: () => tab.send({ type: 'leftDock.toggle' }),
   })
-  const visible = useLingering(open, ref)
 
   return (
     <>
@@ -66,14 +65,14 @@ export function LeftColumn() {
         aria-label={leftDockLabel(mode, diff, section)}
         data-open={open}
         style={{ width }}>
-        <Activity mode={visible ? 'visible' : 'hidden'}>
+        <DockContent open={open}>
           {diff && (mode === 'views' || mode === 'changes') && <DiffState mode={mode} />}
           {mode === 'outline' && <SequenceOutline controls={false} />}
           {comparing && <CompareLayoutsState />}
           <Activity mode={mode === 'views' && !diff ? 'visible' : 'hidden'}>
             <BrowseState section={section} />
           </Activity>
-        </Activity>
+        </DockContent>
         {/* comparing layouts: with the dock closed too */}
         {(comparing || (open && mode === 'changes')) && <KeepSelectionHighlighted />}
       </SideDock>

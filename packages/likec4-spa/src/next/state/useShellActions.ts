@@ -9,9 +9,6 @@ import { useShellActor } from './ctx'
 export function useShellActions() {
   const shell = useShellActor()
   return useMemo(() => ({
-    toggleRight: () => shell.send({ type: 'dock.toggleRight' }),
-    pinRight: () => shell.send({ type: 'dock.pinRight' }),
-    dismissRight: () => shell.send({ type: 'dock.dismissRight' }),
     setResizing: ({ resizing }: { resizing: boolean }) => shell.send({ type: 'dock.setResizing', resizing }),
     resizeLeft: ({ width }: { width: number }) => shell.send({ type: 'dock.resizeLeft', width }),
     resizeRight: ({ width }: { width: number }) => shell.send({ type: 'dock.resizeRight', width }),

@@ -1,0 +1,437 @@
+import type {
+  DiagramEdge,
+  DiagramNode,
+  DiagramView,
+  DiffId,
+  Fqn,
+  ProjectId,
+  ViewId,
+} from '@likec4/core/types'
+import type { InspectorMode } from './dock'
+import type { NavigateToParams } from './shell.machine'
+import {
+  type DiagramActorRef,
+  type EnabledFeatures,
+  type RelationshipDetailsRequest,
+  type RelationshipsBrowserRequest,
+  type ViewPaddings,
+  relationshipDetailsLogic,
+  relationshipsBrowserLogic,
+  selectEditToggle,
+} from '@likec4/diagram'
+import { shallowEqual } from 'fast-equals'
+import { fromCallback, setup } from 'xstate'
+import {
+  type DiagramTabState,
+  type ExpandedElement,
+  type InspectorSubject,
+  type RelationshipDetailsState,
+  type RelationshipsBrowserState,
+  InspectViewSubject,
+} from './tab.state'
+
+/*
+ * What the states of the tab machine share: its types, its actors and the machine setup.
+ * Each region is a state config of its own, in `tab.machine.state.<region>.ts`, with the actions only it runs;
+ * `tab.machine.ts` puts them together.
+ */
+
+// const selected = selectDiagramSnapshot(s => {
+//   const selectedEdges = s.context.xyedges.filter(e => e.selected)
+//   const selectedNodes = s.context.xynodes.filter(n => n.selected)
+//   if (s.matches({ 'ready': 'focused' })) {
+//     const find = (id: NodeId) => {
+//       const node = s.context.xynodes.find(n => n.id === id)
+//       if (node && node.type === 'element') {
+//         return node.data.modelFqn
+//       }
+//       return undefined
+//     }
+//     return ({
+//       selectedNode: s.context.focusedNode ? find(s.context.focusedNode) : undefined,
+//       selectedEdge: s.context.focusedEdge ? find(s.context.focusedEdge) : undefined,
+//     })
+//   }
+//     return ({
+//       selectedNode: c.xynodes.find(n => n.selected),
+//       selectedEdge: c.selectedEdge,
+//     })
+//   }
+// })
+
+/**
+ * Hears the diagram of a tab and tells the tab what it emits. Owns the diagram: stops it when the tab stops.
+ */
+export const diagramLink = fromCallback(
+  ({ input: { diagram }, sendBack }: {
+    input: { diagram: DiagramActorRef }
+    sendBack: (event: TabEvents) => void
+  }) => {
+    const subscriptions = [
+      diagram.on('walkthroughStarted', () => sendBack({ type: 'diagram.walkthroughStarted' })),
+      diagram.on('walkthroughStopped', () => sendBack({ type: 'diagram.walkthroughStopped' })),
+      diagram.on('comparingStarted', () => sendBack({ type: 'diagram.comparingStarted' })),
+      diagram.on('comparingStopped', () => sendBack({ type: 'diagram.comparingStopped' })),
+      diagram.on('initialized', () => sendBack({ type: 'diagram.initialized' })),
+      // a node of a deployment view may stand for no element: then the inspector shows the view
+      diagram.on(
+        'nodeClick',
+        ({ node }) => sendBack({ type: 'diagram.nodeClick', node }),
+      ),
+      diagram.on('paneClick', () => sendBack({ type: 'diagram.paneClick' })),
+      diagram.on('paneDblClick', () => sendBack({ type: 'diagram.paneDblClick' })),
+      diagram.on('edgeClick', ({ edge }) => sendBack({ type: 'diagram.edgeClick', edge })),
+      diagram.on(
+        'openRelationshipsBrowser',
+        ({ fqn, scope }) => sendBack({ type: 'diagram.openRelationshipsBrowser', subject: fqn, scope }),
+      ),
+      diagram.on(
+        'openRelationshipDetails',
+        ({ params }) => sendBack({ type: 'diagram.openRelationshipDetails', params }),
+      ),
+      // the details of a deployment node stay in the overlay of the diagram (see the guard in `useShell`)
+      // the diagram has no search of its own in the shell: the shell opens its search
+      diagram.on('openSearch', ({ search }) => sendBack({ type: 'diagram.openSearch', search })),
+      diagram.on('openElementDetails', ({ subject }) => {
+        if (subject.type === 'element') {
+          sendBack({ type: 'diagram.openElementDetails', fqn: subject.element })
+        }
+      }),
+      diagram.on('navigateTo', ({ viewId, projectId }) => sendBack({ type: 'diagram.navigateTo', viewId, projectId })),
+    ]
+    return () => {
+      for (const subscription of subscriptions) {
+        subscription.unsubscribe()
+      }
+      diagram.stop()
+    }
+  },
+)
+
+/**
+ * The model diff selected in the project of the tab
+ */
+export interface TabDiff {
+  readonly id: DiffId
+  /**
+   * Whether the view of the tab is its compare view (the diff changes the view), not the view of the model
+   */
+  readonly isCompareView: boolean
+}
+
+/**
+ * The inspector as a dock: every mode but `expanded`
+ */
+export type DockedInspectorMode = Exclude<InspectorMode, 'expanded'>
+
+export interface TabInput {
+  readonly id: string
+  readonly projectId: ProjectId
+  /**
+   * The view the tab opens with
+   */
+  readonly view: DiagramView
+  /**
+   * The model diff selected in the project, if any
+   */
+  readonly diff?: TabDiff | null | undefined
+  /**
+   * The diagram actor of the tab, created by the shell; the tab owns it from here on
+   */
+  readonly diagram: DiagramActorRef
+  /**
+   * Whether the left dock starts open
+   */
+  readonly leftOpen: boolean
+
+  /**
+   * How the inspector starts: closed, floating or pinned
+   */
+  readonly inspectorStartsAs: DockedInspectorMode
+
+  /**
+   * A saved state to put back on the diagram once it is ready (a tab woken from the saved ones)
+   */
+  readonly restore?: DiagramTabState | null | undefined
+  /**
+   * What the inspector starts with (the view, if not given)
+   */
+  readonly inspector?: InspectorSubject | undefined
+  /**
+   * The relationships browser to open with
+   */
+  readonly relationships?: RelationshipsBrowserState | null | undefined
+  /**
+   * The relationship details to open with
+   */
+  readonly relationshipDetails?: RelationshipDetailsState | null | undefined
+  /**
+   * The element the inspector starts expanded on
+   */
+  readonly expandedElement?: ExpandedElement | null | undefined
+}
+
+export interface TabContext {
+  readonly id: string
+  /**
+   * The project of the tab: its diagram is of this project
+   */
+  readonly projectId: ProjectId
+  /**
+   * The view shown in the tab, in its layout: the diagram shows this one, not the page's
+   * (the page follows the URL, which the tab of the shell follows a moment later)
+   */
+  readonly view: DiagramView
+  /**
+   * The model diff selected in the project: the left dock shows what it changes.
+   * On its compare view the diagram is only to look at ({@link compareViewFeatures})
+   */
+  readonly diff: TabDiff | null
+  /**
+   * The features the diagram has on a view of the model, kept while it shows a compare view
+   */
+  readonly modelViewFeatures: EnabledFeatures | null
+  /**
+   * The diagram actor: a root of its own system (it registers system-wide ids, `diagram`, `overlays`...,
+   * so two of them cannot share one), hence not a child; the tab hears it through {@link diagramLink}
+   */
+  readonly diagram: DiagramActorRef
+  /**
+   * The left dock of the tab: whether it is open, and whether it was before a walkthrough opened it
+   * (to put it back when the walkthrough ends). Its width is the same for all tabs, the layout's.
+   */
+  readonly leftDock: {
+    readonly open: boolean
+    readonly restoreOpen: boolean
+  }
+  /**
+   * The saved state still to put back, until the diagram is ready
+   */
+  readonly restore: DiagramTabState | null
+
+  /**
+   * The inspector of the tab. How it is shown is the state of its region; here is what it shows
+   * and what the region keeps of it
+   */
+  readonly inspector: {
+    readonly subject: InspectorSubject
+    /**
+     * What it showed before, for its "back": the subjects the user went through with the links of the inspector
+     */
+    readonly back: ReadonlyArray<InspectorSubject>
+    /**
+     * How it starts: read once, by its region
+     */
+    readonly startsAs: DockedInspectorMode
+    /**
+     * How it was shown last: floating, pinned or expanded (each of these states notes it on entry).
+     * Closed, it goes away from there, with what it showed
+     */
+    readonly shownAs: Exclude<InspectorMode, 'closed'>
+  }
+
+  /**
+   * The relationships browser the tab opens (or opened): what it shows from then on is in the browser actor
+   */
+  readonly relationships: RelationshipsBrowserState | null
+  /**
+   * The relationship details the tab opens (or opened): what they show from then on is in their actor
+   */
+  readonly relationshipDetails: RelationshipDetailsState | null
+  /**
+   * The element to show in the inspector once the view the tab goes to is shown (see `element.reveal`)
+   */
+  readonly reveal: Fqn | null
+  /**
+   * The element the inspector is expanded on (see {@link ExpandedElement}). The URL expands and collapses it
+   * (its `element` parameter), the tab keeps it to come back to
+   */
+  readonly expandedElement: ExpandedElement | null
+}
+
+export type TabEvents =
+  /**
+   * The tab navigated to another view, or the model diff selected in the project changed:
+   * the tab shows it on its diagram
+   */
+  | { type: 'view.changed'; view: DiagramView; diff?: TabDiff | null | undefined }
+  /**
+   * The URL expands the inspector on an element, on another one, or collapses it (`null`)
+   */
+  | { type: 'expandedElement.changed'; element: ExpandedElement | null }
+  /**
+   * The area the diagram fits into changed (the docks around it)
+   */
+  | { type: 'fitPadding.changed'; padding: ViewPaddings; immediate?: true }
+  /**
+   * The tab moved to another project: a new diagram, created by the shell, replaces the old one
+   */
+  | {
+    type: 'project.changed'
+    projectId: ProjectId
+    view: DiagramView
+    diagram: DiagramActorRef
+    diff?: TabDiff | null | undefined
+  }
+  /**
+   * From the diagram, through {@link diagramLink}
+   */
+  | { type: 'diagram.walkthroughStarted' }
+  | { type: 'diagram.walkthroughStopped' }
+  /**
+   * The diagram compares its manual layout with the latest auto layout: the left dock shows the drifts
+   */
+  | { type: 'diagram.comparingStarted' }
+  | { type: 'diagram.comparingStopped' }
+  | { type: 'diagram.initialized' }
+  | { type: 'diagram.nodeClick'; node: DiagramNode }
+  | { type: 'diagram.paneClick' }
+  | { type: 'diagram.paneDblClick' }
+  | { type: 'diagram.navigateTo'; viewId: ViewId; projectId?: ProjectId; newTab?: boolean }
+  /**
+   * An edge clicked: the inspector shows its relationships
+   */
+  | { type: 'diagram.edgeClick'; edge: DiagramEdge }
+  /**
+   * The diagram asks for the relationships browser: the tab shows it, over the diagram
+   */
+  | { type: 'diagram.openRelationshipsBrowser'; subject: Fqn; scope: RelationshipsBrowserState['scope'] }
+  /**
+   * The diagram asks for the relationship details: the tab shows them, over the diagram (and the browser)
+   */
+  | { type: 'diagram.openRelationshipDetails'; params: RelationshipDetailsState }
+  /**
+   * The diagram asks for the details of an element: the inspector shows it
+   */
+  | { type: 'diagram.openElementDetails'; fqn: Fqn }
+  /**
+   * The diagram asks for the search (a tag clicked): the shell opens its search with it
+   */
+  | { type: 'diagram.openSearch'; search: string }
+  /**
+   * Closes the relationships browser
+   */
+  | { type: 'relationships.close' }
+  /**
+   * Closes the relationship details
+   */
+  | { type: 'relationshipDetails.close' }
+  /**
+   * From the relationships browser or the relationship details: their close buttons ask their parent,
+   * with their id ({@link RelationshipsBrowserRequest} and {@link RelationshipDetailsRequest} the rest)
+   */
+  | { type: 'close'; actorId?: string | undefined }
+  | RelationshipsBrowserRequest
+  | RelationshipDetailsRequest
+  /**
+   * A link in the inspector: shows another subject, the current one goes to the history
+   */
+  | { type: 'inspector.show'; subject: InspectorSubject }
+  | { type: 'inspector.back' }
+  /**
+   * The tab moved on (another view, another project): the inspector starts over on a subject, with no history.
+   * The other regions ask so; only the region of the inspector changes what it shows
+   */
+  | { type: 'inspector.inspect'; subject: InspectorSubject }
+  /**
+   * Expands the inspector on an element (see `ExpandedElement`), or collapses it:
+   * the tab asks for its URL with the element, or without it, and follows it
+   */
+  | { type: 'inspector.expand'; fqn: Fqn }
+  | { type: 'inspector.collapse' }
+  /**
+   * A double click on the inspector: it expands on the element it shows, and collapses when it is expanded
+   */
+  | { type: 'inspector.dblclick' }
+  /**
+   * The search shows an element on a view: the tab goes to the view (if it is another one),
+   * focuses the element there and shows it in the inspector
+   */
+  | { type: 'element.reveal'; fqn: Fqn; viewId: ViewId }
+  /**
+   * The user picked an element out of a view (the tree of the elements): the tab shows it where it shows
+   * elements now. Expanded, the inspector goes to it; else it is revealed on the view of the tab
+   */
+  | { type: 'element.show'; fqn: Fqn }
+  /**
+   * The user opens or closes the left dock
+   */
+  | { type: 'leftDock.toggle' }
+  /**
+   * With a model diff selected: the left dock shows the views, or the changes again
+   */
+  | { type: 'leftDock.showViews' }
+  | { type: 'leftDock.showChanges' }
+  /**
+   * The inspector toggle (the top bar, the close button of the dock): opens it pinned, or closes it
+   */
+  | { type: 'inspector.toggle' }
+  /**
+   * Keeps the inspector that floats: it pins it
+   */
+  | { type: 'inspector.pin' }
+  /**
+   * Escape, or another tab is shown: the inspector that floats goes
+   */
+  | { type: 'inspector.dismiss' }
+
+export type TabEmitted =
+  /**
+   * The diagram asked for the search, with what to search
+   */
+  | { type: 'search.requested'; search: string }
+  /**
+   * The diagram asked to navigate to a view
+   */
+  | { type: 'navigateTo'; params: NavigateToParams }
+
+/**
+ * What a pick on the diagram is of: an element, the relationships of an edge, or the view
+ * (a node of a deployment view may stand for no element). `null` for an event that picks nothing
+ */
+export function pickedSubject(event: TabEvents): InspectorSubject | null {
+  switch (event.type) {
+    case 'diagram.openElementDetails':
+      return { type: 'element', fqn: event.fqn }
+    case 'diagram.edgeClick':
+      return { type: 'edge', id: event.edge.id }
+    case 'diagram.nodeClick':
+      return event.node.modelRef ? { type: 'element', fqn: event.node.modelRef } : InspectViewSubject
+    default:
+      return null
+  }
+}
+
+export const machine = setup({
+  types: {
+    context: {} as TabContext,
+    input: {} as TabInput,
+    events: {} as TabEvents,
+    emitted: {} as TabEmitted,
+    children: {} as {
+      diagramLink: 'diagramLink'
+      relationshipsBrowser: 'relationshipsBrowser'
+      relationshipDetails: 'relationshipDetails'
+    },
+  },
+  actors: {
+    diagramLink,
+    relationshipsBrowser: relationshipsBrowserLogic,
+    relationshipDetails: relationshipDetailsLogic,
+  },
+  // A guard sees the context and the event, not the states: what it asks of another region,
+  // it asks of what that region follows
+  guards: {
+    /** Not during a walkthrough, and not while the diagram is edited */
+    'edges are clickable': ({ context }) => {
+      const diagram = context.diagram.getSnapshot()
+      if (diagram.matches({ ready: 'walkthrough' })) {
+        return false
+      }
+      const { editing, available } = selectEditToggle(diagram)
+      return !(editing && available)
+    },
+    'inspector shows what is picked': ({ context, event }) =>
+      shallowEqual(pickedSubject(event), context.inspector.subject),
+  },
+})
