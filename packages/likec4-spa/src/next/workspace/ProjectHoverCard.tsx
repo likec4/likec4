@@ -242,7 +242,7 @@ function OpenLinks() {
         Open Project
       </ProjectTabLink>
       <Link
-        className={linkButton('default')}
+        className={linkButton('outline')}
         to="/project/$projectId/next/$viewId/"
         params={{ projectId, viewId: 'index' as ViewId }}
         search={inTab(newTab)}
@@ -253,7 +253,7 @@ function OpenLinks() {
   )
 }
 
-const linkButton = (variant: 'accent' | 'default') =>
+const linkButton = (variant: 'accent' | 'outline') =>
   cx(
     button({ variant, size: 'sm' }),
     css({ fontSize: 'xs' }),
