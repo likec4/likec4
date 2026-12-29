@@ -8,7 +8,7 @@ import type {
   NonEmptyReadonlyArray,
 } from '@likec4/core/types'
 import { selectDiagramContext, useDiagram, useDiagramCompareLayout, useDiagramSelector } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled, VStack } from '@likec4/styles/jsx'
 import { useStore } from '@nanostores/react'
 import { deepEqual } from 'fast-equals'
 import { type MouseEvent, useEffect, useEffectEvent, useRef } from 'react'
@@ -164,14 +164,14 @@ export function LayoutDrifts() {
       {view.length > 0 && (
         <Section>
           <SectionTitle>View</SectionTitle>
-          <styled.ul margin="0" padding="0" listStyle="none" display="flex" flexDirection="column" gap="1">
+          <VStack as="ul" gap="1" margin="0" padding="0" listStyle="none">
             {view.map(drift => (
-              <styled.li key={drift} display="flex" alignItems="center" gap="2" textStyle="control">
+              <HStack as="li" key={drift} gap="2" textStyle="control">
                 <ChangeDot aria-hidden kind={viewDrifts[drift].kind} />
                 {viewDrifts[drift].label}
-              </styled.li>
+              </HStack>
             ))}
-          </styled.ul>
+          </VStack>
         </Section>
       )}
       {nodes.length > 0 && (

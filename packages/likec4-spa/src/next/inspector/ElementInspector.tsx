@@ -3,7 +3,7 @@ import type { Fqn } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
-import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
+import { type HTMLStyledProps, HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
 import { Collapse } from '@mantine/core'
 import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries } from 'remeda'
@@ -47,9 +47,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
       {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
       <StickyHead>
         {/* the title leads, on the line of the back and close buttons, clear of them */}
-        <styled.div
-          display="flex"
-          alignItems="center"
+        <HStack
           gap="3"
           minHeight="[28px]"
           paddingInlineEnd="[var(--inspector-actions, 64px)]"
@@ -61,7 +59,7 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
             </styled.h1>
             <styled.div textStyle="caption">{[element.kind, ...technologies].join(' · ')}</styled.div>
           </styled.div>
-        </styled.div>
+        </HStack>
         {/* where the element is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} marginTop="2" />
       </StickyHead>
@@ -155,9 +153,9 @@ function SectionLinks({ element }: { element: LikeC4Model.Element }) {
 
   return (
     <TitledSection title="Links" count={element.links.length}>
-      <styled.div display="flex" flexWrap="wrap" gap="1.5">
+      <Wrap gap="1.5">
         {element.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-      </styled.div>
+      </Wrap>
     </TitledSection>
   )
 }
@@ -190,7 +188,7 @@ function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
           Browse
         </RecipeButton>
       }>
-      <styled.div display="flex" flexDirection="column" gap="3">
+      <VStack gap="3">
         <Relationships
           key={`incoming-${element.id}`}
           title={`Incoming · ${incoming.length}`}
@@ -207,7 +205,7 @@ function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
           direction="outgoing"
           look={look}
           onShow={show} />
-      </styled.div>
+      </VStack>
     </TitledSection>
   )
 }
@@ -351,7 +349,7 @@ function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | Read
       {metadata.map(([key, value]) => (
         <Fragment key={key}>
           <styled.dt textStyle="caption" truncate title={key}>{key}</styled.dt>
-          <styled.dd display="flex" flexWrap="wrap" alignItems="baseline" textStyle="control">
+          <Wrap as="dd" align="baseline" gap="0" textStyle="control">
             {metadataValues(value).map((v, i, all) => (
               <Fragment key={v}>
                 <InlineButton
@@ -367,7 +365,7 @@ function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | Read
                 {i < all.length - 1 && <styled.span aria-hidden="true" marginInlineEnd="1.5">,</styled.span>}
               </Fragment>
             ))}
-          </styled.dd>
+          </Wrap>
         </Fragment>
       ))}
     </FactList>

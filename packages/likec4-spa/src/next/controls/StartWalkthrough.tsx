@@ -31,10 +31,7 @@ export function StartWalkthrough({ placement }: { placement: 'inspector' | 'tool
       type="button"
       variant={inspector ? 'accent' : 'light'}
       size={inspector ? 'md' : 'sm'}
-      display="inline-flex"
-      alignItems="center"
       flex="none"
-      gap="1.5"
       alignSelf={inspector ? 'flex-start' : 'center'}
       {...!inspector && {
         title: 'Start the walkthrough of this view',

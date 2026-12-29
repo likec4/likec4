@@ -3,7 +3,7 @@ import type { EdgeId, ViewId } from '@likec4/core/types'
 import type { SystemProperties } from '@likec4/styles/types'
 import type { ElementLook } from '../elements/element-look'
 import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
-import { HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
+import { HStack, styled, Txt, VStack, Wrap } from '@likec4/styles/jsx'
 import { vstack } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
 import { type DataListItemLabelProps, type DataListItemProps, Alert, DataList } from '@mantine/core'
@@ -72,17 +72,19 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
         {ownLabel && <styled.div textStyle="control" marginTop="1">{ownLabel}</styled.div>}
       </styled.header>
 
-      <Section display="flex" flexWrap="wrap" gap="2">
-        {relationships.length > 0 && (
-          <OutlineButton onClick={() => diagram.openRelationshipDetails(edge.id)}>
-            Browse relationships
-          </OutlineButton>
-        )}
-        {navigateTo && navigateTo.id !== viewId && (
-          <OutlineButton onClick={() => diagram.navigateTo(navigateTo.id)}>
-            Open {navigateTo.titleOrUntitled}
-          </OutlineButton>
-        )}
+      <Section>
+        <Wrap gap="2">
+          {relationships.length > 0 && (
+            <OutlineButton onClick={() => diagram.openRelationshipDetails(edge.id)}>
+              Browse relationships
+            </OutlineButton>
+          )}
+          {navigateTo && navigateTo.id !== viewId && (
+            <OutlineButton onClick={() => diagram.navigateTo(navigateTo.id)}>
+              Open {navigateTo.titleOrUntitled}
+            </OutlineButton>
+          )}
+        </Wrap>
       </Section>
       {relationships.length === 0 && (
         <Alert variant="light" color="pink">
@@ -94,7 +96,7 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
       {relationships.length > 0 && (
         <Section>
           <SectionTitle>Included relationships</SectionTitle>
-          <styled.ul listStyle="none" margin="0" mt={'2'} padding="0" display="flex" flexDirection="column">
+          <VStack as="ul" gap="0" listStyle="none" margin="0" marginTop="2" padding="0">
             {direct.map(r => (
               <RelationshipItem
                 key={r.id}
@@ -110,7 +112,7 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
                 source={edge.source}
                 target={edge.target} />
             ))}
-          </styled.ul>
+          </VStack>
         </Section>
       )}
     </DockBody>
@@ -226,9 +228,9 @@ function RelationshipItem({ relationship: r, source, target, hideEndpoints = fal
         />
       </DataList>
       {r.links.length > 0 && (
-        <styled.div display="flex" flexWrap="wrap" gap="1.5" marginTop="0.5">
+        <Wrap gap="1.5" marginTop="0.5">
           {r.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-        </styled.div>
+        </Wrap>
       )}
     </ListItem>
   )

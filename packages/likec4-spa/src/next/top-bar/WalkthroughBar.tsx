@@ -1,7 +1,7 @@
 import { dynamicViewFlow, isDynamicView } from '@likec4/core'
 import { extractViewTitleFromPath } from '@likec4/core/model'
 import { selectDiagramContext, useDiagram, useDiagramSelector, ViewIcon } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { IconChevronLeft, IconChevronRight, IconPlayerStopFilled } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { IconButton, RecipeButton } from '../ui/buttons'
@@ -38,11 +38,9 @@ export function WalkthroughBar() {
   const { view, title, stepNum, stepCount, prev, next } = walkthrough
 
   return (
-    <styled.div
+    <HStack
       role="toolbar"
       aria-label="Walkthrough"
-      display="flex"
-      alignItems="center"
       gap="1"
       minWidth="0"
       alignSelf="center"
@@ -77,8 +75,6 @@ export function WalkthroughBar() {
         type="button"
         variant="accent"
         size="sm"
-        display="inline-flex"
-        alignItems="center"
         gap="1"
         paddingInlineEnd="1.5"
         disabled={!next}
@@ -90,15 +86,12 @@ export function WalkthroughBar() {
       <RecipeButton
         type="button"
         size="sm"
-        display="inline-flex"
-        alignItems="center"
-        gap="1.5"
         marginInlineStart="1"
         onClick={() => diagram.stopWalkthrough()}
       >
         <IconPlayerStopFilled size={11} />
         Stop
       </RecipeButton>
-    </styled.div>
+    </HStack>
   )
 }

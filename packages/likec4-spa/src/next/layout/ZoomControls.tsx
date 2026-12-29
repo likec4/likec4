@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import { useDiagram } from '@likec4/diagram'
 import { type XYStoreState, useXYFlow, useXYStore } from '@likec4/diagram/custom'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { IconMaximize, IconMinus, IconPlus } from '@tabler/icons-react'
 import { createPortal } from 'react-dom'
@@ -81,12 +81,10 @@ function ZoomPanel() {
   } as const)
 
   return (
-    <styled.div
+    <HStack
       role="group"
       aria-label="Zoom"
       layerStyle="surface.panel"
-      display="flex"
-      alignItems="center"
       gap="0.5"
       paddingBlock="0.5"
       paddingInline="1"
@@ -116,6 +114,6 @@ function ZoomPanel() {
       >
         <IconMaximize size={16} />
       </IconButton>
-    </styled.div>
+    </HStack>
   )
 }

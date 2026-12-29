@@ -202,6 +202,10 @@ Shared components live in `packages/diagram` and are exported, so the app and VS
 
 - Write styles as `styled.*` elements with style props or `css`, and name the parts that repeat:
   `const Section = styled('section', { base: { ... } })`. Do not put `className={css({ ... })}` on plain tags in new code.
+- Lay children out with the patterns: `HStack` (a row, centered), `VStack` (a column, stretched) and `Wrap` (a row that wraps),
+  with `as` for another tag: `<VStack as="ul" gap="1">`. Do not write `display="flex"` with `flexDirection`, `flexWrap` or
+  `alignItems` on `styled.*` by hand. Both stacks have a gap by default, `Wrap` too: pass `gap="0"` for none.
+  A button does not need it either: the `button` recipe is a centered row with a gap.
 - Do not wrap a part of a slot recipe component in `styled()`, such as `styled(SearchPanel.Footer)`: typing it takes
   TypeScript minutes. Pass `className` with a `css()` constant from the same file.
 - Do not pass a Panda styled component to `createLink`: comparing its props with the link options takes TypeScript over

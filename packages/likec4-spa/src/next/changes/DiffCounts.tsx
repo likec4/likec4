@@ -1,5 +1,5 @@
 import type { DiffStatusCounts } from '@likec4/core/types'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 
 const counters = [
   { status: 'added', sign: '+', color: 'status.success.light.text' },
@@ -12,7 +12,7 @@ const counters = [
  */
 export function DiffCounts({ nodes, edges }: { nodes: DiffStatusCounts; edges: DiffStatusCounts }) {
   return (
-    <styled.span display="inline-flex" flex="none" gap="1.5" textStyle="caption" fontVariantNumeric="tabular-nums">
+    <HStack as="span" flex="none" gap="1.5" textStyle="caption" fontVariantNumeric="tabular-nums">
       {counters.map(({ status, sign, color }) => {
         const count = nodes[status] + edges[status]
         return count > 0 && (
@@ -22,6 +22,6 @@ export function DiffCounts({ nodes, edges }: { nodes: DiffStatusCounts; edges: D
           </styled.span>
         )
       })}
-    </styled.span>
+    </HStack>
   )
 }

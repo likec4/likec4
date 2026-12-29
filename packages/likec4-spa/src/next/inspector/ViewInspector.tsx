@@ -1,7 +1,7 @@
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { ViewId } from '@likec4/core/types'
 import { MarkdownWithRefs, useDiagramCompareLayout, useLikeC4Model } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
 import { IconAlertTriangle, IconFolder } from '@tabler/icons-react'
 import { driftText } from '../changes/drift-text'
 import { StartWalkthrough } from '../controls/StartWalkthrough'
@@ -57,9 +57,11 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
       </styled.header>
 
       {view._type === 'dynamic' && (
-        <Section display="flex" flexWrap="wrap" alignItems="center" gap="3">
-          <StartWalkthrough placement="inspector" />
-          <ViewVariantSwitch />
+        <Section>
+          <Wrap align="center" gap="3">
+            <StartWalkthrough placement="inspector" />
+            <ViewVariantSwitch />
+          </Wrap>
         </Section>
       )}
 
@@ -98,11 +100,10 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
  */
 function FolderPath({ folder }: { folder: LikeC4ViewModel['folder'] }) {
   return (
-    <styled.nav
+    <Wrap
+      as="nav"
       aria-label="Folder"
-      display="flex"
-      flexWrap="wrap"
-      alignItems="center"
+      align="center"
       gap="1"
       marginTop="1.5"
       textStyle="caption"
@@ -111,13 +112,13 @@ function FolderPath({ folder }: { folder: LikeC4ViewModel['folder'] }) {
       {folder.breadcrumbs.filter(f => !f.isRoot).map((f, i) => (
         <styled.span key={f.path} display="contents">
           {i > 0 && <span aria-hidden="true">/</span>}
-          <styled.span display="inline-flex" alignItems="center" gap="1">
+          <HStack as="span" gap="1">
             {i === 0 && <IconFolder size={12} stroke={1.5} aria-hidden="true" />}
             {f.title}
-          </styled.span>
+          </HStack>
         </styled.span>
       ))}
-    </styled.nav>
+    </Wrap>
   )
 }
 
@@ -129,9 +130,9 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
   return (
     <Section>
       <SectionTitle>Links</SectionTitle>
-      <styled.div display="flex" flexWrap="wrap" gap="1.5">
+      <Wrap gap="1.5">
         {links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-      </styled.div>
+      </Wrap>
     </Section>
   )
 }
@@ -150,37 +151,37 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
   return (
     <Section
       role="status"
-      display="flex"
-      gap="2"
       padding="2.5"
       borderRadius="sm"
       backgroundColor="status.warning.light"
       color="status.warning.light.text"
     >
-      <styled.span flex="none" display="inline-flex" paddingTop="0.5">
-        <IconAlertTriangle size={16} stroke={1.5} aria-hidden="true" />
-      </styled.span>
-      <styled.div minWidth="0" display="flex" flexDirection="column" alignItems="flex-start" gap="1">
-        <styled.div textStyle="control" fontWeight="medium">{driftText.title}</styled.div>
-        <styled.p textStyle="caption" color="inherit" margin="0">
-          {driftText.describe(drifts)}
-        </styled.p>
-        {canCompare && (
-          <RecipeButton
-            type="button"
-            variant="outline"
-            size="sm"
-            marginTop="1.5"
-            // the gray border of the variant is lost on the amber
-            color="inherit"
-            borderColor={{ base: 'status.warning.light.text/40', _hover: 'status.warning.light.text/70' }}
-            aria-pressed={comparing}
-            onClick={() => compareOps.toggleCompare()}
-          >
-            {comparing ? 'Stop comparing' : driftText.compare}
-          </RecipeButton>
-        )}
-      </styled.div>
+      <HStack alignItems="flex-start" gap="2">
+        <styled.span flex="none" display="inline-flex" paddingTop="0.5">
+          <IconAlertTriangle size={16} stroke={1.5} aria-hidden="true" />
+        </styled.span>
+        <VStack alignItems="flex-start" gap="1" minWidth="0">
+          <styled.div textStyle="control" fontWeight="medium">{driftText.title}</styled.div>
+          <styled.p textStyle="caption" color="inherit" margin="0">
+            {driftText.describe(drifts)}
+          </styled.p>
+          {canCompare && (
+            <RecipeButton
+              type="button"
+              variant="outline"
+              size="sm"
+              marginTop="1.5"
+              // the gray border of the variant is lost on the amber
+              color="inherit"
+              borderColor={{ base: 'status.warning.light.text/40', _hover: 'status.warning.light.text/70' }}
+              aria-pressed={comparing}
+              onClick={() => compareOps.toggleCompare()}
+            >
+              {comparing ? 'Stop comparing' : driftText.compare}
+            </RecipeButton>
+          )}
+        </VStack>
+      </HStack>
     </Section>
   )
 }

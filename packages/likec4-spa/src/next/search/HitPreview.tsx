@@ -2,7 +2,7 @@ import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type { AnyLayouted, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
 import { LikeC4ViewThumbnail, MarkdownWithRefs, ViewIcon } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { type ReactNode, Fragment } from 'react'
 import { entries, sortBy } from 'remeda'
 import { useProjectModel } from '../../hooks'
@@ -68,12 +68,12 @@ function ElementPreview({ element, actions, onClose }: {
   return (
     <>
       <header>
-        <styled.div display="flex" alignItems="center" gap="3">
+        <HStack gap="3">
           <ElementMark element={element} fill={look(element).fill} />
           <styled.h2 margin="0" minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
             {element.title}
           </styled.h2>
-        </styled.div>
+        </HStack>
         <Caption>
           {[element.kind, ...technologies].join(' · ')} · <styled.span fontFamily="mono">{element.id}</styled.span>
         </Caption>
@@ -117,12 +117,12 @@ function ViewPreview({ view, actions }: { view: LikeC4Model.View<AnyLayouted>; a
   return (
     <>
       <header>
-        <styled.div display="flex" alignItems="center" gap="3">
+        <HStack gap="3">
           <ViewIcon view={view} colored size={24} />
           <styled.h2 margin="0" minWidth="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
             {view.titleOrId}
           </styled.h2>
-        </styled.div>
+        </HStack>
         <Caption>{[`${view._type} view`, ...folder].join(' · ')}</Caption>
         <Tags tags={view.tags} marginTop="2.5" />
       </header>

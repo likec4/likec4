@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { ElementLook } from './element-look'
-import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
+import { type HstackProps, HStack, styled } from '@likec4/styles/jsx'
 import { RowCaption, RowText } from '../ui/rows'
 import { ShapeMark } from './ShapeMark'
 
@@ -8,7 +8,7 @@ import { ShapeMark } from './ShapeMark'
  * An element by its shape and name, in a row or a title: the one place for the space between them.
  * The shape is on the first line of the text, whatever the text style around is.
  */
-export function ElementLabel({ dimmed, children, look, ...props }: HTMLStyledProps<'span'> & {
+export function ElementLabel({ dimmed, children, look, ...props }: HstackProps & {
   look: ElementLook
   /** The shape is faded, for a row whose text is */
   dimmed?: boolean
@@ -16,7 +16,7 @@ export function ElementLabel({ dimmed, children, look, ...props }: HTMLStyledPro
 }) {
   return (
     // the silhouettes have air of their own, so the gap is less than between other parts of a row
-    <styled.span display="flex" alignItems="flex-start" gap="1" minWidth="0" {...props}>
+    <HStack as="span" alignItems="flex-start" gap="1" minWidth="0" {...props}>
       <styled.span
         display="inline-flex"
         flex="none"
@@ -26,7 +26,7 @@ export function ElementLabel({ dimmed, children, look, ...props }: HTMLStyledPro
         <ShapeMark {...look} />
       </styled.span>
       {children}
-    </styled.span>
+    </HStack>
   )
 }
 

@@ -1,5 +1,5 @@
 import type { KeyboardEvent, Ref } from 'react'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { Combobox, ScrollArea, useCombobox } from '@mantine/core'
 import { useEffect, useMemo, useState } from 'react'
 import { FilterLabel } from './FilterLabel'
@@ -164,14 +164,14 @@ export function SearchField({
             <ScrollArea.Autosize mah={280} type="hover" overscrollBehavior="contain">
               {suggestions.map(facet => (
                 <Combobox.Option key={filterToken(facet.filter)} value={filterToken(facet.filter)}>
-                  <styled.span display="flex" alignItems="center" gap="2">
+                  <HStack as="span" gap="2">
                     <styled.span flex="1" minWidth="0" truncate>
                       <FilterLabel filter={facet.filter} />
                     </styled.span>
                     <styled.span textStyle="caption" color="text.dimmed" fontVariantNumeric="tabular-nums">
                       {facet.count}
                     </styled.span>
-                  </styled.span>
+                  </HStack>
                 </Combobox.Option>
               ))}
             </ScrollArea.Autosize>

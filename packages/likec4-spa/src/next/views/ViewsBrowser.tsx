@@ -6,7 +6,7 @@ import {
 } from '@likec4/core/model'
 import { createFuzzySearch, useDiagram, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
-import { type HTMLStyledProps, styled } from '@likec4/styles/jsx'
+import { type HTMLStyledProps, HStack, styled, VStack } from '@likec4/styles/jsx'
 import { ScrollAreaAutosize } from '@mantine/core'
 import { useStore } from '@nanostores/react'
 import { IconChevronRight, IconFolderFilled, IconSearch } from '@tabler/icons-react'
@@ -264,9 +264,8 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
 
   return (
     <styled.div ref={rootRef} display="contents" onKeyDown={onKeyDown} onFocus={onFocus}>
-      <styled.label
-        display="flex"
-        alignItems="center"
+      <HStack
+        as="label"
         gap="2"
         height="[30px]"
         paddingInline="2"
@@ -291,7 +290,7 @@ export function ViewsBrowser({ mode, onPicked, onSearchingChange }: {
           title="⌘-click (or ⌘↩) a view to open it in a new tab"
           data-autofocus
         />
-      </styled.label>
+      </HStack>
       {results === null
         ? (
           <FolderColumns
@@ -425,7 +424,7 @@ function FolderColumns({ folders, viewId, folderPath, onOpenFolder, pick, rowPro
         offsetScrollbars={scrolls ? 'x' : false}
         overscrollBehavior="contain"
       >
-        <styled.div ref={columnsRef} display="flex" gap="2.5">
+        <HStack ref={columnsRef} alignItems="stretch" gap="2.5">
           {folders.map((folder, i) => (
             <Column key={folder.path} divided={i > 0} label={folder.isRoot ? 'All views' : folder.title}>
               <FolderItems
@@ -438,7 +437,7 @@ function FolderColumns({ folders, viewId, folderPath, onOpenFolder, pick, rowPro
                 rowProps={rowProps} />
             </Column>
           ))}
-        </styled.div>
+        </HStack>
       </ScrollAreaAutosize>
     </styled.div>
   )
@@ -589,10 +588,9 @@ function ViewRow({ view, ...props }: ViewLinkProps & { view: LikeC4ViewModel }) 
 
 function Drifted() {
   return (
-    <styled.span
+    <HStack
+      as="span"
       flex="none"
-      display="inline-flex"
-      alignItems="center"
       gap="1"
       marginInlineStart="auto"
       textStyle="caption"
@@ -609,7 +607,7 @@ function Drifted() {
         }}
       />
       drifted
-    </styled.span>
+    </HStack>
   )
 }
 
@@ -626,11 +624,9 @@ function SearchResults({ found, query, rowProps, ...props }: RowsProps & {
       mah="calc(100vh - 160px)"
       overscrollBehavior="contain"
       offsetScrollbars="present">
-      <styled.div
+      <VStack
         role="list"
         aria-label="Views found"
-        display="flex"
-        flexDirection="column"
         gap="0.5"
         maxWidth="[min(640px, calc(100vw - 48px))]"
       >
@@ -652,7 +648,7 @@ function SearchResults({ found, query, rowProps, ...props }: RowsProps & {
             No views match “{query}”.
           </styled.p>
         )}
-      </styled.div>
+      </VStack>
     </ScrollAreaAutosize>
   )
 }

@@ -1,6 +1,6 @@
 import { viewTitle } from '@likec4/core/model'
 import { selectDiagramContext, useDiagramCompareLayout, useDiagramSelector, ViewIcon } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled, VStack } from '@likec4/styles/jsx'
 import { Menu, MenuDivider, MenuDropdown, MenuItem, MenuLabel, MenuTarget } from '@mantine/core'
 import { IconChevronDown, IconPlayerStopFilled } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
@@ -35,11 +35,9 @@ export function CompareBar() {
   const { layout } = compare
 
   return (
-    <styled.div
+    <HStack
       role="toolbar"
       aria-label="Compare layouts"
-      display="flex"
-      alignItems="center"
       gap="1"
       minWidth="0"
       alignSelf="center"
@@ -60,8 +58,6 @@ export function CompareBar() {
             <RecipeButton
               type="button"
               size="sm"
-              display="inline-flex"
-              alignItems="center"
               gap="1"
               marginInlineStart="1"
             >
@@ -75,7 +71,7 @@ export function CompareBar() {
               disabled={!compare.canApplyLatest || layout === 'auto'}
               onClick={() => ops.applyLatestToManual()}
             >
-              <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
+              <VStack as="span" gap="0.5" minWidth="0">
                 <styled.span fontWeight="medium">Update with model changes</styled.span>
                 <styled.span textStyle="caption" color="text.dimmed">
                   {!compare.canApplyLatest
@@ -84,15 +80,15 @@ export function CompareBar() {
                     ? 'Switch to “Manual” first'
                     : 'Adds new items, removes deleted ones, keeps your positions'}
                 </styled.span>
-              </styled.span>
+              </VStack>
             </MenuItem>
             <MenuItem className={menuRowClass} onClick={() => ops.resetManualLayout()}>
-              <styled.span display="flex" flexDirection="column" gap="0.5" minWidth="0">
+              <VStack as="span" gap="0.5" minWidth="0">
                 <styled.span fontWeight="medium">Delete manual layout</styled.span>
                 <styled.span textStyle="caption" color="text.dimmed">
                   The view goes back to the auto layout
                 </styled.span>
-              </styled.span>
+              </VStack>
             </MenuItem>
             <MenuDivider />
             <MenuLabel className={menuLabelClass}>
@@ -105,15 +101,12 @@ export function CompareBar() {
       <RecipeButton
         type="button"
         size="sm"
-        display="inline-flex"
-        alignItems="center"
-        gap="1.5"
         marginInlineStart="1"
         onClick={() => ops.toggleCompare('off')}
       >
         <IconPlayerStopFilled size={11} />
         Stop
       </RecipeButton>
-    </styled.div>
+    </HStack>
   )
 }

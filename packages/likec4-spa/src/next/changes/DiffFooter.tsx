@@ -1,4 +1,4 @@
-import { styled } from '@likec4/styles/jsx'
+import { HStack } from '@likec4/styles/jsx'
 import { IconPlayerStopFilled } from '@tabler/icons-react'
 import { RecipeButton } from '../ui/buttons'
 import { useSelectDiff } from './model-diff'
@@ -10,10 +10,9 @@ import { useSelectDiff } from './model-diff'
 export function DiffFooter() {
   const selectDiff = useSelectDiff()
   return (
-    <styled.div
+    <HStack
       flex="none"
-      display="flex"
-      justifyContent="flex-end"
+      justify="flex-end"
       padding="1.5"
       borderTopWidth="default"
       borderTopStyle="solid"
@@ -22,14 +21,11 @@ export function DiffFooter() {
       <RecipeButton
         type="button"
         size="sm"
-        display="inline-flex"
-        alignItems="center"
-        gap="1.5"
         onClick={() => selectDiff(null)}
       >
         <IconPlayerStopFilled size={11} />
         Stop comparing
       </RecipeButton>
-    </styled.div>
+    </HStack>
   )
 }

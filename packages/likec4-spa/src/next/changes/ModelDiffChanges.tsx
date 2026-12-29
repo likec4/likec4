@@ -1,6 +1,6 @@
 import { type DiffSummary, type EdgeId, type NodeId, RichText } from '@likec4/core/types'
 import { MarkdownWithRefs, selectDiagramContext, useDiagram, useDiagramSelector } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { styled, VStack } from '@likec4/styles/jsx'
 import { useStore } from '@nanostores/react'
 import { deepEqual } from 'fast-equals'
 import { type MouseEvent, useEffect, useEffectEvent, useRef } from 'react'
@@ -106,7 +106,7 @@ function ChangesOfView({ diff }: { diff: DiffSummary }) {
 
   if (!changes) {
     return (
-      <styled.div display="flex" flexDirection="column" alignItems="flex-start" gap="2">
+      <VStack alignItems="flex-start" gap="2">
         <styled.p margin="0" textStyle="caption" color="text.dimmed">
           {diff.views.length > 0 ? 'The diff doesn’t change the view shown' : 'The diff changes no views'}
         </styled.p>
@@ -120,7 +120,7 @@ function ChangesOfView({ diff }: { diff: DiffSummary }) {
             Show changed views
           </RecipeButton>
         )}
-      </styled.div>
+      </VStack>
     )
   }
 

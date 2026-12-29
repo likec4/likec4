@@ -1,6 +1,6 @@
 import type { ChangedNode } from '../../context/drift-tree'
 import { useLikeC4Styles } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { IconArrowNarrowRight } from '@tabler/icons-react'
 import { ElementLabel } from '../elements/ElementLabel'
 
@@ -27,11 +27,11 @@ export function NodeLabel({ node }: { node: Pick<ChangedNode<unknown>, 'title' |
 /** The title of a relationship row */
 export function EdgeEnds({ source, target }: { source: string; target: string }) {
   return (
-    <styled.span display="flex" alignItems="center" gap="1" minWidth="0">
+    <HStack as="span" gap="1" minWidth="0">
       <styled.span truncate>{source}</styled.span>
       <IconArrowNarrowRight size={14} stroke={1.5} aria-label="to" style={{ flex: 'none' }} />
       <styled.span truncate>{target}</styled.span>
-    </styled.span>
+    </HStack>
   )
 }
 

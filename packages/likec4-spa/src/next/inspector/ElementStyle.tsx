@@ -2,7 +2,7 @@ import type { BorderStyle, Size, ThemeColor, ViewChange } from '@likec4/core/typ
 import type { EditableNode } from './hooks'
 import { type ElementShape, ElementShapes, Sizes } from '@likec4/core/styles'
 import { useCallbackRef, useDiagram, useLikeC4Styles } from '@likec4/diagram'
-import { styled } from '@likec4/styles/jsx'
+import { styled, VStack, Wrap } from '@likec4/styles/jsx'
 import { Menu, MenuDropdown, MenuItem, MenuTarget, SegmentedControl, Slider } from '@mantine/core'
 import { IconCheck, IconChevronDown } from '@tabler/icons-react'
 import { Fragment, useState } from 'react'
@@ -192,17 +192,15 @@ function ColorSwatches({ current, onPreview, onPick }: {
     )
   }
   return (
-    <styled.div
-      display="flex"
-      flexDirection="column"
+    <VStack
       gap="2"
       paddingBlock="1"
       onMouseLeave={() => onPreview(null)}
       onBlur={() => onPreview(null)}
     >
-      <styled.div display="flex" flexWrap="wrap" gap="1.5">{SemanticColors.map(swatch)}</styled.div>
-      <styled.div display="flex" flexWrap="wrap" gap="1.5">{others.map(swatch)}</styled.div>
-    </styled.div>
+      <Wrap gap="1.5">{SemanticColors.map(swatch)}</Wrap>
+      <Wrap gap="1.5">{others.map(swatch)}</Wrap>
+    </VStack>
   )
 }
 
