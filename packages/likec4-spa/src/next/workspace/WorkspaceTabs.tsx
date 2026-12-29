@@ -1,4 +1,3 @@
-import type { SavedTab } from '../state/tab.state'
 import { styled } from '@likec4/styles/jsx'
 import { TabButton } from '../tabs/TabButton'
 import { TabScroller } from '../tabs/TabScroller'

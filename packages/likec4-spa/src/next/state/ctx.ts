@@ -1,10 +1,10 @@
 import type { ProjectId, ViewId } from '@likec4/core'
 import type { DockState } from './dock'
+import type { ShellActorRef } from './shell.machine'
 import type { TabActorRef } from './tab.machine'
 import { viewTitle } from '@likec4/core/model'
 import { createSafeContextForActor } from '@likec4/diagram/custom'
 import { deepEqual } from 'fast-equals'
-import { type ShellActorRef } from './shell.machine'
 
 /*
  * Contexts of the shell actors. In a file of their own, as `context/safeCtx.ts`:

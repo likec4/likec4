@@ -1,5 +1,5 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
-import type { CSSProperties, MouseEvent, PropsWithChildren, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent, PropsWithChildren } from 'react'
 import { RowLink } from './rows'
 
 export type ViewLinkProps = {

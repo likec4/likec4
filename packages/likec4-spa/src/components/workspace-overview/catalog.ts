@@ -1,7 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core'
 import type { ProjectId } from '@likec4/core/types'
 import { shallowEqual } from 'fast-equals'
-import { atom, batched, computed } from 'nanostores'
+import { atom, computed } from 'nanostores'
 
 type ProjectNode = Extract<LayoutedProjectsView['nodes'][number], { kind: '@project' }>
 

@@ -1,9 +1,9 @@
 import type { ViewId } from '@likec4/core/types'
 import type { OmittedHTMLProps } from '@likec4/styles/types'
+import type { HomeProject } from './home-data'
 import { createLink } from '@tanstack/react-router'
 import { type ComponentProps, type ReactNode, useState } from 'react'
 import { newTabId } from '../state/navigation'
-import { type HomeProject } from './home-data'
 import { useProjectSavedTab } from './saved-tabs'
 
 /**
