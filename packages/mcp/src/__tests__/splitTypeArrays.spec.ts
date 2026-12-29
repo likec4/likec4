@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { splitTypeArrays } from '../utils'
+
+describe('splitTypeArrays', () => {
+  it('splits a nullable type array into anyOf and keeps sibling keywords', () => {
+    expect(splitTypeArrays({ type: ['string', 'null'], description: 'd' })).toEqual({
+      description: 'd',
+      anyOf: [{ type: 'string' }, { type: 'null' }],
+    })
+  })
+
+  it('rewrites a property named type and leaves required intact', () => {
+    expect(
+      splitTypeArrays({
+        type: 'object',
+        properties: { type: { type: ['string', 'null'] } },
+        required: ['type'],
+      }),
+    ).toEqual({
+      type: 'object',
+      properties: { type: { anyOf: [{ type: 'string' }, { type: 'null' }] } },
+      required: ['type'],
+    })
+  })
+
+  it('keeps the original anyOf intersection under allOf', () => {
+    expect(splitTypeArrays({ type: ['string', 'null'], anyOf: [{ minLength: 1 }] })).toEqual({
+      allOf: [
+        { anyOf: [{ type: 'string' }, { type: 'null' }] },
+        { anyOf: [{ minLength: 1 }] },
+      ],
+    })
+  })
+
+  it('copies enum values without rewriting them', () => {
+    const node = { enum: [{ type: ['a', 'b'] }, null] }
+    expect(splitTypeArrays(node)).toEqual(node)
+  })
+
+  it('splits the items of an array schema', () => {
+    expect(splitTypeArrays({ type: 'array', items: { type: ['number', 'null'] } })).toEqual({
+      type: 'array',
+      items: { anyOf: [{ type: 'number' }, { type: 'null' }] },
+    })
+  })
+})

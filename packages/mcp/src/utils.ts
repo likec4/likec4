@@ -159,11 +159,16 @@ export function likec4Tool(
 }
 
 /**
- * Rewrites every `{ type: [X, "null"] }` into `{ anyOf: [{ type: X }, { type: "null" }] }`, recursively.
+ * Rewrites every `{ type: [X, "null"] }` into `{ anyOf: [{ type: X }, { type: "null" }] }`,
+ * recursively.
  *
  * Zod compacts nullable types into a `type` array, which clients that map tool schemas onto a
  * single-`type` dialect (e.g. the OpenAI subset used for Gemini function declarations) may reject.
  * The contract is unchanged: nullable stays nullable, `required` is untouched.
+ * Values of `enum`, `const`, `default` and `examples` are data, not schemas: they are copied as-is.
+ * A `type` key is a keyword only when its value is a string or an array of strings; otherwise it is
+ * a property named `type` and is rewritten like any other key. When the schema already has an
+ * `anyOf`, both lists must match, so the original one is kept under `allOf`.
  */
 export function splitTypeArrays<T>(node: T): T {
   if (Array.isArray(node)) {
@@ -172,22 +177,44 @@ export function splitTypeArrays<T>(node: T): T {
   if (node === null || typeof node !== 'object') {
     return node
   }
-  const { type, ...rest } = node as Record<string, unknown>
-  const converted = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, splitTypeArrays(v)]))
-  if (!Array.isArray(type)) {
-    return (type === undefined ? converted : { type, ...converted }) as T
+  const record = node as Record<string, unknown>
+  const typeList = isStringArray(record.type) ? record.type : undefined
+  const converted: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(record)) {
+    if (DATA_KEYWORDS.has(key)) {
+      converted[key] = value
+    } else if (key === 'type' && typeList) {
+      continue
+    } else {
+      converted[key] = splitTypeArrays(value)
+    }
   }
+  if (!typeList) {
+    return converted as T
+  }
+  const branches = typeList.map(t => ({ type: t }))
   // Keep the other keywords (description, constraints…) on the outer schema
-  const { anyOf, ...outer } = converted
-  return {
-    ...outer,
-    anyOf: [...type.map(t => ({ type: t })), ...(Array.isArray(anyOf) ? anyOf : [])],
-  } as T
+  const { anyOf, ...others } = converted
+  if (anyOf === undefined) {
+    return { ...others, anyOf: branches } as T
+  }
+  const { allOf = [], ...rest } = others as { allOf?: unknown[] }
+  return { ...rest, allOf: [...allOf, { anyOf: branches }, { anyOf }] } as T
+}
+
+const DATA_KEYWORDS = new Set(['enum', 'const', 'default', 'examples'])
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(v => typeof v === 'string')
 }
 
 /**
  * Makes the `tools/list` response advertise portable JSON Schemas (see {@link splitTypeArrays}).
- * Must be called after the tools are registered, as the SDK installs its handler on first registration.
+ * Must be called after the tools are registered, as the SDK installs its handler on first
+ * registration.
+ * If the handler cannot be found, the server is returned unchanged (silent fallback).
+ * `_requestHandlers` is private in @modelcontextprotocol/sdk 1.32.2; the integration test fails
+ * if it is renamed.
  */
 export function withPortableToolSchemas(mcpServer: McpServer): McpServer {
   const handlers = (mcpServer.server as unknown as {
