@@ -29,7 +29,7 @@ const RecentViewsSchema = z.object({
 const STORAGE_KEY = 'likec4:next:recent'
 
 /** How many views are kept */
-const MAX_RECENT = 8
+const MAX_RECENT = 10
 
 /**
  * Puts the view first, without its earlier entry, and keeps the {@link MAX_RECENT} latest
@@ -46,14 +46,20 @@ export function pushRecent(views: ReadonlyArray<RecentView>, view: RecentView): 
  * unlike the tabs (session storage), they are kept between visits
  */
 export const RecentViewsStorage = {
-  read(): ReadonlyArray<RecentView> {
+  read(projectId?: ProjectId): ReadonlyArray<RecentView> {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (!raw) {
         return []
       }
       const parsed = RecentViewsSchema.safeParse(JSON.parse(raw))
-      return parsed.success ? parsed.data.views : []
+      if (parsed.success) {
+        if (!!projectId) {
+          return parsed.data.views.filter(v => v.projectId === projectId)
+        }
+        return parsed.data.views
+      }
+      return []
     } catch {
       return []
     }

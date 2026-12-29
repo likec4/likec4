@@ -1,26 +1,40 @@
-import type { ViewId } from '@likec4/core/types'
-import type { MouseEvent, ReactNode } from 'react'
+import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { CSSProperties, MouseEvent, PropsWithChildren, ReactNode } from 'react'
 import { RowLink } from './rows'
 
-/** A view of the list, the one shown is marked */
-export function ViewLink({ view, hint, onClick, children }: {
+export type ViewLinkProps = {
+  /** Project ID for navigation */
+  projectId?: ProjectId
+  /** Tab ID for navigation */
+  tabId?: string
   view: { id: ViewId; title: string }
   /** On hover: the title with its folders, where it tells views of the same title apart */
   hint?: string | undefined
   onClick?: ((event: MouseEvent) => void) | undefined
-  children?: ReactNode
-}) {
+  className?: string
+  style?: CSSProperties
+}
+
+/** A view of the list, the one shown is marked */
+export function ViewLink({
+  view,
+  projectId,
+  tabId,
+  hint,
+  children,
+  ...rest
+}: PropsWithChildren<ViewLinkProps>) {
   return (
     <RowLink
+      {...rest}
       from="/project/$projectId/"
       to="./next/$viewId/"
-      params={{ viewId: view.id }}
+      params={projectId ? { projectId, viewId: view.id } : { viewId: view.id }}
       title={hint}
-      onClick={onClick}
       activeProps={{
         'aria-current': 'page',
       }}
-      search
+      search={tabId ? (s) => ({ ...s, tab: tabId }) : true}
     >
       <span>{view.title}</span>
       {children}

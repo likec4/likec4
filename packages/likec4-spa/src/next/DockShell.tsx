@@ -3,9 +3,11 @@ import type { LoadedViewContext } from '../hooks'
 import type { TabActorRef } from './state/tab.machine'
 import {
   extendDiagramActorLogic,
+  useCallbackRef,
   useEditorActorLogic,
 } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
+import { useRafEffect } from '@react-hookz/web'
 import { useSelector } from '@xstate/react'
 import { deepEqual } from 'fast-equals'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -71,6 +73,12 @@ function ActiveTab(
   )
 }
 
+function useSaveTabs() {
+  return useCallbackRef((shell: ShellActorRef) => {
+    SavedTabsStorage.write(selectSavedTabs(shell.getSnapshot()))
+  })
+}
+
 /**
  * Creates the shell actor for the lifetime of the component.
  *
@@ -102,6 +110,8 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
   const started = useRef(false)
   const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  const saveTabs = useSaveTabs()
+
   useEffect(() => {
     if (pendingStop.current) {
       clearTimeout(pendingStop.current)
@@ -115,6 +125,7 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
       pendingStop.current = setTimeout(() => {
         pendingStop.current = null
         started.current = false
+        saveTabs(actor)
         // stops the tabs, and their diagrams
         actor.stop()
       }, 0)
@@ -173,20 +184,21 @@ function useShell(
     activeTabId: tabId,
   }))
 
+  const saveTabs = useSaveTabs()
+
   // Saves the tabs when the page goes away (a reload, the browser tab closed or hidden) or the shell does
   useEffect(() => {
-    const save = () => SavedTabsStorage.write(selectSavedTabs(shell.getSnapshot()))
+    const save = () => saveTabs(shell)
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         save()
       }
     }
-    window.addEventListener('pagehide', save)
-    document.addEventListener('visibilitychange', onVisibilityChange)
+    const abortController = new AbortController()
+    window.addEventListener('pagehide', save, abortController)
+    document.addEventListener('visibilitychange', onVisibilityChange, abortController)
     return () => {
-      window.removeEventListener('pagehide', save)
-      document.removeEventListener('visibilitychange', onVisibilityChange)
-      save()
+      abortController.abort()
     }
   }, [shell])
 
@@ -218,7 +230,7 @@ function useShell(
   }, [shell])
 
   // The views shown, for the workspace overview ("Recently opened")
-  useEffect(() => {
+  useRafEffect(() => {
     RecentViewsStorage.push({ projectId, viewId: view.id, title: view.title ?? view.id, viewType: view._type })
   }, [projectId, view.id, view.title, view._type])
 

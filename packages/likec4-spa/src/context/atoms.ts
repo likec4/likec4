@@ -4,7 +4,7 @@ import type { ProjectDiffs } from 'likec4:diffs'
 import type { ReadableAtom } from 'nanostores'
 import { DefaultMap, DefaultWeakMap, nonNullable } from '@likec4/core'
 import { deepEqual } from 'fast-equals'
-import { $projects } from 'likec4:projects'
+import { type Project as ProjectData, $projects } from 'likec4:projects'
 import { atom, computed } from 'nanostores'
 import { createProjectDiffsState } from '../components/model-diff/state'
 import { type DriftedNode, driftTree } from './drift-tree'
@@ -85,4 +85,8 @@ export function createProjectAtoms(
      */
     $viewmodel: (viewId: ViewId) => viewAtomsCache.get($model).get(viewId).$viewmodel,
   }
+}
+
+export function projectAtom(projectId: ProjectId): ReadableAtom<ProjectData> {
+  return projectAtomsCache.get(projectId).$project
 }

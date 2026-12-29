@@ -129,13 +129,6 @@ const likec4Theme = createTheme({
     Title: Title.extend({
       classNames: (_theme, props) => mantineTitle({ order: `${props.order ?? 1}` }),
     }),
-    // Modal: Modal.extend({
-    //   classNames: {
-    //     body: css({
-    //       layerStyle: 'likec4',
-    //     }),
-    //   },
-    // }),
     Input: Input.extend({
       classNames: (_theme, props) => mantineInput({ variant: inputVariant(props.variant) }),
     }),

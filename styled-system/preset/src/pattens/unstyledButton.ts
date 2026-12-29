@@ -84,5 +84,5 @@ export const unstyledButton = definePattern({
   },
   jsxElement: 'button',
   jsxName: 'UnstyledButton',
-  jsx: ['UnstyledButton'],
+  jsx: ['UnstyledButton', /Button\w/],
 })

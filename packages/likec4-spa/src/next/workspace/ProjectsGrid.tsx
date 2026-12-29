@@ -1,16 +1,20 @@
-import { styled } from '@likec4/styles/jsx'
-import { unstyledButton } from '@likec4/styles/patterns'
+import type { StyledComponentProps } from '@likec4/styles/types'
+import { ViewIcon } from '@likec4/diagram'
+import { HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
+import { unstyledButton, vstack } from '@likec4/styles/patterns'
 import { IconChevronRight } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { type DriftedViewLinkProps, ProjectDrifts } from '../../components/workspace-overview/ProjectDrifts'
 import { ProjectMonogram } from '../../components/workspace-overview/ProjectMonogram'
 import { newTabId } from '../state/navigation'
+import { ViewLink } from '../ui/ViewLink'
 import { ColorValue } from './ColorValue'
 import { Count } from './Count'
 import { type HomeProject, sectionsByArea } from './home-data'
 import { ProjectDiffs } from './ProjectDiffs'
 import { ProjectLink } from './ProjectLink'
+import { useRecentViews } from './recent-views'
 
 /**
  * Cards by area; an area folds
@@ -59,7 +63,7 @@ function DriftedViewLink({ projectId, viewId, ...props }: DriftedViewLinkProps) 
   return <Link to="/project/$projectId/next/$viewId/" params={{ projectId, viewId }} search={{ tab }} {...props} />
 }
 
-function ProjectCard({ project }: { project: HomeProject }) {
+export function ProjectCard({ project }: { project: HomeProject }) {
   return (
     <Card>
       <CardTop>
@@ -232,7 +236,7 @@ const CardStats = styled('div', {
 const CardDrifts = styled('div', {
   base: {
     position: 'relative',
-    zIndex: '[1]',
+    zIndex: '1',
     display: 'flex',
     flexWrap: 'wrap',
     // the badges stick out by 10px to the left

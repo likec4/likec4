@@ -3,13 +3,14 @@ import { styled } from '@likec4/styles/jsx'
 import { TabButton } from '../tabs/TabButton'
 import { TabScroller } from '../tabs/TabScroller'
 import { WorkspaceTab } from '../tabs/WorkspaceTab'
-import { useOpenInShell } from './saved-tabs'
+import { useOpenInShell, useSavedTabs } from './saved-tabs'
 
 /**
  * The tab bar of the workspace overview: the workspace tab, selected, and the tabs the docking shell saved.
  * Not the tabs of the shell (it does not run here): a click opens the shell on the tab, which wakes up there.
  */
-export function WorkspaceTabs({ tabs }: { tabs: ReadonlyArray<SavedTab> }) {
+export function WorkspaceTabs() {
+  const tabs = useSavedTabs()
   const openInShell = useOpenInShell()
   return (
     <TabStrip>

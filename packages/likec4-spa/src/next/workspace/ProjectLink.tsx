@@ -1,10 +1,10 @@
 import type { ViewId } from '@likec4/core/types'
 import type { OmittedHTMLProps } from '@likec4/styles/types'
 import { createLink } from '@tanstack/react-router'
-import { type ComponentProps, type ReactNode, useContext, useState } from 'react'
+import { type ComponentProps, type ReactNode, useState } from 'react'
 import { newTabId } from '../state/navigation'
-import { type HomeProject, projectTab } from './home-data'
-import { SavedTabsContext } from './saved-tabs'
+import { type HomeProject } from './home-data'
+import { useProjectSavedTab } from './saved-tabs'
 
 /**
  * Link to a project in the docking shell: to its saved tab, if it has one, else to its index view in a new tab
@@ -16,7 +16,7 @@ export function ProjectLink({ project, variant, children }: {
   children: ReactNode
 }) {
   const [newTab] = useState(newTabId)
-  const tab = projectTab(useContext(SavedTabsContext), project.id)
+  const tab = useProjectSavedTab(project.id)
   return (
     <AnchorLink
       to="/project/$projectId/next/$viewId/"

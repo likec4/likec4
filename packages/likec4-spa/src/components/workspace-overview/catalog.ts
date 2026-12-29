@@ -183,7 +183,7 @@ export function createWorkspaceCatalog(
   $projects: typeof import('likec4:projects').$projects,
   $viewdata: typeof import('likec4:projects-overview').$viewdata,
 ) {
-  const $catalog = batched(
+  const $catalog = computed(
     [$viewdata, $projects],
     (projectsOverview, projectInfos) => buildProjectsCatalog(projectsOverview, projectInfos),
   )

@@ -1,16 +1,14 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
 import { useStore } from '@nanostores/react'
 import { useNavigate } from '@tanstack/react-router'
+import { deepEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
-import { atom, onMount } from 'nanostores'
-import { createContext, useCallback } from 'react'
+import { atom, map, onMount } from 'nanostores'
+import { useCallback } from 'react'
+import { groupBy } from 'remeda'
 import { newTabId } from '../state/navigation'
 import { type SavedTab, SavedTabsStorage } from '../state/tab.state'
-
-/**
- * The tabs the shell saved: a project opens in its tab, if it has one
- */
-export const SavedTabsContext = createContext<ReadonlyArray<SavedTab>>([])
+import { projectTab } from './home-data'
 
 const $savedTabs = atom<ReadonlyArray<SavedTab>>([])
 
@@ -45,4 +43,9 @@ export function useOpenInShell(): (
  */
 export function useSavedTabs(): ReadonlyArray<SavedTab> {
   return useStore($savedTabs)
+}
+
+export function useProjectSavedTab(projectId: ProjectId): SavedTab | null {
+  const tabs = useStore($savedTabs)
+  return projectTab(tabs, projectId)
 }

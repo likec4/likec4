@@ -658,6 +658,6 @@ export function selectActiveTab(snapshot: ShellSnapshot): TabActorRef | null {
 /**
  * The tabs to save: the live ones as they are now, the dormant ones as they were saved
  */
-export function selectSavedTabs(snapshot: ShellSnapshot): SavedTab[] {
+export function selectSavedTabs(snapshot: Pick<ShellSnapshot, 'context'>): SavedTab[] {
   return snapshot.context.tabs.map(t => t.actor ? selectSavedTab(t.actor.getSnapshot()) : t.dormant)
 }

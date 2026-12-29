@@ -46,11 +46,14 @@ export function ViewTabs() {
   // the browser opens in the middle of the window, under the tab bar (which is not centered)
   const [centerShift, setCenterShift] = useState(0)
   const toggleBrowser = (mode: ViewsBrowserMode) => {
-    const tabBar = tabBarRef.current?.getBoundingClientRect()
-    if (tabBar) {
-      setCenterShift(Math.round(window.innerWidth / 2 - (tabBar.left + tabBar.width / 2)))
+    const nextMode = browser === mode ? null : mode
+    if (nextMode) {
+      const tabBar = tabBarRef.current?.getBoundingClientRect()
+      if (tabBar) {
+        setCenterShift(Math.round(window.innerWidth / 2 - (tabBar.left + tabBar.width / 2)))
+      }
     }
-    setBrowser(current => current === mode ? null : mode)
+    setBrowser(nextMode)
     setSearching(false)
   }
   const closeBrowser = () => {
@@ -158,14 +161,18 @@ const browserDropdownClass = css({
   maxWidth: '[calc(100vw - 32px)]',
 })
 
-const [selectView] = selectTabSnapshot(({ context }) => context.view)
+const [selectView, eq] = selectTabSnapshot(({ context }) => ({
+  id: context.view.id,
+  title: context.view.title ?? context.view.id,
+  _type: context.view._type,
+}))
 
 /**
  * A live tab, titled with the view it shows now
  */
 function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRef }) {
-  const view = useSelector(actor, selectView)
-  return <TabButton title={view.title ?? view.id} view={view} {...props} />
+  const view = useSelector(actor, selectView, eq)
+  return <TabButton title={view.title} view={view} {...props} />
 }
 
 /**
@@ -177,8 +184,13 @@ const CenterPanel = styled('div', {
     display: 'flex',
     alignItems: 'center',
     minWidth: '0',
-    height: '[44px]',
     paddingInlineEnd: '1',
     pointerEvents: 'auto',
+  },
+}, {
+  defaultProps: {
+    style: {
+      height: 44,
+    },
   },
 })

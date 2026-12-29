@@ -7,10 +7,9 @@ import { useStore } from '@likec4/vite-plugin/internal'
 import { IconBook2, IconLayoutGrid, IconList, IconTopologyStar3 } from '@tabler/icons-react'
 import { $projects } from 'likec4:projects'
 import { $exports, $viewdata } from 'likec4:projects-overview'
-import { useContext, useMemo, useState } from 'react'
+import { Activity } from 'react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { type ViewModeOption, ViewModeSwitch } from '../../components/ui/Toolbar'
-import { createWorkspaceCatalog } from '../../components/workspace-overview/catalog'
 import { ProjectsMap } from '../../components/workspace-overview/map/ProjectsMap'
 import { WorkspaceSearchProvider } from '../../components/workspace-search/WorkspaceSearchProvider'
 import { LikeC4Mark } from '../ui/LikeC4Mark'
@@ -18,19 +17,19 @@ import { RowButton, RowCaption, RowText } from '../ui/rows'
 import { Count } from './Count'
 import { Facets } from './Facets'
 import {
-  type HomeFilter,
   type HomeProject,
-  buildHomeFacets,
-  buildHomeProjects,
-  filterProjects,
-  NoHomeFilter,
   projectTab,
 } from './home-data'
 import { ProjectSearch } from './ProjectSearch'
 import { ProjectsGrid } from './ProjectsGrid'
 import { ProjectsList } from './ProjectsList'
 import { useRecentViews } from './recent-views'
-import { SavedTabsContext, useOpenInShell, useSavedTabs } from './saved-tabs'
+import { useOpenInShell, useSavedTabs } from './saved-tabs'
+import {
+  useWorkspaceFacets,
+  useWorkspaceFilter,
+  useWorkspaceFiltered,
+} from './workspace-data'
 import { WorkspaceTabs } from './WorkspaceTabs'
 
 export type WorkspaceHomeLayout = 'cards' | 'list' | 'map'
@@ -43,8 +42,6 @@ const LAYOUTS: ReadonlyArray<ViewModeOption<WorkspaceHomeLayout>> = [
 
 const DOCS_URL = 'https://likec4.dev/'
 
-const { $catalog } = createWorkspaceCatalog($projects, $viewdata)
-
 /**
  * The workspace overview of the docking shell (see "Projects" in the "LikeC4 shell prototype" artifact):
  * the tabs the shell saved, the search, the views opened lately and the projects.
@@ -54,7 +51,6 @@ export function WorkspaceHome({ layout, onLayoutChange }: {
   layout: WorkspaceHomeLayout
   onLayoutChange: (layout: WorkspaceHomeLayout) => void
 }) {
-  const savedTabs = useSavedTabs()
   return (
     <WorkspaceSearchProvider>
       <Page>
@@ -64,7 +60,7 @@ export function WorkspaceHome({ layout, onLayoutChange }: {
             {/* narrow: the mark only, the name stays for assistive technology */}
             <styled.span smDown={{ srOnly: true }}>LikeC4</styled.span>
           </Brand>
-          <WorkspaceTabs tabs={savedTabs} />
+          <WorkspaceTabs />
           <HeaderEnd>
             {/* narrow: no room for it, the system color scheme applies (as in the shell) */}
             <styled.div display="contents" smDown={{ display: 'none' }}>
@@ -73,9 +69,7 @@ export function WorkspaceHome({ layout, onLayoutChange }: {
           </HeaderEnd>
         </Header>
         <Scroll>
-          <SavedTabsContext.Provider value={savedTabs}>
-            <HomeContent layout={layout} onLayoutChange={onLayoutChange} />
-          </SavedTabsContext.Provider>
+          <HomeContent layout={layout} onLayoutChange={onLayoutChange} />
         </Scroll>
       </Page>
     </WorkspaceSearchProvider>
@@ -86,19 +80,19 @@ function HomeContent({ layout, onLayoutChange }: {
   layout: WorkspaceHomeLayout
   onLayoutChange: (layout: WorkspaceHomeLayout) => void
 }) {
-  const savedTabs = useContext(SavedTabsContext)
-  const catalog = useStore($catalog)
-  const overview = useStore($viewdata)
-  const projects = useMemo(() => buildHomeProjects(overview, catalog.projects), [overview, catalog])
-  const facets = useMemo(() => buildHomeFacets(overview, projects), [overview, projects])
-  const [filter, setFilter] = useState<HomeFilter>(NoHomeFilter)
-  const shown = useMemo(() => filterProjects(projects, filter), [projects, filter])
+  const savedTabs = useSavedTabs()
+  const { filtered: shown, totalProjects } = useWorkspaceFiltered()
+  const facets = useWorkspaceFacets()
+  const [filter, setFilter] = useWorkspaceFilter()
   const recents = useRecentViews()
   const openInShell = useOpenInShell()
 
   // A recent view opens in the saved tab that shows it, if there is one
   const openRecent = (view: RecentView) => {
+    // First try to find a tab that shows this view
     const tab = savedTabs.find(t => t.projectId === view.projectId && t.viewId === view.viewId)
+      // If not found, try to find any tab for this project
+      ?? savedTabs.find(t => t.projectId === view.projectId)
     openInShell({ projectId: view.projectId, viewId: view.viewId, tabId: tab?.id })
   }
   const latest = recents[0]
@@ -110,16 +104,10 @@ function HomeContent({ layout, onLayoutChange }: {
           query={filter.query}
           onQueryChange={query => setFilter(f => ({ ...f, query }))}
           shown={shown.length}
-          total={projects.length}
+          total={totalProjects}
         />
         <QuickActions>
-          {latest && (
-            <QuickButton type="button" onClick={() => openRecent(latest)}>
-              <ViewIcon view={{ id: latest.viewId, _type: latest.viewType }} colored size={16} />
-              <span>Continue: {viewTitle(latest.title)}</span>
-              <QuickMeta>{projectTitle(latest.projectId)}</QuickMeta>
-            </QuickButton>
-          )}
+          {latest && <ContinueLatest view={latest} onOpen={openRecent} />}
           <QuickAnchor href={DOCS_URL} target="_blank" rel="noopener noreferrer">
             <IconBook2 size={16} stroke={1.5} aria-hidden />
             <span>Documentation</span>
@@ -129,20 +117,12 @@ function HomeContent({ layout, onLayoutChange }: {
 
       <Body>
         {/* the map takes the whole width */}
-        {layout !== 'map' && (
+        {layout !== 'map' && recents.length > 1 && (
           <Recents aria-labelledby="workspace-recents">
             <SideTitle id="workspace-recents">Recently opened</SideTitle>
-            {recents.length === 0
-              ? <RowCaption>Views you open in the new layout show up here.</RowCaption>
-              : recents.map(view => (
-                <RowButton key={`${view.projectId}/${view.viewId}`} onClick={() => openRecent(view)}>
-                  <ViewIcon view={{ id: view.viewId, _type: view.viewType }} colored size={16} />
-                  <RowText>
-                    <span>{viewTitle(view.title)}</span>
-                    <RowCaption>{projectTitle(view.projectId)}</RowCaption>
-                  </RowText>
-                </RowButton>
-              ))}
+            {recents.map(view => (
+              <RecentViewRow key={`${view.projectId}/${view.viewId}`} view={view} onOpen={openRecent} />
+            ))}
           </Recents>
         )}
 
@@ -150,44 +130,62 @@ function HomeContent({ layout, onLayoutChange }: {
           <ProjectsHeader>
             <ProjectsTitle>Projects</ProjectsTitle>
             <Count>
-              {layout === 'map' || shown.length === projects.length
-                ? projects.length
-                : `${shown.length} of ${projects.length}`}
+              {layout === 'map' || shown.length === totalProjects
+                ? totalProjects
+                : `${shown.length} of ${totalProjects}`}
             </Count>
             <styled.span flex="1" />
             <ViewModeSwitch modes={LAYOUTS} value={layout} onChange={onLayoutChange} />
           </ProjectsHeader>
 
-          {layout !== 'map' && <Facets facets={facets} filter={filter} onChange={setFilter} />}
+          <Activity mode={layout === 'map' ? 'hidden' : 'visible'}>
+            <Facets facets={facets} filter={filter} onChange={setFilter} />
+            <Activity mode={shown.length === 0 ? 'hidden' : 'visible'}>
+              {layout === 'list'
+                ? <ProjectsList projects={shown} />
+                : <ProjectsGrid projects={shown} areas={facets.areas} />}
+            </Activity>
+            {shown.length === 0 && <Empty>No projects match the search or filters.</Empty>}
+          </Activity>
 
-          {layout === 'map'
-            ? (
-              <OverviewMap
-                onOpen={projectId => {
-                  const tab = projectTab(savedTabs, projectId)
-                  openInShell(
-                    tab ? { projectId, viewId: tab.viewId, tabId: tab.id } : { projectId, viewId: 'index' as ViewId },
-                  )
-                }}
-              />
-            )
-            : shown.length === 0
-            ? <Empty>No projects match the search or filters.</Empty>
-            : layout === 'list'
-            ? <ProjectsList projects={shown} />
-            : <ProjectsGrid projects={shown} areas={facets.areas} />}
+          {layout === 'map' && (
+            <OverviewMap
+              onOpen={projectId => {
+                const tab = projectTab(savedTabs, projectId)
+                openInShell(
+                  tab ? { projectId, viewId: tab.viewId, tabId: tab.id } : { projectId, viewId: 'index' as ViewId },
+                )
+              }}
+            />
+          )}
         </Main>
       </Body>
     </>
   )
 }
 
-/**
- * Title of a project, its id if it is gone
- */
-function projectTitle(projectId: string): string {
-  const project = $projects.get().find(p => p.id === projectId)
-  return project?.title ?? projectId
+function ContinueLatest({ view, onOpen }: { view: RecentView; onOpen: (view: RecentView) => void }) {
+  const project = useStore($projects).find(p => p.id === view.projectId)
+  return (
+    <QuickButton type="button" onClick={() => onOpen(view)}>
+      <ViewIcon view={{ id: view.viewId, _type: view.viewType }} colored size={16} />
+      <span>Continue: {viewTitle(view.title)}</span>
+      <QuickMeta>{project?.title ?? view.projectId}</QuickMeta>
+    </QuickButton>
+  )
+}
+
+function RecentViewRow({ view, onOpen }: { view: RecentView; onOpen: (view: RecentView) => void }) {
+  const project = useStore($projects).find(p => p.id === view.projectId)
+  return (
+    <RowButton onClick={() => onOpen(view)}>
+      <ViewIcon view={{ id: view.viewId, _type: view.viewType }} colored size={16} />
+      <RowText>
+        <span>{viewTitle(view.title)}</span>
+        <RowCaption>{project?.title ?? view.projectId}</RowCaption>
+      </RowText>
+    </RowButton>
+  )
 }
 
 function OverviewMap({ onOpen }: { onOpen: (projectId: HomeProject['id']) => void }) {

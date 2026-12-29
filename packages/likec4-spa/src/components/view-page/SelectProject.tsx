@@ -5,6 +5,8 @@ import { css, cx } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import {
+  type MenuItemProps,
+  type PolymorphicComponentProps,
   Highlight,
   Menu,
   MenuDivider,
@@ -17,7 +19,7 @@ import {
 } from '@mantine/core'
 import { IconChevronDown, IconSearch } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { useLikeC4ProjectGroups, useLikeC4Projects } from 'likec4:projects'
+import { type Project, useLikeC4ProjectGroups, useLikeC4Projects } from 'likec4:projects'
 import { Activity, Fragment, memo, useState } from 'react'
 import { useCurrentProject, useCurrentProjectId } from '../../hooks'
 import { menuLabelClass, menuRowClass } from './menu-styles'
@@ -94,13 +96,21 @@ const highlightClass = css({
  * What a project row does when picked: a link (the root of its `MenuItem`) or a click
  */
 export type ProjectRowAction =
-  | {
-    /** Root of the row, as `MenuItem.renderRoot` takes it: a link that spreads the given props */
-    renderRoot: (props: object) => ReactElement
-  }
-  | {
-    onClick: () => void
-  }
+  MenuItemProps &
+  (
+    | {
+      component: 'a' | 'button'
+      renderRoot: (props: Record<string, any>) => ReactElement
+    }
+    | {
+      component?: never
+      renderRoot: (props: object) => ReactElement
+    }
+  )
+//   component?: React.ElementType
+//   /** Root of the row, as `MenuItem.renderRoot` takes it: a link that spreads the given props */
+//   renderRoot?: (props: Record<string, any>) => ReactElement
+// }
 
 export type ProjectsMenuProps = {
   /**
@@ -109,7 +119,7 @@ export type ProjectsMenuProps = {
    */
   target: ReactElement
   /** What the row of a project does */
-  projectRow: (projectId: ProjectId) => ProjectRowAction
+  projectRow: (state: { project: Project; isCurrent: boolean; search: string }) => ProjectRowAction
   /** Shows the projects under the groups of the projects overview (`groupBy` of the app config) */
   grouped?: boolean
   /** Items between the search and the list of projects */
@@ -166,28 +176,35 @@ export function ProjectsMenu({ target, projectRow, grouped = false, children }: 
                   {group}
                 </MenuLabel>
               )}
-              {projects.map(({ id, title, path }) => (
-                <MenuItem
-                  key={id}
-                  data-current={currentProjectId === id || undefined}
-                  {...projectRow(id)}
-                  rightSection={!!path && (
+              {projects.map((project) => {
+                const menuItemProps = projectRow({
+                  project,
+                  isCurrent: currentProjectId === project.id,
+                  search,
+                })
+                return (
+                  <MenuItem
+                    key={project.id}
+                    data-current={currentProjectId === project.id || undefined}
+                    {...menuItemProps}
+                    rightSection={!!project.path && (
+                      <Highlight
+                        component={ProjectPath}
+                        highlight={highlight}>
+                        {project.path}
+                      </Highlight>
+                    )}
+                  >
                     <Highlight
-                      component={ProjectPath}
-                      highlight={highlight}>
-                      {path}
+                      component="span"
+                      highlight={highlight}
+                      inherit
+                      className={cx(rowTitleClass, highlightClass)}>
+                      {project.title ?? project.id}
                     </Highlight>
-                  )}
-                >
-                  <Highlight
-                    component="span"
-                    highlight={highlight}
-                    inherit
-                    className={cx(rowTitleClass, highlightClass)}>
-                    {title ?? id}
-                  </Highlight>
-                </MenuItem>
-              ))}
+                  </MenuItem>
+                )
+              })}
             </Fragment>
           ))}
         </ScrollArea.Autosize>
@@ -210,13 +227,13 @@ export function ProjectsOverviewItem() {
   )
 }
 
-const classicProjectRow = (projectId: ProjectId): ProjectRowAction => ({
+const classicProjectRow: ProjectsMenuProps['projectRow'] = ({ project }) => ({
   renderRoot: (props) => (
     <Link
       {...props as {}}
       to={'/project/$projectId/view/$viewId/'}
       params={{
-        projectId,
+        projectId: project.id,
         viewId: 'index' as ViewId,
       }}
     />
