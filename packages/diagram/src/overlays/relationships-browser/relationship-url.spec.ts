@@ -3,7 +3,7 @@
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildRelationshipUrl } from './RelationshipsBrowser'
+import { buildRelationshipUrl } from './relationship-url'
 
 afterEach(() => {
   vi.unstubAllGlobals()

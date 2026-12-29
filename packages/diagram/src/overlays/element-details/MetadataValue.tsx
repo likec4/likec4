@@ -12,7 +12,7 @@ export type MetadataEntries = ReadonlyArray<readonly [key: string, value: string
  * Splits a metadata value into separate values:
  * arrays as is, multiline strings by line.
  */
-export function metadataValues(value: string | readonly string[]): string[] {
+function metadataValues(value: string | readonly string[]): string[] {
   if (typeof value !== 'string') {
     return [...value]
   }

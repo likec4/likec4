@@ -1,6 +1,6 @@
 import { Builder } from '@likec4/core/builder'
 import { describe, expect, it } from 'vitest'
-import { relationshipsStats } from './TabPanelRelationships'
+import { relationshipsStats } from './relationships-stats'
 
 const model = Builder
   .specification({

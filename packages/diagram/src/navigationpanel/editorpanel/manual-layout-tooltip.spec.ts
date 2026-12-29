@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { manualLayoutTooltipProps } from './ManualLayoutToolsButton'
+import { manualLayoutTooltipProps } from './manual-layout-tooltip'
 
 describe('manualLayoutTooltipProps', () => {
   it('leaves the tooltip uncontrolled while the tools are closed', () => {
