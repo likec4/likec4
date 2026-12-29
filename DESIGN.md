@@ -195,6 +195,8 @@ One accent point per list. In nested lists (a folder column next to its contents
 open folders are marked expanded (`aria-expanded` / `data-expanded`) and get the gray `control` fill; only the
 current item is activated and gets `accent.light`. Never mark the current item with `accent.filled`: that is
 the main action, not "you are here".
+A tree is not a path: many of its rows are expanded at once, so an expanded row has no fill, its chevron tells it
+(`packages/likec4-spa/src/next/elements-tree/ElementsTree.tsx`).
 
 Shared components live in `packages/diagram` and are exported, so the app and VS Code build their shell from them.
 

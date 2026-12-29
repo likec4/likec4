@@ -1,6 +1,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { Fqn } from '@likec4/core/types'
 import { useLikeC4Model } from '@likec4/diagram'
+import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { IconChevronRight } from '@tabler/icons-react'
 import { type FocusEvent, type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from 'react'
@@ -140,8 +141,7 @@ function Tree({ model }: { model: LikeC4Model }) {
           tabIndex={element.id === tabStop ? 0 : -1}
           data-fqn={element.id}
           gap="0.5"
-          // the row list cuts its first span, here it is the expander
-          css={{}}
+          css={treeRowCss}
           style={{ paddingInlineStart: ROOT_INDENT + (level - 1) * LEVEL_INDENT }}
           onClick={() => show(element.id)}
         >
@@ -163,6 +163,17 @@ function Tree({ model }: { model: LikeC4Model }) {
     </DockBody>
   )
 }
+
+/**
+ * A row of the tree, not of a list:
+ * - the first span is the expander, not the text a list row cuts;
+ * - an expanded row is not a part of a path (many are at once), so it has no fill of its own: the chevron tells it
+ */
+const treeRowCss = css.raw({
+  '&[aria-expanded=true]:not([aria-selected=true])': {
+    backgroundColor: { base: 'transparent', _hover: 'control.hover' },
+  },
+})
 
 /** Expands and collapses a row, over its whole height: a wider target than the chevron it shows */
 const Expander = styled('span', {
