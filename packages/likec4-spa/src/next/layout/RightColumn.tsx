@@ -1,18 +1,22 @@
 import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
-import { IconArrowLeft, IconArrowsDiagonal, IconChevronLeft, IconPin, IconX } from '@tabler/icons-react'
+import { IconArrowLeft, IconArrowsDiagonal, IconPin, IconX } from '@tabler/icons-react'
 import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react'
+import { DeploymentNodeInspector } from '../inspector/DeploymentNodeInspector'
 import { EdgeInspector } from '../inspector/EdgeInspector'
 import { ElementInspector } from '../inspector/ElementInspector'
+import { InstanceInspector } from '../inspector/InstanceInspector'
 import { ViewInspector } from '../inspector/ViewInspector'
 import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from '../state/ctx'
+import { selectRightWidth } from '../state/dock'
 import {
   selectExpandedElement,
   selectInspector,
   selectInspectorMode,
   selectInspectorShownAs,
 } from '../state/tab.selectors'
-import { IconButton, RecipeButton } from '../ui/buttons'
+import { type ElementSubject, expandedSubject, isElementSubject } from '../state/tab.state'
+import { IconButton } from '../ui/buttons'
 import { DockContent } from './DockContent'
 import { DockResizeHandle } from './DockResizeHandle'
 import { SideDock } from './ShellGrid'
@@ -23,33 +27,45 @@ const selectRight = selectTabSnapshot(s => ({
   mode: selectInspectorMode(s),
   shownAs: selectInspectorShownAs(s),
   viewId: s.context.view.id,
-  viewTitle: s.context.view.title ?? s.context.view.id,
   expandedOn: selectExpandedElement(s),
 }))
 
-const selectWidth = selectDockShell(d => d.right.width)
+const selectWidth = selectDockShell(selectRightWidth)
+
+/** The inspector of an element: of the model, a deployed instance or a deployment node */
+function InspectorOf({ subject, expanded = false }: { subject: ElementSubject; expanded?: boolean }) {
+  switch (subject.type) {
+    case 'element':
+      return <ElementInspector fqn={subject.fqn} expanded={expanded} />
+    case 'instance':
+      return <InstanceInspector fqn={subject.fqn} expanded={expanded} />
+    case 'deploymentNode':
+      return <DeploymentNodeInspector fqn={subject.fqn} expanded={expanded} />
+  }
+}
 
 /**
  * Right dock: the inspector of the tab shown. Shows what the tab's inspector picked:
  * an element, a relationship, or the view of the tab.
  * The tab says how (see `InspectorMode`), and its buttons only tell the tab: pinned it is a column the diagram
  * fits beside; floating over the diagram it has a pin to keep it, and goes on Escape; expanded on an element
- * it takes the place of the diagram and shows only that element, with a way back to the view.
+ * (of the model, a deployed instance or a deployment node) it takes the place of the diagram and shows only that one
+ * (the way back to the view is after the tabs, see `BackToView`).
  * Its width is the same for all tabs, the layout's.
  */
 export function RightColumn() {
   const width = useShellSelector(selectWidth)
   const tab = useTab()
-  const { mode, shownAs, subject, canGoBack, viewId, viewTitle, expandedOn } = useTabSelector(selectRight)
+  const { mode, shownAs, subject, canGoBack, viewId, expandedOn } = useTabSelector(selectRight)
   const open = mode !== 'closed'
   const peek = mode === 'peek'
   const expanded = mode === 'expanded'
   // On its way out it stays where it was shown (in its column, over the diagram, or in place of it), with what
   // it showed: the element it was expanded on is the one the inspector is left on
-  const expandedFqn = expandedOn?.fqn ?? (subject.type === 'element' ? subject.fqn : null)
-  const showsExpanded = shownAs === 'expanded' && expandedFqn !== null
+  const expandedSubjectOrLast = expandedOn ? expandedSubject(expandedOn) : isElementSubject(subject) ? subject : null
+  const showsExpanded = shownAs === 'expanded' && expandedSubjectOrLast !== null
   // the buttons in the corner (32px each, with the gap): the title of the inspector keeps clear of them
-  const actions = showsExpanded ? 0 : 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (subject.type === 'element' ? 1 : 0)
+  const actions = showsExpanded ? 0 : 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (isElementSubject(subject) ? 1 : 0)
   const style: CSSProperties & Record<'--inspector-actions', string> = {
     // expanded, as wide as the place it takes
     ...shownAs !== 'expanded' && { width },
@@ -92,14 +108,6 @@ export function RightColumn() {
       style={style}
       onDoubleClick={onDoubleClick}
     >
-      {showsExpanded && (
-        <ExpandedBar>
-          <RecipeButton type="button" variant="outline" size="sm" onClick={collapse}>
-            <IconChevronLeft size={14} stroke={1.75} aria-hidden />
-            Back to {viewTitle}
-          </RecipeButton>
-        </ExpandedBar>
-      )}
       {!showsExpanded && (
         <DockActions>
           <IconButton aria-label="Hide inspector" onClick={toggle}>
@@ -114,12 +122,12 @@ export function RightColumn() {
               <IconPin size={16} stroke={1.5} />
             </IconButton>
           )}
-          {subject.type === 'element' && (
+          {isElementSubject(subject) && (
             <IconButton
               key="page"
               aria-label="Open as page"
               title="Open as page"
-              onClick={() => tab.send({ type: 'inspector.expand', fqn: subject.fqn })}>
+              onClick={() => tab.send({ type: 'inspector.expand', subject })}>
               <IconArrowsDiagonal size={16} stroke={1.5} />
             </IconButton>
           )}
@@ -131,8 +139,8 @@ export function RightColumn() {
         </DockActions>
       )}
       <DockContent open={open}>
-        {showsExpanded && <ElementInspector key={expandedFqn} fqn={expandedFqn} expanded />}
-        {!showsExpanded && subject.type === 'element' && <ElementInspector fqn={subject.fqn} />}
+        {showsExpanded && <InspectorOf key={expandedSubjectOrLast.fqn} subject={expandedSubjectOrLast} expanded />}
+        {!showsExpanded && isElementSubject(subject) && <InspectorOf subject={subject} />}
         {!showsExpanded && subject.type === 'edge' && <EdgeInspector viewId={viewId} edgeId={subject.id} />}
         {!showsExpanded && subject.type === 'view' && <ViewInspector viewId={viewId} />}
       </DockContent>
@@ -172,19 +180,6 @@ function isTyping(event: KeyboardEvent): boolean {
   return target instanceof HTMLElement
     && (target.isContentEditable || target.closest('input, textarea, select, [role=dialog], [role=menu]') !== null)
 }
-
-/** The way back to the view, over the expanded inspector: always in sight */
-const ExpandedBar = styled('div', {
-  base: {
-    flex: 'none',
-    display: 'flex',
-    alignItems: 'center',
-    padding: '2',
-    borderBottomWidth: 'default',
-    borderBottomStyle: 'solid',
-    borderColor: 'border.subtle',
-  },
-})
 
 /** Back, pin and close, in the top corner of the dock */
 const DockActions = styled('div', {

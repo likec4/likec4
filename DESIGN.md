@@ -143,7 +143,14 @@ because text styles live in the lower `compositions` layer.
 - 11px words are only for the change tags of the diff and drift lists (`ChangeTag`: "added", "removed", "label"):
   `caption` with `fontSize: 'tiny'` at 500, in a bordered 18px box, the text half a pixel above the middle.
   At 12px they outshout the 13px titles of their rows, at 400 they get lost.
-- A field is `caption` for the label and `body` for the value.
+- A field is a `Fact` in a `FactList`: its label is `caption`, in small letters (`technology`, `deployed to`); a value
+  that is only text is `FactText` (14px / 500); where there is none it says `empty` in `text.subtle`, quieter
+  than the label. Tags are a field (`tags`), not a row of their own.
+- A description to read (`InspectorDescription`) follows the title above it, by the mode and not by the width:
+  15px under the 18px title of a dock, 16px under the 26px title of the expanded page. Line height 1.55,
+  lines of about 75 characters on the page. Its headings are always smaller than that title.
+- Markdown content keeps the weights of its recipe (headings 600, `strong` 550): there a heading may be
+  the size of the text, and only its weight tells it.
 - `h1`–`h6` are for markdown. The size-based and uppercase styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`,
   `eyebrow`, `likec4.panel*`) are deprecated.
 - `--md-scale` is only for markdown on nodes; the shell uses whole sizes.
@@ -159,6 +166,11 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
   The label sits 1px above the geometric middle (2px of bottom padding): centered by its line box, the
   lowercase letters of IBM Plex Sans read low. Icon-only buttons are not nudged.
+- **Expanded inspector** — a page in place of the diagram, for an element, a deployed instance or a deployment node.
+  The parents of what it shows are a `caption` line above the title, each a link; the identifier ends the caption
+  under the title; the way back to the view is after the tabs, not in the page. From 720px of its width
+  the description is the column to read, and the facts with the links stand beside it on the right (260px);
+  narrower, and in a dock, they follow each other.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 - **`inlineButton`** — a name or a value in the text that acts. It takes the font of the text around it, so set only the font
   beside it: `color` and `textStyle` win over the recipe, and its hover is lost. `dimmed` is quiet until it or the row around it

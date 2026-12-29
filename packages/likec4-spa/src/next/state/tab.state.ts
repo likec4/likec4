@@ -1,4 +1,4 @@
-import type { EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -34,13 +34,26 @@ export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
 const InspectorSubjectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('view') }),
   z.object({ type: z.literal('element'), fqn: id<Fqn>() }),
+  z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>() }),
+  z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>() }),
   z.object({ type: z.literal('edge'), id: id<EdgeId>() }),
 ])
 
 /**
- * What the inspector of a tab shows: the view of the tab, an element, or an edge of the view (its relationships)
+ * What the inspector of a tab shows: the view of the tab, an element, a deployed instance, a deployment node,
+ * or an edge of the view (its relationships)
  */
 export type InspectorSubject = z.infer<typeof InspectorSubjectSchema>
+
+/**
+ * A subject that is an element: of the model, or of the deployment model (a deployed instance, a deployment node).
+ * The inspector expands on these
+ */
+export type ElementSubject = Extract<InspectorSubject, { type: 'element' | 'instance' | 'deploymentNode' }>
+
+export function isElementSubject(subject: InspectorSubject): subject is ElementSubject {
+  return subject.type === 'element' || subject.type === 'instance' || subject.type === 'deploymentNode'
+}
 
 /**
  * The view of the tab, the inspector's subject while nothing else is picked
@@ -67,19 +80,30 @@ const RelationshipDetailsStateSchema = z.union([
  */
 export type RelationshipDetailsState = z.infer<typeof RelationshipDetailsStateSchema>
 
-const ExpandedElementSchema = z.object({
-  fqn: id<Fqn>(),
-  /**
-   * The title of the element, as it was: the tab is titled with it, a dormant one too
-   */
-  title: z.string(),
-})
+/** The title of the element, as it was: the tab is titled with it, a dormant one too */
+const title = z.string()
+
+const ExpandedElementSchema = z.preprocess(
+  // saved before the inspector could expand on the deployment model: an element of the model
+  value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
+  z.discriminatedUnion('type', [
+    z.object({ type: z.literal('element'), fqn: id<Fqn>(), title }),
+    z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>(), title }),
+    z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>(), title }),
+  ]),
+)
 
 /**
- * The element the inspector of a tab is expanded on: the inspector takes the place of the diagram,
- * beside the left dock, and shows only this element
+ * What the inspector of a tab is expanded on: an element of the model, a deployed instance or a deployment node
+ * (see {@link ElementSubject}), with its title. The inspector takes the place of the diagram, beside the left dock,
+ * and shows only this one
  */
 export type ExpandedElement = z.infer<typeof ExpandedElementSchema>
+
+/** The subject of the inspector for what it is expanded on */
+export function expandedSubject({ title: _, ...subject }: ExpandedElement): ElementSubject {
+  return subject
+}
 
 const SavedTabSchema = z.object({
   id: z.string().min(1),

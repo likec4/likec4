@@ -1,11 +1,14 @@
 import type { Fqn } from '@likec4/core/types'
 import type { LoadedViewContext } from '../hooks'
 import type { TabActorRef } from './state/tab.machine'
+import type { DeploymentAnswer } from './state/tab.machine.setup'
+import type { ElementSubject } from './state/tab.state'
 import { type LayoutedView, type ProjectId, nameFromFqn } from '@likec4/core'
 import {
   extendDiagramActorLogic,
   useCallbackRef,
   useEditorActorLogic,
+  useLikeC4Model,
 } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useRafEffect } from '@react-hookz/web'
@@ -28,13 +31,13 @@ import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } fr
 /**
  * The docking shell on the view of the URL, loaded
  */
-export function DockShell({ viewctx, tabId, element }: {
+export function DockShell({ viewctx, tabId, expanded }: {
   viewctx: LoadedViewContext
   tabId: string
-  /** The element the URL has the inspector of the tab expanded on */
-  element: Fqn | null
+  /** What the URL has the inspector of the tab expanded on */
+  expanded: ElementSubject | null
 }) {
-  const shell = useShell(viewctx, tabId, element)
+  const shell = useShell(viewctx, tabId, expanded)
 
   const tabActor = useSelector(
     shell,
@@ -69,15 +72,41 @@ function ActiveTab(
     tabActor,
     selectProject,
   )
+  const isOfProject = tabActorProject === viewctx.projectId
+  useAnswerDeploymentQuestions(tabActor, isOfProject)
   return (
     <TabActorContext value={tabActor}>
-      {tabActorProject === viewctx.projectId && (
+      {isOfProject && (
         <ShellDiagram>
           <ShellLayout />
         </ShellDiagram>
       )}
     </TabActorContext>
   )
+}
+
+/**
+ * Answers what the tab asks about a deployment element (`deployment.asked`, see `DeploymentQuestion`
+ * for the whole exchange), from the model the diagram of the tab reads: it subscribes again when that changes.
+ * No answer while the tab is of another project than the URL: then the tab picks nothing.
+ */
+function useAnswerDeploymentQuestions(tabActor: TabActorRef, isOfProject: boolean) {
+  const model = useLikeC4Model()
+  useEffect(() => {
+    if (!isOfProject) {
+      return
+    }
+    const subscription = tabActor.on('deployment.asked', ({ question }) => {
+      const found = model.deployment.findElement(question.fqn)
+      const answer: DeploymentAnswer = found && (
+        found.isInstance() ? { type: 'instance', element: found.element.id } : { type: 'deploymentNode' }
+      )
+      tabActor.send({ type: 'deployment.answered', question, answer })
+    })
+    return () => {
+      subscription.unsubscribe()
+    }
+  }, [tabActor, model, isOfProject])
 }
 
 function useSaveTabs() {
@@ -148,18 +177,17 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
  * is created if needed. The layout tells it where the diagrams fit.
  */
 function useShell(
-  { view, projectId, isComparing, diffId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
+  { view, projectId, isComparing, diffId, $likec4model, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
-  element: Fqn | null,
+  expanded: ElementSubject | null,
 ): ShellActorRef {
-  const { $model } = useLikeC4ProjectContext()
   const editor = useEditorActorLogic()
   const features = shellFeatures()
 
   const shell = useShellActorRef(() => ({
     // The shell shows the relationships browser and the relationship details itself, over the diagram,
-    // and the details of an element in the inspector: the diagram only asks for them.
-    // The inspector shows no deployment node: those stay in the overlay
+    // and the details of an element, a deployed instance or a deployment node in the inspector:
+    // the diagram only asks for them
     diagramLogic: extendDiagramActorLogic(l => l.provide({
       actors: {
         editor,
@@ -167,7 +195,7 @@ function useShell(
       guards: {
         'relationshipsBrowser: in overlay': () => false,
         'relationshipDetails: in overlay': () => false,
-        'elementDetails: in overlay': (_, { subject }) => subject.type !== 'element',
+        'elementDetails: in overlay': () => false,
       },
       actions: {
         persistToggledFeatures: () => {
@@ -211,6 +239,15 @@ function useShell(
     }
   }, [shell])
 
+  // as the model has it now (one only a model diff adds: by its name)
+  const titleOf = (subject: ElementSubject): string => {
+    const model = $likec4model.get()
+    const found = subject.type === 'element'
+      ? model.findElement(subject.fqn)
+      : model.deployment.findElement(subject.fqn)
+    return found?.title ?? nameFromFqn(subject.fqn)
+  }
+
   const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
     shell.send({
       type: 'url.changed',
@@ -219,10 +256,7 @@ function useShell(
       view,
       diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
       dynamicViewVariant,
-      // titled as the model has the element now (an element only a model diff adds: by its name)
-      expandedElement: element
-        ? { fqn: element, title: $model.get().findElement(element)?.title ?? nameFromFqn(element) }
-        : null,
+      expandedElement: expanded ? { ...expanded, title: titleOf(expanded) } : null,
     })
   })
 
@@ -230,7 +264,7 @@ function useShell(
   // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
     sendUrlChanged(tabId, projectId, view)
-  }, [tabId, projectId, view, diffId, isComparing, element])
+  }, [tabId, projectId, view, diffId, isComparing, expanded])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {

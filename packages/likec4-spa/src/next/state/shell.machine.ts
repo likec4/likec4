@@ -1,6 +1,6 @@
 import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import type { DockedInspectorMode, TabDiff, TabInput } from './tab.machine.setup'
-import type { ExpandedElement, SavedTab } from './tab.state'
+import type { ElementSubject, ExpandedElement, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
@@ -22,6 +22,7 @@ import {
   selectLeftDockPreferredOpen,
   selectSavedTab,
 } from './tab.selectors'
+import { expandedSubject } from './tab.state'
 
 /**
  * Logic of the diagram actors, with the editor of the page
@@ -104,7 +105,7 @@ export type ShellEvents =
     diff?: TabDiff | null | undefined
     dynamicViewVariant?: DynamicViewDisplayVariant | undefined
     /**
-     * The element the URL has the inspector of the tab expanded on (its `element` search parameter)
+     * What the URL has the inspector of the tab expanded on (see `ExpandedSearch`)
      */
     expandedElement?: ExpandedElement | null | undefined
   }
@@ -174,9 +175,9 @@ export type NavigateToParams = {
   viewId: ViewId
   dynamicViewVariant?: DynamicViewDisplayVariant
   /**
-   * The element the inspector of the tab is expanded on: without it the inspector collapses
+   * What the inspector of the tab is expanded on: without it the inspector collapses
    */
-  element?: Fqn | undefined
+  expanded?: ElementSubject | undefined
 }
 
 /**
@@ -506,14 +507,14 @@ const navigateToParams = (tab: ShellTab): NavigateToParams => {
       projectId,
       viewId: view.id,
       ...view._type === 'dynamic' && { dynamicViewVariant },
-      ...expandedElement && { element: expandedElement.fqn },
+      ...expandedElement && { expanded: expandedSubject(expandedElement) },
     }
   }
   return {
     tabId: tab.id,
     projectId: tab.dormant.projectId,
     viewId: tab.dormant.viewId,
-    ...tab.dormant.expandedElement && { element: tab.dormant.expandedElement.fqn },
+    ...tab.dormant.expandedElement && { expanded: expandedSubject(tab.dormant.expandedElement) },
   }
 }
 

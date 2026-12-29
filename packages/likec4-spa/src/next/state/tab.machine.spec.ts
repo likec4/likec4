@@ -1,6 +1,15 @@
-import type { DiagramView, DiffId, Fqn, ProjectId, RelationId, StepPath, ViewId } from '@likec4/core/types'
-import type { TabDiff } from './tab.machine.setup'
-import type { DiagramTabState } from './tab.state'
+import type {
+  DeploymentFqn,
+  DiagramView,
+  DiffId,
+  Fqn,
+  ProjectId,
+  RelationId,
+  StepPath,
+  ViewId,
+} from '@likec4/core/types'
+import type { DeploymentAnswer, TabDiff } from './tab.machine.setup'
+import type { DiagramTabState, ElementSubject } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { assign, createActor, setup } from 'xstate'
@@ -34,11 +43,30 @@ const view = { id: 'index' } as DiagramView
 
 const otherView = { id: 'other' } as DiagramView
 
+/**
+ * The model the tabs of the tests ask about: the node `prod` and in it `prod.eu`, with one instance of `cloud.backend`
+ */
+function whatIs(deployment: DeploymentFqn): DeploymentAnswer {
+  switch (deployment) {
+    case 'prod':
+    case 'prod.eu':
+      return { type: 'deploymentNode' }
+    case 'prod.eu.backend':
+      return { type: 'instance', element: 'cloud.backend' as Fqn }
+    default:
+      return null
+  }
+}
+
+/**
+ * @param answers whether what the tab asks about a deployment element is answered, as the shell does it
+ */
 function createTab(
   leftOpen: boolean,
   restore: DiagramTabState | null = null,
   diff: TabDiff | null = null,
   inspectorStartsAs: 'closed' | 'peek' | 'pinned' = 'closed',
+  answers = true,
 ) {
   const diagramRef = createFakeDiagram()
   const tab = createActor(tabMachine, {
@@ -53,6 +81,11 @@ function createTab(
       inspectorStartsAs,
     },
   }).start()
+  if (answers) {
+    tab.on('deployment.asked', ({ question }) => {
+      tab.send({ type: 'deployment.answered', question, answer: whatIs(question.fqn) })
+    })
+  }
   const diagram = asFake(diagramRef)
   return {
     tab,
@@ -488,6 +521,23 @@ describe('tabMachine', () => {
       nodeClick(diagram, null)
       expect(inspector(tab).subject).toEqual({ type: 'view' })
 
+      // A node of a deployment view: the tab asks what it is, its references do not say
+      const deployed = (node: { deploymentRef: string; modelRef?: string }) =>
+        diagram.send({ type: 'emit', event: { type: 'nodeClick', node } })
+      deployed({ deploymentRef: 'prod.eu.backend', modelRef: 'cloud.backend' })
+      expect(inspector(tab).subject).toEqual({ type: 'instance', fqn: 'prod.eu.backend' })
+      // a deployment node with one instance refers to the element of that instance: still a deployment node
+      deployed({ deploymentRef: 'prod.eu', modelRef: 'cloud.backend' })
+      expect(inspector(tab).subject).toEqual({ type: 'deploymentNode', fqn: 'prod.eu' })
+      deployed({ deploymentRef: 'prod' })
+      expect(inspector(tab).subject).toEqual({ type: 'deploymentNode', fqn: 'prod' })
+      // an element inside an instance is drawn with the id of the instance
+      deployed({ deploymentRef: 'prod.eu.backend', modelRef: 'cloud.backend.api' })
+      expect(inspector(tab).subject).toEqual(element('cloud.backend.api'))
+      // the model has none: what the node refers to
+      deployed({ deploymentRef: 'gone', modelRef: 'cloud.backend' })
+      expect(inspector(tab).subject).toEqual(element('cloud.backend'))
+
       nodeClick(diagram, 'cloud.backend')
       paneClick(diagram)
       expect(inspector(tab).subject).toEqual({ type: 'view' })
@@ -526,9 +576,51 @@ describe('tabMachine', () => {
       tab.send({ type: 'inspector.back' })
       expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
 
-      // a deployment node: its details stay in the overlay of the diagram
+      // A deployment element: the tab asks what it is, then shows that
+      openDetails({ type: 'deployment', deployment: 'prod.eu.backend' })
+      expect(inspector(tab)).toEqual({ subject: { type: 'instance', fqn: 'prod.eu.backend' }, canGoBack: true })
       openDetails({ type: 'deployment', deployment: 'prod' })
-      expect(inspector(tab).subject).toEqual(element('a'))
+      expect(inspector(tab)).toEqual({ subject: { type: 'deploymentNode', fqn: 'prod' }, canGoBack: true })
+
+      // the model has none: nothing to show
+      openDetails({ type: 'deployment', deployment: 'gone' })
+      expect(inspector(tab).subject).toEqual({ type: 'deploymentNode', fqn: 'prod' })
+    })
+
+    it('opens for a deployment element once it is answered what that is', () => {
+      const { tab, inspectorMode } = createTab(false)
+
+      tab.send({ type: 'deployment.show', fqn: 'gone' as DeploymentFqn })
+      expect(inspectorMode()).toBe('closed')
+
+      tab.send({ type: 'deployment.show', fqn: 'prod.eu.backend' as DeploymentFqn })
+      expect(inspectorMode()).toBe('peek')
+      expect(inspector(tab).subject).toEqual({ type: 'instance', fqn: 'prod.eu.backend' })
+    })
+
+    it('asks what a deployment element is with ids only, and picks nothing while there is no answer', () => {
+      const { tab, diagram, inspectorMode } = createTab(false, null, null, 'closed', false)
+      const asked = vi.fn()
+      tab.on('deployment.asked', asked)
+
+      nodeClick(diagram, 'a')
+      diagram.send({
+        type: 'emit',
+        event: { type: 'nodeClick', node: { deploymentRef: 'prod.eu.backend', modelRef: 'cloud.backend' } },
+      })
+      tab.send({ type: 'deployment.show', fqn: 'prod' as DeploymentFqn })
+
+      expect(asked.mock.calls.map(([{ question }]) => question)).toEqual([
+        { fqn: 'prod.eu.backend', for: 'click', modelRef: 'cloud.backend' },
+        { fqn: 'prod', for: 'details', modelRef: null },
+      ])
+      expect(inspector(tab)).toEqual({ subject: element('a'), canGoBack: false })
+
+      // the answer may come later: it picks what was asked about
+      const [question] = asked.mock.calls.map(([{ question }]) => question)
+      tab.send({ type: 'deployment.answered', question, answer: whatIs(question.fqn) })
+      expect(inspector(tab).subject).toEqual({ type: 'instance', fqn: 'prod.eu.backend' })
+      expect(inspectorMode()).toBe('peek')
     })
 
     it('toggles the details of the element shown: lets the floating inspector go, opens it again', () => {
@@ -634,7 +726,7 @@ describe('tabMachine', () => {
     })
 
     it('expands on the element of the URL, and comes back as it was when it collapses', () => {
-      const backend = { fqn: 'cloud.backend' as Fqn, title: 'Backend' }
+      const backend = { type: 'element', fqn: 'cloud.backend' as Fqn, title: 'Backend' } as const
       for (const startsAs of ['closed', 'peek', 'pinned'] as const) {
         const { tab, inspectorMode } = createTab(false, null, null, startsAs)
 
@@ -647,10 +739,35 @@ describe('tabMachine', () => {
       }
     })
 
-    it('asks for its URL with the element it shows on a double click, and without it while expanded', () => {
+    it('expands on a deployed instance and on a deployment node too, and follows its links to them', () => {
+      const { tab, inspectorMode } = createTab(false)
+      const asked = vi.fn<(expanded: ElementSubject | undefined) => void>()
+      tab.on('navigateTo', event => asked(event.params.expanded))
+      const instance = { type: 'instance', fqn: 'prod.eu.backend' as DeploymentFqn } as const
+      const node = { type: 'deploymentNode', fqn: 'prod.eu' as DeploymentFqn } as const
+
+      // its button: the tab asks for its URL with it, and expands when the URL has it
+      tab.send({ type: 'inspector.expand', subject: instance })
+      expect(asked).toHaveBeenLastCalledWith(instance)
+      tab.send({ type: 'expandedElement.changed', element: { ...instance, title: 'Backend' } })
+      expect(inspectorMode()).toBe('expanded')
+      expect(inspector(tab).subject).toEqual(instance)
+
+      // a link to the node it is deployed to: the URL goes there, the inspector stays expanded
+      tab.send({ type: 'inspector.show', subject: node })
+      expect(asked).toHaveBeenLastCalledWith(node)
+      tab.send({ type: 'expandedElement.changed', element: { ...node, title: 'EU' } })
+      expect(inspectorMode()).toBe('expanded')
+
+      // collapsed, the dock is left on it
+      tab.send({ type: 'expandedElement.changed', element: null })
+      expect(inspector(tab).subject).toEqual(node)
+    })
+
+    it('asks for its URL with what it shows on a double click, and without it while expanded', () => {
       const { tab, diagram } = createTab(false, null, null, 'pinned')
-      const asked = vi.fn<(element: Fqn | undefined) => void>()
-      tab.on('navigateTo', event => asked(event.params.element))
+      const asked = vi.fn<(expanded: ElementSubject | undefined) => void>()
+      tab.on('navigateTo', event => asked(event.params.expanded))
 
       // the view: nothing to expand on
       tab.send({ type: 'inspector.dblclick' })
@@ -658,9 +775,17 @@ describe('tabMachine', () => {
 
       nodeClick(diagram, 'cloud.backend')
       tab.send({ type: 'inspector.dblclick' })
-      expect(asked).toHaveBeenLastCalledWith('cloud.backend')
+      expect(asked).toHaveBeenLastCalledWith(element('cloud.backend'))
 
-      tab.send({ type: 'expandedElement.changed', element: { fqn: 'cloud.backend' as Fqn, title: 'Backend' } })
+      // a deployment node of a deployment view
+      diagram.send({ type: 'emit', event: { type: 'nodeClick', node: { deploymentRef: 'prod' } } })
+      tab.send({ type: 'inspector.dblclick' })
+      expect(asked).toHaveBeenLastCalledWith({ type: 'deploymentNode', fqn: 'prod' })
+
+      tab.send({
+        type: 'expandedElement.changed',
+        element: { type: 'element', fqn: 'cloud.backend' as Fqn, title: 'Backend' },
+      })
       tab.send({ type: 'inspector.dblclick' })
       expect(asked).toHaveBeenLastCalledWith(undefined)
     })
@@ -680,7 +805,10 @@ describe('tabMachine', () => {
       expect(shownAs()).toBe('peek')
       tab.send({ type: 'inspector.dismiss' })
 
-      tab.send({ type: 'expandedElement.changed', element: { fqn: 'cloud.backend' as Fqn, title: 'Backend' } })
+      tab.send({
+        type: 'expandedElement.changed',
+        element: { type: 'element', fqn: 'cloud.backend' as Fqn, title: 'Backend' },
+      })
       expect(shownAs()).toBe('expanded')
       // collapsed into a closed inspector: it leaves from the place of the diagram
       tab.send({ type: 'expandedElement.changed', element: null })

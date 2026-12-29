@@ -1,4 +1,5 @@
 import { styled } from '@likec4/styles/jsx'
+import { expandedSubject } from '../state/tab.state'
 import { TabButton } from '../tabs/TabButton'
 import { TabScroller } from '../tabs/TabScroller'
 import { WorkspaceTab } from '../tabs/WorkspaceTab'
@@ -28,7 +29,7 @@ export function WorkspaceTabs() {
                 projectId: tab.projectId,
                 viewId: tab.viewId,
                 tabId: tab.id,
-                element: tab.expandedElement?.fqn,
+                expanded: tab.expandedElement ? expandedSubject(tab.expandedElement) : undefined,
               })}
           />
         ))}

@@ -1,13 +1,13 @@
 import type { ViewId } from '@likec4/core/types'
 import { shallowEqual } from 'fast-equals'
 import { assign, emit, enqueueActions, raise } from 'xstate'
-import { machine } from './tab.machine.setup'
+import { answeredNodeSubject, machine } from './tab.machine.setup'
 import { closed } from './tab.machine.state.inspector.closed'
 import { expanded } from './tab.machine.state.inspector.expanded'
 import { peek } from './tab.machine.state.inspector.peek'
 import { pinned } from './tab.machine.state.inspector.pinned'
 import { inspect, revealElement, showPicked, tabUrl } from './tab.machine.state.inspector.shared'
-import { InspectViewSubject } from './tab.state'
+import { expandedSubject, InspectViewSubject, isElementSubject } from './tab.state'
 
 /**
  * The inspector of the tab: how it is shown (its states, see `InspectorMode`) and what it shows.
@@ -21,7 +21,27 @@ import { InspectViewSubject } from './tab.state'
 export const inspector = machine.createStateConfig({
   initial: 'docked',
   on: {
+    // a node of a deployment view does not say what it is: the tab asks, and the answer picks it
     'diagram.nodeClick': {
+      actions: enqueueActions(({ event, enqueue }) => {
+        const { deploymentRef, modelRef } = event.node
+        switch (true) {
+          case !!deploymentRef:
+            enqueue.emit({
+              type: 'deployment.asked',
+              question: { fqn: deploymentRef, for: 'click', modelRef: modelRef ?? null },
+            })
+            break
+          case !!modelRef:
+            enqueue.raise({ type: 'diagram.nodePicked', subject: { type: 'element', fqn: modelRef } })
+            break
+          // a node that stands for nothing: the view
+          default:
+            enqueue.raise({ type: 'diagram.nodePicked', subject: InspectViewSubject })
+        }
+      }),
+    },
+    'diagram.nodePicked': {
       actions: showPicked(),
     },
     'diagram.edgeClick': {
@@ -30,6 +50,27 @@ export const inspector = machine.createStateConfig({
     },
     'diagram.openElementDetails': {
       actions: showPicked(),
+    },
+    // first it is answered what it is, an instance or a deployment node: then its details are shown
+    'deployment.show': {
+      actions: emit(({ event }) => ({
+        type: 'deployment.asked' as const,
+        question: { fqn: event.fqn, for: 'details' as const, modelRef: null },
+      })),
+    },
+    // the tab did not wait for it: it only picks what was asked about
+    'deployment.answered': {
+      actions: enqueueActions(({ event: { question, answer }, enqueue }) => {
+        switch (true) {
+          case question.for === 'click':
+            enqueue.raise({ type: 'diagram.nodePicked', subject: answeredNodeSubject(question, answer) })
+            break
+          // the model has none: no details to show
+          case !!answer:
+            enqueue.raise({ type: 'diagram.openElementDetails', subject: { type: answer.type, fqn: question.fqn } })
+            break
+        }
+      }),
     },
     // nothing is selected anymore: the view
     'diagram.paneClick': {
@@ -40,16 +81,16 @@ export const inspector = machine.createStateConfig({
         enqueue.emit({ type: 'search.requested', search: event.search })
       }),
     },
-    // the tab asks for its URL with the element: the inspector expands when the tab follows it
+    // the tab asks for its URL with it: the inspector expands when the tab follows it
     'inspector.expand': {
-      actions: emit(({ context, event }) => ({ type: 'navigateTo' as const, params: tabUrl(context, event.fqn) })),
+      actions: emit(({ context, event }) => ({ type: 'navigateTo' as const, params: tabUrl(context, event.subject) })),
     },
-    // a double click on the inspector expands it on the element it shows
+    // a double click on the inspector expands it on what it shows, if that is an element
     'inspector.dblclick': {
-      guard: ({ context }) => context.inspector.subject.type === 'element',
+      guard: ({ context }) => isElementSubject(context.inspector.subject),
       actions: emit(({ context }) => ({
         type: 'navigateTo' as const,
-        params: tabUrl(context, context.inspector.subject.type === 'element' ? context.inspector.subject.fqn : null),
+        params: tabUrl(context, isElementSubject(context.inspector.subject) ? context.inspector.subject : null),
       })),
     },
     'inspector.show': {
@@ -94,7 +135,7 @@ export const inspector = machine.createStateConfig({
         enqueue.assign({ expandedElement: event.element })
         if (event.element) {
           // the inspector is on it, so it stays on it when it collapses
-          enqueue(inspect({ type: 'element', fqn: event.element.fqn }))
+          enqueue(inspect(expandedSubject(event.element)))
         }
       }),
     },

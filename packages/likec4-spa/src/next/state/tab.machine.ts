@@ -4,7 +4,7 @@ import { diagram } from './tab.machine.state.diagram'
 import { inspector } from './tab.machine.state.inspector'
 import { leftDock } from './tab.machine.state.leftDock'
 import { relationships } from './tab.machine.state.relationships'
-import { InspectViewSubject } from './tab.state'
+import { expandedSubject, InspectViewSubject } from './tab.state'
 
 /**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
@@ -37,7 +37,7 @@ export const tabMachine = machine.createMachine({
     inspector: {
       // expanded on an element, the inspector is on it
       subject: input.expandedElement
-        ? { type: 'element', fqn: input.expandedElement.fqn }
+        ? expandedSubject(input.expandedElement)
         : input.inspector ?? InspectViewSubject,
       back: [],
       startsAs: input.inspectorStartsAs,

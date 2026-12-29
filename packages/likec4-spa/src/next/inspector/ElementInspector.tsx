@@ -18,10 +18,13 @@ import { useShellActions } from '../state/useShellActions'
 import { InlineButton, RecipeButton } from '../ui/buttons'
 import { DockBody, StickyHead } from '../ui/dock'
 import { RowButton, RowLink, RowList, RowMeta, RowText } from '../ui/rows'
-import { FactList } from '../ui/sections'
+import { Fact, FactList, FactText } from '../ui/sections'
+import { DeployedTo } from './DeployedTo'
 import { ElementStyle } from './ElementStyle'
 import { useEditableNode, useViewsOfElement } from './hooks'
+import { InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { LinkButton } from './LinkButton'
+import { Parents } from './Parents'
 
 /** How many relationships a list shows before "show more" */
 const RELATIONSHIPS_LIMIT = 8
@@ -50,53 +53,39 @@ export function ElementInspector({ fqn, expanded = false }: {
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
 
   return (
-    <DockBody
-      padding="4"
-      paddingTop="3"
-      // expanded: a column of text in the middle, not from edge to edge
-      {...expanded && { paddingBottom: '16', style: { paddingInline: 'max(16px, calc((100% - 920px) / 2))' } }}
-    >
+    <InspectorBody expanded={expanded}>
+      {/* where the page is: the parents lead up, and scroll away with it */}
+      {expanded && <Parents parents={[...element.ancestors()].reverse()} onShow={show} />}
       {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
       <StickyHead>
-        {/* the title leads, on the line of the back and close buttons, clear of them */}
-        <HStack
-          gap="3"
-          minHeight="[28px]"
-          paddingInlineEnd="[var(--inspector-actions, 64px)]"
-          {...expanded && { flexWrap: 'wrap', paddingTop: '3' }}
+        <InspectorHead
+          mark={<ElementMark element={element} fill={look(element).fill} />}
+          title={element.title}
+          caption={element.kind}
+          id={element.id}
+          expanded={expanded}
         >
-          <ElementMark element={element} fill={look(element).fill} />
-          <styled.div minWidth="0" flex="1">
-            <styled.h1
-              margin="0"
-              textStyle={expanded ? 'pageTitle' : 'sectionTitle'}
-              color={expanded ? 'text.display' : 'text.heading'}
-              overflowWrap="anywhere"
-            >
-              {element.title}
-            </styled.h1>
-            <styled.div textStyle="caption">{[element.kind, ...technologies].join(' · ')}</styled.div>
-          </styled.div>
-          {expanded && <ExpandedActions element={element} />}
-        </HStack>
-        {/* where the element is: the ancestors open in the inspector */}
-        <FqnPath element={element} onShow={show} marginTop="2" />
+          <ExpandedActions element={element} />
+        </InspectorHead>
+        {/* where the element is: the ancestors open in the inspector. Expanded, the parents above say it */}
+        {!expanded && <FqnPath element={element} onShow={show} marginTop="2" />}
       </StickyHead>
-      <SectionDescription element={element} />
+      <SectionOverview element={element} technologies={technologies} expanded={expanded} />
 
       <SectionEditStyles fqn={fqn} />
 
-      {/* what the element is: links and metadata; below the line, its place in the model */}
-      <SectionLinks element={element} />
-
+      {/* what the element is: its metadata; below the line, its place in the model */}
       <SectionMetadata element={element} />
-
-      <SectionRelationships element={element} wide={expanded} />
 
       <SectionNestedElements element={element} wide={expanded} />
 
       <SectionViews fqn={fqn} model={model} />
-    </DockBody>
+
+      <SectionDeployedTo element={element} />
+
+      {/* the longest list comes last, as in the inspector of an instance */}
+      <SectionRelationships element={element} wide={expanded} />
+    </InspectorBody>
   )
 }
 
@@ -112,7 +101,8 @@ function ExpandedActions({ element }: { element: LikeC4Model.Element }) {
     <HStack gap="2" flex="none">
       <RecipeButton
         type="button"
-        variant={ownView ? 'outline' : 'default'}
+        // a button in its frame, also where it is the only action (an element with no view of its own)
+        variant="outline"
         // every relationship of the model, not only those of the view under the inspector
         onClick={() => diagram.openRelationshipsBrowser(element.id, 'global')}
       >
@@ -143,7 +133,7 @@ function useShowElement() {
 /**
  * Content behind a button: "Show {what}" while collapsed, "Hide {what}" while expanded
  */
-function CollapsibleSection(
+export function CollapsibleSection(
   { children, what, defaultExpanded = false }: {
     children: ReactNode
     what: string
@@ -171,37 +161,62 @@ function CollapsibleSection(
   )
 }
 
-function SectionDescription({ element }: { element: LikeC4Model.Element }) {
+/**
+ * The facts of the element, its description and its links. The kind is in the caption of the head:
+ * among the facts only on the expanded page, where they are a column of their own
+ */
+function SectionOverview({ element, technologies, expanded }: {
+  element: LikeC4Model.Element
+  technologies: ReadonlyArray<string>
+  expanded: boolean
+}) {
   const refActions = useInspectorRefActions()
-
+  const hasFacts = expanded || technologies.length > 0 || element.tags.length > 0
   return (
-    // as close to the head as before it stuck: its padding below is for the line
-    <styled.div marginTop="-2">
-      <Tags tags={element.tags} marginTop="3" />
-      {(element.hasSummary || element.description.nonEmpty) && (
-        <VStack gap="2" marginTop="3.5" style={{ fontSize: 15 }}>
-          {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
-          {element.description.nonEmpty && (
-            // the summary tells the gist: the full description is a click away
-            element.hasSummary
-              ? (
-                <CollapsibleSection what="description">
-                  <MarkdownWithRefs value={element.description} refActions={refActions} />
-                </CollapsibleSection>
-              )
-              : <MarkdownWithRefs value={element.description} refActions={refActions} />
+    <InspectorOverview
+      aside={element.links.length > 0 && <SectionLinks element={element} />}
+      facts={hasFacts && (
+        <FactList rowGap="2.5">
+          {expanded && (
+            <Fact label="kind">
+              <FactText>{element.kind}</FactText>
+            </Fact>
           )}
-        </VStack>
+          {technologies.length > 0 && (
+            <Fact label="technology">
+              <FactText>{technologies.join(', ')}</FactText>
+            </Fact>
+          )}
+          {element.tags.length > 0 && (
+            <Fact label="tags">
+              <Tags tags={element.tags} marginTop="0" />
+            </Fact>
+          )}
+        </FactList>
       )}
-    </styled.div>
+    >
+      {(element.hasSummary || element.description.nonEmpty) && (
+        <InspectorDescription expanded={expanded}>
+          <VStack gap="2">
+            {element.hasSummary && <MarkdownWithRefs value={element.summary} refActions={refActions} />}
+            {element.description.nonEmpty && (
+              // the summary tells the gist: the full description is a click away
+              element.hasSummary
+                ? (
+                  <CollapsibleSection what="description">
+                    <MarkdownWithRefs value={element.description} refActions={refActions} />
+                  </CollapsibleSection>
+                )
+                : <MarkdownWithRefs value={element.description} refActions={refActions} />
+            )}
+          </VStack>
+        </InspectorDescription>
+      )}
+    </InspectorOverview>
   )
 }
 
 function SectionLinks({ element }: { element: LikeC4Model.Element }) {
-  if (element.links.length === 0) {
-    return null
-  }
-
   return (
     <TitledSection title="Links" count={element.links.length}>
       <Wrap gap="1.5">
@@ -211,10 +226,11 @@ function SectionLinks({ element }: { element: LikeC4Model.Element }) {
   )
 }
 
-function SectionRelationships({ element, wide }: {
+export function SectionRelationships({ element, wide, title = 'Relationships' }: {
   element: LikeC4Model.Element
   /** Incoming beside outgoing, where they fit */
   wide: boolean
+  title?: string
 }) {
   const diagram = useDiagram()
   const show = useShowElement()
@@ -229,7 +245,7 @@ function SectionRelationships({ element, wide }: {
   return (
     <TitledSection
       divided
-      title="Relationships"
+      title={title}
       count={incoming.length + outgoing.length}
       action={
         <RecipeButton
@@ -348,6 +364,40 @@ function SectionViews({ fqn, model }: { fqn: Fqn; model: LikeC4Model.Layouted })
   )
 }
 
+/**
+ * Where the element is deployed: each of its instances as the node that holds it. An instance shows in the inspector
+ * from that node, the nodes above it in the path show themselves
+ */
+function SectionDeployedTo({ element }: { element: LikeC4Model.Element }) {
+  const tab = useTab()
+  const instances = [...element.deployments()]
+
+  if (instances.length === 0) {
+    return null
+  }
+
+  return (
+    <TitledSection divided title="Deployed to" count={instances.length}>
+      <Wrap gap="1.5">
+        {instances.map(instance => (
+          <DeployedTo
+            key={instance.id}
+            of={instance}
+            // the node that holds the instance stands for it here, the nodes above show themselves
+            onShow={node =>
+              tab.send({
+                type: 'inspector.show',
+                subject: node.id === instance.parent.id
+                  ? { type: 'instance', fqn: instance.id }
+                  : { type: 'deploymentNode', fqn: node.id },
+              })}
+          />
+        ))}
+      </Wrap>
+    </TitledSection>
+  )
+}
+
 /** While the diagram is edited, the style of the element in the view (the node toolbar of the diagram) */
 function SectionEditStyles({ fqn }: { fqn: Fqn }) {
   const editableNode = useEditableNode(fqn)
@@ -381,7 +431,7 @@ function SectionMetadata({ element }: { element: LikeC4Model.Element }) {
  * A section of the element inspector: its title, with the count on the right, and an action before it.
  * The sections about the element's place in the model (relationships, nested, views) have a line above.
  */
-function TitledSection(
+export function TitledSection(
   { title, count, action, divided = false, children }: {
     title: string
     count?: number
@@ -417,7 +467,7 @@ function metadataValues(value: string | ReadonlyArray<string>): string[] {
 }
 
 /** Metadata of the element: each value opens the search, filtered by it */
-function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
+export function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
   const { openSearch } = useShellActions()
   return (
     <FactList>

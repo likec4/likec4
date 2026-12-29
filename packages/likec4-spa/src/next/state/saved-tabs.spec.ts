@@ -47,6 +47,7 @@ const it = test.extend('storage', ({}, { onCleanup }) => {
     vi.useRealTimers()
   })
   return {
+    items,
     save: (...tabs: string[]) => {
       items.set(KEY, JSON.stringify({ version: 1, tabs: tabs.map(tab) }))
     },
@@ -58,6 +59,19 @@ describe('$savedTabs', () => {
   it('reads the storage on the first use', ({ storage }) => {
     storage.save('a', 'b')
     expect(ids($savedTabs.get())).toEqual(['a', 'b'])
+  })
+
+  it('reads what a tab was expanded on: an element, if it was saved before it could be anything else', ({ storage }) => {
+    const backend = { fqn: 'cloud.backend', title: 'Backend' }
+    const node = { type: 'deploymentNode', fqn: 'prod.eu', title: 'EU' }
+    storage.items.set(
+      KEY,
+      JSON.stringify({
+        version: 1,
+        tabs: [{ ...tab('a'), expandedElement: backend }, { ...tab('b'), expandedElement: node }, tab('c')],
+      }),
+    )
+    expect($savedTabs.get().map(t => t.expandedElement)).toEqual([{ type: 'element', ...backend }, node, null])
   })
 
   it('follows the shell that saves its tabs after the page is shown', ({ storage, onTestFinished }) => {

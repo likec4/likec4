@@ -4,9 +4,13 @@ import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 
 /**
- * The element's mark: its icon, or a square of its color with the first letter of its title
+ * The mark of an element (of the model, or of the deployment model): its icon, or a square of its color
+ * with the first letter of its title
  */
-export function ElementMark({ element, fill }: { element: LikeC4Model.Element; fill: string }) {
+export function ElementMark({ element, fill }: {
+  element: LikeC4Model.Element | LikeC4Model.DeploymentElement
+  fill: string
+}) {
   const hasIcon = element.icon && element.icon !== 'none'
   return (
     <styled.span

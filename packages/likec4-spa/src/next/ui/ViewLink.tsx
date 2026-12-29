@@ -1,5 +1,6 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { CSSProperties, MouseEvent, PropsWithChildren } from 'react'
+import { expandedSearch } from '../state/navigation'
 import { RowLink } from './rows'
 
 export type ViewLinkProps = {
@@ -35,7 +36,7 @@ export function ViewLink({
         'aria-current': 'page',
       }}
       // the inspector collapses: it was expanded over the view left
-      search={(s) => ({ ...s, element: undefined, ...tabId && { tab: tabId } })}
+      search={(s) => ({ ...s, ...expandedSearch(null), ...tabId && { tab: tabId } })}
     >
       <span>{view.title}</span>
       {children}

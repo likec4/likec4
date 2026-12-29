@@ -1,12 +1,12 @@
-import type { Fqn, ProjectId, ViewId } from '@likec4/core/types'
-import type { SavedTab } from '../state/tab.state'
+import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { ElementSubject, SavedTab } from '../state/tab.state'
 import { useStore } from '@nanostores/react'
 import { useNavigate } from '@tanstack/react-router'
 import { shallowEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
 import { computed } from 'nanostores'
 import { useCallback } from 'react'
-import { newTabId } from '../state/navigation'
+import { expandedSearch, newTabId } from '../state/navigation'
 import { $savedTabs } from '../state/saved-tabs'
 import { projectTab } from './home-data'
 
@@ -25,16 +25,16 @@ export function useOpenInShell(): (
     projectId: ProjectId
     viewId: ViewId
     tabId?: string | undefined
-    /** The element the inspector of the tab is expanded on */
-    element?: Fqn | undefined
+    /** What the inspector of the tab is expanded on */
+    expanded?: ElementSubject | undefined
   },
 ) => void {
   const navigate = useNavigate()
-  return useCallback(({ projectId, viewId, tabId, element }) => {
+  return useCallback(({ projectId, viewId, tabId, expanded }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
-      search: { tab: tabId ?? newTabId(), element },
+      search: { tab: tabId ?? newTabId(), ...expandedSearch(expanded) },
     })
   }, [navigate])
 }

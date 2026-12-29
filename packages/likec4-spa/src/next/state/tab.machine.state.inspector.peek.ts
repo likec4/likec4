@@ -20,7 +20,7 @@ export const peek = machine.createStateConfig({
       actions: inspect(InspectViewSubject),
     },
     // a click on what it shows lets it go; on anything else, it shows that (the region does it)
-    'diagram.nodeClick': {
+    'diagram.nodePicked': {
       guard: 'inspector shows what is picked',
       target: 'closed',
     },

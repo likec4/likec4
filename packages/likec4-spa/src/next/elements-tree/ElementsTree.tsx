@@ -28,7 +28,11 @@ import { expandTo, isTreeKey, moveInTree, setExpanded, treeRows } from './elemen
 /**
  * The element the inspector shows: the one it is expanded on, or the one it has as a dock
  */
-const selectCurrent = selectTabSnapshot(s => selectExpandedElement(s)?.fqn ?? selectInspectedElement(s))
+const selectCurrent = selectTabSnapshot(s => {
+  const expanded = selectExpandedElement(s)
+  // expanded on a deployed instance or a deployment node: none of the tree
+  return expanded ? (expanded.type === 'element' ? expanded.fqn : null) : selectInspectedElement(s)
+})
 
 /** Indent of a level, and of the roots from the edge of the dock */
 const LEVEL_INDENT = 16

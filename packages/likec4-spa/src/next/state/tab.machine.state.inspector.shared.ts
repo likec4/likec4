@@ -1,7 +1,7 @@
 import type { Fqn, NodeId, ViewId } from '@likec4/core/types'
 import type { NavigateToParams } from './shell.machine'
 import type { TabContext } from './tab.machine.setup'
-import type { InspectorSubject } from './tab.state'
+import type { ElementSubject, InspectorSubject } from './tab.state'
 import { shallowEqual } from 'fast-equals'
 import { machine, pickedSubject } from './tab.machine.setup'
 
@@ -55,10 +55,10 @@ export const revealElement = () =>
   })
 
 /**
- * The URL of the tab as it is, with the inspector expanded on `element` (collapsed without one).
+ * The URL of the tab as it is, with the inspector expanded on `expanded` (collapsed without one).
  * The tab does not change its `expandedElement` itself: it asks for this URL and follows it
  */
-export function tabUrl(context: TabContext, element: Fqn | null): NavigateToParams {
+export function tabUrl(context: TabContext, expanded: ElementSubject | null): NavigateToParams {
   const { view, dynamicViewVariant } = context.diagram.getSnapshot().context
   return {
     tabId: context.id,
@@ -66,6 +66,6 @@ export function tabUrl(context: TabContext, element: Fqn | null): NavigateToPara
     viewId: context.view.id as ViewId,
     // the URL of a dynamic view says how the tab draws it
     ...view?._type === 'dynamic' && { dynamicViewVariant },
-    ...element && { element },
+    ...expanded && { expanded },
   }
 }

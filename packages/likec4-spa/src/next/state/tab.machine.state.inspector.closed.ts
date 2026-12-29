@@ -7,7 +7,7 @@ import { revealElement, showPicked } from './tab.machine.state.inspector.shared'
 export const closed = machine.createStateConfig({
   on: {
     'inspector.toggle': 'pinned',
-    'diagram.nodeClick': {
+    'diagram.nodePicked': {
       target: 'peek',
       actions: showPicked(),
     },

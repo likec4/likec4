@@ -1,4 +1,5 @@
-import type { DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { ElementSubject } from './tab.state'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -15,9 +16,45 @@ export type NavigateToTabParams = {
   viewId: ViewId
   dynamicViewVariant?: DynamicViewDisplayVariant
   /**
-   * The element the inspector of the tab is expanded on
+   * What the inspector of the tab is expanded on
    */
+  expanded?: ElementSubject | undefined
+}
+
+/**
+ * What the URL has the inspector of a tab expanded on: one search parameter for each kind of {@link ElementSubject},
+ * at most one of them set
+ */
+export interface ExpandedSearch {
   element?: Fqn | undefined
+  instance?: DeploymentFqn | undefined
+  deploymentNode?: DeploymentFqn | undefined
+}
+
+/**
+ * The search parameters for what the inspector is expanded on. All three are there, so that the ones
+ * of the URL left go (`null`: the inspector is collapsed)
+ */
+export function expandedSearch(expanded: ElementSubject | null | undefined): Required<ExpandedSearch> {
+  return {
+    element: expanded?.type === 'element' ? expanded.fqn : undefined,
+    instance: expanded?.type === 'instance' ? expanded.fqn : undefined,
+    deploymentNode: expanded?.type === 'deploymentNode' ? expanded.fqn : undefined,
+  }
+}
+
+/** What the search parameters have the inspector expanded on, `null` if none */
+export function expandedFromSearch({ element, instance, deploymentNode }: ExpandedSearch): ElementSubject | null {
+  switch (true) {
+    case !!element:
+      return { type: 'element', fqn: element }
+    case !!instance:
+      return { type: 'instance', fqn: instance }
+    case !!deploymentNode:
+      return { type: 'deploymentNode', fqn: deploymentNode }
+    default:
+      return null
+  }
 }
 
 /**
@@ -26,7 +63,7 @@ export type NavigateToTabParams = {
  */
 export function useNavigateToTab(): (params: NavigateToTabParams) => void {
   const navigate = useNavigate()
-  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, element }) => {
+  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, expanded }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
@@ -36,7 +73,7 @@ export function useNavigateToTab(): (params: NavigateToTabParams) => void {
         tab: tabId,
         dynamic: dynamicViewVariant,
         // the inspector of the tab left was expanded, not of this one
-        element,
+        ...expandedSearch(expanded),
       }),
       viewTransition: false,
       resetScroll: false,
@@ -55,7 +92,7 @@ export function useNavigateToView(): (viewId: ViewId) => void {
       to: './next/$viewId/',
       params: { viewId },
       // the inspector was expanded over the view left
-      search: prev => ({ ...prev, element: undefined }),
+      search: prev => ({ ...prev, ...expandedSearch(null) }),
       viewTransition: false,
       // The shell is no scrolling page: nothing to reset
       resetScroll: false,

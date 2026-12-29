@@ -1,4 +1,5 @@
 import type {
+  DeploymentFqn,
   DiagramEdge,
   DiagramNode,
   DiagramView,
@@ -23,6 +24,7 @@ import { shallowEqual } from 'fast-equals'
 import { fromCallback, setup } from 'xstate'
 import {
   type DiagramTabState,
+  type ElementSubject,
   type ExpandedElement,
   type InspectorSubject,
   type RelationshipDetailsState,
@@ -93,8 +95,14 @@ export const diagramLink = fromCallback(
       // the diagram has no search of its own in the shell: the shell opens its search
       diagram.on('openSearch', ({ search }) => sendBack({ type: 'diagram.openSearch', search })),
       diagram.on('openElementDetails', ({ subject }) => {
-        if (subject.type === 'element') {
-          sendBack({ type: 'diagram.openElementDetails', fqn: subject.element })
+        switch (subject.type) {
+          case 'element':
+            sendBack({ type: 'diagram.openElementDetails', subject: { type: 'element', fqn: subject.element } })
+            break
+          case 'deployment':
+            // what it is, an instance or a deployment node, the tab asks (see `deployment.asked`)
+            sendBack({ type: 'deployment.show', fqn: subject.deployment })
+            break
         }
       }),
       diagram.on('navigateTo', ({ viewId, projectId }) => sendBack({ type: 'diagram.navigateTo', viewId, projectId })),
@@ -243,8 +251,8 @@ export interface TabContext {
    */
   readonly reveal: Fqn | null
   /**
-   * The element the inspector is expanded on (see {@link ExpandedElement}). The URL expands and collapses it
-   * (its `element` parameter), the tab keeps it to come back to
+   * What the inspector is expanded on (see {@link ExpandedElement}). The URL expands and collapses it
+   * (see `ExpandedSearch`), the tab keeps it to come back to
    */
   readonly expandedElement: ExpandedElement | null
 }
@@ -256,7 +264,8 @@ export type TabEvents =
    */
   | { type: 'view.changed'; view: DiagramView; diff?: TabDiff | null | undefined }
   /**
-   * The URL expands the inspector on an element, on another one, or collapses it (`null`)
+   * The URL expands the inspector on an element (of the model, or of the deployment model), on another one,
+   * or collapses it (`null`)
    */
   | { type: 'expandedElement.changed'; element: ExpandedElement | null }
   /**
@@ -284,7 +293,15 @@ export type TabEvents =
   | { type: 'diagram.comparingStarted' }
   | { type: 'diagram.comparingStopped' }
   | { type: 'diagram.initialized' }
+  /**
+   * A node clicked. One of a deployment view does not say what it is: the tab asks (see `deployment.asked`),
+   * and picks nothing until it is answered. Any other is picked at once
+   */
   | { type: 'diagram.nodeClick'; node: DiagramNode }
+  /**
+   * What a clicked node is of: the inspector shows it. The tab raises it itself, for `diagram.nodeClick`
+   */
+  | { type: 'diagram.nodePicked'; subject: InspectorSubject }
   | { type: 'diagram.paneClick' }
   | { type: 'diagram.paneDblClick' }
   | { type: 'diagram.navigateTo'; viewId: ViewId; projectId?: ProjectId; newTab?: boolean }
@@ -301,9 +318,20 @@ export type TabEvents =
    */
   | { type: 'diagram.openRelationshipDetails'; params: RelationshipDetailsState }
   /**
-   * The diagram asks for the details of an element: the inspector shows it
+   * The details of an element, a deployed instance or a deployment node are asked for: the inspector shows it.
+   * For a deployment element the tab raises it itself, once it is answered what that is (see `deployment.show`)
    */
-  | { type: 'diagram.openElementDetails'; fqn: Fqn }
+  | { type: 'diagram.openElementDetails'; subject: ElementSubject }
+  /**
+   * Show a deployment element (the diagram asks for its details). The tab knows only its fqn: it asks
+   * whether it is an instance or a deployment node (see `deployment.asked`), and shows it when it is answered
+   */
+  | { type: 'deployment.show'; fqn: DeploymentFqn }
+  /**
+   * The answer to `deployment.asked`, with the question it answers: the tab picks what it says
+   * (see {@link DeploymentQuestion})
+   */
+  | { type: 'deployment.answered'; question: DeploymentQuestion; answer: DeploymentAnswer }
   /**
    * The diagram asks for the search (a tag clicked): the shell opens its search with it
    */
@@ -334,13 +362,14 @@ export type TabEvents =
    */
   | { type: 'inspector.inspect'; subject: InspectorSubject }
   /**
-   * Expands the inspector on an element (see `ExpandedElement`), or collapses it:
-   * the tab asks for its URL with the element, or without it, and follows it
+   * Expands the inspector on an element, a deployed instance or a deployment node (see `ExpandedElement`),
+   * or collapses it: the tab asks for its URL with it, or without it, and follows it
    */
-  | { type: 'inspector.expand'; fqn: Fqn }
+  | { type: 'inspector.expand'; subject: ElementSubject }
   | { type: 'inspector.collapse' }
   /**
-   * A double click on the inspector: it expands on the element it shows, and collapses when it is expanded
+   * A double click on the inspector: it expands on what it shows, if that is an element (see `ElementSubject`),
+   * and collapses when it is expanded
    */
   | { type: 'inspector.dblclick' }
   /**
@@ -384,19 +413,84 @@ export type TabEmitted =
    * The diagram asked to navigate to a view
    */
   | { type: 'navigateTo'; params: NavigateToParams }
+  /**
+   * The tab asks what a deployment element is, and does not wait: `deployment.answered` is the answer
+   * (see {@link DeploymentQuestion})
+   */
+  | { type: 'deployment.asked'; question: DeploymentQuestion }
 
 /**
- * What a pick on the diagram is of: an element, the relationships of an edge, or the view
- * (a node of a deployment view may stand for no element). `null` for an event that picks nothing
+ * What the tab asks about a deployment element.
+ *
+ * The tab has only its view, and a node of a deployment view does not say whether it is a deployed instance
+ * or a deployment node. The model says, but the tab cannot keep one: the model its diagram reads changes
+ * (an edit, another project, a model diff: then it is the model the diff compares), and it is made in React
+ * (`CompareModelProvider`), below where the shell and its tabs are created. So the tab asks,
+ * and what renders under that model answers:
+ *
+ * 1. A node of a deployment view is clicked, or the diagram asks for the details of a deployment element:
+ *    the tab emits `deployment.asked` with the question, and goes on. It has no state that waits.
+ * 2. `ActiveTab` hears it and sends `deployment.answered`, from the model the diagram reads now,
+ *    with the question it answers (see `useAnswerDeploymentQuestions` in `DockShell.tsx`).
+ * 3. The tab picks what the answer says, and the inspector shows it.
+ *
+ * The answer comes at once. With nobody to answer (the tab is of another project than the URL)
+ * nothing is picked.
+ *
+ * The question has only ids, and says why it is asked: the answer comes back with it
+ */
+export interface DeploymentQuestion {
+  readonly fqn: DeploymentFqn
+  /**
+   * - `click`: its node was clicked;
+   * - `details`: the diagram asks for its details
+   */
+  readonly for: 'click' | 'details'
+  /**
+   * The element the clicked node refers to, if any
+   */
+  readonly modelRef: Fqn | null
+}
+
+/**
+ * What a deployment fqn is: a deployed instance (and of which element), or a deployment node.
+ * `null` if the model has none
+ */
+export type DeploymentAnswer = { type: 'instance'; element: Fqn } | { type: 'deploymentNode' } | null
+
+/**
+ * What a clicked node of a deployment view is of, once answered. Both its references may be set and still
+ * it is a deployment node (one with a single instance refers to the element of that instance),
+ * or an element inside an instance (drawn with the id of the instance)
+ */
+export function answeredNodeSubject(
+  { fqn, modelRef }: DeploymentQuestion,
+  answer: DeploymentAnswer,
+): InspectorSubject {
+  switch (true) {
+    case answer?.type === 'instance' && !!modelRef && modelRef !== answer.element:
+      return { type: 'element', fqn: modelRef }
+    case !!answer:
+      return { type: answer.type, fqn }
+    // the model has none: what the node refers to
+    case !!modelRef:
+      return { type: 'element', fqn: modelRef }
+    default:
+      return InspectViewSubject
+  }
+}
+
+/**
+ * What a pick on the diagram is of: an element, a deployed instance, a deployment node, the relationships of
+ * an edge, or the view. `null` for an event that picks nothing
  */
 export function pickedSubject(event: TabEvents): InspectorSubject | null {
   switch (event.type) {
     case 'diagram.openElementDetails':
-      return { type: 'element', fqn: event.fqn }
+    case 'diagram.nodePicked':
+      return event.subject
     case 'diagram.edgeClick':
       return { type: 'edge', id: event.edge.id }
-    case 'diagram.nodeClick':
-      return event.node.modelRef ? { type: 'element', fqn: event.node.modelRef } : InspectViewSubject
     default:
       return null
   }

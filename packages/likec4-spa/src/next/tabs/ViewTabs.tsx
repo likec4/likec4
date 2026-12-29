@@ -13,6 +13,7 @@ import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector
 import { IconButton } from '../ui/buttons'
 import { Separator } from '../ui/Separator'
 import { type ViewsBrowserMode, ViewsBrowser } from '../views/ViewsBrowser'
+import { BackToView } from './BackToView'
 import { HistoryButtons } from './HistoryButtons'
 import { type TabButtonProps, TabButton } from './TabButton'
 import { TabScroller } from './TabScroller'
@@ -137,6 +138,7 @@ export function ViewTabs() {
           )}
         </PopoverDropdown>
       </Popover>
+      <BackToView />
     </TabsRow>
   )
 }

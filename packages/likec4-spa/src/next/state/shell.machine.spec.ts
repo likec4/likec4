@@ -1,5 +1,5 @@
 import type { DiagramView, DiffId, Fqn, ProjectId } from '@likec4/core/types'
-import type { SavedTab } from './tab.state'
+import type { ExpandedElement, SavedTab } from './tab.state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
@@ -355,14 +355,14 @@ describe('shellMachine', () => {
   })
 
   describe('the inspector expanded on an element', () => {
-    const backend = { fqn: 'cloud.backend' as Fqn, title: 'Backend' }
-    const ui = { fqn: 'cloud.ui' as Fqn, title: 'UI' }
+    const backend = { type: 'element', fqn: 'cloud.backend' as Fqn, title: 'Backend' } as const
+    const ui = { type: 'element', fqn: 'cloud.ui' as Fqn, title: 'UI' } as const
     const createExpandable = (saved: SavedTab[] = []) => {
       const s = createShell(false, saved)
       return {
         ...s,
         /** The URL of a tab, with the element its inspector is expanded on */
-        urlWith: (expandedElement: typeof backend | null, tabId = 'main', v = view) =>
+        urlWith: (expandedElement: ExpandedElement | null, tabId = 'main', v = view) =>
           s.shell.send({ type: 'url.changed', tabId, projectId: projectA, view: v, expandedElement }),
         expandedIn: (tabId: string) => s.tab(tabId).getSnapshot().context.expandedElement,
       }
@@ -405,7 +405,7 @@ describe('shellMachine', () => {
         tabId: 'main',
         projectId: projectA,
         viewId: 'index',
-        element: ui.fqn,
+        expanded: { type: 'element', fqn: ui.fqn },
       })
       // until the URL has it
       expect(s.expandedIn('main')).toEqual(backend)
@@ -417,7 +417,9 @@ describe('shellMachine', () => {
       s.urlWith(backend, 'main', withNodes)
 
       s.tab('main').send({ type: 'element.show', fqn: ui.fqn })
-      expect(s.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: 'main', element: ui.fqn }))
+      expect(s.navigateTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tabId: 'main', expanded: { type: 'element', fqn: ui.fqn } }),
+      )
 
       s.urlWith(null, 'main', withNodes)
       s.navigateTo.mockClear()
@@ -436,11 +438,11 @@ describe('shellMachine', () => {
 
       s.shell.send({ type: 'navigateTo', tab: 'main' })
       expect(s.navigateTo).toHaveBeenLastCalledWith(
-        expect.objectContaining({ tabId: 'main', element: 'cloud.backend' }),
+        expect.objectContaining({ tabId: 'main', expanded: { type: 'element', fqn: 'cloud.backend' } }),
       )
 
       s.shell.send({ type: 'navigateTo', tab: 't2' })
-      expect(s.navigateTo).toHaveBeenLastCalledWith(expect.not.objectContaining({ element: expect.anything() }))
+      expect(s.navigateTo).toHaveBeenLastCalledWith(expect.not.objectContaining({ expanded: expect.anything() }))
     })
 
     it('collapses when the tab moves to another project', () => {
@@ -494,7 +496,7 @@ describe('shellMachine', () => {
         tabId: 't2',
         projectId: projectA,
         viewId: 'other',
-        element: 'cloud.ui',
+        expanded: { type: 'element', fqn: 'cloud.ui' },
       })
     })
   })
