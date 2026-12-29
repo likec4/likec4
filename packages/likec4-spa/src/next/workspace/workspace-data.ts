@@ -3,10 +3,8 @@ import { useStore } from '@nanostores/react'
 import { deepEqual, shallowEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
 import { $viewdata } from 'likec4:projects-overview'
-import { computed, onMount, readonlyType } from 'nanostores'
-import { atom } from 'nanostores'
-import { use } from 'react'
-import { hasSubObject, once } from 'remeda'
+import { atom, computed, onMount, readonlyType } from 'nanostores'
+import { once } from 'remeda'
 import { createWorkspaceCatalog } from '../../components/workspace-overview/catalog'
 import { type HomeFacets, type HomeProject, buildHomeFacets, buildHomeProjects, filterProjects } from './home-data'
 import { type HomeFilter, NoHomeFilter } from './home-data'
@@ -34,13 +32,8 @@ export const workspaceData = once(() => {
   $facets.eq = deepEqual
 
   const byId = new DefaultMap((projectId: ProjectId) => {
-    const $atom = computed($workspaceProjects, (projects) => {
-      const p = projects.find(p => p.id === projectId)
-      if (!p) {
-        throw new Error(`Project ${projectId} not found`)
-      }
-      return p
-    })
+    // Does not throw if there is no such project: the error would leave `set` of the store, not the render
+    const $atom = computed($workspaceProjects, (projects) => projects.find(p => p.id === projectId) ?? null)
     $atom.eq = deepEqual
     return $atom
   })
@@ -97,6 +90,13 @@ export function useWorkspaceFilter(): [
   return [useStore($filter), setFilter]
 }
 
+/**
+ * @throws if there is no such project (any more): wrap in an error boundary
+ */
 export function useWorkspaceProject(projectId: ProjectId): HomeProject {
-  return useStore(workspaceData().$projectById(projectId))
+  const project = useStore(workspaceData().$projectById(projectId))
+  if (!project) {
+    throw new Error(`Project ${projectId} not found`)
+  }
+  return project
 }

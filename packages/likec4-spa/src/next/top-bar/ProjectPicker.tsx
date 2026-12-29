@@ -1,23 +1,15 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
-import {
-  Box,
-  styled,
-  Txt,
-} from '@likec4/styles/jsx'
+import { styled, Txt } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import type {} from '@likec4/vite-plugin/internal'
-import type { HomeProject } from '../workspace/home-data'
 import { HoverCardGroup, MenuItem } from '@mantine/core'
 import { IconChevronDown } from '@tabler/icons-react'
-import { Link, linkOptions, useLinkProps } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { isSingleProject } from 'likec4:projects'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu } from '../../components/view-page/SelectProject'
 import { useCurrentProject } from '../../hooks'
-import { newTabId } from '../state/navigation'
-import { RecipeButton } from '../ui/buttons'
 import { LikeC4Mark } from '../ui/LikeC4Mark'
 import { ProjectHoverCard } from '../workspace/ProjectHoverCard'
+import { ProjectTabLink } from '../workspace/ProjectTabLink'
 
 /** Project title of the top bar when there is no other project to pick */
 const ProjectTitle = styled('span', {
@@ -51,6 +43,7 @@ const ProjectButton = styled('button', {
     height: 'control.xs',
     paddingInline: '2',
     borderRadius: 'sm',
+    // narrow: the mark (and the chevron) only, the title stays for assistive technology
     '& > span': { truncate: true, mdDown: { srOnly: true } },
   }),
 }, {
@@ -62,28 +55,9 @@ const ProjectButton = styled('button', {
   },
 })
 
-function projectLinkOpts(projectId: ProjectId, tab?: string) {
-  return linkOptions({
-    to: '/project/$projectId/next/$viewId/',
-    params: { projectId, viewId: 'index' as ViewId },
-    search: {
-      diff: undefined,
-      focusOnElement: undefined,
-      tab,
-      dynamic: undefined,
-    },
-    activeOptions: {
-      exact: false,
-      includeSearch: false,
-    },
-    viewTransition: false,
-    resetScroll: false,
-  })
-}
-
 /**
  * Title of the project of the active tab. With other projects it opens the projects menu:
- * a project opens on its index view in the active tab.
+ * a project opens in its own tab, or in the active one if it has none (see `ProjectTabLink`).
  */
 export function ProjectPicker() {
   const project = useCurrentProject()
@@ -109,6 +83,7 @@ export function ProjectPicker() {
             <IconChevronDown size={14} stroke={1.5} />
           </ProjectButton>
         }
+        // links, to open a project in another window too
         projectRow={({ project, search }) => ({
           renderRoot: props => (
             <ProjectHoverCard
@@ -119,18 +94,7 @@ export function ProjectPicker() {
                 mainAxis: 10,
               }}
               position="right-start"
-              target={
-                <Link
-                  {...projectLinkOpts(project.id)}
-                  search={(prev) => ({
-                    ...prev,
-                    diff: undefined,
-                    dynamic: undefined,
-                  })}
-                  {...props}
-                />
-              }
-              // children={projectHoverCardBody}
+              target={<ProjectTabLink projectId={project.id} {...props} />}
             />
           ),
         })}
@@ -158,41 +122,5 @@ export function ProjectPicker() {
         </MenuItem>
       </ProjectsMenu>
     </HoverCardGroup>
-  )
-}
-
-function projectHoverCardBody(project: HomeProject) {
-  return (
-    <>
-      <ProjectHoverCard.Top />
-      <ProjectHoverCard.Stats />
-      <Box>
-        <OpenInNewTabLink projectId={project.id} />
-      </Box>
-      <ProjectHoverCard.RecentViews label={<Txt caption>Recently viewed</Txt>} />
-    </>
-  )
-}
-
-function OpenInNewTabLink({ projectId }: { projectId: ProjectId }) {
-  const props = useLinkProps({
-    to: '/project/$projectId/next/$viewId/',
-    params: { projectId, viewId: 'index' as ViewId },
-    search: (prev) => ({
-      ...prev,
-      diff: undefined,
-      dynamic: undefined,
-      tab: newTabId(),
-    }),
-  })
-  return (
-    <RecipeButton
-      as="a"
-      {...props as {}}
-      variant="accent"
-      fontSize={'xs'}
-      size={'sm'}>
-      Open in New tab
-    </RecipeButton>
   )
 }

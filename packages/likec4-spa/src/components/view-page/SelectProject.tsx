@@ -1,4 +1,4 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { ViewId } from '@likec4/core/types'
 import type { ReactElement, ReactNode } from 'react'
 import { projectSearchHighlights } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
@@ -6,7 +6,6 @@ import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import {
   type MenuItemProps,
-  type PolymorphicComponentProps,
   Highlight,
   Menu,
   MenuDivider,
@@ -93,24 +92,12 @@ const highlightClass = css({
 })
 
 /**
- * What a project row does when picked: a link (the root of its `MenuItem`) or a click
+ * What a project row does when picked: a link, the root of its `MenuItem`
  */
-export type ProjectRowAction =
-  MenuItemProps &
-  (
-    | {
-      component: 'a' | 'button'
-      renderRoot: (props: Record<string, any>) => ReactElement
-    }
-    | {
-      component?: never
-      renderRoot: (props: object) => ReactElement
-    }
-  )
-//   component?: React.ElementType
-//   /** Root of the row, as `MenuItem.renderRoot` takes it: a link that spreads the given props */
-//   renderRoot?: (props: Record<string, any>) => ReactElement
-// }
+export type ProjectRowAction = Omit<MenuItemProps, 'rightSection'> & {
+  /** Root of the row, as `MenuItem.renderRoot` takes it: a link that spreads the given props */
+  renderRoot: (props: object) => ReactElement
+}
 
 export type ProjectsMenuProps = {
   /**

@@ -1,31 +1,29 @@
 import type { ProjectId, ViewId } from '@likec4/core/types'
 import type { StyledComponentProps } from '@likec4/styles/types'
-import type { MonogramProps, MonogramSize } from '../../components/ui/Monogram'
+import type { MonogramSize } from '../../components/ui/Monogram'
 import type { HomeProject } from './home-data'
 import { viewTitle } from '@likec4/core/model'
 import { ViewIcon } from '@likec4/diagram'
 import { css, cx } from '@likec4/styles/css'
 import { Box, HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
-import { hstack, vstack } from '@likec4/styles/patterns'
+import { vstack } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
 import {
   type HoverCardProps,
-  Divider,
   HoverCard,
   HoverCardDropdown,
   HoverCardTarget,
 } from '@mantine/core'
-import { Link, useLinkProps } from '@tanstack/react-router'
-import { linkOptions } from '@tanstack/react-router'
-import { Children, createContext, use } from 'react'
-import { first } from 'remeda'
+import { Link } from '@tanstack/react-router'
+import { createContext, use, useState } from 'react'
+import { type FallbackProps, ErrorBoundary } from 'react-error-boundary'
+import { isError } from 'remeda'
 import { ProjectMonogram } from '../../components/workspace-overview/ProjectMonogram'
-import { useShellTabs } from '../state/ctx'
 import { newTabId } from '../state/navigation'
 import { RowLink } from '../ui/rows'
-import { ViewLink } from '../ui/ViewLink'
 import { ColorValue } from './ColorValue'
-import { ProjectCard } from './ProjectsGrid'
+import { inTab, useProjectTabs } from './project-tabs'
+import { ProjectTabLink } from './ProjectTabLink'
 import { useRecentViews } from './recent-views'
 import { useWorkspaceProject } from './workspace-data'
 
@@ -59,7 +57,7 @@ const defaultHoverCardProps: HoverCardProps = {
 }
 
 /**
- * Cards by area; an area folds
+ * Card of a project, shown when its target is hovered: the size of the project, links to open it and its recent views
  */
 export function ProjectHoverCard({ projectId, target, children, ...props }: {
   projectId: ProjectId
@@ -72,14 +70,28 @@ export function ProjectHoverCard({ projectId, target, children, ...props }: {
         {target}
       </HoverCardTarget>
       <HoverCardDropdown>
-        <ProjectHoverCardContent projectId={projectId} render={children} />
+        <ErrorBoundary FallbackComponent={ErrorMessage}>
+          <ProjectHoverCardContent projectId={projectId} render={children} />
+        </ErrorBoundary>
       </HoverCardDropdown>
     </HoverCard>
   )
 }
 
+/** Shown in place of the card's content; React logs the error itself, with its stack */
+function ErrorMessage({ error }: FallbackProps) {
+  return (
+    <VStack role="alert" gap="1">
+      <span>Unable to show the project</span>
+      <Txt caption color="status.danger.light.text" overflowWrap="anywhere">
+        {isError(error) ? error.message : String(error)}
+      </Txt>
+    </VStack>
+  )
+}
+
 const ProjectHoverCardCtx = createContext<HomeProject>({} as HomeProject)
-const useProjectContext = () => use(ProjectHoverCardCtx)
+const useProjectHoverCardCtx = () => use(ProjectHoverCardCtx)
 
 function ProjectHoverCardContent({ projectId, render }: {
   projectId: ProjectId
@@ -109,7 +121,7 @@ function Top({
 }: StyledComponentProps<'div', {
   monogramSize?: MonogramSize
 }>) {
-  const project = useProjectContext()
+  const project = useProjectHoverCardCtx()
   return (
     <HStack gap="2" alignItems={'flex-start'} {...props}>
       <ProjectMonogram size={monogramSize} aria-hidden project={project} />
@@ -154,7 +166,7 @@ const stats = css({
   '& b': { fontWeight: 'medium', color: 'text' },
 })
 function Stats({ className, ...props }: StyledComponentProps<'div'>) {
-  const project = useProjectContext()
+  const project = useProjectHoverCardCtx()
   return (
     <HStack gap={'2'} className={cx(stats, className)} {...props}>
       <Stat n={project.elements} one="element" many="elements" />
@@ -190,18 +202,11 @@ function RecentViews({ label, ...props }: Omit<
   }>,
   'children'
 >) {
-  const { id: projectId } = useProjectContext()
-  const projectTabs = useShellTabs(projectId)
+  const { id: projectId } = useProjectHoverCardCtx()
+  const { tabs, projectTab } = useProjectTabs(projectId)
   const recentViews = useRecentViews(projectId).slice(0, 5)
   if (recentViews.length === 0) {
     return null
-  }
-  const pickTab = (viewId: ViewId): (<S extends {}>(search: S) => S) | true => {
-    const tab = projectTabs.find(t => t.viewId === viewId)
-    if (tab) {
-      return (search) => ({ ...search, tab: tab.id })
-    }
-    return true
   }
 
   return (
@@ -216,7 +221,8 @@ function RecentViews({ label, ...props }: Omit<
           params={{ projectId, viewId: view.viewId }}
           title={view.title}
           data-view-link
-          search={pickTab(view.viewId)}
+          // in the tab that shows the view, else in the tab of the project, else in the current one
+          search={inTab(tabs.find(t => t.viewId === view.viewId) ?? projectTab)}
         >
           <ViewIcon view={{ id: view.viewId, type: view.viewType }} colored size={14} />
           <span>{viewTitle(view.title)}</span>
@@ -227,46 +233,31 @@ function RecentViews({ label, ...props }: Omit<
 }
 
 function OpenLinks() {
-  const { id: projectId } = useProjectContext()
-  const projectTab = first(useShellTabs(projectId))?.id
-  const linkProps = linkOptions({
-    to: '/project/$projectId/next/$viewId/',
-    params: { projectId, viewId: 'index' as ViewId },
-  })
+  const { id: projectId } = useProjectHoverCardCtx()
+  const [newTab] = useState(newTabId)
 
   return (
     <HStack gap={'2'}>
-      <Link
-        className={cx(
-          button({
-            variant: 'accent',
-            size: 'sm',
-          }),
-          css({ fontSize: 'xs' }),
-        )}
-        {...linkProps}
-        {...projectTab ? { search: (prev) => ({ ...prev, tab: projectTab }) } : {}}
-      >
+      <ProjectTabLink projectId={projectId} className={linkButton('accent')}>
         Open Project
-      </Link>
+      </ProjectTabLink>
       <Link
-        className={cx(
-          button({
-            variant: 'default',
-            size: 'sm',
-          }),
-          css({ fontSize: 'xs' }),
-        )}
-        {...linkProps}
-        search={(prev) => ({
-          ...prev,
-          tab: newTabId(),
-        })}>
+        className={linkButton('default')}
+        to="/project/$projectId/next/$viewId/"
+        params={{ projectId, viewId: 'index' as ViewId }}
+        search={inTab(newTab)}
+      >
         Open in New tab
       </Link>
     </HStack>
   )
 }
+
+const linkButton = (variant: 'accent' | 'default') =>
+  cx(
+    button({ variant, size: 'sm' }),
+    css({ fontSize: 'xs' }),
+  )
 
 ProjectHoverCard.Top = Top
 ProjectHoverCard.Stats = Stats
