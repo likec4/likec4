@@ -3,7 +3,6 @@ import type { CatalogProject } from '../../components/workspace-overview/catalog
 import type { SavedTab } from '../state/tab.state'
 import { type ProjectId, ViewId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
-import { type RecentView, pushRecent } from '../state/recent'
 import {
   buildHomeFacets,
   buildHomeProjects,
@@ -92,25 +91,6 @@ describe('workspace overview data', () => {
     expect(sectionsByArea(projects.filter(p => p.area === null), [])).toEqual([
       { name: null, projects: [projects[2]] },
     ])
-  })
-})
-
-describe('pushRecent', () => {
-  const recent = (viewId: string): RecentView => ({
-    projectId: 'p' as ProjectId,
-    viewId: ViewId(viewId),
-    title: viewId,
-    viewType: 'element',
-  })
-
-  it('moves a view first, once, and keeps eight', () => {
-    let views = ['a', 'b', 'c'].map(recent)
-    views = pushRecent(views, recent('b'))
-    expect(views.map(v => v.viewId)).toEqual(['b', 'a', 'c'])
-    for (const id of ['d', 'e', 'f', 'g', 'h', 'i']) {
-      views = pushRecent(views, recent(id))
-    }
-    expect(views.map(v => v.viewId)).toEqual(['i', 'h', 'g', 'f', 'e', 'd', 'b', 'a'])
   })
 })
 

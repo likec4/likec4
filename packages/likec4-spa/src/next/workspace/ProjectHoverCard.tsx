@@ -192,7 +192,7 @@ function RecentViews({ label, ...props }: Omit<
 >) {
   const { id: projectId } = useProjectContext()
   const projectTabs = useShellTabs(projectId)
-  const recentViews = useRecentViews(projectId, 5)
+  const recentViews = useRecentViews(projectId).slice(0, 5)
   if (recentViews.length === 0) {
     return null
   }

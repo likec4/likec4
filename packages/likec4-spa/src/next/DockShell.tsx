@@ -19,7 +19,7 @@ import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/c
 import { DockStorage, selectStoredDock } from './state/dock'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
-import { RecentViewsStorage } from './state/recent'
+import { pushRecentView } from './state/recent'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
 import { SavedTabsStorage } from './state/tab.state'
 
@@ -231,7 +231,7 @@ function useShell(
 
   // The views shown, for the workspace overview ("Recently opened")
   useRafEffect(() => {
-    RecentViewsStorage.push({ projectId, viewId: view.id, title: view.title ?? view.id, viewType: view._type })
+    pushRecentView({ projectId, viewId: view.id, title: view.title ?? view.id, viewType: view._type })
   }, [projectId, view.id, view.title, view._type])
 
   return shell
