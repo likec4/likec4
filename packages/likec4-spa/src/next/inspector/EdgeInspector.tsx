@@ -1,16 +1,14 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { EdgeId, ViewId } from '@likec4/core/types'
-import type { SystemProperties } from '@likec4/styles/types'
 import type { ElementLook } from '../elements/element-look'
 import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { HStack, styled, Txt, VStack, Wrap } from '@likec4/styles/jsx'
-import { vstack } from '@likec4/styles/patterns'
 import { button } from '@likec4/styles/recipes'
-import { type DataListItemLabelProps, type DataListItemProps, Alert, DataList } from '@mantine/core'
+import { Alert } from '@mantine/core'
 import { IconArrowRight, IconBorderCornerRounded } from '@tabler/icons-react'
 import { useLinkProps } from '@tanstack/react-router'
 import { type MouseEvent, Activity } from 'react'
-import { isTruthy, partition } from 'remeda'
+import { partition } from 'remeda'
 import { ElementLabel } from '../elements/ElementLabel'
 import { RelationshipEnds } from '../elements/RelationshipLabel'
 import { Tags } from '../elements/Tags'
@@ -18,7 +16,7 @@ import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { InlineButton } from '../ui/buttons'
 import { DockBody } from '../ui/dock'
-import { Section, SectionTitle } from '../ui/sections'
+import { Fact, FactList, FactText, Section, SectionTitle } from '../ui/sections'
 import { type Endpoint, endpointElement, isNodeDirectEndpoint } from './edge-endpoints'
 import { LinkButton } from './LinkButton'
 import { ViewInspector } from './ViewInspector'
@@ -181,93 +179,37 @@ function RelationshipItem({ relationship: r, source, target, hideEndpoints = fal
           {r.title || 'Untitled'}
         </Txt>
       </HStack>
-      <DataList
-        orientation="horizontal"
-        gap={'xs'}
-        labelWidth={65}>
+      <FactList rowGap="2.5">
         <Activity mode={hideEndpoints ? 'hidden' : 'visible'}>
-          <VerticalDataListItem label={direction}>
+          <Fact label={direction} stacked>
             <RelationshipEndpoints relationship={r} source={source} target={target} direction={direction} />
-          </VerticalDataListItem>
+          </Fact>
         </Activity>
 
-        <DataListItem
-          label="technology"
-          value={r.technology && (
-            <Txt textStyle="control" fontSize={'md'} fw={'medium'}>
-              {r.technology}
-            </Txt>
-          )} />
+        <Fact label="technology">{r.technology && <FactText>{r.technology}</FactText>}</Fact>
 
-        <DataListItem
-          label="kind"
-          value={r.kind && (
-            <Txt textStyle="control" fontSize={'md'} fw={'medium'}>
-              {r.kind}
-            </Txt>
-          )} />
+        <Fact label="kind">{r.kind && <FactText>{r.kind}</FactText>}</Fact>
 
         {r.navigateTo && (
-          <DataListItem
-            label="navigate"
-            style={{
-              alignItems: 'flex-start',
-            }}
-            value={<NavigateTo view={r.navigateTo} />} />
+          <Fact label="navigate">
+            <NavigateTo view={r.navigateTo} />
+          </Fact>
         )}
 
         {r.description.nonEmpty && (
-          <VerticalDataListItem label={'description'}>
+          <Fact label="description" stacked>
             <MarkdownWithRefs value={r.description} refActions={refActions} style={{ marginBottom: 8 }} />
-          </VerticalDataListItem>
+          </Fact>
         )}
 
-        <DataListItem
-          label="tags"
-          value={r.tags.length > 0 && <Tags tags={r.tags} marginTop={'0'} />}
-        />
-      </DataList>
+        <Fact label="tags">{r.tags.length > 0 && <Tags tags={r.tags} marginTop="0" />}</Fact>
+      </FactList>
       {r.links.length > 0 && (
         <Wrap gap="1.5" marginTop="0.5">
           {r.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
         </Wrap>
       )}
     </ListItem>
-  )
-}
-
-function DataListItem({
-  label,
-  value,
-  labelProps,
-  ...props
-}: Omit<DataListItemProps, 'label' | 'children' | 'value'> & {
-  label: string
-  value: React.ReactNode
-  labelProps?: DataListItemLabelProps
-}) {
-  return (
-    <DataList.Item {...props}>
-      <DataList.ItemLabel {...labelProps}>
-        <Txt caption lh="1">{label}</Txt>
-      </DataList.ItemLabel>
-      <DataList.ItemValue>
-        {isTruthy(value) ? value : <Txt size={'sm'} color={'text.non-essential'}>empty</Txt>}
-      </DataList.ItemValue>
-    </DataList.Item>
-  )
-}
-
-function VerticalDataListItem({ label, gap = 'xs', children }: {
-  label: string
-  gap?: SystemProperties['gap']
-  children: React.ReactNode
-}) {
-  return (
-    <DataList.Item className={vstack({ gap })}>
-      <Txt caption lh="1">{label}</Txt>
-      {children}
-    </DataList.Item>
   )
 }
 
