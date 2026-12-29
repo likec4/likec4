@@ -36,7 +36,8 @@ This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagra
 - `DockShell.tsx` is the entry of the view routes and creates the shell actor, `workspace/WorkspaceHome.tsx` of the workspace overview (`/next`).
 - `state/` contains what is not presentation: the shell and tab machines, their selectors and contexts (`ctx.ts`), the dock, the storages, and navigation. It must not import components; types from other folders are fine.
 - `layout/` puts the shell together: the grid, the docks, the center, the canvas and the relationships layer. `top-bar/` and `tabs/` are its header.
-- `views/`, `changes/` (layout drifts and model diffs), `inspector/`, `search/` and `workspace/` are the features.
+- `views/`, `elements-tree/` (the tree of the elements in the left dock), `changes/` (layout drifts and model diffs),
+  `inspector/`, `search/` and `workspace/` are the features.
 - `ui/` (buttons, rows, sections), `elements/` (how an element or a relationship is shown in a row or a title) and `controls/` (actions on the view, used by the top bar and the docks) are shared. A component that a second feature needs moves there; do not import it from the feature it was written for.
 - `.tsx` files export only components and types, so React Fast Refresh keeps the state. Hooks, functions, constants and contexts go to `.ts` files, also when only one component uses them outside its file. The linter reports it.
 - Import from the file itself, there are no `index.ts` barrels. Tests are next to the file they test.

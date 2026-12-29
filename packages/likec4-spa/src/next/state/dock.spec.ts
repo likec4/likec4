@@ -166,6 +166,25 @@ describe('dock: the tab shown', () => {
   })
 })
 
+describe('dock: the left dock', () => {
+  it('lists the views, or the elements when asked', () => {
+    const dock = createDock()
+    expect(dock.state.left.section).toBe('views')
+
+    dock.send({ type: 'dock.showLeftSection', section: 'elements' })
+    expect(dock.state.left.section).toBe('elements')
+
+    // whatever the tab shown does to it
+    dock.followTab({ leftOpen: true, walkthrough: true })
+    dock.followTab({ leftOpen: false })
+    expect(dock.state.left.section).toBe('elements')
+
+    const state = dock.state
+    dock.send({ type: 'dock.showLeftSection', section: 'elements' })
+    expect(dock.state).toBe(state)
+  })
+})
+
 describe('dock: storage', () => {
   let stored: Map<string, string>
   beforeEach(() => {
@@ -182,13 +201,13 @@ describe('dock: storage', () => {
   it('keeps the widths, the left dock and the pinned inspector, not a floating one', () => {
     DockStorage.write({
       ...initialDock,
-      left: { open: true, width: 320, walkthroughWidth: 500 },
+      left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
       right: { mode: 'peek', width: 400 },
       search: true,
     })
     expect(DockStorage.read()).toEqual({
       ...initialDock,
-      left: { open: true, width: 320, walkthroughWidth: 500 },
+      left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
       right: { mode: 'closed', width: 400 },
     })
   })
@@ -201,6 +220,13 @@ describe('dock: storage', () => {
   it('reads a value stored before the modes, and starts over from one it does not know', () => {
     stored.set('likec4.next.dock-shell', JSON.stringify({ version: 1, context: { right: { open: false } } }))
     expect(DockStorage.read().right).toEqual({ mode: 'closed', width: initialDock.right.width })
+
+    // stored before the left dock listed the elements
+    stored.set(
+      'likec4.next.dock-shell',
+      JSON.stringify({ version: 1, context: { left: { open: true, width: 320, walkthroughWidth: 500 } } }),
+    )
+    expect(DockStorage.read().left).toEqual({ open: true, width: 320, walkthroughWidth: 500, section: 'views' })
 
     stored.set('likec4.next.dock-shell', '{ not json')
     expect(DockStorage.read()).toBe(initialDock)

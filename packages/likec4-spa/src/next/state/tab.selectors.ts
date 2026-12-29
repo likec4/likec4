@@ -1,3 +1,4 @@
+import type { Fqn } from '@likec4/core/types'
 import type { DiagramActorRef, RelationshipDetailsActorRef, RelationshipsBrowserActorRef } from '@likec4/diagram'
 import type { TabSnapshot } from './tab.machine'
 import { viewTitle } from '@likec4/core/model'
@@ -164,6 +165,14 @@ function selectRelationshipsBrowserState(snapshot: TabSnapshot): RelationshipsBr
   }
   const { subject, scope } = browser.getSnapshot().context
   return { subject, scope }
+}
+
+/**
+ * The element the inspector shows, `null` while it shows the view or a relationship
+ */
+export function selectInspectedElement(snapshot: TabSnapshot): Fqn | null {
+  const { subject } = snapshot.context.inspector
+  return subject.type === 'element' ? subject.fqn : null
 }
 
 /**

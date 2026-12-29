@@ -46,6 +46,10 @@ export interface DockState {
      * Its width during a walkthrough, the same for all tabs too
      */
     readonly walkthroughWidth: number
+    /**
+     * What it lists while the tab asks for nothing else (see {@link LeftDockSection}), the same for all tabs
+     */
+    readonly section: LeftDockSection
   }
   readonly right: {
     /**
@@ -84,6 +88,12 @@ export interface DockState {
    */
   readonly lastSearch: LastSearch | null
 }
+
+/**
+ * What the left dock lists of the project: its views, or the tree of its elements.
+ * A walkthrough, a comparison of layouts and a model diff take the dock for their own (see `selectLeftDockMode`).
+ */
+export type LeftDockSection = 'views' | 'elements'
 
 /**
  * How the inspector is shown:
@@ -142,6 +152,10 @@ export type DockEvent =
    * Resizes what the left dock shows: the steps of a walkthrough have their own width
    */
   | { type: 'dock.resizeLeft'; width: number }
+  /**
+   * The left dock lists the views, or the elements
+   */
+  | { type: 'dock.showLeftSection'; section: LeftDockSection }
   | { type: 'dock.resizeRight'; width: number }
   | { type: 'dock.centerMeasured'; insets: Insets }
   | { type: 'dock.openSearch'; request?: string | undefined }
@@ -155,7 +169,7 @@ export type DockEvent =
   | { type: 'dock.followTab'; layout: TabLayout }
 
 export const initialDock: DockState = {
-  left: { open: false, width: LEFT_WIDTH.default, walkthroughWidth: WALKTHROUGH_WIDTH.default },
+  left: { open: false, width: LEFT_WIDTH.default, walkthroughWidth: WALKTHROUGH_WIDTH.default, section: 'views' },
   right: { mode: 'pinned', width: RIGHT_WIDTH.default },
   center: {
     top: 60,
@@ -236,6 +250,8 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
             : { width: clamp(event.width, LEFT_WIDTH) },
         },
       }
+    case 'dock.showLeftSection':
+      return event.section === dock.left.section ? dock : { ...dock, left: { ...dock.left, section: event.section } }
     case 'dock.resizeRight':
       return { ...dock, right: { ...dock.right, width: clamp(event.width, RIGHT_WIDTH) } }
     case 'dock.centerMeasured':
@@ -310,6 +326,7 @@ const StoredDockSchema = z.object({
       open: z.boolean().default(defaultLeft.open),
       width: z.number().default(defaultLeft.width),
       walkthroughWidth: z.number().default(defaultLeft.walkthroughWidth),
+      section: z.enum(['views', 'elements']).default(defaultLeft.section),
     }).default(defaultLeft),
     right: z.object({
       mode: z.enum(['closed', 'peek', 'pinned']).optional(),
@@ -336,7 +353,7 @@ function storedRightMode(right: StoredRight): RightDockMode | undefined {
 }
 
 /**
- * What {@link DockStorage} keeps of the dock: the widths, the left dock, the pinned inspector
+ * What {@link DockStorage} keeps of the dock: the widths, the left dock and what it lists, the pinned inspector
  * (as it was if the tab hid it), where the center was
  */
 export function selectStoredDock(dock: DockState) {
