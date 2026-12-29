@@ -3,6 +3,7 @@ import type { DiagramActorRef, RelationshipDetailsActorRef, RelationshipsBrowser
 import type { TabSnapshot } from './tab.machine'
 import { viewTitle } from '@likec4/core/model'
 import {
+  type ExpandedElement,
   type InspectorSubject,
   type RelationshipDetailsState,
   type RelationshipsBrowserState,
@@ -112,6 +113,7 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
     inspector: snapshot.context.inspector.subject,
     relationships: selectRelationshipsBrowserState(snapshot),
     relationshipDetails: selectRelationshipDetailsState(snapshot),
+    expandedElement: snapshot.context.expandedElement,
   }
 }
 
@@ -165,6 +167,13 @@ function selectRelationshipsBrowserState(snapshot: TabSnapshot): RelationshipsBr
   }
   const { subject, scope } = browser.getSnapshot().context
   return { subject, scope }
+}
+
+/**
+ * The element the inspector is expanded on, `null` while it is a dock
+ */
+export function selectExpandedElement(snapshot: TabSnapshot): ExpandedElement | null {
+  return snapshot.context.expandedElement
 }
 
 /**

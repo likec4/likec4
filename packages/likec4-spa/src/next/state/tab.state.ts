@@ -67,6 +67,20 @@ const RelationshipDetailsStateSchema = z.union([
  */
 export type RelationshipDetailsState = z.infer<typeof RelationshipDetailsStateSchema>
 
+const ExpandedElementSchema = z.object({
+  fqn: id<Fqn>(),
+  /**
+   * The title of the element, as it was: the tab is titled with it, a dormant one too
+   */
+  title: z.string(),
+})
+
+/**
+ * The element the inspector of a tab is expanded on: the inspector takes the place of the diagram,
+ * beside the left dock, and shows only this element
+ */
+export type ExpandedElement = z.infer<typeof ExpandedElementSchema>
+
 const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
@@ -93,6 +107,10 @@ const SavedTabSchema = z.object({
    * The relationship details, if open (over the relationships browser, if that is open too)
    */
   relationshipDetails: RelationshipDetailsStateSchema.nullable().default(null),
+  /**
+   * The element the inspector is expanded on, if it is (tabs saved before it could have none)
+   */
+  expandedElement: ExpandedElementSchema.nullable().default(null),
 })
 
 /**

@@ -3,7 +3,7 @@ import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import { IconChevronDown, IconX } from '@tabler/icons-react'
+import { IconBox, IconChevronDown, IconX } from '@tabler/icons-react'
 import { TabGroup } from './TabGroup'
 
 /*
@@ -22,14 +22,18 @@ export type TabButtonProps = {
 
 /**
  * A tab and its close button, titled with the view of the tab without its folders
- * (a dormant tab: the view as it was saved, it may be gone since).
+ * (a dormant tab: the view as it was saved, it may be gone since), or with the element its inspector is expanded on.
  * The close button takes the place of the view icon while the tab is hovered (or the button is focused).
  */
-export function TabButton({ title, view, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
-  title: string
-  view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
-}) {
-  const label = viewTitle(title)
+export function TabButton(
+  { title, view, element, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
+    title: string
+    view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
+    /** The inspector of the tab is expanded on an element, over the view */
+    element?: { title: string } | null | undefined
+  },
+) {
+  const label = element ? element.title : viewTitle(title)
   return (
     <TabGroup data-selected={selected || undefined} data-closable={closable || undefined}>
       <UnstyledButton
@@ -52,7 +56,9 @@ export function TabButton({ title, view, selected, browserOpen, closable, onActi
         paddingInlineEnd="2"
         css={{ '& > span': { truncate: true } }}
       >
-        <ViewIcon view={view} colored size={15} className={tabIconClass} />
+        {element
+          ? <IconBox size={15} stroke={1.5} className={tabIconClass} />
+          : <ViewIcon view={view} colored size={15} className={tabIconClass} />}
         <span>{label}</span>
         {selected && browserOpen !== undefined && <IconChevronDown size={13} stroke={1.5} className={noShrinkClass} />}
       </UnstyledButton>

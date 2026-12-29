@@ -115,6 +115,7 @@ export function ViewTabs() {
                       key={tab.id}
                       title={tab.dormant.title}
                       view={{ id: tab.dormant.viewId, _type: tab.dormant.viewType }}
+                      element={tab.dormant.expandedElement}
                       {...props}
                     />
                   )
@@ -165,14 +166,15 @@ const [selectView, eq] = selectTabSnapshot(({ context }) => ({
   id: context.view.id,
   title: context.view.title ?? context.view.id,
   _type: context.view._type,
+  expandedElement: context.expandedElement,
 }))
 
 /**
- * A live tab, titled with the view it shows now
+ * A live tab, titled with the view it shows now, or the element its inspector is expanded on
  */
 function LiveTabButton({ actor, ...props }: TabButtonProps & { actor: TabActorRef }) {
-  const view = useSelector(actor, selectView, eq)
-  return <TabButton title={view.title} view={view} {...props} />
+  const { expandedElement, ...view } = useSelector(actor, selectView, eq)
+  return <TabButton title={view.title} view={view} element={expandedElement} {...props} />
 }
 
 /**

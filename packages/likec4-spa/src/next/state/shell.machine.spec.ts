@@ -336,6 +336,150 @@ describe('shellMachine', () => {
     expect(diagrams.map(d => d.getSnapshot().status)).toEqual(['stopped', 'stopped'])
   })
 
+  describe('the inspector expanded on an element', () => {
+    const backend = { fqn: 'cloud.backend' as Fqn, title: 'Backend' }
+    const ui = { fqn: 'cloud.ui' as Fqn, title: 'UI' }
+    const createExpandable = (saved: SavedTab[] = []) => {
+      const s = createShell(false, saved)
+      return {
+        ...s,
+        /** The URL of a tab, with the element its inspector is expanded on */
+        urlWith: (expandedElement: typeof backend | null, tabId = 'main', v = view) =>
+          s.shell.send({ type: 'url.changed', tabId, projectId: projectA, view: v, expandedElement }),
+        expandedIn: (tabId: string) => s.tab(tabId).getSnapshot().context.expandedElement,
+      }
+    }
+
+    it('expands in the tab of the URL, on another element, and collapses, as the URL has it', () => {
+      const s = createExpandable()
+
+      s.urlWith(backend)
+      expect(s.expandedIn('main')).toEqual(backend)
+
+      s.urlWith(ui)
+      expect(s.expandedIn('main')).toEqual(ui)
+
+      s.urlWith(null)
+      expect(s.expandedIn('main')).toBeNull()
+    })
+
+    it('has the inspector on its element, and stays on it when it collapses', () => {
+      const s = createExpandable()
+      const subject = () => s.tab('main').getSnapshot().context.inspector.subject
+
+      s.urlWith(backend)
+      expect(subject()).toEqual({ type: 'element', fqn: backend.fqn })
+      // the dock is as it was: expanded, the inspector is shown whatever its mode
+      expect(s.dock().right.mode).toBe('pinned')
+
+      s.urlWith(null)
+      expect(subject()).toEqual({ type: 'element', fqn: backend.fqn })
+    })
+
+    it('follows the links of the inspector through the URL', () => {
+      const s = createExpandable()
+      s.urlWith(backend)
+
+      s.tab('main').send({ type: 'inspector.show', subject: { type: 'element', fqn: ui.fqn } })
+
+      expect(s.navigateTo).toHaveBeenLastCalledWith({
+        tabId: 'main',
+        projectId: projectA,
+        viewId: 'index',
+        element: ui.fqn,
+      })
+      // until the URL has it
+      expect(s.expandedIn('main')).toEqual(backend)
+    })
+
+    it('goes to an element picked in the tree; collapsed, the tab reveals it on its view', () => {
+      const s = createExpandable()
+      const withNodes = { id: 'index', nodes: [] } as unknown as DiagramView
+      s.urlWith(backend, 'main', withNodes)
+
+      s.tab('main').send({ type: 'element.show', fqn: ui.fqn })
+      expect(s.navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: 'main', element: ui.fqn }))
+
+      s.urlWith(null, 'main', withNodes)
+      s.navigateTo.mockClear()
+      s.tab('main').send({ type: 'element.show', fqn: ui.fqn })
+      // no URL to go to: the inspector of the tab shows it
+      expect(s.navigateTo).not.toHaveBeenCalled()
+      expect(s.tab('main').getSnapshot().context.inspector.subject).toEqual({ type: 'element', fqn: ui.fqn })
+    })
+
+    it('is of its tab: going to a tab puts its element back in the URL', () => {
+      const s = createExpandable()
+      s.urlWith(backend)
+      s.url('t2', otherView)
+      expect(s.expandedIn('main')).toEqual(backend)
+      expect(s.expandedIn('t2')).toBeNull()
+
+      s.shell.send({ type: 'navigateTo', tab: 'main' })
+      expect(s.navigateTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tabId: 'main', element: 'cloud.backend' }),
+      )
+
+      s.shell.send({ type: 'navigateTo', tab: 't2' })
+      expect(s.navigateTo).toHaveBeenLastCalledWith(expect.not.objectContaining({ element: expect.anything() }))
+    })
+
+    it('collapses when the tab moves to another project', () => {
+      const s = createExpandable()
+      s.urlWith(backend)
+
+      s.url('main', view, projectB)
+
+      expect(s.expandedIn('main')).toBeNull()
+    })
+
+    it('collapses when its element is shown on the view under it', () => {
+      const s = createExpandable()
+      const withNodes = { id: 'index', nodes: [] } as unknown as DiagramView
+      s.urlWith(backend, 'main', withNodes)
+
+      s.tab('main').send({ type: 'element.reveal', fqn: backend.fqn, viewId: withNodes.id })
+
+      // the URL of the tab, without the element
+      expect(s.navigateTo).toHaveBeenLastCalledWith({ tabId: 'main', projectId: projectA, viewId: 'index' })
+    })
+
+    it('is saved with the tab, and a dormant tab goes back to it expanded', () => {
+      const dormant: SavedTab = {
+        id: 't2',
+        projectId: projectA,
+        viewId: 'other' as SavedTab['viewId'],
+        title: 'Other',
+        viewType: 'element',
+        leftOpen: false,
+        diagram: {
+          viewport: { x: 0, y: 0, zoom: 1 },
+          viewportChangedManually: false,
+          dynamicViewVariant: 'diagram',
+          walkthroughStepId: null,
+          focusedNode: null,
+          collapsedFlows: [],
+        },
+        inspector: { type: 'view' },
+        relationships: null,
+        relationshipDetails: null,
+        expandedElement: ui,
+      }
+      const s = createExpandable([dormant])
+      s.urlWith(backend)
+
+      expect(selectSavedTabs(s.shell.getSnapshot()).map(t => t.expandedElement)).toEqual([backend, ui])
+
+      s.shell.send({ type: 'navigateTo', tab: 't2' })
+      expect(s.navigateTo).toHaveBeenLastCalledWith({
+        tabId: 't2',
+        projectId: projectA,
+        viewId: 'other',
+        element: 'cloud.ui',
+      })
+    })
+  })
+
   describe('saved tabs', () => {
     const savedState = {
       viewport: { x: 10, y: 20, zoom: 0.5 },
@@ -356,6 +500,7 @@ describe('shellMachine', () => {
       inspector: { type: 'element', fqn: 'cloud.backend' as Fqn },
       relationships: null,
       relationshipDetails: null,
+      expandedElement: null,
     })
 
     it('starts with them dormant, and saves them as they were', () => {
@@ -428,6 +573,7 @@ describe('shellMachine', () => {
         inspector: { type: 'view' },
         relationships: null,
         relationshipDetails: null,
+        expandedElement: null,
       }, saved('t2', 'other')])
     })
 

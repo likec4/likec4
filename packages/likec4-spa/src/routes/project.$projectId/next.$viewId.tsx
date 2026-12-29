@@ -1,4 +1,4 @@
-import type { ViewId } from '@likec4/core/types'
+import type { Fqn, ViewId } from '@likec4/core/types'
 import { createLikeC4Editor, LikeC4EditorProvider } from '@likec4/diagram'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { isAIAvailable, isRpcAvailable, likec4rpc } from 'likec4:rpc'
@@ -36,6 +36,10 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId')({
      * The tab of the shell shown, created if there is none with this id
      */
     tab: z.string().min(1).default(DEFAULT_TAB_ID).catch(DEFAULT_TAB_ID),
+    /**
+     * The element the inspector of the tab is expanded on, over its view
+     */
+    element: z.string().min(1).transform(v => v as Fqn).optional().catch(undefined),
   }),
   search: {
     middlewares: [
@@ -66,13 +70,18 @@ function NextViewPage() {
  */
 function LoadedView() {
   const tabId = Route.useSearch({ select: s => s.tab })
+  const element = Route.useSearch({
+    select: s => s.element ?? null,
+    // a branded id is not JSON: the types of `select` ask for JSON unless structural sharing is off
+    structuralSharing: false,
+  })
   const viewctx = useViewContext()
   if (!isLoadedViewContext(viewctx)) {
     return <ViewNotFoundOrDiffPanel viewId={viewctx.viewId} />
   }
   return (
     <Suspense>
-      <DockShell viewctx={viewctx} tabId={tabId} />
+      <DockShell viewctx={viewctx} tabId={tabId} element={element} />
     </Suspense>
   )
 }

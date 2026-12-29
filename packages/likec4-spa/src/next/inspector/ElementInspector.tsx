@@ -29,8 +29,15 @@ const RELATIONSHIPS_LIMIT = 8
 /**
  * Inspector of the selected element: what it is, what it is about, what it relates to, where it is shown.
  * Links to other elements go through the tab (its inspector history), links to views through the URL.
+ *
+ * Expanded it takes the place of the diagram: the same sections, laid out for the width, with the actions
+ * on the element in its head.
  */
-export function ElementInspector({ fqn }: { fqn: Fqn }) {
+export function ElementInspector({ fqn, expanded = false }: {
+  fqn: Fqn
+  /** The inspector is expanded on the element (see `ExpandedElement`) */
+  expanded?: boolean
+}) {
   // not the model of the project: with a model diff selected, the elements it adds are here too
   const model = useLikeC4Model()
   const show = useShowElement()
@@ -43,7 +50,12 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
 
   return (
-    <DockBody padding="4" paddingTop="3">
+    <DockBody
+      padding="4"
+      paddingTop="3"
+      // expanded: a column of text in the middle, not from edge to edge
+      {...expanded && { paddingBottom: '16', style: { paddingInline: 'max(16px, calc((100% - 920px) / 2))' } }}
+    >
       {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
       <StickyHead>
         {/* the title leads, on the line of the back and close buttons, clear of them */}
@@ -51,14 +63,21 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
           gap="3"
           minHeight="[28px]"
           paddingInlineEnd="[var(--inspector-actions, 64px)]"
+          {...expanded && { flexWrap: 'wrap', paddingTop: '3' }}
         >
           <ElementMark element={element} fill={look(element).fill} />
-          <styled.div minWidth="0">
-            <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
+          <styled.div minWidth="0" flex="1">
+            <styled.h1
+              margin="0"
+              textStyle={expanded ? 'pageTitle' : 'sectionTitle'}
+              color={expanded ? 'text.display' : 'text.heading'}
+              overflowWrap="anywhere"
+            >
               {element.title}
             </styled.h1>
             <styled.div textStyle="caption">{[element.kind, ...technologies].join(' · ')}</styled.div>
           </styled.div>
+          {expanded && <ExpandedActions element={element} />}
         </HStack>
         {/* where the element is: the ancestors open in the inspector */}
         <FqnPath element={element} onShow={show} marginTop="2" />
@@ -72,12 +91,44 @@ export function ElementInspector({ fqn }: { fqn: Fqn }) {
 
       <SectionMetadata element={element} />
 
-      <SectionRelationships element={element} />
+      <SectionRelationships element={element} wide={expanded} />
 
-      <SectionNestedElements element={element} />
+      <SectionNestedElements element={element} wide={expanded} />
 
       <SectionViews fqn={fqn} model={model} />
     </DockBody>
+  )
+}
+
+/**
+ * What the expanded inspector offers on its element: its relationships as a graph, and its own view.
+ * The view takes the tab, so the inspector collapses
+ */
+function ExpandedActions({ element }: { element: LikeC4Model.Element }) {
+  const tab = useTab()
+  const diagram = useDiagram()
+  const ownView = element.defaultView
+  return (
+    <HStack gap="2" flex="none">
+      <RecipeButton
+        type="button"
+        variant={ownView ? 'outline' : 'default'}
+        // every relationship of the model, not only those of the view under the inspector
+        onClick={() => diagram.openRelationshipsBrowser(element.id, 'global')}
+      >
+        Relationship graph
+      </RecipeButton>
+      {ownView && (
+        <RecipeButton
+          type="button"
+          variant="accent"
+          // the URL of a view has no element: the inspector collapses, also over this very view
+          onClick={() => tab.send({ type: 'diagram.navigateTo', viewId: ownView.id })}
+        >
+          Open view “{ownView.titleOrId}”
+        </RecipeButton>
+      )}
+    </HStack>
   )
 }
 
@@ -160,7 +211,11 @@ function SectionLinks({ element }: { element: LikeC4Model.Element }) {
   )
 }
 
-function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
+function SectionRelationships({ element, wide }: {
+  element: LikeC4Model.Element
+  /** Incoming beside outgoing, where they fit */
+  wide: boolean
+}) {
   const diagram = useDiagram()
   const show = useShowElement()
   const look = useElementLook()
@@ -188,7 +243,17 @@ function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
           Browse
         </RecipeButton>
       }>
-      <VStack gap="3">
+      <styled.div
+        display="grid"
+        gap="3"
+        {...wide && {
+          gridTemplateColumns: '[repeat(auto-fit, minmax(300px, 1fr))]',
+          columnGap: '8',
+          alignItems: 'start',
+          // side by side the lists start on one line
+          css: { '& > *': { marginTop: '0' } },
+        }}
+      >
         <Relationships
           key={`incoming-${element.id}`}
           title={`Incoming · ${incoming.length}`}
@@ -205,12 +270,16 @@ function SectionRelationships({ element }: { element: LikeC4Model.Element }) {
           direction="outgoing"
           look={look}
           onShow={show} />
-      </VStack>
+      </styled.div>
     </TitledSection>
   )
 }
 
-function SectionNestedElements({ element }: { element: LikeC4Model.Element }) {
+function SectionNestedElements({ element, wide }: {
+  element: LikeC4Model.Element
+  /** In columns, where they fit */
+  wide: boolean
+}) {
   const show = useShowElement()
   const look = useElementLook()
   const children = [...element.children()]
@@ -221,7 +290,13 @@ function SectionNestedElements({ element }: { element: LikeC4Model.Element }) {
 
   return (
     <TitledSection divided title="Nested elements" count={children.length}>
-      <RowList>
+      <RowList
+        {...wide && {
+          display: 'grid',
+          gridTemplateColumns: '[repeat(auto-fill, minmax(260px, 1fr))]',
+          columnGap: '2',
+        }}
+      >
         {children.map(child => (
           <ElementRow key={child.id} element={child} look={look(child)} onClick={() => show(child)} />
         ))}

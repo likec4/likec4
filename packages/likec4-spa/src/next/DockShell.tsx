@@ -1,6 +1,7 @@
-import type { LayoutedView, ProjectId } from '@likec4/core'
+import type { Fqn } from '@likec4/core/types'
 import type { LoadedViewContext } from '../hooks'
 import type { TabActorRef } from './state/tab.machine'
+import { type LayoutedView, type ProjectId, nameFromFqn } from '@likec4/core'
 import {
   extendDiagramActorLogic,
   useCallbackRef,
@@ -13,6 +14,7 @@ import { deepEqual } from 'fast-equals'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
+import { useLikeC4ProjectContext } from '../context/safeCtx'
 import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
@@ -26,8 +28,13 @@ import { SavedTabsStorage } from './state/tab.state'
 /**
  * The docking shell on the view of the URL, loaded
  */
-export function DockShell({ viewctx, tabId }: { viewctx: LoadedViewContext; tabId: string }) {
-  const shell = useShell(viewctx, tabId)
+export function DockShell({ viewctx, tabId, element }: {
+  viewctx: LoadedViewContext
+  tabId: string
+  /** The element the URL has the inspector of the tab expanded on */
+  element: Fqn | null
+}) {
+  const shell = useShell(viewctx, tabId, element)
 
   const tabActor = useSelector(
     shell,
@@ -143,7 +150,9 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
 function useShell(
   { view, projectId, isComparing, diffId, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
+  element: Fqn | null,
 ): ShellActorRef {
+  const { $model } = useLikeC4ProjectContext()
   const editor = useEditorActorLogic()
   const features = shellFeatures()
 
@@ -210,6 +219,10 @@ function useShell(
       view,
       diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
       dynamicViewVariant,
+      // titled as the model has the element now (an element only a model diff adds: by its name)
+      expandedElement: element
+        ? { fqn: element, title: $model.get().findElement(element)?.title ?? nameFromFqn(element) }
+        : null,
     })
   })
 
@@ -217,7 +230,7 @@ function useShell(
   // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
     sendUrlChanged(tabId, projectId, view)
-  }, [tabId, projectId, view, diffId, isComparing])
+  }, [tabId, projectId, view, diffId, isComparing, element])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {

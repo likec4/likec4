@@ -37,6 +37,7 @@ import {
 } from 'xstate'
 import {
   type DiagramTabState,
+  type ExpandedElement,
   type InspectorSubject,
   type RelationshipDetailsState,
   type RelationshipsBrowserState,
@@ -168,7 +169,10 @@ export interface TabInput {
    * The relationship details to open with
    */
   readonly relationshipDetails?: RelationshipDetailsState | null | undefined
-
+  /**
+   * The element the inspector starts expanded on
+   */
+  readonly expandedElement?: ExpandedElement | null | undefined
 }
 
 export interface TabContext {
@@ -235,6 +239,11 @@ export interface TabContext {
    * The element to show in the inspector once the view the tab goes to is shown (see `element.reveal`)
    */
   readonly reveal: Fqn | null
+  /**
+   * The element the inspector is expanded on (see {@link ExpandedElement}). The URL expands and collapses it
+   * (its `element` parameter), the tab keeps it to come back to
+   */
+  readonly expandedElement: ExpandedElement | null
 }
 
 export type TabEvents =
@@ -243,6 +252,10 @@ export type TabEvents =
    * the tab shows it on its diagram
    */
   | { type: 'view.changed'; view: DiagramView; diff?: TabDiff | null | undefined }
+  /**
+   * The URL expands the inspector on an element, on another one, or collapses it (`null`)
+   */
+  | { type: 'expandedElement.changed'; element: ExpandedElement | null }
   /**
    * The area the diagram fits into changed (the docks around it)
    */
@@ -313,10 +326,21 @@ export type TabEvents =
   | { type: 'inspector.show'; subject: InspectorSubject }
   | { type: 'inspector.back' }
   /**
+   * Expands the inspector on an element (see `ExpandedElement`), or collapses it:
+   * the tab asks for its URL with the element, or without it, and follows it
+   */
+  | { type: 'inspector.expand'; fqn: Fqn }
+  | { type: 'inspector.collapse' }
+  /**
    * The search shows an element on a view: the tab goes to the view (if it is another one),
    * focuses the element there and shows it in the inspector
    */
   | { type: 'element.reveal'; fqn: Fqn; viewId: ViewId }
+  /**
+   * The user picked an element out of a view (the tree of the elements): the tab shows it where it shows
+   * elements now. Expanded, the inspector goes to it; else it is revealed on the view of the tab
+   */
+  | { type: 'element.show'; fqn: Fqn }
   /**
    * The user opens or closes the left dock
    */
@@ -406,6 +430,22 @@ const inspectOrDismiss = () => machine.enqueueActions(({ context, enqueue, event
   }
   enqueue(dismiss ? emitInspectorDismissed() : emitInspectorRequested())
 })
+
+/**
+ * The URL of the tab as it is, with the inspector expanded on `element` (collapsed without one).
+ * The tab does not change its `expandedElement` itself: it asks for this URL and follows it
+ */
+function tabUrl(context: TabContext, element: Fqn | null): NavigateToParams {
+  const { view, dynamicViewVariant } = context.diagram.getSnapshot().context
+  return {
+    tabId: context.id,
+    projectId: context.projectId,
+    viewId: context.view.id as ViewId,
+    // the URL of a dynamic view says how the tab draws it
+    ...view?._type === 'dynamic' && { dynamicViewVariant },
+    ...element && { element },
+  }
+}
 
 const resetRelationships = () => machine.assign({ relationships: null })
 
@@ -558,6 +598,25 @@ export const diagram = machine.createStateConfig({
         }
       }),
     },
+    'element.show': {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        if (context.expandedElement) {
+          enqueue.emit({ type: 'navigateTo', params: tabUrl(context, event.fqn) })
+        } else {
+          enqueue.raise({ type: 'element.reveal', fqn: event.fqn, viewId: context.view.id as ViewId })
+        }
+      }),
+    },
+    'expandedElement.changed': {
+      guard: ({ context, event }) => !shallowEqual(context.expandedElement, event.element),
+      actions: enqueueActions(({ event, enqueue }) => {
+        enqueue.assign({ expandedElement: event.element })
+        if (event.element) {
+          // the inspector is on it, so it stays on it when it collapses
+          enqueue(inspect({ type: 'element', fqn: event.element.fqn }))
+        }
+      }),
+    },
     'element.reveal': {
       actions: enqueueActions(({ context, event, enqueue }) => {
         if (context.view.id === event.viewId) {
@@ -566,6 +625,10 @@ export const diagram = machine.createStateConfig({
             context.diagram.send({ type: 'focus.node', nodeId: node.id as NodeId, autoUnfocus: true })
           }
           enqueue(inspect({ type: 'element', fqn: event.fqn }))
+          if (context.expandedElement) {
+            // the element is shown on the view: the inspector over it collapses
+            enqueue.emit({ type: 'navigateTo', params: tabUrl(context, null) })
+          }
         } else {
           // the diagram goes there (and focuses the element), the URL follows, then the tab (`view.changed`)
           enqueue.assign({ reveal: event.fqn })
@@ -830,14 +893,31 @@ const inspector = machine.createStateConfig({
         enqueue.emit({ type: 'search.requested', search: event.search })
       }),
     },
-    'inspector.show': {
-      actions: assign({
-        inspector: ({ context, event }) => ({
-          subject: event.subject,
-          back: [...context.inspector.back, context.inspector.subject],
-        }),
-      }),
+    'inspector.expand': {
+      actions: emit(({ context, event }) => ({ type: 'navigateTo', params: tabUrl(context, event.fqn) })),
     },
+    'inspector.collapse': {
+      guard: ({ context }) => context.expandedElement !== null,
+      actions: emit(({ context }) => ({ type: 'navigateTo', params: tabUrl(context, null) })),
+    },
+    'inspector.show': [
+      {
+        // expanded, the inspector follows the URL: another element goes there, with the history of the browser
+        guard: ({ context, event }) => context.expandedElement !== null && event.subject.type === 'element',
+        actions: emit(({ context, event }) => ({
+          type: 'navigateTo',
+          params: tabUrl(context, event.subject.type === 'element' ? event.subject.fqn : null),
+        })),
+      },
+      {
+        actions: assign({
+          inspector: ({ context, event }) => ({
+            subject: event.subject,
+            back: [...context.inspector.back, context.inspector.subject],
+          }),
+        }),
+      },
+    ],
     'inspector.back': {
       guard: ({ context }) => context.inspector.back.length > 0,
       actions: assign({
@@ -961,11 +1041,18 @@ export const tabMachine = machine.createMachine({
     diagram: input.diagram,
     leftDock: { open: input.leftOpen, restoreOpen: input.leftOpen },
     restore: input.restore ?? null,
-    inspector: { subject: input.inspector ?? InspectViewSubject, back: [] },
+    inspector: {
+      // expanded on an element, the inspector is on it
+      subject: input.expandedElement
+        ? { type: 'element', fqn: input.expandedElement.fqn }
+        : input.inspector ?? InspectViewSubject,
+      back: [],
+    },
     relationships: input.relationships ?? null,
     relationshipDetails: input.relationshipDetails ?? null,
     rightDockState: input.rightDockState,
     reveal: null,
+    expandedElement: input.expandedElement ?? null,
   }),
   type: 'parallel',
   states: {

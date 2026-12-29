@@ -1,5 +1,5 @@
-import type { DiagramView, DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
-import type { SavedTab } from './tab.state'
+import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { ExpandedElement, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
@@ -101,6 +101,10 @@ export type ShellEvents =
      */
     diff?: TabDiff | null | undefined
     dynamicViewVariant?: DynamicViewDisplayVariant | undefined
+    /**
+     * The element the URL has the inspector of the tab expanded on (its `element` search parameter)
+     */
+    expandedElement?: ExpandedElement | null | undefined
   }
   | { type: 'tab.close'; tabId: string }
   /**
@@ -172,6 +176,10 @@ export type NavigateToParams = {
   projectId: ProjectId
   viewId: ViewId
   dynamicViewVariant?: DynamicViewDisplayVariant
+  /**
+   * The element the inspector of the tab is expanded on: without it the inspector collapses
+   */
+  element?: Fqn | undefined
 }
 
 /**
@@ -344,6 +352,7 @@ const showUrlTab = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'url.changed')
     const { tabId, projectId, view, diff } = event
+    const expandedElement = event.expandedElement ?? null
     const slot = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = (dynamicViewVariant = event.dynamicViewVariant) =>
@@ -362,6 +371,7 @@ const showUrlTab = () =>
         view,
         diff,
         diagram,
+        expandedElement,
         leftOpen: leftOpenOfNewTab(context),
         rightDockState: context.dock.right,
       }
@@ -397,6 +407,8 @@ const showUrlTab = () =>
                   view,
                   diff,
                   diagram,
+                  // as the URL has it: it wakes the tab up
+                  expandedElement,
                   leftOpen: saved.leftOpen,
                   restore,
                   ...sameView && {
@@ -418,8 +430,10 @@ const showUrlTab = () =>
     } else if (slot.actor.getSnapshot().context.projectId !== projectId) {
       const diagram = createDiagram()
       enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diff, diagram })
+      enqueue.sendTo(slot.actor, { type: 'expandedElement.changed', element: expandedElement })
     } else {
       enqueue.sendTo(slot.actor, { type: 'view.changed', view, diff })
+      enqueue.sendTo(slot.actor, { type: 'expandedElement.changed', element: expandedElement })
     }
     const isNewTab = !slot || context.openedTabId === tabId
     // Peek right dock if this is a new tab
@@ -477,7 +491,7 @@ const closeTab = () =>
 
 const navigateToParams = (tab: ShellTab): NavigateToParams => {
   if (tab.actor) {
-    const { id, diagram } = tab.actor.getSnapshot().context
+    const { id, diagram, expandedElement } = tab.actor.getSnapshot().context
     // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
     const { dynamicViewVariant, view, projectId } = diagram.getSnapshot().context
     return {
@@ -485,12 +499,14 @@ const navigateToParams = (tab: ShellTab): NavigateToParams => {
       projectId,
       viewId: view.id,
       ...view._type === 'dynamic' && { dynamicViewVariant },
+      ...expandedElement && { element: expandedElement.fqn },
     }
   }
   return {
     tabId: tab.id,
     projectId: tab.dormant.projectId,
     viewId: tab.dormant.viewId,
+    ...tab.dormant.expandedElement && { element: tab.dormant.expandedElement.fqn },
   }
 }
 
@@ -575,6 +591,8 @@ const navigateNewTab = () =>
  *
  * The URL tells which tab to show, and where it is (project and view): the shell follows it with `url.changed`,
  * creating the tab if needed, so the tabs come back from the URL. A tab moved to another project gets a new diagram.
+ * The element the inspector is expanded on comes from the URL too: a tab keeps it, and its URL has it again
+ * when the tab is shown.
  * Saved tabs come back dormant, and wake up when shown.
  * Stopping the shell stops the tabs, and the diagrams with them.
  */

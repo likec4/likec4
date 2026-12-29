@@ -34,7 +34,8 @@ export function ViewLink({
       activeProps={{
         'aria-current': 'page',
       }}
-      search={tabId ? (s) => ({ ...s, tab: tabId }) : true}
+      // the inspector collapses: it was expanded over the view left
+      search={(s) => ({ ...s, element: undefined, ...tabId && { tab: tabId } })}
     >
       <span>{view.title}</span>
       {children}

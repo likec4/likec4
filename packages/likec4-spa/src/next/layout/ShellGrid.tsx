@@ -83,6 +83,12 @@ export const SideDock = styled('aside', {
             },
           },
         },
+        // the inspector expanded on an element: in place of the diagram, from the left dock to the edge
+        '&[data-mode=expanded]': {
+          gridColumn: '[2 / 4]',
+          justifySelf: 'stretch',
+          marginLeft: '0',
+        },
       },
     },
   },

@@ -17,16 +17,18 @@ import {
   useRef,
   useState,
 } from 'react'
-import { useCurrentViewId } from '../../hooks'
 import { useElementLook } from '../elements/element-look'
 import { ElementLabel } from '../elements/ElementLabel'
 import { selectTabSnapshot, useTab, useTabSelector } from '../state/ctx'
-import { selectInspectedElement } from '../state/tab.selectors'
+import { selectExpandedElement, selectInspectedElement } from '../state/tab.selectors'
 import { DockBody } from '../ui/dock'
 import { RowButton } from '../ui/rows'
 import { expandTo, isTreeKey, moveInTree, setExpanded, treeRows } from './elements-tree'
 
-const selectCurrent = selectTabSnapshot(selectInspectedElement)
+/**
+ * The element the inspector shows: the one it is expanded on, or the one it has as a dock
+ */
+const selectCurrent = selectTabSnapshot(s => selectExpandedElement(s)?.fqn ?? selectInspectedElement(s))
 
 /** Indent of a level, and of the roots from the edge of the dock */
 const LEVEL_INDENT = 16
@@ -42,6 +44,7 @@ const TREE_PADDING = 8
  * Left dock: the elements of the project as the model nests them.
  * A row shows its element in the inspector, and on the diagram when the view has it;
  * the element the inspector shows is the current row, whatever picked it.
+ * While the inspector is expanded, a row expands it on its element (the tab decides, see `element.show`).
  * Only the rows in sight are rendered.
  */
 export function ElementsTree() {
@@ -58,7 +61,6 @@ function fqnOfRow(target: EventTarget): Fqn | null {
 
 function Tree({ model }: { model: LikeC4Model }) {
   const tab = useTab()
-  const viewId = useCurrentViewId()
   const look = useElementLook()
   const current = useTabSelector(selectCurrent)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -175,8 +177,8 @@ function Tree({ model }: { model: LikeC4Model }) {
     }
   }
 
-  // on the view of the tab the element is focused too; elsewhere only the inspector shows it
-  const show = (fqn: Fqn) => tab.send({ type: 'element.reveal', fqn, viewId })
+  // the tab decides where: in the expanded inspector, or on its view and in the inspector
+  const show = (fqn: Fqn) => tab.send({ type: 'element.show', fqn })
 
   const toggle = (e: MouseEvent, fqn: Fqn, open: boolean) => {
     // not a click on the row: the element is not shown

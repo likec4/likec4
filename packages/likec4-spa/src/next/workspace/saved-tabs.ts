@@ -1,4 +1,4 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import { useStore } from '@nanostores/react'
 import { useNavigate } from '@tanstack/react-router'
 import { $projects } from 'likec4:projects'
@@ -23,14 +23,20 @@ onMount($savedTabs, () => {
  * Opens a view in the docking shell: in the saved tab with this id, or in a new tab
  */
 export function useOpenInShell(): (
-  target: { projectId: ProjectId; viewId: ViewId; tabId?: string | undefined },
+  target: {
+    projectId: ProjectId
+    viewId: ViewId
+    tabId?: string | undefined
+    /** The element the inspector of the tab is expanded on */
+    element?: Fqn | undefined
+  },
 ) => void {
   const navigate = useNavigate()
-  return useCallback(({ projectId, viewId, tabId }) => {
+  return useCallback(({ projectId, viewId, tabId, element }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
-      search: { tab: tabId ?? newTabId() },
+      search: { tab: tabId ?? newTabId(), element },
     })
   }, [navigate])
 }

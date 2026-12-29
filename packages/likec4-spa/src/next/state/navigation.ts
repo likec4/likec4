@@ -1,4 +1,4 @@
-import type { DynamicViewDisplayVariant, ProjectId, ViewId } from '@likec4/core/types'
+import type { DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
 
@@ -14,6 +14,10 @@ export type NavigateToTabParams = {
   projectId: ProjectId
   viewId: ViewId
   dynamicViewVariant?: DynamicViewDisplayVariant
+  /**
+   * The element the inspector of the tab is expanded on
+   */
+  element?: Fqn | undefined
 }
 
 /**
@@ -22,7 +26,7 @@ export type NavigateToTabParams = {
  */
 export function useNavigateToTab(): (params: NavigateToTabParams) => void {
   const navigate = useNavigate()
-  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant }) => {
+  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, element }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
@@ -31,6 +35,8 @@ export function useNavigateToTab(): (params: NavigateToTabParams) => void {
         ...prev,
         tab: tabId,
         dynamic: dynamicViewVariant,
+        // the inspector of the tab left was expanded, not of this one
+        element,
       }),
       viewTransition: false,
       resetScroll: false,
@@ -48,7 +54,8 @@ export function useNavigateToView(): (viewId: ViewId) => void {
       from: '/project/$projectId',
       to: './next/$viewId/',
       params: { viewId },
-      search: true,
+      // the inspector was expanded over the view left
+      search: prev => ({ ...prev, element: undefined }),
       viewTransition: false,
       // The shell is no scrolling page: nothing to reset
       resetScroll: false,

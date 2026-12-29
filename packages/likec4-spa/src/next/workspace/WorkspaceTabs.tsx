@@ -20,9 +20,16 @@ export function WorkspaceTabs() {
             key={tab.id}
             title={tab.title}
             view={{ id: tab.viewId, _type: tab.viewType }}
+            element={tab.expandedElement}
             selected={false}
             closable={false}
-            onActivate={() => openInShell({ projectId: tab.projectId, viewId: tab.viewId, tabId: tab.id })}
+            onActivate={() =>
+              openInShell({
+                projectId: tab.projectId,
+                viewId: tab.viewId,
+                tabId: tab.id,
+                element: tab.expandedElement?.fqn,
+              })}
           />
         ))}
       </TabScroller>
