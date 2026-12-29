@@ -1,23 +1,21 @@
 import type { Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { SavedTab } from '../state/tab.state'
 import { useStore } from '@nanostores/react'
 import { useNavigate } from '@tanstack/react-router'
+import { shallowEqual } from 'fast-equals'
 import { $projects } from 'likec4:projects'
-import { atom, onMount } from 'nanostores'
+import { computed } from 'nanostores'
 import { useCallback } from 'react'
 import { newTabId } from '../state/navigation'
-import { type SavedTab, SavedTabsStorage } from '../state/tab.state'
+import { $savedTabs } from '../state/saved-tabs'
 import { projectTab } from './home-data'
 
-const $savedTabs = atom<ReadonlyArray<SavedTab>>([])
-
-onMount($savedTabs, () => {
-  $savedTabs.set([])
-  requestAnimationFrame(() => {
-    // tabs of projects of this workspace (another one may have been served from this origin)
-    const projectIds = new Set<string>($projects.get().map(p => p.id))
-    $savedTabs.set(SavedTabsStorage.read().filter(t => projectIds.has(t.projectId)))
-  })
+/** Only of the projects of this workspace: another one may have been served from this origin */
+const $workspaceTabs = computed([$savedTabs, $projects], (tabs, projects) => {
+  const projectIds = new Set<ProjectId>(projects.map(p => p.id))
+  return tabs.filter(t => projectIds.has(t.projectId))
 })
+$workspaceTabs.eq = shallowEqual
 
 /**
  * Opens a view in the docking shell: in the saved tab with this id, or in a new tab
@@ -42,14 +40,13 @@ export function useOpenInShell(): (
 }
 
 /**
- * The tabs of the docking shell, as it saved them. Read after mount:
- * the shell saves its tabs when it unmounts, after the overview renders.
+ * The tabs of the docking shell, as it saved them last
  */
 export function useSavedTabs(): ReadonlyArray<SavedTab> {
-  return useStore($savedTabs)
+  return useStore($workspaceTabs)
 }
 
 export function useProjectSavedTab(projectId: ProjectId): SavedTab | null {
-  const tabs = useStore($savedTabs)
+  const tabs = useStore($workspaceTabs)
   return projectTab(tabs, projectId)
 }

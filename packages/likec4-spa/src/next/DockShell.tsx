@@ -22,8 +22,8 @@ import { DockStorage, selectStoredDock } from './state/dock'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
 import { pushRecentView } from './state/recent'
+import { $savedTabs, saveTabs } from './state/saved-tabs'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
-import { SavedTabsStorage } from './state/tab.state'
 
 /**
  * The docking shell on the view of the URL, loaded
@@ -82,7 +82,7 @@ function ActiveTab(
 
 function useSaveTabs() {
   return useCallbackRef((shell: ShellActorRef) => {
-    SavedTabsStorage.write(selectSavedTabs(shell.getSnapshot()))
+    saveTabs(selectSavedTabs(shell.getSnapshot()))
   })
 }
 
@@ -117,7 +117,7 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
   const started = useRef(false)
   const pendingStop = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const saveTabs = useSaveTabs()
+  const saveShellTabs = useSaveTabs()
 
   useEffect(() => {
     if (pendingStop.current) {
@@ -132,7 +132,7 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
       pendingStop.current = setTimeout(() => {
         pendingStop.current = null
         started.current = false
-        saveTabs(actor)
+        saveShellTabs(actor)
         // stops the tabs, and their diagrams
         actor.stop()
       }, 0)
@@ -176,7 +176,7 @@ function useShell(
       },
     })),
     dock: DockStorage.read(),
-    saved: SavedTabsStorage.read(),
+    saved: $savedTabs.get(),
     diagramInput: {
       features,
       zoomable: true,
@@ -193,11 +193,11 @@ function useShell(
     activeTabId: tabId,
   }))
 
-  const saveTabs = useSaveTabs()
+  const saveShellTabs = useSaveTabs()
 
   // Saves the tabs when the page goes away (a reload, the browser tab closed or hidden) or the shell does
   useEffect(() => {
-    const save = () => saveTabs(shell)
+    const save = () => saveShellTabs(shell)
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         save()
