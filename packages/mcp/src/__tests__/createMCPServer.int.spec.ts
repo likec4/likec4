@@ -92,6 +92,36 @@ describe('createMCPServer — registration & discovery', () => {
     }
   })
 
+  it('advertises portable JSON Schemas without array-valued "type"', async ({ pair, expect }) => {
+    const { tools } = await pair.client.listTools()
+    const offenders: string[] = []
+    const walk = (node: unknown, path: string) => {
+      if (Array.isArray(node)) {
+        node.forEach((item, i) => walk(item, `${path}[${i}]`))
+      } else if (node !== null && typeof node === 'object') {
+        for (const [key, value] of Object.entries(node)) {
+          if (key === 'type' && Array.isArray(value)) {
+            offenders.push(`${path}.type = ${JSON.stringify(value)}`)
+          }
+          walk(value, `${path}.${key}`)
+        }
+      }
+    }
+    for (const tool of tools) {
+      walk(tool.inputSchema, `${tool.name}.inputSchema`)
+      walk(tool.outputSchema, `${tool.name}.outputSchema`)
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('keeps nullable fields nullable using anyOf', async ({ pair, expect }) => {
+    const { tools } = await pair.client.listTools()
+    const batch = tools.find(t => t.name === 'batch-read-elements')
+    const elements = (batch?.outputSchema as any).properties.elements.items
+    expect(elements.properties.description.anyOf).toEqual([{ type: 'string' }, { type: 'null' }])
+    expect(elements.required).toContain('description')
+  })
+
   it('marks read-only tools with annotations', async ({ pair, expect }) => {
     const { tools } = await pair.client.listTools()
     const readElement = tools.find(t => t.name === 'read-element')

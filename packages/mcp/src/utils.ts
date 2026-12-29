@@ -157,3 +157,56 @@ export function likec4Tool(
     return mcpServer
   }
 }
+
+/**
+ * Rewrites every `{ type: [X, "null"] }` into `{ anyOf: [{ type: X }, { type: "null" }] }`, recursively.
+ *
+ * Zod compacts nullable types into a `type` array, which clients that map tool schemas onto a
+ * single-`type` dialect (e.g. the OpenAI subset used for Gemini function declarations) may reject.
+ * The contract is unchanged: nullable stays nullable, `required` is untouched.
+ */
+export function splitTypeArrays<T>(node: T): T {
+  if (Array.isArray(node)) {
+    return node.map(splitTypeArrays) as T
+  }
+  if (node === null || typeof node !== 'object') {
+    return node
+  }
+  const { type, ...rest } = node as Record<string, unknown>
+  const converted = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, splitTypeArrays(v)]))
+  if (!Array.isArray(type)) {
+    return (type === undefined ? converted : { type, ...converted }) as T
+  }
+  // Keep the other keywords (description, constraints…) on the outer schema
+  const { anyOf, ...outer } = converted
+  return {
+    ...outer,
+    anyOf: [...type.map(t => ({ type: t })), ...(Array.isArray(anyOf) ? anyOf : [])],
+  } as T
+}
+
+/**
+ * Makes the `tools/list` response advertise portable JSON Schemas (see {@link splitTypeArrays}).
+ * Must be called after the tools are registered, as the SDK installs its handler on first registration.
+ */
+export function withPortableToolSchemas(mcpServer: McpServer): McpServer {
+  const handlers = (mcpServer.server as unknown as {
+    _requestHandlers?: Map<string, (...args: any[]) => Promise<any>>
+  })._requestHandlers
+  const original = handlers?.get('tools/list')
+  if (!handlers || !original) {
+    return mcpServer
+  }
+  handlers.set('tools/list', async (...args) => {
+    const result = await original(...args)
+    return {
+      ...result,
+      tools: result.tools.map((tool: any) => ({
+        ...tool,
+        inputSchema: splitTypeArrays(tool.inputSchema),
+        ...(tool.outputSchema ? { outputSchema: splitTypeArrays(tool.outputSchema) } : {}),
+      })),
+    }
+  })
+  return mcpServer
+}

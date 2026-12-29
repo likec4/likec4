@@ -11,6 +11,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { pipe, piped } from 'remeda'
 import packageJson from '../../package.json' with { type: 'json' }
 import { setMcpServerCtx } from '../ctx'
+import { withPortableToolSchemas } from '../utils'
 import { applySemanticLayoutPrompt } from '../prompts/applySemanticLayout'
 import { projectResource } from '../resource/project'
 import { renderViewResource } from '../resource/render-view'
@@ -149,5 +150,6 @@ export function createMCPServer(_services: LikeC4LanguageServices, options: Crea
       projectResource,
       renderViewResource,
     ),
+    withPortableToolSchemas,
   )
 }
