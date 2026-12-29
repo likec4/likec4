@@ -165,7 +165,7 @@ export function likec4Tool(
  * Zod compacts nullable types into a `type` array, which clients that map tool schemas onto a
  * single-`type` dialect (e.g. the OpenAI subset used for Gemini function declarations) may reject.
  * The contract is unchanged: nullable stays nullable, `required` is untouched.
- * Values of `enum`, `const`, `default` and `examples` are data, not schemas: they are copied as-is.
+ * Values of `enum`, `const`, `default`, `examples` and `dependentRequired` are data, not schemas: they are copied as-is.
  * A `type` key is a keyword only when its value is a string or an array of strings; otherwise it is
  * a property named `type` and is rewritten like any other key. When the schema already has an
  * `anyOf`, both lists must match, so the original one is kept under `allOf`.
@@ -178,13 +178,18 @@ export function splitTypeArrays<T>(node: T): T {
     return node
   }
   const record = node as Record<string, unknown>
-  const typeList = isStringArray(record.type) && record.type.length > 0 ? record.type : undefined
+  const typeList = isStringArray(record['type']) && record['type'].length > 0 ? record['type'] : undefined
   const converted: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(record)) {
     if (SCHEMA_MAPS.has(key) && isRecord(value)) {
       // Each value is a schema, whatever its name (e.g. a property called `default`)
       converted[key] = Object.fromEntries(
         Object.entries(value).map(([name, schema]) => [name, splitTypeArrays(schema)]),
+      )
+    } else if (key === 'dependencies' && isRecord(value)) {
+      // Each value is either a list of property names (copied) or a schema
+      converted[key] = Object.fromEntries(
+        Object.entries(value).map(([name, dep]) => [name, Array.isArray(dep) ? dep : splitTypeArrays(dep)]),
       )
     } else if (DATA_KEYWORDS.has(key)) {
       converted[key] = value
@@ -207,7 +212,7 @@ export function splitTypeArrays<T>(node: T): T {
   return { ...rest, allOf: [...allOf, { anyOf: branches }, { anyOf }] } as T
 }
 
-const DATA_KEYWORDS = new Set(['enum', 'const', 'default', 'examples'])
+const DATA_KEYWORDS = new Set(['enum', 'const', 'default', 'examples', 'dependentRequired'])
 
 // Keywords whose object value maps names to schemas
 const SCHEMA_MAPS = new Set([

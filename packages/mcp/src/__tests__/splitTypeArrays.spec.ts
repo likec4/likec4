@@ -37,6 +37,25 @@ describe('splitTypeArrays', () => {
     expect(splitTypeArrays(node)).toEqual(node)
   })
 
+  it('copies dependentRequired lists, even for a property named type', () => {
+    const node = { type: 'object', dependentRequired: { type: ['a', 'b'] } }
+    expect(splitTypeArrays(node)).toEqual(node)
+  })
+
+  it('copies dependencies lists and converts dependency schemas', () => {
+    expect(splitTypeArrays({
+      dependencies: {
+        type: ['a', 'b'],
+        c: { properties: { d: { type: ['string', 'null'] } } },
+      },
+    })).toEqual({
+      dependencies: {
+        type: ['a', 'b'],
+        c: { properties: { d: { anyOf: [{ type: 'string' }, { type: 'null' }] } } },
+      },
+    })
+  })
+
   it('splits the items of an array schema', () => {
     expect(splitTypeArrays({ type: 'array', items: { type: ['number', 'null'] } })).toEqual({
       type: 'array',
