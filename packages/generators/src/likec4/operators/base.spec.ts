@@ -198,7 +198,7 @@ describe('property', () => {
           property('nonPrintable'),
         ),
       ),
-    ).toThrowErrorMatchingInlineSnapshot(`[Error: Property nonPrintable is not printable "[object Object]"]`)
+    ).toThrowErrorMatchingInlineSnapshot(`[Error: Property nonPrintable is not printable - got object]`)
   })
 
   it('should select property from context and print using given operator', () => {

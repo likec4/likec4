@@ -7,9 +7,7 @@
 
 import type { DiagramView, DynamicViewDisplayVariant, ProjectId, WhereOperator } from '@likec4/core/types'
 import type { RelationshipBrowserScope, ViewPaddings } from '../../LikeC4Diagram.props'
-import type { Types } from '../types'
-import { useActorRef } from '@xstate/react'
-import { useStoreApi } from '@xyflow/react'
+import type { DiagramActorRef } from './types'
 import { shallowEqual } from 'fast-equals'
 import { type PropsWithChildren, memo, useEffect } from 'react'
 import { MaxZoom, MinZoom } from '../../base/const'
@@ -17,7 +15,6 @@ import { ComparingLayoutsProvider } from '../../context/ComparingLayoutsContext'
 import { CurrentViewModelProvider } from '../../context/CurrentViewModelProvider'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
 import { DiagramFeatures, useEnabledFeatures } from '../../context/DiagramFeatures'
-import { useEditorActorLogic } from '../../editor/useEditorActorLogic'
 import {
   DiagramActorContextProvider,
   DiagramApiContextProvider,
@@ -28,31 +25,10 @@ import {
   useDiagram,
   useOnDiagramEvent,
 } from '../../hooks/useDiagram'
-import { useUpdateEffect } from '../../hooks/useUpdateEffect'
 import { DiagramApi } from './diagram-api'
-import { diagramMachine } from './machine'
-import { deriveToggledFeatures, isComparingLayouts } from './machine.setup'
-import { DiagramToggledFeaturesPersistence } from './persistence'
+import { type Input, deriveToggledFeatures, isComparingLayouts } from './machine.setup'
 
-export function DiagramActorProvider({
-  id,
-  projectId = 'default' as ProjectId,
-  view,
-  zoomable,
-  pannable,
-  fitView,
-  initialZoom,
-  nodesDraggable = true,
-  nodesSelectable: _nodesSelectable,
-  fitViewPadding,
-  where = null,
-  minZoom = MinZoom,
-  maxZoom = MaxZoom,
-  children,
-  dynamicViewVariant: _defaultVariant,
-  relationshipBrowserScope,
-}: PropsWithChildren<{
-  id: string
+export type DiagramActorSyncProps = {
   projectId?: ProjectId | undefined
   view: DiagramView
   zoomable: boolean
@@ -67,50 +43,46 @@ export function DiagramActorProvider({
   where?: WhereOperator | null
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   relationshipBrowserScope: RelationshipBrowserScope
-}>) {
-  const xystore = useStoreApi<Types.Node, Types.Edge>()
+  /**
+   * The actor to feed the props
+   */
+  actorRef: DiagramActorRef
+}
 
-  const editor = useEditorActorLogic()
+/**
+ * What a host sets on the diagram actor it creates, besides the view and the project:
+ * features, padding, zoom... (the defaults for what it omits)
+ */
+export type DiagramActorInput = Partial<Omit<Input, 'view' | 'projectId'>>
+
+/**
+ * Feeds the props to the diagram actor, on mount too. Renders nothing.
+ * Only for the actor `LikeC4Diagram` creates from its props: a host-owned actor is fed by its host.
+ */
+export function DiagramActorSync({
+  actorRef: actor,
+  projectId = 'default' as ProjectId,
+  view,
+  zoomable,
+  pannable,
+  fitView,
+  initialZoom,
+  nodesDraggable = true,
+  nodesSelectable: _nodesSelectable,
+  fitViewPadding,
+  where = null,
+  minZoom = MinZoom,
+  maxZoom = MaxZoom,
+  dynamicViewVariant: _defaultVariant,
+  relationshipBrowserScope,
+}: DiagramActorSyncProps): null {
   const features = useEnabledFeatures()
-
   const nodesSelectable = _nodesSelectable ?? (features.enableEditor || features.enableFocusMode)
-
-  const actor = useActorRef(
-    diagramMachine.provide({
-      actors: {
-        editor,
-      },
-    }),
-    {
-      id: `diagram-${id}`,
-      systemId: 'diagram',
-      // ...inspector,
-      input: {
-        xystore,
-        view,
-        projectId,
-        zoomable,
-        pannable,
-        fitView,
-        initialZoom,
-        minZoom,
-        maxZoom,
-        fitViewPadding,
-        nodesDraggable,
-        nodesSelectable,
-        where,
-        features,
-        dynamicViewVariant: _defaultVariant,
-        relationshipBrowserScope,
-      },
-    },
-  )
-
-  useUpdateEffect(() => {
+  useEffect(() => {
     actor.send({ type: 'update.features', features })
   }, [features])
 
-  useUpdateEffect(
+  useEffect(
     () =>
       actor.send({
         type: 'update.inputs',
@@ -143,7 +115,7 @@ export function DiagramActorProvider({
     ],
   )
 
-  useUpdateEffect(() => {
+  useEffect(() => {
     if (!_defaultVariant) return
     actor.send({ type: 'switch.dynamicViewVariant', variant: _defaultVariant })
   }, [_defaultVariant])
@@ -153,6 +125,16 @@ export function DiagramActorProvider({
     [view, projectId],
   )
 
+  return null
+}
+
+/**
+ * Provides the diagram actor to the children: the actor, its API, the view model, the features it toggled,
+ * and its events to the handlers. Feeds it nothing and never stops it: whoever created it owns it.
+ * The actor may change between renders (a host showing another diagram): the canvas stays and attaches the new one,
+ * the old one is detached and keeps its viewport. `onInitialized` is called for the first actor only.
+ */
+export function DiagramActorProvider({ actorRef: actor, children }: PropsWithChildren<{ actorRef: DiagramActorRef }>) {
   return (
     <DiagramActorContextProvider value={actor}>
       <DiagramApiContextProvider value={DiagramApi.withActor(actor)}>
@@ -168,17 +150,17 @@ export function DiagramActorProvider({
 }
 
 const selectToggledFeatures = selectDiagramSnapshot((snapshot) => ({
-  toggledFeatures: deriveToggledFeatures(snapshot),
+  features: {
+    ...snapshot.context.features,
+    ...deriveToggledFeatures(snapshot),
+  },
   isComparing: isComparingLayouts(snapshot),
-}), (a, b) => a.isComparing === b.isComparing && shallowEqual(a.toggledFeatures, b.toggledFeatures))
+}), (a, b) => a.isComparing === b.isComparing && shallowEqual(a.features, b.features))
 
 function ToggledFeatures({ children }: PropsWithChildren) {
-  const { toggledFeatures, isComparing } = useDiagramSelector(selectToggledFeatures)
-  useUpdateEffect(() => {
-    DiagramToggledFeaturesPersistence.write(toggledFeatures)
-  }, [toggledFeatures])
+  const { features, isComparing } = useDiagramSelector(selectToggledFeatures)
   return (
-    <DiagramFeatures overrides={toggledFeatures}>
+    <DiagramFeatures features={features}>
       <ComparingLayoutsProvider value={isComparing}>
         {children}
       </ComparingLayoutsProvider>

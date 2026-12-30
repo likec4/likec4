@@ -61,7 +61,7 @@ export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'
   }
   const isStatic = detail === 'static'
   return (
-    <ElementNodeContainer key={props.id} {...!isStatic && { layoutId: props.id }} nodeProps={props}>
+    <ElementNodeContainer nodeProps={props}>
       <ElementShape {...props} />
       <ElementData {...props} />
       {enableElementTags && <ElementTags {...props} />}
@@ -76,7 +76,7 @@ export function CompoundNode(props: RelationshipsBrowserTypes.NodeProps<'compoun
   const diagram = useDiagram()
   const isStatic = useNodeDetail() !== 'full'
   return (
-    <CompoundNodeContainer key={props.id} {...!isStatic && { layoutId: props.id }} nodeProps={props}>
+    <CompoundNodeContainer nodeProps={props}>
       <CompoundTitle {...props} />
       <CompoundDetailsButton
         {...props}

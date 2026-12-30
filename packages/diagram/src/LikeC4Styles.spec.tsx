@@ -3,7 +3,7 @@ import { LikeC4Model } from '@likec4/core/model'
 import { MantineProvider } from '@mantine/core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { LikeC4ModelContextProvider } from './context/LikeC4ModelContext'
+import { LikeC4ModelProvider } from './LikeC4ModelProvider'
 import { LikeC4Styles } from './LikeC4Styles'
 
 const data = Builder.specification({ elements: ['system'] }).build()
@@ -15,9 +15,9 @@ function renderWithCustomCss(content: string): string {
   })
   return renderToStaticMarkup(
     <MantineProvider>
-      <LikeC4ModelContextProvider value={model}>
+      <LikeC4ModelProvider likec4model={model}>
         <LikeC4Styles rootSelector="#root" />
-      </LikeC4ModelContextProvider>
+      </LikeC4ModelProvider>
     </MantineProvider>,
   )
 }

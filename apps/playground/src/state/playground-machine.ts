@@ -28,7 +28,7 @@ import {
 } from '@likec4/core'
 import { LikeC4Model } from '@likec4/core/model'
 import { loggable, rootLogger } from '@likec4/log'
-import { deepEqual, shallowEqual } from 'fast-equals'
+import { deepEqual } from 'fast-equals'
 import { keys, prop } from 'remeda'
 import {
   assign,
@@ -40,6 +40,16 @@ import {
   setup,
 } from 'xstate'
 import { selectWorkspacePersistence } from './persistence'
+
+/**
+ * An error in a file of the playground, as the language server reports it
+ */
+export interface PlaygroundProblem {
+  readonly filename: string
+  /** Where it is, to reveal it in the editor */
+  readonly location: Location
+  readonly message: string
+}
 
 export type DiagramState = {
   // Never loaded
@@ -146,7 +156,10 @@ export interface PlaygroundContext {
    */
   activeViewId: ViewId | null
 
-  diagnosticErrors: string[]
+  /**
+   * Errors the language server reports in the files of the playground
+   */
+  problems: ReadonlyArray<PlaygroundProblem>
 
   /**
    * Model diffs of the workspace
@@ -181,7 +194,7 @@ export type PlaygroundEvents =
   | { type: 'likec4.lsp.onDidChangeModel'; model: LikeC4Model.Computed }
   | { type: 'likec4.lsp.onLayoutDone'; dot: string; diagram: DiagramView }
   | { type: 'likec4.lsp.onLayoutError'; viewId: ViewId; error: string }
-  | { type: 'likec4.lsp.onDiagnostic'; errors: string[] }
+  | { type: 'likec4.lsp.onDiagnostic'; problems: PlaygroundProblem[] }
   | { type: 'likec4.lsp.onDiffs'; diffs: DiffSummary[] }
   | { type: 'likec4.lsp.onCompareView'; viewId: ViewId; diffId: DiffId; diagram: DiagramView | null; error?: string }
   | {
@@ -270,7 +283,7 @@ export const playgroundMachine = setup({
         originalFiles: { ...params.workspace.files },
         likec4model: null,
         shareRequest: null,
-        diagnosticErrors: [],
+        problems: [],
         shareHistory: [
           ...params.workspace.shareHistory ?? [],
         ],
@@ -462,7 +475,7 @@ export const playgroundMachine = setup({
     shareRequest: null,
     viewStates: {},
     activeViewId: null,
-    diagnosticErrors: [],
+    problems: [],
     diffs: [],
     activeDiffId: null,
     compareMode: 'changes',
@@ -586,8 +599,8 @@ export const playgroundMachine = setup({
         },
         'likec4.lsp.onDiagnostic': {
           actions: assign({
-            diagnosticErrors: ({ context, event }) =>
-              shallowEqual(context.diagnosticErrors, event.errors) ? context.diagnosticErrors : event.errors,
+            problems: ({ context, event }) =>
+              deepEqual(context.problems, event.problems) ? context.problems : event.problems,
           }),
         },
         'workspace.persist': {

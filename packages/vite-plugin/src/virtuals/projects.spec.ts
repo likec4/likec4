@@ -41,6 +41,29 @@ describe('projects virtual module capabilities', () => {
     expect(code).toContain('exportFormats:[\'jpg\',\'dot\',\'drawio\']')
   })
 
+  const groupsCode = async (groupBy: unknown) => {
+    const result = await projectsModule.load.call({} as any, {
+      projects: [
+        { id: 'cart', config: { metadata: { area: 'Sales' } } },
+        { id: 'spec', config: {} },
+      ],
+      projectsOverview: { groupBy },
+    } as any)
+    return typeof result === 'string' ? result : result.code
+  }
+
+  it('publishes the groups of the projects overview', async ({ expect }) => {
+    expect(await groupsCode('area')).toContain('$projectGroups = atom([{title:\'Sales\',projects:[\'cart\']}])')
+  })
+
+  it('when groupBy throws then the projects are not grouped', async ({ expect }) => {
+    const code = await groupsCode(() => {
+      throw new Error('boom')
+    })
+    expect(code).toContain('$projectGroups = atom([])')
+    expect(code).toContain('id:\'cart\'')
+  })
+
   it('generates combined export modules only for projects that enable the format', async ({ expect }) => {
     const mod = generateCombinedProjects('dot', 'loadDotSources', 'dot')
     const result = await mod.load.call({} as any, {

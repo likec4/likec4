@@ -1,0 +1,358 @@
+{
+  _type: 'element',
+  tags: null,
+  links: null,
+  _stage: 'layouted',
+  sourcePath: 'views.c4',
+  description: null,
+  title: 'Context / View with custom colors',
+  id: 'view-with-custom-colors',
+  autoLayout: {
+    direction: 'TB',
+  },
+  notation: {
+    nodes: [
+      {
+        title: 'Person',
+        shape: 'person',
+        color: 'primary',
+        kinds: [
+          'actor',
+        ],
+      },
+      {
+        title: 'External System',
+        shape: 'rectangle',
+        color: 'amber',
+        kinds: [
+          'externalSystem',
+        ],
+      },
+      {
+        title: 'Software system',
+        shape: 'rectangle',
+        color: 'custom',
+        kinds: [
+          'system',
+        ],
+      },
+    ],
+  },
+  hash: 'Y2-0cJHx4CmsZQO-JuIA0EXNBWTZVvFg9DjjLok8zt0',
+  bounds: {
+    x: -194,
+    y: -6,
+    width: 964,
+    height: 612,
+  },
+  nodes: [
+    {
+      id: 'cloud',
+      parent: null,
+      level: 0,
+      children: [],
+      inEdges: [
+        'kzb1r3',
+      ],
+      outEdges: [
+        '1wzb1fx',
+        '1ycshz3',
+      ],
+      title: 'Cloud System',
+      modelRef: 'cloud',
+      shape: 'rectangle',
+      color: 'custom',
+      style: {
+        opacity: 10,
+        size: 'md',
+      },
+      description: {
+        txt: 'Our SaaS platfrom that allows\ncustomers to interact with\nthe latest technologies',
+      },
+      tags: [],
+      notation: 'Software system',
+      kind: 'system',
+      navigateTo: 'cloud',
+      x: 0,
+      y: 14,
+      width: 320,
+      height: 180,
+      labelBBox: {
+        x: 58,
+        y: 47,
+        width: 203,
+        height: 83,
+      },
+    },
+    {
+      id: 'amazon',
+      parent: null,
+      level: 0,
+      children: [],
+      inEdges: [
+        '1wzb1fx',
+      ],
+      outEdges: [],
+      title: 'Amazon',
+      modelRef: 'amazon',
+      shape: 'rectangle',
+      color: 'amber',
+      icon: 'tech:amazon-web-services',
+      style: {
+        opacity: 10,
+        size: 'md',
+      },
+      description: {
+        txt: 'Cloud and managed services provider',
+      },
+      tags: [],
+      notation: 'External System',
+      technology: 'Amazon Web Services',
+      kind: 'externalSystem',
+      navigateTo: 'amazon',
+      x: -174,
+      y: 406,
+      width: 320,
+      height: 180,
+      labelBBox: {
+        x: 47,
+        y: 46,
+        width: 256,
+        height: 85,
+      },
+    },
+    {
+      id: 'customer',
+      parent: null,
+      level: 0,
+      children: [],
+      inEdges: [
+        '1ycshz3',
+      ],
+      outEdges: [
+        'kzb1r3',
+      ],
+      title: 'Cloud System Customer',
+      modelRef: 'customer',
+      shape: 'person',
+      color: 'primary',
+      icon: 'file://./user.svg',
+      style: {
+        opacity: 15,
+        size: 'md',
+      },
+      description: {
+        txt: 'The regular customer of the system',
+      },
+      tags: [],
+      notation: 'Person',
+      kind: 'actor',
+      navigateTo: 'customer',
+      x: 430,
+      y: 325,
+      width: 320,
+      height: 180,
+      labelBBox: {
+        x: 52,
+        y: 44,
+        width: 246,
+        height: 89,
+      },
+    },
+  ],
+  edges: [
+    {
+      id: '1wzb1fx',
+      parent: null,
+      source: 'cloud',
+      target: 'amazon',
+      label: '[...]',
+      relations: [
+        '3xn17f',
+        '11pfsad',
+        '9coswv',
+        '1w53uot',
+        '17fnjj3',
+        'c1p8xu',
+      ],
+      color: 'custom',
+      line: 'dashed',
+      head: 'normal',
+      navigateTo: 'cloud-to-amazon',
+      isCustomized: true,
+      points: [
+        [
+          39,
+          215,
+        ],
+        [
+          22,
+          237,
+        ],
+        [
+          7,
+          262,
+        ],
+        [
+          -3,
+          288,
+        ],
+        [
+          -14,
+          316,
+        ],
+        [
+          -19,
+          348,
+        ],
+        [
+          -19,
+          378,
+        ],
+      ],
+      labelBBox: {
+        x: -1,
+        y: 289,
+        width: 33,
+        height: 25,
+      },
+      isLabelCustomized: false,
+      controlPoints: [
+        {
+          x: 15,
+          y: 249,
+        },
+        {
+          x: -15,
+          y: 331,
+        },
+      ],
+    },
+    {
+      id: '1ycshz3',
+      parent: null,
+      source: 'cloud',
+      target: 'customer',
+      label: 'helps with questions',
+      relations: [
+        'kzd3c7',
+      ],
+      color: 'custom',
+      line: 'dashed',
+      head: 'normal',
+      isCustomized: true,
+      points: [
+        [
+          147,
+          192,
+        ],
+        [
+          150,
+          220,
+        ],
+        [
+          160,
+          251,
+        ],
+        [
+          188,
+          275,
+        ],
+        [
+          214,
+          298,
+        ],
+        [
+          280,
+          323,
+        ],
+        [
+          352,
+          347,
+        ],
+      ],
+      labelBBox: {
+        x: 180,
+        y: 251,
+        width: 142,
+        height: 25,
+      },
+      isLabelCustomized: false,
+      controlPoints: [
+        {
+          x: 158,
+          y: 235,
+        },
+        {
+          x: 252,
+          y: 310,
+        },
+      ],
+    },
+    {
+      id: 'kzb1r3',
+      parent: null,
+      source: 'customer',
+      target: 'cloud',
+      label: 'uses and pays',
+      relations: [
+        'feanb5',
+        'nv3ps6',
+        '8rpsuv',
+      ],
+      color: 'gray',
+      line: 'dashed',
+      head: 'normal',
+      kind: 'uses',
+      navigateTo: 'dynamic-view-1',
+      points: [
+        [
+          491,
+          328,
+        ],
+        [
+          460,
+          301,
+        ],
+        [
+          423,
+          272,
+        ],
+        [
+          388,
+          246,
+        ],
+        [
+          365,
+          229,
+        ],
+        [
+          338,
+          211,
+        ],
+        [
+          313,
+          196,
+        ],
+      ],
+      labelBBox: {
+        x: 411,
+        y: 246,
+        width: 101,
+        height: 25,
+      },
+      isLabelCustomized: false,
+      controlPoints: [
+        {
+          x: 440,
+          y: 286,
+        },
+        {
+          x: 350,
+          y: 220,
+        },
+      ],
+    },
+  ],
+  _layout: 'manual',
+}

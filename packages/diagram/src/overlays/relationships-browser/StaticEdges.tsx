@@ -19,7 +19,9 @@ import { useShownInBatches } from '../../hooks/useShownInBatches'
 import { isZoomTooSmall, useCurrentZoomAtLeast, useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { edgePathThroughLabel } from '../../utils/edge-path-through-label'
 import { type DashedPart, type StaticLine, type StaticLines, staticLines } from '../../utils/static-lines'
-import { edgeColor, RelationshipEdgeLabel, useColoredEdge } from './custom/RelationshipEdgeLabel'
+import { edgeColor, useColoredEdge } from './custom/edge-color'
+import { RelationshipEdgeLabel } from './custom/RelationshipEdgeLabel'
+import { isEmphasized } from './emphasized-edges'
 import { useRelationshipsBrowser, useRelationshipsBrowserState } from './hooks'
 
 type Edge = RelationshipsBrowserTypes.Edge
@@ -33,14 +35,6 @@ const LABELS_BATCH = 20
  * Below this zoom dashes are too small to see, but there are too many of them to paint fast
  */
 const MIN_DASHES_ZOOM = 0.25
-
-const isEmphasized = (edge: Edge) => edge.selected === true || edge.data.hovered === true
-
-/**
- * Edges of a large graph that need all features of React Flow: hovered and selected.
- * All others are drawn by {@link StaticEdges}
- */
-export const emphasizedEdges = (edges: Edge[]): Edge[] => edges.filter(isEmphasized)
 
 const selectEdges = ({ context }: RelationshipsBrowserSnapshot) => ({
   edges: context.xyedges,

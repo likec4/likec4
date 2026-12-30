@@ -1,9 +1,9 @@
 import type { BBox, ProjectId } from '@likec4/core'
 import type { LayoutedProjectsView } from '@likec4/core/compute-view'
+import type { EdgeChange, NodeChange } from '@xyflow/react'
 import type { ProjectsMapTypes } from './types'
 import { invariant, nonNullable } from '@likec4/core'
-import { Base } from '@likec4/diagram/custom'
-import { type EdgeChange, type NodeChange, applyEdgeChanges, applyNodeChanges } from '@xyflow/react'
+import { applyEdgeChanges, applyNodeChanges, Base } from '@likec4/diagram/custom'
 import {
   type DerivedOverview,
   type OverviewBundle,

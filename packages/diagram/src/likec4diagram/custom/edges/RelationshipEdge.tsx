@@ -5,10 +5,11 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { EdgeId, EdgeRouting } from '@likec4/core/types'
+import type { EdgeId, EdgeRouting, XYPoint } from '@likec4/core/types'
 import type { XYPosition } from '@xyflow/react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
 import type { Types } from '../../types'
+import { BBox, roundPoint } from '@likec4/core/geometry'
 import { css, cx } from '@likec4/styles/css'
 import { edgeControlPoints } from '@likec4/styles/recipes'
 import { useRafEffect } from '@react-hookz/web'
@@ -97,6 +98,7 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
   let labelX = labelBBox?.x ?? 0,
     labelY = labelBBox?.y ?? 0
 
+  // Internal state for label position during drag
   const [labelPos, setLabelPos] = useSetState<XYPosition>({
     x: labelXY?.x ?? labelX,
     y: labelXY?.y ?? labelY,
@@ -168,7 +170,12 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
     // Move the label with the edge and preserve its offset from the automatic position.
     const topLeft = labelTopLeftAt(path)
     const offset = labelOffsetRef.current
-    setLabelPos({ x: topLeft.x + offset.x, y: topLeft.y + offset.y })
+    setLabelPos(
+      roundPoint({
+        x: topLeft.x + offset.x,
+        y: topLeft.y + offset.y,
+      }),
+    )
   }, [edgePath.d, isControlPointDragging, routing])
 
   const updateEdgeData = useCallbackRef((controlPoints: XYPosition[]) => {
@@ -176,15 +183,15 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
     const topLeft = labelBBox && svgPathRef.current
       ? labelTopLeftAt(svgPathRef.current)
       : null
-    if (topLeft) {
+    if (topLeft && labelBBox) {
       const offset = labelOffsetRef.current
       diagram.updateEdgeData(id as EdgeId, {
         controlPoints,
-        labelBBox: {
+        labelBBox: BBox.round({
           ...labelBBox,
           x: topLeft.x + offset.x,
           y: topLeft.y + offset.y,
-        },
+        }),
       })
     } else {
       diagram.updateEdgeData(id as EdgeId, { controlPoints })
@@ -235,12 +242,14 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
 
     diagram.startEditing('edge')
     const newControlPoints = insertControlPoint(
-      xyflow.screenToFlowPosition(
-        {
-          x: e.clientX,
-          y: e.clientY,
-        },
-        { snapToGrid: false },
+      roundPoint(
+        xyflow.screenToFlowPosition(
+          {
+            x: e.clientX,
+            y: e.clientY,
+          },
+          { snapToGrid: false },
+        ),
       ),
     )
     diagram.updateEdgeData(id as EdgeId, { controlPoints: newControlPoints })
@@ -250,7 +259,7 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
   const updateLabelPosition = useCallbackRef((pos: XYPosition) => {
     if (labelBBox) {
       diagram.updateEdgeData(id as EdgeId, {
-        labelBBox: { ...labelBBox, x: pos.x, y: pos.y },
+        labelBBox: BBox.round({ ...labelBBox, x: pos.x, y: pos.y }),
         isLabelCustomized: true,
       })
     }
@@ -287,20 +296,26 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
     let pos = { x: labelBBox.x, y: labelBBox.y }
     let animationFrameId: number | null = null
 
+    const nextPos = (): XYPoint => {
+      const { x, y } = xyflow.screenToFlowPosition(clientPoint, { snapToGrid: false })
+      return { x: Math.round(x - grab.x), y: Math.round(y - grab.y) }
+    }
+
     const onPointerMove = (ev: PointerEvent) => {
       clientPoint.x = ev.clientX
       clientPoint.y = ev.clientY
-      if (!isSamePoint(initialPoint, clientPoint)) {
-        if (!hasMoved) {
-          hasMoved = true
-          diagram.startEditing('edge')
-          setIsLabelDragging(true)
-        }
+      if (!hasMoved && !isSamePoint(initialPoint, clientPoint)) {
+        hasMoved = true
+        diagram.startEditing('edge')
+        setIsLabelDragging(true)
+      }
+      if (hasMoved) {
         animationFrameId ??= requestAnimationFrame(() => {
           animationFrameId = null
-          const { x, y } = xyflow.screenToFlowPosition(clientPoint, { snapToGrid: false })
-          pos = { x: Math.round(x - grab.x), y: Math.round(y - grab.y) }
-          setLabelPos(pos)
+          const next = nextPos()
+          if (next.x !== pos.x || next.y !== pos.y) {
+            setLabelPos(pos = next)
+          }
         })
       }
       ev.stopPropagation()
@@ -311,6 +326,7 @@ export const RelationshipEdge = memoEdge<Types.EdgeProps<'relationship'>>((props
       domNode.removeEventListener('pointermove', onPointerMove, { capture: true })
       if (animationFrameId !== null) {
         cancelAnimationFrame(animationFrameId)
+        pos = nextPos()
       }
       if (hasMoved) {
         // Swallow the trailing click so dragging the label doesn't trigger navigation

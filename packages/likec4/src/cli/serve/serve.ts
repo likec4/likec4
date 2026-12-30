@@ -21,6 +21,11 @@ type HandlerParams = {
 
   useHashHistory: boolean | undefined
 
+  /**
+   * Try the next version of the UI
+   */
+  tryNext?: boolean | undefined
+
   webcomponentPrefix: string
 
   /*
@@ -103,6 +108,7 @@ export async function handler({
   projectsOverview,
   appConfigFile,
   useHashHistory,
+  tryNext,
   enableWebcomponent = true,
   enableHMR = true,
   base,
@@ -130,6 +136,7 @@ export async function handler({
     projectsOverview,
     likec4: languageServices,
     useHashHistory,
+    tryNext,
     listen,
     port,
     hmrPort,

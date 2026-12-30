@@ -5,6 +5,7 @@ import type {
 } from '$state/types'
 import type { ViewChange, ViewId } from '@likec4/core'
 import type { Locate as LocateRequest } from '@likec4/language-server/protocol'
+import type { Location } from 'vscode-languageserver-types'
 import { Examples } from '$/examples'
 import { nonNullable } from '@likec4/core'
 import { useSelector } from '@xstate/react'
@@ -64,6 +65,16 @@ export function usePlayground() {
       playgroundActor.send({
         type: 'workspace.openSources',
         target,
+      })
+    },
+
+    /**
+     * Shows the location in the editor (its file, the range selected)
+     */
+    revealLocation: (location: Location) => {
+      playgroundActor.send({
+        type: 'workspace.revealLocation',
+        location,
       })
     },
 

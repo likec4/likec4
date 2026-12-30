@@ -48,7 +48,8 @@ export function calcEdgeBounds(
     }
   }
 
-  if (labelBBox) {
+  // A label at (0, 0) has no position yet
+  if (labelBBox && (labelBBox.x !== 0 || labelBBox.y !== 0)) {
     minX = Math.min(minX, labelBBox.x)
     minY = Math.min(minY, labelBBox.y)
     maxX = Math.max(maxX, labelBBox.x + labelBBox.width)

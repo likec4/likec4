@@ -43,41 +43,37 @@ export function NavigationBreadcrumbs({ viewTitle, viewModel }: NavigationBreadc
     title: s.title,
   }))
 
-  const folderBreadcrumbs = folders.reduceRight(
-    (prev, { folderPath, title }, index, all) => [
-      <StyledNavigationPanel.Breadcrumb
-        key={folderPath}
-        layoutId={`folder-${index}`}
-        layoutAnchor={false}
-        layout="position"
-        data-dimmed="true"
-        css={{
-          userSelect: 'none',
-          maxWidth: '[150px]',
-          display: {
-            base: 'none',
-            '@/md': 'block',
-          },
-        }}
-        {...breadcrumbAnimation}
-        title={title}
-        onMouseEnter={() => actor.send({ type: 'breadcrumbs.mouseEnter.folder', folderPath })}
-        onMouseLeave={() => actor.send({ type: 'breadcrumbs.mouseLeave.folder', folderPath })}
-        onClick={e => {
-          e.stopPropagation()
-          actor.send({ type: 'breadcrumbs.click.folder', folderPath })
-        }}
-      >
-        {title}
-        <IconChevronRight
-          className={css({ color: 'text.subtle' })}
-          style={{ verticalAlign: 'text-bottom', height: '16px' }}
-          size={16} />
-      </StyledNavigationPanel.Breadcrumb>,
-      ...prev,
-    ],
-    [] as React.ReactNode[],
-  )
+  const folderBreadcrumbs = folders.map(({ folderPath, title }, index) => (
+    <StyledNavigationPanel.Breadcrumb
+      key={folderPath}
+      layoutId={`folder-${index}`}
+      layoutAnchor={false}
+      layout="position"
+      data-dimmed="true"
+      css={{
+        userSelect: 'none',
+        maxWidth: '[150px]',
+        display: {
+          base: 'none',
+          '@/md': 'block',
+        },
+      }}
+      {...breadcrumbAnimation}
+      title={title}
+      onMouseEnter={() => actor.send({ type: 'breadcrumbs.mouseEnter.folder', folderPath })}
+      onMouseLeave={() => actor.send({ type: 'breadcrumbs.mouseLeave.folder', folderPath })}
+      onClick={e => {
+        e.stopPropagation()
+        actor.send({ type: 'breadcrumbs.click.folder', folderPath })
+      }}
+    >
+      {title}
+      <IconChevronRight
+        className={css({ color: 'text.subtle' })}
+        style={{ verticalAlign: 'text-bottom', height: '16px' }}
+        size={16} />
+    </StyledNavigationPanel.Breadcrumb>
+  ))
 
   return (
     <m.div

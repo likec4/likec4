@@ -1,9 +1,12 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { LayoutedView, ProjectId, UnknownLayouted, ViewId } from '@likec4/core/types'
 import type { Project } from 'likec4:projects'
+import type { SetNonNullable, Simplify } from 'type-fest'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
-import { notFound } from '@tanstack/react-router'
+import { notFound, useSearch } from '@tanstack/react-router'
+import { shallowEqual } from 'fast-equals'
+import { computed } from 'nanostores'
 import { useMemo } from 'react'
 import { useLikeC4ProjectContext, useLikeC4ViewContext } from './context/safeCtx'
 
@@ -36,7 +39,7 @@ export function useLikeC4Views(): ReadonlyArray<LayoutedView> {
 }
 
 export function useCurrentViewId(): ViewId {
-  return useStore(useLikeC4ViewContext().$viewId)
+  return useLikeC4ViewContext().viewId
 }
 
 /**
@@ -51,7 +54,7 @@ export function useCurrentViewModel(): LikeC4Model.View<UnknownLayouted> {
 }
 
 export function useCurrentProjectId(): ProjectId {
-  return useStore(useLikeC4ProjectContext().$projectId)
+  return useLikeC4ProjectContext().projectId
 }
 
 export function useCurrentProject(): Project {
@@ -63,33 +66,54 @@ export function useCurrentProject(): Project {
  * Returns the current view and a function to set the layout type.
  */
 export function useViewContext() {
-  const projectCtx = useLikeC4ProjectContext()
-  const { $viewId, $view, setLayoutType } = useLikeC4ViewContext()
+  const { projectId, $model, $compareView, $diffState } = useLikeC4ProjectContext()
+  const { viewId, $view, setLayoutType } = useLikeC4ViewContext()
 
-  const projectId = useStore(projectCtx.$projectId)
-  const viewId = useStore($viewId)
-  const layoutedView = useStore($view)
-  const compareView = useStore(projectCtx.$compareView(viewId))
+  const $compareViewAtom = $compareView(viewId)
 
-  const base = {
+  const $viewAtom = useMemo(() => {
+    const result = computed([$view, $compareViewAtom, $diffState], (view, compareView, { diffId }) => {
+      return compareView ?
+        {
+          compareView,
+          diffId,
+          view: compareView,
+          isComparing: true,
+        } as const :
+        {
+          view,
+          diffId,
+          compareView: null,
+          isComparing: false,
+        } as const
+    })
+    result.eq = shallowEqual
+    return result
+  }, [$view, $compareViewAtom, $diffState])
+
+  const viewState = useStore($viewAtom)
+
+  const dynamicViewVariant = useSearch({
+    select: s => s.dynamic ?? false,
+    strict: false,
+  }) || undefined
+
+  return {
     projectId,
     viewId,
     setLayoutType,
-    $likec4model: projectCtx.$model,
+    $likec4model: $model,
+    dynamicViewVariant,
+    ...viewState,
   }
+}
+export type ViewContext = ReturnType<typeof useViewContext>
 
-  if (compareView) {
-    return {
-      ...base,
-      view: compareView,
-      compareView,
-      isComparing: true,
-    } as const
-  }
-  return {
-    ...base,
-    view: layoutedView,
-    compareView: null,
-    isComparing: false,
-  } as const
+/**
+ * The view context with the view there (loaded, not only in a diff)
+ */
+export type LoadedViewContext = Simplify<SetNonNullable<ViewContext, 'view'>>
+
+export function isLoadedViewContext(viewctx: ViewContext): viewctx is LoadedViewContext {
+  return !!viewctx.view
 }

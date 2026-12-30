@@ -1,8 +1,8 @@
 import type { ExclusiveUnion } from '@likec4/core/types'
 import type { JSX } from 'react/jsx-runtime'
+import { useCustomCompareMemo } from '@react-hookz/web'
+import { deepEqual } from 'fast-equals'
 import { type PropsWithChildren, createContext, useContext } from 'react'
-import { useSetState } from '../hooks/useSetState'
-import { useUpdateEffect } from '../hooks/useUpdateEffect'
 import { ComparingLayoutsProvider } from './ComparingLayoutsContext'
 
 const FeatureNames = [
@@ -22,6 +22,11 @@ const FeatureNames = [
   'NavigationButtons',
   'Notations',
   'DynamicViewWalkthrough',
+  /**
+   * Step outline docked inside the diagram while a walkthrough runs.
+   * Off when the host renders `SequenceOutline` itself.
+   */
+  'WalkthroughOutline',
   'FitView',
   'CompareWithLatest',
   /**
@@ -34,6 +39,20 @@ const FeatureNames = [
    */
   'Vscode',
   'ElementTags',
+  /**
+   * Show node toolbar in edit mode
+   */
+  'EditNodeToolbar',
+  /**
+   * Experimental: navigating between views, the camera goes through an element both views show
+   * (into it, out of it, or from its old place to its new one), or the views crossfade
+   */
+  'ExperimentalViewTransitions',
+  /**
+   * The sequence variant of a dynamic view fits by its width only: a long one starts at the top,
+   * and runs below the canvas. For a host where the reader can pan the diagram.
+   */
+  'FitSequenceByWidth',
 ] as const
 export type FeatureName = typeof FeatureNames[number]
 
@@ -56,6 +75,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableCompareWithLatest: false,
   enableControls: false,
   enableDynamicViewWalkthrough: false,
+  enableWalkthroughOutline: false,
   enableElementDetails: false,
   enableFocusMode: false,
   enableNavigateTo: false,
@@ -69,6 +89,9 @@ export const DefaultFeatures: EnabledFeatures = {
   enableVscode: false,
   enableElementTags: false,
   enableNotes: false,
+  enableExperimentalViewTransitions: false,
+  enableFitSequenceByWidth: false,
+  enableEditNodeToolbar: false,
 }
 const DiagramFeaturesContext = createContext<EnabledFeatures>(DefaultFeatures)
 
@@ -87,27 +110,19 @@ export function DiagramFeatures({
   }>
 >): JSX.Element {
   const outerScope = useContext(DiagramFeaturesContext)
-  const [scope, setScope] = useSetState(() => ({
-    ...outerScope,
-    ...features,
-    ...overrides,
-  }))
 
-  useUpdateEffect(
-    () => {
-      setScope({
-        ...outerScope,
-        ...features,
-        ...overrides,
-      })
-    },
-    [outerScope, features, overrides, setScope],
+  const thisFeatures = features ?? overrides
+
+  const scope = useCustomCompareMemo(
+    () => ({ ...outerScope, ...thisFeatures }),
+    [outerScope, thisFeatures],
+    deepEqual,
   )
 
   return (
-    <DiagramFeaturesContext.Provider value={scope}>
+    <DiagramFeaturesContext value={scope}>
       {children}
-    </DiagramFeaturesContext.Provider>
+    </DiagramFeaturesContext>
   )
 }
 
@@ -116,6 +131,7 @@ const overridesForOverlays: Partial<EnabledFeatures> = {
   enableReadOnly: true,
   enableAISemanticLayout: false,
   enableCompareWithLatest: false,
+  enableEditNodeToolbar: false,
 }
 DiagramFeatures.Overlays = ({ children }: PropsWithChildren) => {
   return (
@@ -123,6 +139,14 @@ DiagramFeatures.Overlays = ({ children }: PropsWithChildren) => {
       <ComparingLayoutsProvider value={false}>
         {children}
       </ComparingLayoutsProvider>
+    </DiagramFeatures>
+  )
+}
+
+DiagramFeatures.withOverrides = (overrides: Partial<EnabledFeatures>) => ({ children }: PropsWithChildren) => {
+  return (
+    <DiagramFeatures overrides={overrides}>
+      {children}
     </DiagramFeatures>
   )
 }

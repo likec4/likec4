@@ -1,5 +1,4 @@
 import type { Types } from '../types'
-import { ensureSizes } from '@likec4/core'
 import { ifilter, imap, invariant, toArray } from '@likec4/core/utils'
 import { css, cx } from '@likec4/styles/css'
 import { elementNode } from '@likec4/styles/recipes'
@@ -17,7 +16,7 @@ import {
   ElementData,
   ElementShape,
 } from '../../base-primitives'
-import { useDiagram, useXYStore } from '../../hooks'
+import { useDiagram, useLikeC4Styles, useXYStore } from '../../hooks'
 import { selectXYStore } from '../../hooks/useXYFlow'
 import { roundDpr } from '../../utils'
 
@@ -69,30 +68,39 @@ export function FloatingSequenceActors({ isActiveWalkthrough }: { isActiveWalkth
 
 const variants = {
   initial: {
-    opacity: .7,
+    opacity: .8,
     scale: 0.9,
+    originY: 0.1,
   },
   normal: {
     opacity: .95,
     scale: 1,
+    originY: 0.3,
   },
   hovered: {
     opacity: 1,
     scale: 1.07,
+    originY: 0.3,
   },
   tap: {
     opacity: 1,
     scale: 0.98,
+    originY: 0.5,
   },
   exit: {
     opacity: 0,
-    scale: 0.9,
+    scale: 0.6,
+    originY: 0.1,
+    transition: {
+      duration: 0.12,
+    },
   },
 } satisfies Variants
 
 function SequenceActor({ id, top }: { id: string; top: number }) {
   const node = useNodesData<Types.SequenceActorNode>(id)
   const diagram = useDiagram()
+  const styles = useLikeC4Styles()
 
   let { centerX, scale, width, height } = useXYStore(useCallback(state => {
     const node = state.nodeLookup.get(id)
@@ -131,7 +139,7 @@ function SequenceActor({ id, top }: { id: string; top: number }) {
     size,
     padding,
     textSize,
-  } = ensureSizes(data.style ?? {})
+  } = styles.nodeSizes(data.style).sizes
 
   return (
     <div

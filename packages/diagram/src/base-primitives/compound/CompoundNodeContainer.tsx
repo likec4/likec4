@@ -1,16 +1,16 @@
 import type { Color, ElementStyle } from '@likec4/core/types'
-import type { MotionStyle } from 'motion/react'
 import type { CSSProperties, HTMLAttributes, PropsWithChildren } from 'react'
 import type { BaseNode, BaseNodeProps } from '../../base/types'
 import { cx } from '@likec4/styles/css'
 import { compoundNode } from '@likec4/styles/recipes'
-import * as m from 'motion/react-m'
+import { m } from 'motion/react'
 import { useContext, useState } from 'react'
 import { clamp } from 'remeda'
 import { MAX_COMPOUND_DEPTH } from '../../base/const'
 import { StickyHeadersContext } from '../../base/StickyHeadersContext'
 import { useLikeC4Styles } from '../../hooks/useLikeC4Styles'
-import { CompoundHeaderContext, CompoundStickyHeader } from './CompoundHeader'
+import { CompoundStickyHeader } from './CompoundHeader'
+import { CompoundHeaderContext } from './CompoundHeaderContext'
 
 export type RequiredData = {
   color: Color
@@ -87,11 +87,12 @@ export function CompoundNodeContainer({
         compoundClass,
         className,
       )}
-      initial={false}
       {...dataAttributes}
       tabIndex={-1}
-      animate={opacityVars}
-      style={style as MotionStyle}
+      style={{
+        ...style,
+        ...opacityVars,
+      }}
       {...rest as any}
     >
       <CompoundHeaderContext.Provider value={stickyHeader}>

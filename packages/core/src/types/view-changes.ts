@@ -1,6 +1,6 @@
 import type { NonEmptyArray } from './_common'
 import type * as scalar from './scalar'
-import type { BorderStyle, ElementShape, ThemeColor } from './styles'
+import type { BorderStyle, ElementShape, IconSize, ShapeSize, SpacingSize, TextSize, ThemeColor } from './styles'
 import type { LayoutedView } from './view'
 import type { AutoLayoutDirection, EdgeRouting } from './view-common'
 
@@ -12,6 +12,10 @@ export namespace ViewChange {
       opacity?: number
       shape?: ElementShape
       color?: ThemeColor
+      size?: ShapeSize
+      padding?: SpacingSize
+      textSize?: TextSize
+      iconSize?: IconSize
     }
     targets: NonEmptyArray<scalar.Fqn | scalar.DeploymentFqn>
   }

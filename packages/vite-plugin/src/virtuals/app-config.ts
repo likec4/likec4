@@ -3,7 +3,7 @@ import type { VirtualModule } from './_shared'
 import { logGenerating } from '../logger'
 
 export function createAppConfigModule(
-  { webcomponentPrefix, title, useHashHistory, theme }: ResolvedLikeC4AppOptions,
+  { webcomponentPrefix, title, useHashHistory, theme, tryNext }: ResolvedLikeC4AppOptions,
 ): VirtualModule {
   return {
     name: 'app-config',
@@ -26,6 +26,8 @@ export let useHashHistory = ${useHashHistory}
 export let basepath = useHashHistory ? '/' : BASE
 
 export let isDevelopment = import.meta.env.DEV
+
+export let tryNext = ${tryNext}
 
 export let defaultTheme = ${JSON.stringify(theme ?? 'auto')}
 

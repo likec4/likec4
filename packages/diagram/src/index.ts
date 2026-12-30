@@ -5,14 +5,58 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-export { DefaultIconRenderer, IconRendererProvider } from './context/IconRenderer'
+export { DefaultIconRenderer, IconRenderer, IconRendererProvider } from './context/IconRenderer'
 
 export { MaxZoom, MinZoom } from './base/const'
 
+export { DefaultFeatures, DiagramFeatures, type EnabledFeatures } from './context/DiagramFeatures'
 export {
   LikeC4Diagram,
+  LikeC4DiagramCanvas,
+  type LikeC4DiagramCanvasProps,
+  LikeC4DiagramContainer,
+  type LikeC4DiagramContainerProps,
   type LikeC4DiagramProps,
+  LikeC4DiagramProvider,
+  type LikeC4DiagramProviderProps,
 } from './LikeC4Diagram'
+export { LikeC4DiagramUI } from './likec4diagram/DiagramUI'
+
+export { LikeC4ViewThumbnail } from './LikeC4ViewThumbnail'
+
+export {
+  type DiagramActorInput,
+  DiagramActorProvider,
+} from './likec4diagram/state/DiagramActorProvider'
+
+export {
+  extendDiagramActorLogic,
+  startDiagramActor,
+  useDiagramActorLogic,
+} from './likec4diagram/state/useDiagramActorLogic'
+
+export { createHotkeyActorLogic, type ListenToEscape } from './likec4diagram/state/hotkeyActor'
+export { selectEditToggle } from './likec4diagram/state/machine.setup'
+export type { DiagramActorRef } from './likec4diagram/state/types'
+export type { OutlineSteps } from './likec4diagram/ui'
+export { SequenceOutline } from './likec4diagram/ui'
+export { EditorPanel } from './navigationpanel/editorpanel'
+export {
+  type RelationshipDetailsActorRef,
+  type RelationshipDetailsInput,
+  type RelationshipDetailsLogic,
+  relationshipDetailsLogic,
+  type RelationshipDetailsRequest,
+} from './overlays/relationship-details/actor'
+export { RelationshipDetails } from './overlays/relationship-details/RelationshipDetails'
+export {
+  type RelationshipsBrowserActorRef,
+  type RelationshipsBrowserInput,
+  type RelationshipsBrowserLogic,
+  relationshipsBrowserLogic,
+  type RelationshipsBrowserRequest,
+} from './overlays/relationships-browser/actor'
+export { RelationshipsBrowser } from './overlays/relationships-browser/RelationshipsBrowser'
 
 export type {
   ElementIconRenderer,
@@ -34,11 +78,13 @@ export type {
 export {
   LikeC4ModelProvider,
   type LikeC4ModelProviderProps,
+  LikeC4StylesProvider,
 } from './LikeC4ModelProvider'
 
 export {
   LikeC4EditorProvider,
   type LikeC4EditorProviderProps,
+  useOptionalLikeC4Editor,
 } from './editor/LikeC4EditorProvider'
 
 export {
@@ -46,6 +92,10 @@ export {
   type LikeC4EditorCallbacks,
   type LikeC4EditorChangeResult,
 } from './editor/LikeC4EditorCallbacks'
+
+export {
+  useEditorActorLogic,
+} from './editor/useEditorActorLogic'
 
 export {
   LikeC4ProjectsProvider,
@@ -68,6 +118,8 @@ export {
   type DiagramCompareLayoutState,
   useDiagramCompareLayout,
 } from './hooks/useDiagramCompareLayout'
+
+export { type DriftKind, driftKind, driftReasonKind } from './utils/drift-kind'
 
 export {
   useLikeC4Model,
@@ -133,7 +185,7 @@ export { SearchPanelContent } from './search/Search'
 export { SearchControl } from './components/SearchControl'
 
 export { createViewSearch, viewTitleWithFolder } from './search/components/utils'
-export { createFuzzySearch } from './search/fuzzy'
+export { createFuzzySearch, createRankedSearch, type SearchExpression } from './search/fuzzy'
 export { matchesMetadataSearch, METADATA_SEARCH_PREFIX } from './search/metadata-search'
 
 export { DefaultMantineProvider, LikeC4MantineProvider } from './LikeC4MantineProvider'
@@ -147,4 +199,7 @@ export {
 
 export { defineLikeC4Webcomponent } from './webcomponent/defineWebcomponent'
 
+export { LikeC4Tag } from './components/LikeC4Tag'
+export { MarkdownWithRefs } from './components/markdown'
 export { ViewIcon } from './components/ViewIcon'
+export type { MarkdownRefActions } from './hooks/useDiagramMarkdownRefActions'

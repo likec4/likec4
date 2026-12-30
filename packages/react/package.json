@@ -37,11 +37,15 @@
     "@floating-ui/dom": "catalog:react",
     "@mantine/core": "catalog:mantine",
     "@mantine/hooks": "catalog:mantine",
+    "@xstate/react": "catalog:xstate",
+    "@xstate/store": "catalog:xstate",
+    "@xstate/store-react": "catalog:xstate",
     "immer": "catalog:utils",
     "motion": "catalog:react",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "type-fest": "catalog:externals",
+    "xstate": "catalog:xstate",
     "zod": "catalog:externals"
   },
   "devDependencies": {
@@ -64,9 +68,6 @@
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitejs/plugin-react": "catalog:vite",
-    "@xstate/react": "catalog:xstate",
-    "@xstate/store": "catalog:xstate",
-    "@xstate/store-react": "catalog:xstate",
     "@xyflow/react": "catalog:xyflow",
     "@xyflow/system": "catalog:xyflow",
     "bezier-js": "^6.1.4",
@@ -91,7 +92,7 @@
     "use-sync-external-store": "catalog:react",
     "vite": "catalog:vite",
     "vite-plugin-dts": "catalog:vite",
-    "xstate": "catalog:xstate",
+
     "zx": "catalog:"
   }
 }

@@ -7,6 +7,7 @@ import {
   type RootContainerContextType,
   RootContainerContextProvider,
 } from '../context/RootContainerContext'
+import { useCallbackRef } from '../hooks'
 
 function usePanningState(reduceGraphics: boolean) {
   const [$panning] = useState(() => atom(false))
@@ -32,60 +33,58 @@ function usePanningState(reduceGraphics: boolean) {
     $panning.set(isPanning.current)
   })
 
+  const startPanning = useCallbackRef(() => {
+    isPanning.current = true
+    cancelStopPanning()
+    // if not already panning
+    if ($panning.value !== true) {
+      startPanningTimer.current ??= window.setTimeout(() => {
+        updateAtom()
+        startPanningTimer.current = null
+      }, reduceGraphics ? 200 : 1500)
+    }
+  })
+
+  const stopPanning = useCallbackRef(() => {
+    cancelStopPanning()
+    let delay = 150
+    // in reduced graphics mode, we want to keep panning state for a bit longer
+    // to avoid flickering when user stops panning
+    if (reduceGraphics) {
+      delay = 400
+    }
+    // debounce stop panning to avoid flickering
+    stopPanningTimer.current = window.setTimeout(() => {
+      isPanning.current = false
+      stopPanningTimer.current = null
+      // The pending start timer is kept on purpose: it publishes `isPanning.current`, not `true`.
+      // If panning resumes before it fires (moveStart -> moveEnd -> moveStart),
+      // the gesture keeps the original activation deadline instead of waiting for a new delay.
+      // there was no start panning event and we are still panning - update atom
+      if (!startPanningTimer.current) {
+        updateAtom()
+      }
+    }, delay)
+  })
+
+  const resetPanning = useCallbackRef(() => {
+    cancelStartPanning()
+    cancelStopPanning()
+    isPanning.current = false
+    $panning.set(false)
+  })
+
   useUnmountEffect(() => {
     cancelStartPanning()
     cancelStopPanning()
   })
 
-  return useMemo(() => {
-    const startPanning = () => {
-      isPanning.current = true
-      cancelStopPanning()
-      // if not already panning
-      if ($panning.value !== true) {
-        startPanningTimer.current ??= window.setTimeout(() => {
-          updateAtom()
-          startPanningTimer.current = null
-        }, reduceGraphics ? 200 : 1500)
-      }
-    }
-
-    const stopPanning = () => {
-      cancelStopPanning()
-      let delay = 150
-      // in reduced graphics mode, we want to keep panning state for a bit longer
-      // to avoid flickering when user stops panning
-      if (reduceGraphics) {
-        delay = 400
-      }
-      // debounce stop panning to avoid flickering
-      stopPanningTimer.current = window.setTimeout(() => {
-        isPanning.current = false
-        stopPanningTimer.current = null
-        // The pending start timer is kept on purpose: it publishes `isPanning.current`, not `true`.
-        // If panning resumes before it fires (moveStart -> moveEnd -> moveStart),
-        // the gesture keeps the original activation deadline instead of waiting for a new delay.
-        // there was no start panning event and we are still panning - update atom
-        if (!startPanningTimer.current) {
-          updateAtom()
-        }
-      }, delay)
-    }
-
-    const resetPanning = () => {
-      cancelStartPanning()
-      cancelStopPanning()
-      isPanning.current = false
-      $panning.set(false)
-    }
-
-    return {
-      $panning,
-      startPanning,
-      stopPanning,
-      resetPanning,
-    }
-  }, [$panning, reduceGraphics])
+  return useMemo(() => ({
+    $panning,
+    startPanning,
+    stopPanning,
+    resetPanning,
+  }), [$panning, startPanning, stopPanning, resetPanning])
 }
 
 export function RootContainer({

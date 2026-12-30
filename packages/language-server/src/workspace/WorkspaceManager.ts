@@ -31,6 +31,9 @@ function sameKeys(a: ReadonlyMap<string, unknown>, b: ReadonlyMap<string, unknow
   return a.size === b.size && [...a.keys()].every(k => b.has(k))
 }
 
+const WorkspaceUriTag = Symbol.for('workspaceUri')
+const WorkspaceURLTag = Symbol.for('workspaceURL')
+
 export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
   protected override readonly fileSystemProvider: FileSystemProvider
 
@@ -299,7 +302,7 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
       this.#logger.warn('Workspace not initialized, returning empty URI')
       return URI.parse('file:///')
     }
-    return memoizeProp(this, 'workspaceUri', () => {
+    return memoizeProp(this, WorkspaceUriTag, () => {
       const workspace = this.workspace()
       invariant(workspace, 'Workspace not initialized')
       return URI.parse(workspace.uri)
@@ -345,7 +348,7 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
       this.#logger.warn('Workspace not initialized, returning empty URL')
       return new URL('file:///')
     }
-    return memoizeProp(this, 'workspaceURL', () => {
+    return memoizeProp(this, WorkspaceURLTag, () => {
       const workspace = this.workspace()
       invariant(workspace, 'Workspace not initialized')
       return new URL(workspace.uri)

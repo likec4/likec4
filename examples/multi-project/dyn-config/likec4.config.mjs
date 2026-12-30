@@ -5,6 +5,9 @@ export default defineConfig({
   name: 'dyn-config',
   title: 'Dynamic Config',
   generators,
+  metadata: {
+    'area': 'Multi-Projects',
+  },
   styles: {
     defaults: {
       opacity: 10,

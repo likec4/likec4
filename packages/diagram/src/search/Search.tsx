@@ -36,7 +36,7 @@ const classes = {
   body: overlayClasses.body,
 }
 
-export const scrollAreaCss = css({
+const scrollAreaCss = css({
   height: [
     '100%',
     '100cqh',

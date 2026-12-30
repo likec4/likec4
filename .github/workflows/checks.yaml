@@ -44,10 +44,11 @@ jobs:
         working-directory: packages/core
         run: pnpm vitest --typecheck.only
 
+      # Type-aware rules read the declarations built by the typecheck above,
+      # and e2e is skipped: it is a separate workspace, its dependencies are not installed here
       # https://oxc.rs/docs/guide/usage/linter/type-aware.html#monorepos-and-build-outputs
-      # Temporarily disabled - need to fix oxc issues, not reproducible
-      # - name: 🧹 lint
-      #   run: pnpm ci:lint
+      - name: 🧹 lint
+        run: pnpm ci:lint
 
   check-build:
     name: 🛠️ build
@@ -133,7 +134,10 @@ jobs:
           compression-level: 9
           retention-days: 5
 
+  # Off for now: the job waits in the queue for a runner until it is cancelled, and fails the whole run.
+  # To turn it on, remove `if` and add the job to `needs` of the quality gate
   check-on-macos:
+    if: false
     name: macOS ARM64 tests
     timeout-minutes: 20
     runs-on: macos-26
@@ -367,7 +371,6 @@ jobs:
       - check-types
       - check-build
       - check-on-windows
-      - check-on-macos
       - check-tests
       - check-docs-astro
       - check-playground

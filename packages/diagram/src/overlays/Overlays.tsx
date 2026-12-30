@@ -65,7 +65,7 @@ function OverlaysSurface({ overlaysActorRef }: OverlaysProps) {
   const isActiveOverlay = overlays.some((overlay) => overlay.type === 'elementDetails')
 
   useEffect(() => {
-    const xyflowDomNode = diagram.getContext().xystore.getState().domNode
+    const xyflowDomNode = diagram.getContext().xystore?.getState().domNode
     const xyflowRendererDom = xyflowDomNode?.querySelector<HTMLDivElement>('.react-flow__renderer')
     if (!xyflowRendererDom || isMotionReduced) return
     const current = animate(xyflowRendererDom, {

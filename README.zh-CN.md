@@ -4,7 +4,7 @@
 
 使用由代码生成且始终保持最新的实时图表，可视化、协作并演进软件架构。
 
-[文档](https://likec4.dev/) - [在线演练场](https://playground.likec4.dev/) - [演示](https://template.likec4.dev/view/index)
+[文档](https://likec4.dev/) - [在线演练场](https://playground.likec4.dev/) - [演示](https://template.likec4.dev/)
 
 <a href="https://www.npmjs.com/package/likec4" target="_blank"> ![NPM 版本](https://img.shields.io/npm/v/likec4) </a>
 <a href="https://www.npmjs.com/package/likec4" target="_blank">![NPM 下载量](https://img.shields.io/npm/dm/likec4)</a>
@@ -42,7 +42,7 @@ npx likec4 start
 </div>
 
 模板仓库 — [likec4/template](https://github.com/likec4/template)\
-已部署至 — [https://template.likec4.dev](https://template.likec4.dev/view/index)
+已部署至 — [https://template.likec4.dev](https://template.likec4.dev/)
 
 查看[教程](https://likec4.dev/tutorial/)，快速了解 LikeC4。
 

@@ -2,7 +2,7 @@
 
 Visualize, collaborate on, and evolve your software architecture with always up-to-date, live diagrams generated from your code.
 
-[docs](https://likec4.dev/) - [playground](https://playground.likec4.dev/) - [demo](https://template.likec4.dev/view/index)
+[docs](https://likec4.dev/) - [playground](https://playground.likec4.dev/) - [demo](https://template.likec4.dev/)
 
 <a href="https://www.npmjs.com/package/likec4" target="_blank"> ![NPM Version](https://img.shields.io/npm/v/likec4) </a>
 <a href="https://www.npmjs.com/package/likec4" target="_blank">![NPM Downloads](https://img.shields.io/npm/dm/likec4)</a>
@@ -40,7 +40,7 @@ And result:
 </div>
 
 Template repository - [likec4/template](https://github.com/likec4/template)\
-Deployed - [https://template.likec4.dev](https://template.likec4.dev/view/index/)
+Deployed - [https://template.likec4.dev](https://template.likec4.dev/)
 
 Check the [Tutorial](https://likec4.dev/tutorial/) - a bit better overview of LikeC4.
 
@@ -59,8 +59,8 @@ The extension provides (via [language server protocol](https://microsoft.github.
 Extension is universal and can run as web-version.\
 Open [likec4/template](https://github.com/likec4/template) in the browser using any of:
 
-- [github.dev](https://github.dev/likec4/template/blob/main/src/model.c4)
-- [vscode.dev](https://vscode.dev/github/likec4/template/blob/main/src/model.c4)
+- [github.dev](https://github.dev/likec4/template)
+- [vscode.dev](https://vscode.dev/github/likec4/template)
 
 ## Getting help
 

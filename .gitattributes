@@ -5,3 +5,4 @@ packages/likec4/src/cli/publish/__fixtures__/**/*.svg -text
 *.snap            text eol=lf
 *.mmd             text eol=lf
 *.puml            text eol=lf
+packages/layouts/**/__snapshots__/*.svg text eol=lf

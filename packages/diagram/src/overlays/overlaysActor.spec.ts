@@ -93,3 +93,35 @@ describe('overlays: change.elementDetails', () => {
     actor.stop()
   })
 })
+
+describe('overlays: requests of the relationships browser', () => {
+  it('opens the relationship details the browser asks for', () => {
+    const actor = createActor(
+      overlaysActorLogic.provide({
+        actors: {
+          hotkey: fromCallback(() => () => {}),
+        },
+      }),
+      { input: {} as never },
+    ).start()
+    actor.send({
+      type: 'open.relationshipsBrowser',
+      subject: scalar.Fqn('cloud'),
+      viewId: currentView.id,
+      scope: 'view',
+    })
+
+    actor.send({
+      type: 'relationshipsBrowser.openRelationshipDetails',
+      viewId: currentView.id,
+      source: scalar.Fqn('cloud'),
+      target: scalar.Fqn('amazon'),
+    })
+
+    expect(actor.getSnapshot().context.overlays.map(o => o.type)).toEqual([
+      'relationshipsBrowser',
+      'relationshipDetails',
+    ])
+    actor.stop()
+  })
+})

@@ -27,6 +27,7 @@ export type AppViteOptions =
     LikeC4VitePluginOptions,
     | 'openInEditor'
     | 'useHashHistory'
+    | 'tryNext'
     | 'webcomponentPrefix'
     | 'customization'
     | 'ai'

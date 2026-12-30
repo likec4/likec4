@@ -62,7 +62,7 @@ export class StageFinal {
       // filter(c => {
       //   return (leafs.has(c.source) && leafs.has(c.target)) || c.hasDirectDeploymentRelation()
       // }),
-      cleanCrossBoundary,
+      connections => cleanCrossBoundary(connections, memory.explicitConnections),
       cleanRedundantRelationships,
     )
 

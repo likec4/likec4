@@ -1,7 +1,8 @@
 import type { LikeC4Model, LikeC4ViewModel } from '@likec4/core/model'
 import type * as t from '@likec4/core/types'
 import type { LayoutedView } from '@likec4/core/types'
-import { type PropsWithChildren, createContext, useContext } from 'react'
+import { LikeC4Styles } from '@likec4/core/styles'
+import { type PropsWithChildren, createContext, use, useContext } from 'react'
 
 type UnknownLayouted = t.aux.UnknownLayouted
 
@@ -30,4 +31,13 @@ export function useOptionalLikeC4Model<A extends t.aux.Any = UnknownLayouted>():
 
 export function useOptionalCurrentViewModel(): CurrentViewModel | null {
   return useContext(CurrentViewModelCtx)
+}
+
+/**
+ * Set by {@link LikeC4ModelProvider}
+ */
+export const StylesContextProvider = createContext<LikeC4Styles>(LikeC4Styles.DEFAULT)
+
+export function useLikeC4Styles(): LikeC4Styles {
+  return use(StylesContextProvider)
 }

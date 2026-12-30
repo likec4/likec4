@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1182 384" width="1182" height="384">
+<style>
+  text { font: 12px sans-serif; fill: #222 }
+  .bounds { fill: #fff; stroke: #bbb; stroke-dasharray: 2 4 }
+  .compound { fill: #8883; stroke: #888 }
+  .subflow { fill: #a4d1; stroke: #a4d }
+  .subflow-title { fill: #a4d }
+  .lifeline { stroke: #999; stroke-dasharray: 4 4 }
+  .actor { fill: #cde; stroke: #468 }
+  .port { fill: #468 }
+  .label { fill: #ffec; stroke: #cc8 }
+  .step { fill: none; stroke: #222; marker-end: url(#arrow) }
+</style>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>
+<rect x="0" y="0" width="1142" height="344" class="bounds"/>
+<rect x="250" y="0" width="264" height="338" class="compound"/>
+<text x="256" y="14">shop-1</text>
+<rect x="878" y="0" width="264" height="338" class="compound"/>
+<text x="884" y="14">shop-2</text>
+<rect x="564" y="0" width="264" height="338" class="compound"/>
+<text x="570" y="14">bank</text>
+<path d="M 100 152 V 344" class="lifeline"/>
+<rect x="0" y="52" width="200" height="100" class="actor"/>
+<text x="100" y="102" text-anchor="middle">customer</text>
+<path d="M 382 152 V 344" class="lifeline"/>
+<rect x="282" y="52" width="200" height="100" class="actor"/>
+<text x="382" y="102" text-anchor="middle">shop.ui</text>
+<path d="M 696 152 V 344" class="lifeline"/>
+<rect x="596" y="52" width="200" height="100" class="actor"/>
+<text x="696" y="102" text-anchor="middle">bank.payments</text>
+<path d="M 1010 152 V 344" class="lifeline"/>
+<rect x="910" y="52" width="200" height="100" class="actor"/>
+<text x="1010" y="102" text-anchor="middle">shop.api</text>
+<rect x="97" y="204" width="6" height="40" class="port"/>
+<rect x="379" y="212" width="6" height="24" class="port"/>
+<rect x="379" y="226" width="6" height="40" class="port"/>
+<rect x="693" y="234" width="6" height="24" class="port"/>
+<rect x="693" y="248" width="6" height="40" class="port"/>
+<rect x="1007" y="256" width="6" height="24" class="port"/>
+<path d="M 100 224 L 382 224" class="step"/>
+<rect x="112" y="230" width="44" height="26" class="label"/>
+<text x="116" y="244">1 pays</text>
+<path d="M 382 246 L 696 246" class="step"/>
+<rect x="394" y="252" width="79" height="26" class="label"/>
+<text x="398" y="266">2 redirects</text>
+<path d="M 696 268 L 1010 268" class="step"/>
+<rect x="708" y="274" width="72" height="26" class="label"/>
+<text x="712" y="288">3 confirms</text>
+</svg>

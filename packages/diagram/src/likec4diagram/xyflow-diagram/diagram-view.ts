@@ -109,9 +109,6 @@ export function diagramToXY(opts: {
   const viewLayoutDir = view.autoLayout?.direction ?? 'TB'
   const isDynamic = view._type === 'dynamic'
 
-  //
-  const deletable = view._type !== 'dynamic'
-
   type TraverseItem = {
     node: DiagramNode
     parent: DiagramNode | null
@@ -170,7 +167,6 @@ export function diagramToXY(opts: {
 
     const base = {
       id,
-      deletable,
       position,
       zIndex: isCompound ? ZIndexes.Compound : ZIndexes.Element,
       style: {
@@ -184,6 +180,9 @@ export function diagramToXY(opts: {
       hidden: node.kind !== GroupElementKind && !visiblePredicate(node),
       ...(parent && {
         parentId: ns + parent.id,
+      }),
+      ...(isDynamic && {
+        deletable: false,
       }),
     } satisfies Omit<Types.Node, 'data' | 'type'>
 
@@ -350,7 +349,9 @@ export function diagramToXY(opts: {
       className: diffClassName(edge.diffStatus),
       zIndex: ZIndexes.Edge,
       hidden: !visiblePredicate(edge),
-      deletable,
+      ...(isDynamic && {
+        deletable: false,
+      }),
       data: {
         id: edge.id,
         label: edge.label,
