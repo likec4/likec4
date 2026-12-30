@@ -1,2 +1,2 @@
 @../../../../../.agents/instructions/sequence.md
-@../../../../../.agents/instructions/webapp.md
+@../../../../../.agents/instructions/diagram.md

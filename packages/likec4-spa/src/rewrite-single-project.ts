@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 
-const REWRITTEN_SEGMENTS = ['view', 'embed', 'export'] as const
+const REWRITTEN_SEGMENTS = ['view', 'next', 'embed', 'export'] as const
+
+/**
+ * Segments rewritten only with something after them: bare `/next` is the workspace home,
+ * its route sends a single project to a view
+ */
+const BARE_KEPT_SEGMENTS: ReadonlySet<string> = new Set(['next'])
 
 export type SingleProjectRewriteOptions = {
   /**
@@ -18,7 +24,10 @@ function projectPrefix(firstProjectId: string): string {
 
 function shouldRewriteInputPath(pathname: string): boolean {
   for (const segment of REWRITTEN_SEGMENTS) {
-    if (pathname === `/${segment}` || pathname.startsWith(`/${segment}/`)) {
+    if (pathname === `/${segment}` || pathname === `/${segment}/`) {
+      return !BARE_KEPT_SEGMENTS.has(segment)
+    }
+    if (pathname.startsWith(`/${segment}/`)) {
       return true
     }
   }
@@ -26,8 +35,9 @@ function shouldRewriteInputPath(pathname: string): boolean {
 }
 
 /**
- * Maps public single-project URLs (`/view/...`, `/embed/...`, `/export/...`)
+ * Maps public single-project URLs (`/view/...`, `/next/...`, `/embed/...`, `/export/...`)
  * onto the canonical multi-project tree under `/project/<id>/...`.
+ * Bare `/next` stays: it is the workspace home (see {@link BARE_KEPT_SEGMENTS}).
  *
  * Leaves `/`, `/projects`, `/project/...`, `/single-index`, `/webcomponent` alone.
  * Does not rewrite `/` → `/project/<id>/` (avoids a root redirect loop).

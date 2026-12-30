@@ -25,7 +25,7 @@ import {
   cancelFitDiagram,
   collapseOrExpandSequenceFlow,
   emitEdgeClick,
-  emitPaneClick,
+  emitPaneDblClick,
   fitFocusedBounds,
   resetLastClickedNode,
   resetSelection,
@@ -34,7 +34,7 @@ import {
   stopHotKeyActor,
   updateView,
 } from './machine.actions'
-import { type Context, machine, targetState, to } from './machine.setup'
+import { type Context, isCanvasDetach, machine, targetState, to } from './machine.setup'
 import { WalkthroughPanelWidthPersistence } from './persistence'
 
 const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: { stepnum: number } } =>
@@ -47,14 +47,21 @@ const byId = (id: string) => <E extends Types.AnyEdge>(e: E): e is E & { data: {
 const resizedOutlinePanelWidth = (width: number, { xystore }: Pick<Context, 'xystore'>) =>
   roundDpr(Math.min(Math.max(width, 240), xystore.getState().width * 0.85))
 
+/**
+ * Width the outline docked over the canvas takes, kept clear when fitting the active step.
+ * Zero when the host renders the outline outside the canvas.
+ */
 const outlinePanelWidth = (
-  { activeWalkthrough, walkthroughPanelWidth, xystore }: Pick<
+  { activeWalkthrough, walkthroughPanelWidth, xystore, features }: Pick<
     Context,
-    'activeWalkthrough' | 'walkthroughPanelWidth' | 'xystore'
+    'activeWalkthrough' | 'walkthroughPanelWidth' | 'xystore' | 'features'
   >,
 ) => {
   if (activeWalkthrough) {
     return activeWalkthrough.outlinePanelWidth
+  }
+  if (!features.enableWalkthroughOutline) {
+    return 0
   }
   // Width picked in a previous walkthrough, clamped to the current canvas
   if (walkthroughPanelWidth !== null) {
@@ -240,41 +247,68 @@ const emitWalkthroughStep = () =>
     }
   })
 
+/**
+ * A dynamic view walkthrough: one step active at a time, the outline beside it.
+ *
+ * The session (active step, the viewport to return to, the `walkthroughStarted` /
+ * `walkthroughStopped` events) starts in `starting` and ends on exit, unless the canvas
+ * detaches: then the walkthrough survives in `detached` and comes back to `active`
+ * through the history of `ready`. `active` holds what needs the canvas or the document:
+ * the step highlight and the hotkeys; its entry runs again on that return.
+ */
 export const walkthrough = machine.createStateConfig({
   id: targetState.walkthrough.slice(1),
-  entry: [
-    cancelEditing(),
-    cancelFitDiagram(),
-    assignViewportBefore(),
-    assign(({ context, event }) => {
-      assertEvent(event, 'walkthrough.start')
-      const stepId = event.stepId
-        // or just take first
-        ?? firstBy(context.xyedges, (e) => isStepPath(e.data.id))?.data.id
+  initial: 'starting',
+  states: {
+    starting: {
+      entry: [
+        cancelEditing(),
+        cancelFitDiagram(),
+        assignViewportBefore(),
+        assign(({ context, event }) => {
+          assertEvent(event, 'walkthrough.start')
+          const stepId = event.stepId
+            // or just take first
+            ?? firstBy(context.xyedges, (e) => isStepPath(e.data.id))?.data.id
 
-      return {
-        activeWalkthrough: isStepPath(stepId)
-          ? {
-            stepId,
-            activeFlow: parentFlow(stepId),
-            outlinePanelWidth: outlinePanelWidth(context),
+          return {
+            activeWalkthrough: isStepPath(stepId)
+              ? {
+                stepId,
+                activeFlow: parentFlow(stepId),
+                outlinePanelWidth: outlinePanelWidth(context),
+              }
+              : null,
           }
-          : null,
-      }
-    }),
-    updateActiveWalkthroughState(),
-    fitFocusedBounds(),
-    emitWalkthroughStarted(),
-    startHotKeyActor(),
-  ],
-  exit: [
-    stopHotKeyActor(),
-    cancelFitDiagram(),
-    clearWalkthroughState(),
-    resetSelection(),
-    returnViewportBefore(),
-    emitWalkthroughStopped(),
-  ],
+        }),
+        updateActiveWalkthroughState(),
+        fitFocusedBounds(),
+        emitWalkthroughStarted(),
+      ],
+      always: 'active',
+    },
+    active: {
+      entry: [
+        // also after a return from `detached`: the edges may have been rebuilt meanwhile
+        // (the viewport comes back as it was, no fit here)
+        updateActiveWalkthroughState(),
+        startHotKeyActor(),
+      ],
+      exit: [
+        stopHotKeyActor(),
+        cancelFitDiagram(),
+      ],
+    },
+  },
+  exit: enqueueActions(({ event, enqueue }) => {
+    if (isCanvasDetach(event)) {
+      return
+    }
+    enqueue(clearWalkthroughState())
+    enqueue(resetSelection())
+    enqueue(returnViewportBefore())
+    enqueue(emitWalkthroughStopped())
+  }),
   on: {
     'key.esc': {
       target: targetState.idle,
@@ -290,6 +324,19 @@ export const walkthrough = machine.createStateConfig({
     },
     'key.arrow.down': {
       actions: raise({ type: 'walkthrough.step', direction: 'next' }),
+    },
+    // Fitting during a walkthrough keeps the active step in view, not the whole diagram:
+    // the canvas resizes when the host opens a dock beside it
+    'xyflow.fitDiagram': {
+      guard: 'enabled: FitView',
+      actions: [
+        assign({
+          viewportChangedManually: false,
+        }),
+        enqueueActions(({ event, enqueue }) => {
+          enqueue(fitFocusedBounds(event.duration !== undefined ? { duration: event.duration } : undefined))
+        }),
+      ],
     },
     'sequence.flow.*': {
       actions: [
@@ -362,6 +409,7 @@ export const walkthrough = machine.createStateConfig({
         guard: 'click: active walkthrough step',
         actions: [
           fitFocusedBounds(),
+          resetLastClickedNode(),
           emitEdgeClick(),
         ],
       },
@@ -379,6 +427,7 @@ export const walkthrough = machine.createStateConfig({
               },
             }
           }),
+          resetLastClickedNode(),
           updateActiveWalkthroughState(),
           fitFocusedBounds({ duration: 600 }),
           emitEdgeClick(),
@@ -386,6 +435,7 @@ export const walkthrough = machine.createStateConfig({
         ],
       },
     ],
+    'xyflow.edgeDoubleClick': {},
     'xyflow.nodeClick': {
       guard: 'click: node.type = seq-subflow',
       actions: [
@@ -436,7 +486,7 @@ export const walkthrough = machine.createStateConfig({
     'xyflow.paneDblClick': {
       actions: [
         resetLastClickedNode(),
-        emitPaneClick(),
+        emitPaneDblClick(),
       ],
       ...to.idle,
     },

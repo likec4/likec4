@@ -30,9 +30,12 @@ describe('MCP tool protocol round-trip', () => {
       expect(content['children']).toEqual(['cloud.ui'])
     })
 
-    it('exposes content array (CallToolResult shape) on every response', async ({ callTool, expect }) => {
+    it('mirrors structuredContent as a JSON text block for content-only clients', async ({ callTool, expect }) => {
       const result = await callTool('read-element', { id: 'cloud', project: 'default' })
-      expect(Array.isArray(result.content)).toBe(true)
+      const content = textContent(result)
+      expect(content).toHaveLength(1)
+      expect(content[0]?.type).toBe('text')
+      expect(JSON.parse(content[0]?.text ?? '')).toEqual(structured(result))
     })
   })
 
@@ -60,6 +63,19 @@ describe('MCP tool protocol round-trip', () => {
       expect(result.isError).toBe(true)
       const content = textContent(result)
       expect(content[0]?.text).toMatch(/not found/i)
+    })
+  })
+
+  describe('input schemas', () => {
+    // Copilot Studio throws on a numeric exclusiveMinimum: https://learn.microsoft.com/microsoft-copilot-studio/mcp-troubleshooting
+    it('have no exclusive bounds', async ({ pair, expect }) => {
+      const { tools } = await pair.client.listTools()
+      const withExclusiveBounds = tools
+        .filter(tool => /"exclusive(Minimum|Maximum)"/.test(JSON.stringify(tool.inputSchema)))
+        .map(tool => tool.name)
+
+      expect(tools).not.toHaveLength(0)
+      expect(withExclusiveBounds).toEqual([])
     })
   })
 })

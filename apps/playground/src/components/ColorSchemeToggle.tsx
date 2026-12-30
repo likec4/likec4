@@ -1,27 +1,20 @@
-import { css } from '@likec4/styles/css'
-import { ActionIcon, useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
+import { useComputedColorScheme, useMantineColorScheme } from '@mantine/core'
 import { IconMoonStars, IconSun } from '@tabler/icons-react'
+import { IconButton } from './appshell/ui'
 
 export function ColorSchemeToggle() {
   const { setColorScheme } = useMantineColorScheme()
   const computedColorScheme = useComputedColorScheme('light', { getInitialValueInEffect: true })
 
   return (
-    <ActionIcon
-      className={css({
-        width: '[18px]',
-        height: '[18px]',
-      })}
-      visibleFrom="lg"
-      size={'md'}
-      variant="subtle"
-      color="gray"
+    <IconButton
+      type="button"
       onClick={() => setColorScheme(computedColorScheme === 'light' ? 'dark' : 'light')}
-      aria-label="Toggle color scheme"
+      aria-label={computedColorScheme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}
     >
       {computedColorScheme === 'light'
-        ? <IconMoonStars stroke={1.5} />
-        : <IconSun stroke={1.5} />}
-    </ActionIcon>
+        ? <IconMoonStars size={16} stroke={1.5} />
+        : <IconSun size={16} stroke={1.5} />}
+    </IconButton>
   )
 }

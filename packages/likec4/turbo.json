@@ -14,6 +14,7 @@
         "dist/**",
         "skills/**",
         "react/**",
+        "styles/**",
         "__app__/**",
         "config/schema.json",
         "vite-plugin-modules.d.ts"

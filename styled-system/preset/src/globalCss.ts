@@ -47,10 +47,8 @@ export const globalCss = defineGlobalStyles({
     width: 'auto',
     height: 'auto',
     display: {
-      _reduceGraphicsOnPan: 'none',
       _smallZoom: 'none',
     },
-    willChange: 'transform',
     zIndex: '{zIndex.diagram.edge.label}',
   },
   // Constrain edge label width in the relationship-details overlay,
@@ -66,6 +64,16 @@ export const globalCss = defineGlobalStyles({
     WebkitBoxOrient: 'vertical!',
     WebkitLineClamp: '1!',
     overflow: 'hidden!',
+  },
+
+  // Canvas vignette is opt-in: the host app marks any ancestor of the diagram with `data-likec4-vignette`.
+  // Embedded diagrams (shadow root) and transparent backgrounds never get it.
+  ':where([data-likec4-vignette]) .likec4-root .react-flow__background': {
+    backgroundImage: '{gradients.canvas.vignette}',
+  },
+  // solid canvas renders no background layer: the flow itself carries the vignette
+  ':where([data-likec4-vignette]) .likec4-root .react-flow:not(.bg-transparent):not(:has(.react-flow__background))': {
+    backgroundImage: '{gradients.canvas.vignette}',
   },
 
   '.likec4-root': {
@@ -105,10 +113,22 @@ export const globalCss = defineGlobalStyles({
     '& .react-flow': {
       '--xy-background-color': 'var(--colors-diagram-background)',
       '--xy-background-pattern-color': 'var(--colors-diagram-background-pattern)',
-      '--xy-controls-button-color': 'var(--colors-text-default)',
-      '--xy-controls-button-border-color': 'var(--colors-border-default)',
-      '--xy-controls-button-background-color': 'var(--colors-surface-default)',
+      // zoom and fit buttons (React Flow controls) on a panel, as the other panels
+      '--xy-controls-button-color': 'var(--colors-text-dimmed)',
+      '--xy-controls-button-color-hover': 'var(--colors-text-default)',
+      '--xy-controls-button-border-color': 'transparent',
+      '--xy-controls-button-background-color': 'transparent',
       '--xy-controls-button-background-color-hover': 'var(--colors-surface-hover)',
+      // xyflow's styles come in a later layer: its shadow and button sizes stay its own, set through its variables
+      '--xy-controls-box-shadow': 'var(--shadows-panel)',
+      '& .react-flow__controls': {
+        layerStyle: 'surface.panel',
+        gap: '0.5',
+        padding: '1',
+      },
+      '& .react-flow__controls-button': {
+        borderRadius: 'sm',
+      },
       '&:is(.not-initialized)': {
         opacity: 0,
       },
@@ -116,12 +136,25 @@ export const globalCss = defineGlobalStyles({
         background: 'transparent !important',
         '--xy-background-color': 'transparent !important',
         '--xy-background-pattern-color': 'transparent !important',
+        '& .react-flow__background': {
+          backgroundImage: 'none',
+        },
       },
       '& .react-flow__pane': {
         userSelect: 'none',
       },
-      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .react-flow__viewport-portal)': {
-        display: 'contents',
+      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .likec4-edge-label-layer, .react-flow__viewport-portal)':
+        {
+          display: 'contents',
+        },
+      // Without its own layer all visible elements are painted again on every frame of pan and zoom.
+      // It is faster only when there are many of them, so not when the diagram is zoomed in.
+      // Do not add `will-change` to elements inside: each would get a layer too.
+      '&:is([data-likec4-large-graph][data-likec4-zoom-small]) .react-flow__viewport': {
+        willChange: 'transform',
+        _print: {
+          willChange: 'auto',
+        },
       },
       '& .react-flow__node.draggable:has(.likec4-compound-node)': {
         cursor: 'default',
@@ -170,6 +203,10 @@ export const globalCss = defineGlobalStyles({
       outlineStyle: 'dashed',
       opacity: 0.45,
       filter: 'grayscale(70%)',
+      // dimmed as the others are
+      '&:has([data-likec4-dimmed])': {
+        opacity: 0.25,
+      },
     },
     // Edge containers inside the edge redefine the stroke variable, so it is set on descendants too
     '& .react-flow__edge.likec4-diff-added *': {
@@ -184,6 +221,9 @@ export const globalCss = defineGlobalStyles({
     },
     '& .react-flow__edge.likec4-diff-removed': {
       opacity: 0.55,
+      '&:has([data-likec4-dimmed])': {
+        opacity: 0.25,
+      },
       '& .react-flow__edge-path': {
         strokeDasharray: '6 6',
       },
@@ -229,7 +269,7 @@ export const globalCss = defineGlobalStyles({
         transitionTimingFunction: 'cubic-bezier(0.50, 0, 0.2, 1)',
         transitionDuration: '400ms',
       },
-      '& :where(.react-flow__edgelabel-renderer) > *': {
+      '& :where(.likec4-edge-label-layer) > *': {
         mixBlendMode: {
           base: 'luminosity',
           _light: 'hard-light',

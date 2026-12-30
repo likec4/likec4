@@ -46,7 +46,7 @@ export const EmbedPanel = ({ diagram }: { diagram: DiagramView }) => {
 
   const code = `
 <div style="aspect-ratio:${width}/${height};width:100%;height:auto;max-width:${width}px;margin:0 auto">
-  <iframe src="${href}" width="100%" height="100%" style="border:0;background:transparent;"></iframe>
+  <iframe src="${href}" width="100%" height="100%" style="border:0;background:transparent;" allow="fullscreen"></iframe>
 </div>
 `.trim()
 

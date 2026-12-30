@@ -28,10 +28,11 @@ views {
   }
 
   view view-with-custom-colors {
-    include *,
-    cloud -> * with {
-      color custom
-    }
+    include
+      *,
+      cloud -> * with {
+        color custom
+      }
 
     style cloud {
       color custom

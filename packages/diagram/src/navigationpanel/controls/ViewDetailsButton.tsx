@@ -1,6 +1,6 @@
-import { cx } from '@likec4/styles/css'
+import { css, cx } from '@likec4/styles/css'
 import { Box, HStack } from '@likec4/styles/jsx'
-import { hstack } from '@likec4/styles/patterns'
+import { button } from '@likec4/styles/recipes'
 import {
   UnstyledButton,
 } from '@mantine/core'
@@ -90,7 +90,7 @@ const ViewDetailsCardTrigger = (
   <UnstyledButton
     component={m.button}
     layout="position"
-    aria-selected={opened}
+    aria-pressed={opened}
     whileTap={{
       scale: 0.95,
       translateY: 1,
@@ -101,25 +101,14 @@ const ViewDetailsCardTrigger = (
     }}
     className={cx(
       'group',
-      hstack({
+      button({ size: 'sm' }),
+      css({
         gap: '2',
-        layerStyle: 'likec4.panel.action',
         display: {
           base: 'none',
           '@/xs': 'flex',
         },
-        _selected: {
-          backgroundColor: {
-            base: 'primary.body',
-            _hover: 'primary.body.hover',
-          },
-          color: {
-            base: 'primary.text',
-            _hover: 'primary.text',
-          },
-        },
       }),
-      ``,
     )}>
     <IconId size={16} stroke={1.8} />
     {linksCount > 0 && (
@@ -127,10 +116,8 @@ const ViewDetailsCardTrigger = (
         <IconLink size={14} stroke={2} />
         <Box
           css={{
-            fontSize: 'xxs',
-            fontWeight: 'bold',
-            lineHeight: '1',
-            opacity: '0.7',
+            textStyle: 'count',
+            color: 'inherit',
           }}>
           {linksCount}
         </Box>

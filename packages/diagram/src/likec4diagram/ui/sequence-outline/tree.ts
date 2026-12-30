@@ -1,5 +1,11 @@
 import type { DynamicViewFlow, StepPath } from '@likec4/core/types'
-import { type OutlineTreeNodeData, type OutlineTreeNodeFlow, type OutlineTreeNodes, isOutlineFlowNode } from './types'
+import {
+  type OutlineTreeNodeData,
+  type OutlineTreeNodeFlow,
+  type OutlineTreeNodes,
+  type OutlineTreeNodeStep,
+  isOutlineFlowNode,
+} from './types'
 
 /** Flattens the walkthrough flow into the nested step/sub-flow tree the outline renders. */
 export function buildTree(flow: DynamicViewFlow): OutlineTreeNodes {
@@ -52,6 +58,19 @@ export function firstStepOf(nodes: OutlineTreeNodes): StepPath | null {
       if (found) return found
     } else {
       return node.value
+    }
+  }
+  return null
+}
+
+/** The step with the given path, at any level */
+export function findStep(nodes: OutlineTreeNodes, step: StepPath): OutlineTreeNodeStep | null {
+  for (const node of nodes) {
+    if (isOutlineFlowNode(node)) {
+      const found = findStep(node.children, step)
+      if (found) return found
+    } else if (node.value === step) {
+      return node
     }
   }
   return null

@@ -68,6 +68,8 @@ export const EXPORT_PADDING = 20
 /** One view to capture: absolute URL of the export page and the file to write. */
 export type ScreenshotTask = {
   view: DiagramView
+  /** Layout of a dynamic view, see {@link dynamicVariantOf}. */
+  dynamicVariant?: DynamicViewDisplayVariant | undefined
   /** Absolute URL of the export page of the view. */
   url: string
   /** Absolute path of the image file. */
@@ -76,9 +78,25 @@ export type ScreenshotTask = {
 
 export type CaptureViewOptions = {
   timeout: number
-  dynamicVariant?: DynamicViewDisplayVariant | undefined
   format?: 'png' | 'jpeg'
   quality?: number | undefined
+}
+
+/**
+ * Layout of a dynamic view: the `--sequence` flag if given (`--no-sequence` for the diagram),
+ * otherwise the `variant` of the view.
+ */
+export function dynamicVariantOf(
+  view: DiagramView,
+  sequence: boolean | undefined,
+): DynamicViewDisplayVariant | undefined {
+  if (view._type !== 'dynamic') {
+    return undefined
+  }
+  if (sequence === undefined) {
+    return view.variant
+  }
+  return sequence ? 'sequence' : 'diagram'
 }
 
 /**
@@ -114,12 +132,11 @@ export async function captureView(
   task: ScreenshotTask,
   {
     timeout,
-    dynamicVariant,
     format = 'png',
     quality,
   }: CaptureViewOptions,
 ): Promise<void> {
-  const { view } = task
+  const { view, dynamicVariant } = task
 
   let bounds = view.bounds
   if (dynamicVariant === 'sequence' && view._type === 'dynamic') {

@@ -33,10 +33,10 @@ export const queryOutgoersGraph = likec4Tool({
     includeIndirect: z.boolean().optional().default(true).describe(
       'Include indirect relationships through nested elements (default: true)',
     ),
-    maxDepth: z.number().int().positive().max(50).optional().default(10).describe(
+    maxDepth: z.number().int().min(1).max(50).optional().default(10).describe(
       'Maximum traversal depth (default: 10, max: 50)',
     ),
-    maxNodes: z.number().int().positive().max(2000).optional().default(200).describe(
+    maxNodes: z.number().int().min(1).max(2000).optional().default(200).describe(
       'Maximum number of nodes to return (default: 200, max: 2000)',
     ),
     project: projectIdSchema,

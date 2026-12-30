@@ -9,13 +9,23 @@ export const ZIndexes = {
   Max: 30,
 } as const
 
-export const MinZoom = 0.05
+export const MinZoom = 0.1
 export const MaxZoom = 3
+/**
+ * Number of nodes and edges, from which the diagram is moved as one GPU layer during pan and zoom.
+ * Smaller diagrams are fast enough without it.
+ */
+export const LargeGraphSize = 250
+
+/**
+ * Space at the top of the viewport taken by panels
+ */
+export const TopPanelsHeight = 58
 
 export const FitViewPaddings = {
   default: '16px',
   withControls: {
-    top: '58px',
+    top: `${TopPanelsHeight}px`,
     left: '16px',
     right: '16px',
     bottom: '16px',

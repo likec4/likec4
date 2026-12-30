@@ -25,7 +25,6 @@ import { ceil, isNonNullish } from 'remeda'
 import { ElementShape } from '../../../base-primitives'
 import { selectDiagramContext, useDiagramSelector, useMantinePortalProps } from '../../../hooks'
 import { useDiagram } from '../../../hooks/useDiagram'
-import { useXYStore } from '../../../hooks/useXYFlow'
 import * as styles from './NotationPanel.css'
 
 type NodeKind = ComputedNode['kind']
@@ -122,7 +121,6 @@ const selector = selectDiagramContext((s) => ({
 }), deepEqual)
 
 export const NotationPanel = memo(() => {
-  const height = useXYStore(s => s.height)
   const {
     id,
     notations,
@@ -212,7 +210,8 @@ export const NotationPanel = memo(() => {
                 <ScrollAreaAutosize
                   viewportProps={{
                     style: {
-                      maxHeight: `min(40vh, ${Math.max(height - 60, 50)}px)`,
+                      // the root container is a size container: 100cqh is the canvas height
+                      maxHeight: 'min(40vh, max(calc(100cqh - 60px), 50px))',
                     },
                   }}>
                   <Stack gap={0}>

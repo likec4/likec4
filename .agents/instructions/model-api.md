@@ -23,7 +23,7 @@ All three share `projectId`, `project`, `elements`, `relations`, `deployments`, 
 ## Composite TypeScript project gotcha
 
 - `packages/core` has `composite: true`. Downstream packages such as `language-services`, `likec4`, and `generators` read `.d.ts` files from `packages/core/lib/`, not source files.
-- A new core export also needs a mirror in `likec4/core/*`; see "Bundled core" in the webapp rules.
+- A new core export also needs a mirror in `likec4/core/*`; see "Bundled core" in the packaging rules.
 - After adding a new export or method in core, run `pnpm exec tsc --build` before typechecking downstream. Otherwise TypeScript may report phantom `Property X does not exist on Y` errors from stale declarations.
 - If downstream `tsc -b` reports errors that package-local source-mode `tsc --noEmit` does not, clear stale build info with `find packages -name "*.tsbuildinfo" -delete`, then rebuild.
 
@@ -54,7 +54,7 @@ Treat round trips such as `fromWorkspace → toDSL → fromSource` as one-way ge
 
 ### packages/language-server
 
-- Do not edit files in `packages/language-server/src/generated` or `packages/language-server/src/generated-lib`.
+- Do not edit files in `packages/language-server/src/generated`.
 - After changing `packages/language-server/src/like-c4.langium`, always run `pnpm generate`.
 - After grammar changes, update TextMate grammars in:
   - `packages/vscode/likec4.tmLanguage.json`
@@ -70,4 +70,6 @@ Treat round trips such as `fromWorkspace → toDSL → fromSource` as one-way ge
   - `modelBuilder.parseModel(projectId)` returns `LikeC4Model.Parsed`.
   - `modelBuilder.computeModel(projectId)` returns `LikeC4Model.Computed`.
   - `languageServices.layoutedModel(projectId)` returns `LikeC4Model.Layouted`.
-- Consumers must not import `@likec4/language-server` directly; go through this package's exports.
+- Consumers get models and services through this package's exports. They import `@likec4/language-server` directly only for
+  types, logger configuration, bundled icons and the icon library, and for starting a language server
+  (`packages/lsp`, `packages/vscode`, `likec4 lsp`).

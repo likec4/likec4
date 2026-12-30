@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 800 452" width="800" height="452">
+<style>
+  text { font: 12px sans-serif; fill: #222 }
+  .bounds { fill: #fff; stroke: #bbb; stroke-dasharray: 2 4 }
+  .compound { fill: #8883; stroke: #888 }
+  .subflow { fill: #a4d1; stroke: #a4d }
+  .subflow-title { fill: #a4d }
+  .lifeline { stroke: #999; stroke-dasharray: 4 4 }
+  .actor { fill: #cde; stroke: #468 }
+  .port { fill: #468 }
+  .label { fill: #ffec; stroke: #cc8 }
+  .step { fill: none; stroke: #222; marker-end: url(#arrow) }
+</style>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>
+<rect x="0" y="0" width="760" height="412" class="bounds"/>
+<path d="M 100 100 V 412" class="lifeline"/>
+<rect x="0" y="0" width="200" height="100" class="actor"/>
+<text x="100" y="50" text-anchor="middle">customer</text>
+<path d="M 380 100 V 412" class="lifeline"/>
+<rect x="280" y="0" width="200" height="100" class="actor"/>
+<text x="380" y="50" text-anchor="middle">shop.api</text>
+<path d="M 660 100 V 412" class="lifeline"/>
+<rect x="560" y="0" width="200" height="100" class="actor"/>
+<text x="660" y="50" text-anchor="middle">shop.db</text>
+<rect x="97" y="150" width="6" height="40" class="port"/>
+<rect x="377" y="158" width="6" height="24" class="port"/>
+<rect x="377" y="172" width="6" height="40" class="port"/>
+<rect x="377" y="240" width="6" height="24" class="port"/>
+<rect x="377" y="316" width="6" height="40" class="port"/>
+<rect x="657" y="324" width="6" height="24" class="port"/>
+<path d="M 100 170 L 380 170" class="step"/>
+<rect x="112" y="176" width="58" height="26" class="label"/>
+<text x="116" y="190">1 orders</text>
+<path d="M 380 192 h 60 V 252 H 380" class="step"/>
+<rect x="392" y="198" width="79" height="26" class="label"/>
+<text x="396" y="212">2 validates</text>
+<path d="M 380 336 L 660 336" class="step"/>
+<rect x="392" y="342" width="51" height="26" class="label"/>
+<text x="396" y="356">3 saves</text>
+</svg>

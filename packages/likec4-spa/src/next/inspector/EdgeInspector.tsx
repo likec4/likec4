@@ -1,0 +1,407 @@
+import type { LikeC4Model } from '@likec4/core/model'
+import type { EdgeId, ViewId } from '@likec4/core/types'
+import type { ElementLook } from '../elements/element-look'
+import { MarkdownWithRefs, useDiagram, useLikeC4Model, useLikeC4Styles, ViewIcon } from '@likec4/diagram'
+import { HStack, styled, Txt, VStack, Wrap } from '@likec4/styles/jsx'
+import { button } from '@likec4/styles/recipes'
+import { Alert } from '@mantine/core'
+import { IconArrowRight, IconBorderCornerRounded } from '@tabler/icons-react'
+import { useLinkProps } from '@tanstack/react-router'
+import { type MouseEvent, Activity } from 'react'
+import { partition } from 'remeda'
+import { ElementLabel } from '../elements/ElementLabel'
+import { RelationshipEnds } from '../elements/RelationshipLabel'
+import { Tags } from '../elements/Tags'
+import { useTab } from '../state/ctx'
+import { useInspectorRefActions } from '../state/useInspectorRefActions'
+import { InlineButton } from '../ui/buttons'
+import { DockBody, StickyHead } from '../ui/dock'
+import { Fact, FactList, FactText, Section, SectionTitle } from '../ui/sections'
+import { type Endpoint, endpointElement, isNodeDirectEndpoint } from './edge-endpoints'
+import { InspectorCaption } from './InspectorHead'
+import { KindValue } from './KindValue'
+import { LinkButton } from './LinkButton'
+import { ViewInspector } from './ViewInspector'
+
+/** A button of the `button` recipe */
+const OutlineButton = styled('button', button, {
+  defaultProps: {
+    type: 'button',
+    variant: 'outline',
+    size: 'sm',
+  },
+})
+
+/**
+ * Inspector of an edge of the view: its endpoints and the relationships it stands for, those between
+ * the endpoints themselves first, then those resolved from their nested elements.
+ * In place of the popover of the diagram. An edge the view no longer has shows the view.
+ */
+export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: EdgeId }) {
+  const diagram = useDiagram()
+  const styles = useLikeC4Styles()
+  // with a model diff selected, of its compare view: with the relationships it adds
+  const edge = useLikeC4Model().findView(viewId)?.findEdge(edgeId)
+  if (!edge) {
+    return <ViewInspector viewId={viewId} />
+  }
+  const relationships = [...edge.relationships()]
+  const [direct, nested] = partition(
+    relationships,
+    r => isNodeDirectEndpoint(edge.source, r.source) && isNodeDirectEndpoint(edge.target, r.target),
+  )
+  // A step of a dynamic view, or a relationship retitled in the view, says something of its own
+  const label = edge.label && oneLine(edge.label)
+  const ownLabel = label !== '[...]' && !relationships.some(r => r.title && oneLine(r.title) === label) ? label : null
+  const end = ({ title, shape, color }: typeof edge.source) => ({
+    title,
+    look: { shape, fill: styles.colors(color).elements.fill },
+  })
+  const navigateTo = edge.navigateTo
+
+  return (
+    <DockBody padding="4" paddingTop="3">
+      <StickyHead>
+        <InspectorCaption>{edgeCaption(edge, relationships.length)}</InspectorCaption>
+        <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading">
+          <RelationshipEnds source={end(edge.source)} target={end(edge.target)} />
+        </styled.h1>
+        {ownLabel && <styled.div textStyle="control" marginTop="1">{ownLabel}</styled.div>}
+        <Wrap gap="2" marginTop="3" _empty={{ display: 'none' }}>
+          {relationships.length > 0 && (
+            <OutlineButton onClick={() => diagram.openRelationshipDetails(edge.id)}>
+              Browse relationships
+            </OutlineButton>
+          )}
+          {navigateTo && navigateTo.id !== viewId && (
+            <OutlineButton onClick={() => diagram.navigateTo(navigateTo.id)}>
+              Open {navigateTo.titleOrUntitled}
+            </OutlineButton>
+          )}
+        </Wrap>
+      </StickyHead>
+
+      {relationships.length === 0 && (
+        <Alert variant="light" color="pink" mt="xs">
+          {edge.isStep()
+            ? 'There are no relationships in the model that this step represents'
+            : 'Edge does not reference any relationship in the model'}
+        </Alert>
+      )}
+      {relationships.length > 0 && (
+        <Section marginTop="2">
+          <SectionTitle>Included relationships</SectionTitle>
+          <VStack as="ul" gap="0" listStyle="none" margin="0" marginTop="2" padding="0">
+            {direct.map(r => (
+              <RelationshipItem
+                key={r.id}
+                relationship={r}
+                source={edge.source}
+                target={edge.target}
+                // Hide endpoints if there are only direct relationships (no nested)
+                hideEndpoints={nested.length === 0} />
+            ))}
+            {nested.map(r => (
+              <RelationshipItem
+                key={r.id}
+                relationship={r}
+                source={edge.source}
+                target={edge.target} />
+            ))}
+          </VStack>
+        </Section>
+      )}
+    </DockBody>
+  )
+}
+
+const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+function edgeCaption(edge: { isStep(): boolean }, relationships: number): string {
+  switch (true) {
+    case relationships === 1:
+      return 'Relationship'
+    case relationships > 1:
+      return `${relationships} relationships`
+    case edge.isStep():
+      return 'Step'
+    default:
+      return 'Connection'
+  }
+}
+
+/**
+ * One relationship: what it says, its endpoints when they are nested in those of the edge,
+ * what it is, its description, tags and links
+ */
+function RelationshipItem({ relationship: r, source, target, hideEndpoints = false }: {
+  relationship: LikeC4Model.AnyRelation
+  source: LikeC4Model.Node
+  target: LikeC4Model.Node
+  hideEndpoints?: boolean
+}) {
+  let direction: 'direct' | 'between nested' | 'to nested' | 'from nested'
+
+  const isSourceDirect = isNodeDirectEndpoint(source, r.source)
+  const isTargetDirect = isNodeDirectEndpoint(target, r.target)
+  switch (true) {
+    case isSourceDirect && isTargetDirect: {
+      direction = 'direct'
+      break
+    }
+    case isSourceDirect: {
+      direction = 'to nested'
+      break
+    }
+    case isTargetDirect: {
+      direction = 'from nested'
+      break
+    }
+    default: {
+      direction = 'between nested'
+      break
+    }
+  }
+  const refActions = useInspectorRefActions()
+  return (
+    <ListItem>
+      <HStack flexWrap={'nowrap'} gap={'1'} marginInlineStart={'-4'}>
+        <styled.span display={'inline-flex'} color={'text.dimmed'} style={{ flex: '0 0 12px' }}>
+          <IconArrowRight
+            size={12}
+            stroke={3}
+            aria-hidden="true"
+          />
+        </styled.span>
+        <Txt textStyle="control" fontSize={'md'} fw={'medium'} flex={'1'}>
+          {r.title || 'Untitled'}
+        </Txt>
+      </HStack>
+      <FactList rowGap="2.5">
+        <Activity mode={hideEndpoints ? 'hidden' : 'visible'}>
+          <Fact label={direction} stacked>
+            <RelationshipEndpoints relationship={r} source={source} target={target} direction={direction} />
+          </Fact>
+        </Activity>
+
+        <Fact label="technology">{r.technology && <FactText>{r.technology}</FactText>}</Fact>
+
+        <Fact label="kind">{r.kind && <KindValue kind={r.kind} />}</Fact>
+
+        {r.navigateTo && (
+          <Fact label="navigate">
+            <NavigateTo view={r.navigateTo} />
+          </Fact>
+        )}
+
+        {r.description.nonEmpty && (
+          <Fact label="description" stacked>
+            <MarkdownWithRefs value={r.description} refActions={refActions} style={{ marginBottom: 8 }} />
+          </Fact>
+        )}
+
+        <Fact label="tags">{r.tags.length > 0 && <Tags tags={r.tags} marginTop="0" />}</Fact>
+      </FactList>
+      {r.links.length > 0 && (
+        <Wrap gap="1.5" marginTop="0.5">
+          {r.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
+        </Wrap>
+      )}
+    </ListItem>
+  )
+}
+
+/** A relationship between elements nested in the ends of the edge, in one of them or in both */
+function RelationshipEndpoints({ relationship: r, source, target, direction }: {
+  direction: 'direct' | 'between nested' | 'to nested' | 'from nested'
+  relationship: LikeC4Model.AnyRelation
+  source: LikeC4Model.Node
+  target: LikeC4Model.Node
+}) {
+  return (
+    <styled.div
+      display="grid"
+      gridTemplateColumns="[minmax(0, max-content) auto minmax(0, max-content)]"
+      justifyContent="start"
+      alignItems="flex-start"
+      columnGap="1.5">
+      <RelationshipEndpoint endpoint={r.source} node={source} />
+      <ArrowIcon direction={direction} />
+      <RelationshipEndpoint endpoint={r.target} node={target} />
+    </styled.div>
+  )
+}
+
+const ArrowIcon = styled('span', {
+  base: {
+    color: 'text.dimmed',
+    display: 'inline-flex',
+    transformOrigin: 'center',
+    opacity: '0.7',
+    _groupHover: {
+      opacity: '1',
+    },
+  },
+  variants: {
+    'direction': {
+      'direct': {
+        alignSelf: 'center',
+      },
+      'between nested': {
+        alignSelf: 'flex-end',
+      },
+      'from nested': {
+        alignSelf: 'center',
+        transform: 'rotate(-30deg)',
+      },
+      'to nested': {
+        alignSelf: 'center',
+        transform: 'rotate(35deg)',
+      },
+    },
+  },
+}, {
+  defaultProps: {
+    'aria-label': 'to',
+    style: {
+      width: 16,
+      height: 16,
+    },
+    children: <IconArrowRight size={16} stroke={1.8} aria-hidden="true" />,
+  },
+})
+
+const ListItem = styled('li', {
+  base: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '2',
+    paddingTop: '3',
+    paddingBottom: '6',
+    marginInline: '-4',
+    paddingInlineStart: '5',
+    paddingInlineEnd: '2',
+    borderTop: 'subtle',
+    _hover: {
+      backgroundColor: 'surface.hover',
+    },
+    _last: {
+      borderBottom: 'subtle',
+    },
+  },
+}, {
+  // for `_groupHover` of the names in it
+  defaultProps: { className: 'group' },
+})
+
+function RelationshipEndpoint({ endpoint, node }: { endpoint: Endpoint; node: LikeC4Model.Node }) {
+  if (isNodeDirectEndpoint(node, endpoint)) {
+    return <EndpointName endpoint={endpoint} title={node.title} look={nodeLook(node)} />
+  }
+  return (
+    <VStack gap={'1'}>
+      <Txt size={'xs'} dimmed title={node.title} lh="1">{node.title}</Txt>
+      <HStack gap={'0.5'} alignItems={'flex-start'} flexWrap={'nowrap'} paddingLeft={'0.5'}>
+        <styled.span
+          color="text.non-essential"
+          display="inline-flex"
+          transformOrigin={'center'}
+          style={{
+            flex: '0 0 12px',
+            transform: 'rotate(-90deg)',
+          }}
+        >
+          <IconBorderCornerRounded size={12} stroke={2} aria-hidden="true" />
+        </styled.span>
+        <EndpointName endpoint={endpoint} title={endpoint.title} look={endpointLook(endpoint)} />
+      </HStack>
+    </VStack>
+  )
+}
+
+/** Name of an end: a button that shows its element in the inspector. A deployment node has none, its name is a text */
+function EndpointName({ endpoint, title, look }: { endpoint: Endpoint; title: string; look: ElementLook }) {
+  const tab = useTab()
+  const fqn = endpointElement(endpoint)
+  const label = (
+    <ElementLabel look={look}>
+      <styled.span truncate title={title}>{title}</styled.span>
+    </ElementLabel>
+  )
+  if (!fqn) {
+    return (
+      <styled.span minWidth="0" paddingInline="1" textStyle="control" fontWeight="medium" color="text.dimmed">
+        {label}
+      </styled.span>
+    )
+  }
+  return (
+    <InlineButton
+      type="button"
+      onClick={(e: MouseEvent) => {
+        e.stopPropagation()
+        tab.send({ type: 'inspector.show', subject: { type: 'element', fqn } })
+      }}
+      paddingInlineEnd="1"
+      fontSize="sm"
+      lineHeight="sm"
+      fontWeight="medium"
+      dimmed
+    >
+      {label}
+    </InlineButton>
+  )
+}
+
+function NavigateTo({ view }: { view: LikeC4Model.View }) {
+  const tab = useTab()
+  // Even though we still handle the click event,
+  // we create a link, so user can right-click to open in new tab
+  const props = useLinkProps({
+    from: '/project/$projectId',
+    to: './next/$viewId/',
+    params: {
+      viewId: view.id,
+    },
+    onClick: (e: MouseEvent) => {
+      // with a modifier the browser follows the link
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+        return
+      }
+      e.preventDefault()
+      tab.send({ type: 'diagram.navigateTo', viewId: view.id })
+    },
+  }) as {}
+  return (
+    <InlineButton
+      as="a"
+      display="inline-flex"
+      alignItems="center"
+      gap="1"
+      fontWeight="medium"
+      fontSize="md"
+      {...props}
+    >
+      <ViewIcon view={view} colored size={16} />
+      {/* the baseline of the link is of its text, not of the icon: on the line of the label of the fact */}
+      <styled.span alignSelf="baseline">
+        {view.titleOrId}
+      </styled.span>
+    </InlineButton>
+  )
+}
+
+function nodeLook(node: LikeC4Model.Node): ElementLook {
+  return {
+    fill: node.$model.$styles.colors(node.color).elements.fill,
+    shape: node.shape,
+  }
+}
+
+function endpointLook(endpoint: Endpoint): ElementLook {
+  const model = endpoint.$model
+  return {
+    fill: model.$styles.colors(endpoint.color).elements.fill,
+    shape: endpoint.shape,
+  }
+}

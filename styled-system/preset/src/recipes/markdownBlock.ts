@@ -78,7 +78,8 @@ export const markdownBlock = defineRecipe({
     },
 
     fontSize: 'var(--text-fz-md)',
-    lineHeight: mantine.lineHeight,
+    // the theme's; a host with a longer text to read sets `--md-line-height` on an ancestor
+    lineHeight: `var(--md-line-height, ${mantine.lineHeight})`,
     // break long unbroken words (paths, URLs) instead of overflowing the container
     overflowWrap: 'break-word',
 
@@ -90,41 +91,45 @@ export const markdownBlock = defineRecipe({
       marginBottom: '0',
     },
     '& :where(h1, h2, h3, h4, h5, h6)': {
-      lineHeight: '1.5',
-      textWrap: 'var(--mantine-heading-text-wrap)',
+      // a heading is a short text in a larger size: the line height of the body would pull its lines apart
+      lineHeight: '1.25',
+      textWrap: 'balance',
       fontFamily: '{fonts.display}',
-      marginBottom: 'var(--typography-spacing)',
+      // closer to the text it heads than to the text before it
+      marginBottom: 'calc(0.75 * var(--typography-spacing))',
     },
     '& :is(h1, h2, h3, h4, h5, h6):not(:first-child)': {
-      marginTop: 'var(--typography-spacing)',
+      marginTop: 'calc(2 * var(--typography-spacing))',
     },
 
+    // The sizes of the headings, as steps over the size of the text. Where the block sits under a title
+    // of its own (a page), the host sets `--md-h1`..`--md-h6` on an ancestor to keep them under that title
     '& :is(h1)': {
-      fontSize: 'calc(1.476 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h1, 1.476) * var(--text-fz-md))',
       fontWeight: 'var(--text-fw-headings)',
     },
     '& :is(h2)': {
-      fontSize: 'calc(1.383 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h2, 1.383) * var(--text-fz-md))',
       // lineHeight: 'var(--mantine-h2-line-height)',
       fontWeight: 'var(--text-fw-headings)',
     },
     '& :is(h3)': {
-      fontSize: 'calc(1.296 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h3, 1.296) * var(--text-fz-md))',
       // lineHeight: 'var(--mantine-h3-line-height)',
       fontWeight: 'var(--text-fw-headings)',
     },
     '& :is(h4)': {
-      fontSize: 'calc(1.215 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h4, 1.215) * var(--text-fz-md))',
       // lineHeight: 'var(--mantine-h4-line-height)',
       fontWeight: 'var(--text-fw-headings)',
     },
     '& :is(h5)': {
-      fontSize: 'calc(1.138 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h5, 1.138) * var(--text-fz-md))',
       // lineHeight: 'var(--mantine-h4-line-height)',
       fontWeight: 'var(--text-fw-headings)',
     },
     '& :is(h6)': {
-      fontSize: 'calc(1.067 * var(--text-fz-md))',
+      fontSize: 'calc(var(--md-h6, 1.067) * var(--text-fz-md))',
       // lineHeight: 'var(--mantine-h4-line-height)',
       fontWeight: 'var(--text-fw-headings)',
     },
@@ -138,6 +143,8 @@ export const markdownBlock = defineRecipe({
       fontSize: 'var(--text-fz-md)',
       marginTop: '0',
       marginBottom: 'var(--typography-spacing)',
+      // no lone word on the last line
+      textWrap: 'pretty',
     },
 
     '& :where(strong)': {
@@ -146,21 +153,21 @@ export const markdownBlock = defineRecipe({
 
     '& :where(mark)': {
       fontSize: 'var(--text-fz-md)',
-      backgroundColor: mantine.colors.yellow[2],
-      color: 'inherit',
-      _dark: {
-        backgroundColor: mantine.colors.yellow[5],
-        color: mantine.colors.black,
-      },
+      backgroundColor: 'mark',
+      color: 'mark.text',
     },
 
     '& :where(a)': {
       fontSize: 'var(--text-fz-md)',
-      color: mantine.colors.anchor,
-      textDecoration: 'none',
+      color: 'text.link',
       fontWeight: '450',
+      // underlined, quietly: in a text a link must not be told by its color alone
+      textDecoration: 'underline',
+      textDecorationColor: 'currentColor/35',
+      textDecorationThickness: 'from-font',
+      textUnderlineOffset: '0.18em',
       _hover: {
-        textDecoration: 'underline',
+        textDecorationColor: 'currentColor',
       },
     },
 
@@ -174,7 +181,7 @@ export const markdownBlock = defineRecipe({
     '& :where(pre)': {
       px: '3',
       py: '2',
-      lineHeight: mantine.lineHeights.xs,
+      lineHeight: '1.5',
       margin: '0',
       marginTop: 'var(--typography-spacing)',
       marginBottom: 'var(--typography-spacing)',
@@ -203,6 +210,10 @@ export const markdownBlock = defineRecipe({
       borderRadius: '0',
       color: 'inherit',
       border: '0',
+      // the size and the line height of the block: as inline code it would be made smaller twice,
+      // with its lines on top of each other
+      fontSize: 'inherit',
+      lineHeight: 'inherit',
     },
     '& :where(pre .code-line)': {
       display: 'block',
@@ -287,9 +298,19 @@ export const markdownBlock = defineRecipe({
     },
 
     '& :where(ul, ol):not([data-type="taskList"])': {
+      marginTop: '0',
       marginBottom: 'var(--typography-spacing)',
-      paddingInlineStart: 'var(--typography-spacing)',
-      listStylePosition: 'inside',
+      // the markers hang in the padding: the lines of an item start under one another, not under its marker
+      paddingInlineStart: '1.5em',
+      listStylePosition: 'outside',
+    },
+    '& :where(li + li)': {
+      marginTop: '0.25em',
+    },
+    // a list in an item belongs to it
+    '& :where(li) > :where(ul, ol)': {
+      marginTop: '0.25em',
+      marginBottom: '0',
     },
 
     '& :where(table)': {
@@ -298,18 +319,12 @@ export const markdownBlock = defineRecipe({
       captionSide: 'bottom',
       marginBottom: 'var(--typography-spacing)',
 
-      _light: {
-        ['--table-border-color']: '{colors.gray[3]}',
-      },
-
-      _dark: {
-        ['--table-border-color']: '{colors.dark[4]}',
-      },
+      ['--table-border-color']: '{colors.border.default}',
 
       '& :where(caption)': {
         marginTop: 'calc(.5 * var(--typography-spacing) + 1px)',
         fontSize: 'var(--text-fz-sm)',
-        color: 'var(--mantine-color-dimmed)',
+        color: 'text.dimmed',
       },
 
       '& :where(th)': {
@@ -334,6 +349,8 @@ export const markdownBlock = defineRecipe({
         borderBottom: '1px solid',
         borderColor: 'var(--table-border-color)',
         fontSize: 'var(--text-fz-sm)',
+        // the numbers of a column line up
+        fontVariantNumeric: 'tabular-nums',
       },
 
       '& :where(tr:last-of-type td)': {
@@ -344,6 +361,8 @@ export const markdownBlock = defineRecipe({
     '& :where(blockquote)': {
       fontSize: 'var(--text-fz-md)',
       margin: '0',
+      // clear of the text after it, as of the text before
+      marginBottom: 'var(--typography-spacing)',
       borderRadius: 'var(--mantine-radius-sm)',
       padding: 'xs',
       backgroundColor: '{colors.surface.sunken}',
@@ -423,6 +442,20 @@ export const markdownBlock = defineRecipe({
       },
     },
 
+    // Refs that were not resolved by the diagram (e.g. in node descriptions on the canvas)
+    // are not interactive, so they are shown as plain text, without link color or underline
+    '& a[data-likec4-ref]:not([data-likec4-ref-state])': {
+      color: 'inherit',
+      fontSize: 'inherit',
+      fontWeight: 'inherit',
+      textDecoration: 'none',
+      cursor: 'inherit',
+      mixBlendMode: 'normal',
+      _hover: {
+        textDecoration: 'none',
+      },
+    },
+
     // Refs resolved by the diagram (see resolveMarkdownRefs), generic Markdown has no icons
     '& [data-likec4-ref-state="link"]': {
       '--likec4-ref-icon': refIcons.element,
@@ -432,6 +465,8 @@ export const markdownBlock = defineRecipe({
       border: '1px solid',
       borderColor: 'currentColor/15',
       textDecoration: 'none',
+      fontSize: 'var(--text-fz-sm)',
+      fontWeight: '500',
       _before: {
         content: '""',
         display: 'inline-block',
@@ -478,6 +513,12 @@ export const markdownBlock = defineRecipe({
             base: 'difference',
             _print: 'normal!',
           },
+        },
+        // Variants are in a later cascade layer than base styles,
+        // so unresolved refs are reset here too (see the base styles)
+        '& a[data-likec4-ref]:not([data-likec4-ref-state])': {
+          color: 'inherit',
+          mixBlendMode: 'normal',
         },
         '& :where(strong)': {
           color: `color-mix(in oklab, ${__v('palette.hiContrast')} 50%,  ${__v('palette.loContrast')})`,

@@ -50,7 +50,7 @@ import { roundDpr } from '../../utils'
 import { findDiagramEdge, findDiagramNode } from '../state/utils'
 import { RelationshipPopoverActorLogic } from './actor'
 import { Endpoint, RelationshipTitle } from './components'
-import { endpointFqn, getEndpointId } from './endpoints'
+import { endpointFqn, getEndpoint } from './endpoints'
 
 const selector = selectDiagramContext(c => {
   let selected: EdgeId | null = null
@@ -228,7 +228,7 @@ const RelationshipPopoverInternal = ({
   onMouseLeave,
 }: RelationshipPopoverInternalProps) => {
   const ref = useRef<HTMLDivElement>(null)
-  const { enableNavigateTo, enableVscode, enableSearch } = useEnabledFeatures()
+  const { enableNavigateTo, enableVscode } = useEnabledFeatures()
 
   const containerRef = useRootContainerRef()
 
@@ -321,7 +321,7 @@ const RelationshipPopoverInternal = ({
             diagram.openSource({ relation: relationship.id })
           } :
           undefined}
-        onTagClick={enableSearch ? tag => diagram.openSearch(`#${tag}`) : undefined}
+        onTagClick={tag => diagram.openSearch(`#${tag}`)}
       />
     </Fragment>
   )
@@ -344,9 +344,7 @@ const RelationshipPopoverInternal = ({
       className={cx(
         'nowheel',
         css({
-          layerStyle: 'likec4.dropdown',
-          border: 'subtle',
-          rounded: 'sm',
+          layerStyle: 'surface.popover',
           p: '0',
           pointerEvents: {
             base: 'all',
@@ -374,12 +372,11 @@ const RelationshipPopoverInternal = ({
         {canBrowse && (
           <Button
             variant="default"
-            color="gray"
             size="compact-xs"
             style={{
               alignSelf: 'flex-start',
               fontWeight: 'medium',
-              ['--button-fz']: 'var(--font-sizes-xxs)',
+              ['--button-fz']: 'var(--font-sizes-xs)',
             }}
             onClick={(e) => {
               e.stopPropagation()
@@ -430,8 +427,8 @@ const Relationship = forwardRef<
   onOpenSource,
   onTagClick,
 }, ref) => {
-  const sourceId = getEndpointId(r, 'source', sourceNode)
-  const targetId = getEndpointId(r, 'target', targetNode)
+  const source = getEndpoint(r, 'source', sourceNode)
+  const target = getEndpoint(r, 'target', targetNode)
   const links = r.links
   const tags = r.tags
   const infoIconRef = useRef<HTMLDivElement>(null)
@@ -448,46 +445,19 @@ const Relationship = forwardRef<
   }, [hasMetadata])
 
   const metadataTooltipLabel = metadataEntries && (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <div
-        style={{
-          fontWeight: 'bold',
-          fontSize: '10px',
-          color: '#868e96',
-          marginBottom: '2px',
-          letterSpacing: '0.5px',
-          textTransform: 'uppercase',
-        }}>
+    <div className={metadataStyles.root}>
+      <div className={metadataStyles.title}>
         Metadata
       </div>
-      <div
-        style={{
-          borderTop: '1px solid rgba(0, 0, 0, 0.1)',
-          paddingTop: '6px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px',
-        }}>
+      <div className={metadataStyles.list}>
         {metadataEntries.map(([key, value]) => {
           const displayValue = Array.isArray(value) ? value.join(', ') : value
           return (
-            <div key={key} style={{ display: 'flex', gap: '12px', fontSize: '12px', lineHeight: '1.4' }}>
-              <span
-                style={{
-                  fontWeight: 'bold',
-                  minWidth: '110px',
-                  color: '#495057',
-                  overflowWrap: 'anywhere',
-                }}>
+            <div key={key} className={metadataStyles.row}>
+              <span className={metadataStyles.key}>
                 {key}:
               </span>
-              <span
-                style={{
-                  color: '#212529',
-                  wordBreak: 'break-word',
-                  flex: 1,
-                  minWidth: '50%',
-                }}>
+              <span className={metadataStyles.value}>
                 {displayValue}
               </span>
             </div>
@@ -508,24 +478,21 @@ const Relationship = forwardRef<
         gap: '1',
         rounded: 'sm',
         backgroundColor: {
-          _hover: {
-            base: 'mantine.gray[1]',
-            _dark: 'mantine.dark[5]/70',
-          },
+          _hover: 'control.hover',
         },
       })}
     >
       <HStack gap={'0.5'}>
         <TooltipGroup openDelay={200}>
-          <Tooltip label={sourceId.full} offset={2} position="top-start">
+          <Tooltip label={source.id} offset={2} position="top-start">
             <Endpoint likec4color={sourceNode.color}>
-              {sourceId.short}
+              {source.label}
             </Endpoint>
           </Tooltip>
           <IconArrowRight stroke={2.5} size={'11px'} opacity={0.65} />
-          <Tooltip label={targetId.full} offset={2} position="top-start">
+          <Tooltip label={target.id} offset={2} position="top-start">
             <Endpoint likec4color={targetNode.color}>
-              {targetId.short}
+              {target.label}
             </Endpoint>
           </Tooltip>
           {onNavigateTo && (
@@ -576,16 +543,19 @@ const Relationship = forwardRef<
             offset={10}
             openDelay={300}
             withArrow
-            bg="white"
-            c="dark"
             zIndex={token.var('zIndex.tooltip')}
             withinPortal
             portalProps={metadataPortalTarget ? { target: metadataPortalTarget } : {}}
-            styles={{
-              tooltip: {
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                border: '1px solid #dee2e6',
-              },
+            classNames={{
+              // metadata is a card with fields, not a hint: popover surface instead of the dark tooltip
+              tooltip: css({
+                layerStyle: 'surface.popover',
+                color: 'text',
+              }),
+              arrow: css({
+                backgroundColor: 'surface.popover',
+                borderColor: 'border.subtle',
+              }),
             }}
           >
             <Box ref={infoIconRef} display="inline-flex">
@@ -608,8 +578,9 @@ const Relationship = forwardRef<
         <HStack gap="2">
           <Label>technology</Label>
           <Txt
+            textStyle="caption"
+            color="text"
             css={{
-              fontSize: 'xs',
               userSelect: 'all',
               whiteSpace: 'preserve-breaks',
               wordBreak: 'break-all',
@@ -647,12 +618,9 @@ const Relationship = forwardRef<
             css={{
               paddingLeft: '2.5',
               py: '1.5',
-              borderLeftWidth: '2',
+              borderLeftWidth: 'strong',
               borderLeftStyle: 'dotted',
-              borderLeftColor: {
-                base: 'mantine.gray[3]',
-                _dark: 'mantine.dark[4]',
-              },
+              borderLeftColor: 'border.default',
             }}
           >
             <MarkdownWithRefs value={r.summary} fontSize={'sm'} textScale={0.875} />
@@ -671,20 +639,54 @@ const Relationship = forwardRef<
   )
 })
 
+// A field list on the popover surface: caption labels, body values
+const metadataStyles = {
+  root: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5',
+  }),
+  title: css({
+    textStyle: 'caption',
+    fontWeight: 'medium',
+  }),
+  list: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5',
+    borderTop: 'subtle',
+    paddingTop: '1.5',
+  }),
+  row: css({
+    display: 'flex',
+    gap: '3',
+    fontSize: 'xs',
+    lineHeight: '[1.4]',
+  }),
+  key: css({
+    color: 'text.dimmed',
+    fontWeight: 'medium',
+    minWidth: '[110px]',
+    overflowWrap: 'anywhere',
+  }),
+  value: css({
+    color: 'text',
+    wordBreak: 'break-word',
+    flex: '1',
+    minWidth: '[50%]',
+  }),
+}
+
 const Label = styled('div', {
   base: {
     display: 'block',
-    fontSize: 'xxs',
-    fontWeight: 'medium',
+    textStyle: 'caption',
     userSelect: 'none',
     lineHeight: 'sm',
-    color: 'text.dimmed',
   },
 })
 
 const Tooltip = MantineTooltip.withProps({
-  color: 'dark',
-  fz: 'xs',
   label: '',
   children: null,
   offset: 8,

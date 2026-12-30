@@ -1,10 +1,11 @@
+import type { Color, ComputedNodeStyle, ElementShape } from '@likec4/core/types'
 import type { MotionNodeLayoutOptions, MotionStyle, Variants } from 'motion/react'
 import type { BaseNodePropsWithData } from '../../base/types'
-import { type Color, type ComputedNodeStyle, type ElementShape, ensureSizes } from '@likec4/core/types'
 import { cx } from '@likec4/styles/css'
 import { elementNode } from '@likec4/styles/recipes'
 import * as m from 'motion/react-m'
 import { type PropsWithChildren, forwardRef } from 'react'
+import { useLikeC4Styles } from '../../context/LikeC4ModelContext'
 
 type RequiredData = {
   color: Color
@@ -56,6 +57,7 @@ export const ElementNodeContainer = forwardRef<HTMLDivElement, ElementNodeContai
   children,
   ...rest
 }, ref) => {
+  const styles = useLikeC4Styles()
   let variant: keyof typeof variants
   switch (true) {
     case isHovered:
@@ -72,7 +74,7 @@ export const ElementNodeContainer = forwardRef<HTMLDivElement, ElementNodeContai
     size,
     padding,
     textSize,
-  } = ensureSizes(data.style ?? {})
+  } = styles.nodeSizes(data.style ?? {}).sizes
 
   return (
     <m.div

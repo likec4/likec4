@@ -87,11 +87,11 @@ catalogs:
     "@tanstack/ai-react": ^0.30.4
     "@tanstack/ai-react-ui": ^0.9.7
     '@types/ws': ^8.18.2
-    ws: ^8.23.2
+    ws: ^8.23.3
   astro:
     "@astrojs/check": 0.9.10
     "@astrojs/react": 7.1.0
-    "@astrojs/starlight": 0.42.10
+    "@astrojs/starlight": 0.43.4
     "@astrojs/starlight-tailwind": 5.0.0
     "@expressive-code/plugin-collapsible-sections": 0.44.4
     "@expressive-code/plugin-line-numbers": 0.44.4
@@ -133,7 +133,7 @@ catalogs:
   hono:
     "@hono/mcp": ^0.3.5
     "@hono/node-server": ^2.1.11
-    "@hono/oauth-providers": ^0.9.1
+    "@hono/oauth-providers": ^0.9.2
     "@hono/zod-validator": ^0.9.1
     hono: ^4.13.23
     hono-sessions: ^0.8.1
@@ -151,14 +151,14 @@ catalogs:
     "@modelcontextprotocol/sdk": ^1.32.2
     "@modelcontextprotocol/ext-apps": "^1.7.5"
   react:
-    "@floating-ui/dom": ^1.8.0
+    "@floating-ui/dom": ^1.8.1
     "@nanostores/media-query": 0.1.2
     "@nanostores/react": 2.0.1
-    "@react-hookz/web": ^26.1.0
+    "@react-hookz/web": ^26.1.1
     "@tabler/icons-react": 3.53.0
     "@types/react": 19.3.3
     "@types/react-dom": 19.3.0
-    "@babel/core": ^7.29.13
+    "@babel/core": ^7.29.21
     babel-plugin-react-compiler: ^1.0.0
     clsx: ^2.1.1
     motion: ^14.14.0
@@ -184,7 +184,7 @@ catalogs:
     rolldown: ^1.5.0
     oxc-transform-react: ^0.158.0
   utils:
-    "@logtape/logtape": ^2.4.2
+    "@logtape/logtape": ^2.4.3
     "@lume/kiwi": ^0.4.4
     "@types/chroma-js": ^3.1.3
     "@types/natural-compare-lite": ^1.4.2
@@ -195,10 +195,11 @@ catalogs:
     date-fns: ^4.4.0
     defu: ^6.1.7
     fast-equals: ^6.4.4
-    fuse.js: ^7.5.0
-    immer: ^11.2.13
+    fuse.js: 7.6.0-beta.7
+    immer: ^11.2.26
     indent-string: ^6.0.0
     json5: ^2.2.3
+    jsurl2: ^2.2.0
     khroma: 2.1.0
     nanoid: 6.0.2
     natural-compare-lite: ^1.4.1

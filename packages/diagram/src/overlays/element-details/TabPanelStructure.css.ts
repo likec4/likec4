@@ -2,10 +2,7 @@ import { css } from '@likec4/styles/css'
 
 export const rowClass = 'likec4-structure-row'
 
-const guideColor = {
-  base: 'mantine.gray[3]',
-  _dark: 'mantine.dark[4]',
-} as const
+const guideColor = 'border.default'
 
 export const tree = css({
   display: 'flex',
@@ -49,7 +46,9 @@ export const row = css({
     background: 'surface.hover',
   },
   _focusVisible: {
-    outline: 'outline',
+    outlineWidth: 'strong',
+    outlineStyle: 'solid',
+    outlineColor: 'border.focus',
   },
   '&[data-role="sibling"]': {
     opacity: '0.7',
@@ -128,4 +127,16 @@ export const empty = css({
   color: 'text.dimmed',
   fontStyle: 'italic',
   padding: '[4px 6px]',
+})
+
+// `text.heading` on a gray fill: the dimmed count would drop below 4.5:1 there,
+// and sibling rows are at 0.7 opacity (`text` would land at 4.49:1 in dark theme)
+export const nestedCount = css({
+  flexShrink: 0,
+  textStyle: 'count',
+  color: 'text.heading',
+  paddingInline: '1.5',
+  paddingBlock: '0.5',
+  borderRadius: 'sm',
+  backgroundColor: 'control',
 })

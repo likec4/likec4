@@ -9,7 +9,7 @@ model {
         #deprecated
         description 'Description of Legacy Backend Services'
 
-        -> amazon.pg.tblUsers 'reads/writes'
+        -> amazon.pg.tblUsers
       }
     }
   }

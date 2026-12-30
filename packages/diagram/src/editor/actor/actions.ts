@@ -7,6 +7,7 @@ import { type ActorSystem, assertEvent } from 'xstate'
 import { createViewChange } from '../../likec4diagram/state/createViewChange'
 import { typedSystem } from '../../likec4diagram/state/utils'
 import { machine } from './setup'
+import { isViewChange } from './types'
 
 /**
  * Actually this is DiagramActorRef
@@ -34,6 +35,7 @@ export function makeSnapshot(system: ActorSystem<any>): Snapshot {
   }
 }
 
+type AutoLayout = t.ViewChange.ChangeAutoLayout['layout']
 type LayoutChanges = t.ViewChange.ResetManualLayout | t.ViewChange.SaveViewSnapshot
 export const isLayoutChange = (
   change: t.ViewChange,
@@ -154,7 +156,6 @@ export const redo = () =>
       unsyncedRevision: context.unsyncedRevision + 1,
     })
     enqueue(cancelSync())
-    enqueue(scheduleSync(100))
     enqueue.sendTo(typedSystem.diagramActor, {
       type: 'update.view',
       view: last.view,
@@ -162,6 +163,7 @@ export const redo = () =>
       xynodes: last.xynodes,
       source: 'editor',
     })
+    enqueue(scheduleSync(100))
   })
 
 export const deleteNodesAndEdges = () =>
@@ -213,7 +215,6 @@ export const deleteNodesAndEdges = () =>
     }
 
     enqueue(cancelSync())
-    enqueue(scheduleSync())
     enqueue.sendTo(typedSystem.diagramActor, {
       type: 'update.view',
       view: {
@@ -223,7 +224,27 @@ export const deleteNodesAndEdges = () =>
       },
       source: 'editor',
     })
+    enqueue(scheduleSync(100))
   })
+
+/**
+ * Applies `change` on top of the last queued auto layout, or of the one in the view if there is none.
+ * Until the view is refreshed it has the old values, sending them back would revert the queued change.
+ */
+export function nextAutoLayout(
+  viewLayout: AutoLayout,
+  queuedLayout: AutoLayout | null | undefined,
+  change: Partial<AutoLayout>,
+): t.ViewChange.ChangeAutoLayout {
+  return {
+    op: 'change-autolayout',
+    layout: {
+      ...viewLayout,
+      ...queuedLayout,
+      ...change,
+    },
+  }
+}
 
 export const pushToSyncQueue = () =>
   machine.assign(({ context: { syncQueue }, event }) => {
@@ -245,12 +266,17 @@ export const pushToSyncQueue = () =>
         throw new Error(`Invalid event type: ${event.type}`)
     }
 
+    const queuedAutoLayout = isViewChange(nextOp) && nextOp.op === 'change-autolayout' && {
+      queuedAutoLayout: nextOp.layout,
+    }
+
     if (syncQueue.length === 0) {
       if (import.meta.env.DEV) {
         console.log('syncQueue is empty, adding', { nextOp })
       }
       return {
         syncQueue: [nextOp],
+        ...queuedAutoLayout,
       }
     }
     if (syncQueue.length === 1 && syncQueue[0] === nextOp) {
@@ -278,6 +304,7 @@ export const pushToSyncQueue = () =>
     }
     return {
       syncQueue: newQueue,
+      ...queuedAutoLayout,
     }
   })
 

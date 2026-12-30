@@ -280,6 +280,73 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.element('b').title).toBe('B')
   })
 
+  it('round-trips the properties of relationship kinds', async () => {
+    const source = `
+      specification {
+        element system
+        tag internal
+        relationship async {
+          #internal
+          title 'publishes to'
+          description 'Events sent through Kafka'
+          technology 'Kafka'
+          link https://kafka.apache.org 'Kafka'
+          line dotted
+          multiple true
+        }
+      }
+      model {
+        a = system
+        b = system
+        a -[async]-> b
+        a -[async]-> b 'orders'
+      }
+      views {
+        view index {
+          include *
+        }
+      }
+    `
+    const original = (await fromSource(source, { throwIfInvalid: true })).syncComputedModel()
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+
+    expect(reloaded.$data.specification.relationships).toEqual(original.$data.specification.relationships)
+    const labels = [...reloaded.view('index').edges()].map(e => e.label)
+    expect(labels).toEqual([...original.view('index').edges()].map(e => e.label))
+    expect(labels).toHaveLength(2)
+  })
+
+  it('round-trips tags without a color', async () => {
+    const source = `
+      specification {
+        element system
+        tag v1
+        tag v2
+        tag v3
+        tag v10
+        tag brand {
+          color #FFC107
+        }
+        tag cold {
+          color blue
+        }
+      }
+      model {
+        a = system {
+          #v1, #brand
+        }
+      }
+    `
+    const original = await (await fromSource(source, { throwIfInvalid: true })).parsedModel()
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const reloaded = await (await fromSource(dsl, { throwIfInvalid: true })).parsedModel()
+
+    expect(reloaded.specification.tags).toEqual(original.specification.tags)
+  })
+
   it('round-trips the metadata of element kinds', async () => {
     const source = `
       specification {
@@ -312,6 +379,96 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(reloaded.element('events').$element.metadata).toEqual({ module: 'custom-module' })
   })
 
+  it('round-trips backward steps of dynamic views', async () => {
+    const source = `
+      specification {
+        element system
+        relationship async
+      }
+      model {
+        ui = system
+        api = system
+        db = system
+      }
+      views {
+        dynamic view index {
+          ui -> api 'requests'
+          ui <- api 'responds' {
+            color gray
+          }
+          ui
+            -> api
+            -[async]-> db 'reads'
+            -> api 'rows'
+            -[async]-> ui 'page'
+          parallel {
+            api <- db 'notifies'
+            ui -> api
+          }
+        }
+      }
+    `
+    const edgesOf = async (dsl: string) => {
+      const model = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
+      return [...model.view('index').edges()].map(({ $edge }) => {
+        const { source, target, dir, label, kind, color } = $edge
+        return { source, target, dir, label, kind, color }
+      })
+    }
+
+    const dsl = await (await fromSource(source)).toDSL()
+    const edges = await edgesOf(dsl)
+
+    expect(edges).toEqual(await edgesOf(source))
+    expect(edges.filter(e => e.dir === 'back')).toHaveLength(4)
+  })
+
+  it('round-trips properties overridden in view predicates', async () => {
+    const source = `
+      specification {
+        element system
+        relationship async
+      }
+      model {
+        a = system
+        b = system
+        a -[async]-> b 'publishes'
+        a -> b 'calls'
+        b -> a 'replies'
+      }
+      views {
+        view index {
+          include
+            a,
+            b with {
+              technology 'Go'
+            }
+          include
+            a -> b with {
+              technology 'HTTP'
+              multiple true
+            },
+            b -> a where kind is not async with {
+              technology 'gRPC'
+            }
+        }
+      }
+    `
+    const viewOf = async (dsl: string) => {
+      const view = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel().view('index')
+      return {
+        nodes: [...view.nodes()].map(n => [n.id, n.technology]),
+        edges: [...view.edges()].map(e => [e.source.id, e.target.id, e.label, e.technology]),
+      }
+    }
+
+    const view = await viewOf(await (await fromSource(source)).toDSL())
+
+    expect(view).toEqual(await viewOf(source))
+    expect(view.nodes).toContainEqual(['b', 'Go'])
+    expect(view.edges.map(([, , , technology]) => technology).sort()).toEqual(['HTTP', 'HTTP', 'gRPC'])
+  })
+
   it('round-trips compoundSep with an unset nodeSep', async () => {
     const source = `
       specification {
@@ -334,6 +491,50 @@ describe('LikeC4.toBuilder / toDSL / writeDSL', () => {
     expect(dsl).toContain('autoLayout TopBottom 120 0 150')
     const reloaded = (await fromSource(dsl, { throwIfInvalid: true })).syncComputedModel()
     expect(reloaded.view('index').$view.autoLayout).toEqual(original.view('index').$view.autoLayout)
+  })
+
+  it('round-trips references to elements inside deployed instances', async () => {
+    const source = `
+      specification {
+        element system
+        element component
+        deploymentNode node
+      }
+      model {
+        cloud = system {
+          app = component {
+            api = component {
+              v1 = component
+            }
+            ui = component
+          }
+        }
+      }
+      deployment {
+        node prod {
+          app = instanceOf cloud.app
+          cloud = instanceOf cloud
+          app.ui -> cloud.app.api 'calls'
+        }
+      }
+      views {
+        deployment view index {
+          include prod.**
+          style prod.app.api {
+            color red
+          }
+        }
+      }
+    `
+    const relationsOf = async (dsl: string) => {
+      const { $data } = await (await fromSource(dsl, { throwIfInvalid: true })).parsedModel()
+      return Object.values($data.deployments.relations).map(({ source, target, title }) => ({ source, target, title }))
+    }
+
+    const dsl = await (await fromSource(source)).toDSL()
+
+    expect(dsl).toContain('style prod.app.api {')
+    expect(await relationsOf(dsl)).toEqual(await relationsOf(source))
   })
 
   describe('writeDSL', () => {

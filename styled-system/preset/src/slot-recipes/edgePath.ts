@@ -36,7 +36,6 @@ export const edgePath = defineSlotRecipe({
         animationName: 'none',
       },
       _whenPanning: {
-        strokeDasharray: 'none !important',
         animationPlayState: 'paused',
       },
     },
