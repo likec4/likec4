@@ -16,6 +16,7 @@ import {
   type ParsedAstElementView,
   ast,
   parseMarkdownAsString,
+  tagNameOfTagRef,
   toAutoLayout,
   toColor,
   toRelationshipStyle,
@@ -241,11 +242,11 @@ export function ViewsParser<TBase extends WithPredicates & WithDeploymentView>(B
     }
 
     parseViewRuleRelationshipStyle(astRule: ast.ViewRuleRelationshipStyle): c4.ElementViewRuleRelationshipStyle {
-      const conditions = astRule.targets.map((target): c4.WhereOperator => {
+      const conditions = astRule.targets.map((target): c4.TagEqual<c4.AnyAux> | c4.KindEqual<c4.AnyAux> => {
         if (ast.isRelationshipTagExpression(target)) {
-          const tag = target.tag.tag.ref?.name
+          const tag = tagNameOfTagRef(target.tag)
           invariant(tag, `Tag ${target.$cstNode?.text} is not resolved`)
-          return { tag: target.isEqual ? { eq: tag as c4.Tag } : { neq: tag as c4.Tag } }
+          return { tag: target.isEqual ? { eq: tag } : { neq: tag } }
         }
         const kind = target.kind.ref?.name
         invariant(kind, `Relationship kind ${target.$cstNode?.text} is not resolved`)
