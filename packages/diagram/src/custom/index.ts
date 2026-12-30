@@ -41,6 +41,8 @@ export type {
 
 export { Base } from '../base/Base'
 
+export { useTopPanelRef } from '../base/TopPanels'
+
 export type { XYFlowInstance, XYStoreApi, XYStoreState } from '../hooks/useXYFlow'
 export type { Types } from '../likec4diagram/types'
 

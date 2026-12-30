@@ -7,6 +7,7 @@ import {
 import { useSelector } from '@xstate/react'
 import { LayoutGroup } from 'motion/react'
 import { memo, useEffect } from 'react'
+import { useTopPanelRef } from '../base/TopPanels'
 import { NavigationPanel as StyledNavigationPanel } from '../components/NavigationPanel'
 import { selectDiagramContext, useDiagramSelector } from '../hooks/useDiagram'
 import { useMantinePortalProps } from '../hooks/useMantinePortalProps'
@@ -28,6 +29,7 @@ export const NavigationPanel = memo<{
 }>(({ actorRef, isComparing }) => {
   const opened = useSelector(actorRef, stateHasActiveTag)
   const portalProps = useMantinePortalProps()
+  const topPanelRef = useTopPanelRef()
 
   const { viewId, viewFolder } = useDiagramSelector(select)
 
@@ -56,6 +58,7 @@ export const NavigationPanel = memo<{
           >
             <PopoverTarget>
               <StyledNavigationPanel.Body
+                ref={topPanelRef}
                 layout="size"
                 layoutDependency={viewId}
                 data-panel="navigation"

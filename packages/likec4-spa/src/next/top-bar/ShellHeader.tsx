@@ -1,3 +1,4 @@
+import { useTopPanelRef } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import { IconDownload, IconLayoutSidebar, IconLayoutSidebarRight, IconSearch } from '@tabler/icons-react'
@@ -66,6 +67,7 @@ const selectDockPanelState = selectDockShell(d => ({
 export function ShellHeader() {
   const { leftOpened, rightOpened } = useShellSelector(selectDockPanelState)
   const trigger = useShellActions()
+  const topPanelRef = useTopPanelRef()
   const tab = useTab()
   // a walkthrough (a comparison of layouts) turns the tab bar into its controls
   const { isWalkthrough, isComparing, isDynamicView, isInspectingView } = useTabSelector(selectTabState)
@@ -73,7 +75,7 @@ export function ShellHeader() {
   const inspectingView = isInspectingView && rightOpened
 
   return (
-    <TopBar>
+    <TopBar ref={topPanelRef}>
       <TopBarStack gap="1.5">
         <IconButton
           aria-label={`${leftOpened ? 'Hide' : 'Show'} ${isWalkthrough ? 'steps' : 'views'}`}

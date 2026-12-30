@@ -18,10 +18,11 @@ import { cx } from '@likec4/styles/css'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
-import { IS_SERVER, TopPanelsBottom } from '../base/const'
+import { IS_SERVER } from '../base/const'
+import { TopPanelsContext, useTopPanelsBottom } from '../base/TopPanels'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -139,21 +140,13 @@ export type LikeC4DiagramXYFlowProps = PropsWithChildren<
       | 'reactFlowProps'
       | 'renderNodes'
     >
-  > & {
-    /**
-     * Space at the top, in pixels, that the headers of compounds keep free when they stick:
-     * for a host with its own panels over the canvas
-     * @default the bottom of the top panels, if the diagram shows its controls
-     */
-    stickyHeadersTop?: number | undefined
-  }
+  >
 >
 export function LikeC4DiagramXYFlow({
   background = 'dots',
   reactFlowProps = {},
   children,
   renderNodes,
-  stickyHeadersTop,
 }: LikeC4DiagramXYFlowProps): JSX.Element {
   const {
     nodesDraggable: nodesDraggableOverride,
@@ -197,6 +190,7 @@ export function LikeC4DiagramXYFlow({
   } = useDiagramEventHandlers()
 
   const $panning = useRootContainer()
+  const stickyHeadersTop = useTopPanelsBottom(useContext(TopPanelsContext))
   const xystore = useXYStoreApi()
   const xyflow = useXYFlow()
 
@@ -273,7 +267,7 @@ export function LikeC4DiagramXYFlow({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       stickyHeaders={enableStickyCompoundHeaders}
-      stickyHeadersTop={stickyHeadersTop ?? (enableControls ? TopPanelsBottom : 0)}
+      stickyHeadersTop={stickyHeadersTop}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}

@@ -30,7 +30,7 @@ const LogoButton = ({ className, ...props }: ComponentPropsWithRef<'button'>) =>
 const Root = withProvider(m.div as ForwardRefComponent<'div', HTMLMotionProps<'div'>>, 'root', {
   shouldForwardProp,
 })
-const Body = withContext(m.div as ForwardRefComponent<'div', HTMLMotionProps<'div'>>, 'body', {
+const Body = withContext(m.div as ForwardRefComponent<HTMLDivElement, HTMLMotionProps<'div'>>, 'body', {
   shouldForwardProp,
 })
 const Logo = withContext(LogoButton, 'logo', {

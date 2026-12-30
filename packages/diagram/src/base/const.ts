@@ -22,11 +22,6 @@ export const LargeGraphSize = 250
  */
 export const TopPanelsHeight = 58
 
-/**
- * Bottom of the top panels: headers of compounds stick right below them
- */
-export const TopPanelsBottom = 52
-
 export const FitViewPaddings = {
   default: '16px',
   withControls: {

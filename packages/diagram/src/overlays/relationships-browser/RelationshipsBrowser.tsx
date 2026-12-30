@@ -13,13 +13,13 @@ import { cx } from '@likec4/styles/css'
 import { ActionIcon, Group, Tooltip as MantineTooltip } from '@mantine/core'
 import { useClipboard, useStateHistory } from '@mantine/hooks'
 import { IconAlertTriangle, IconCheck, IconChevronLeft, IconChevronRight, IconLink, IconX } from '@tabler/icons-react'
-import { Panel, ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
+import { ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
 import { AnimatePresence, LayoutGroup, m } from 'motion/react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
-import { TopPanelsBottom } from '../../base/const'
+import { TopPanel } from '../../base/TopPanels'
 import { useNodesInArea } from '../../base/useNodesInArea'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
@@ -148,7 +148,6 @@ const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
         edgeTypes={edgeTypes}
         fitView={false}
         stickyHeaders={enableStickyCompoundHeaders}
-        stickyHeadersTop={TopPanelsBottom}
         onNodeClick={useCallbackRef((_e, node) => {
           _e.stopPropagation()
           browser.send({ type: 'xyflow.nodeClick', node })
@@ -255,7 +254,7 @@ const RelationshipsBrowserInner = memo(({ actions }: { actions: ReactNode | unde
         onStepForward={() => historyOps.forward()}
       />
       {closeable && (
-        <Panel position="top-right">
+        <TopPanel position="top-right">
           <Group gap={4} wrap={'nowrap'}>
             {actions ?? <CopyLinkButton subjectId={subjectId} scope={scope} />}
             <ActionIcon
@@ -267,7 +266,7 @@ const RelationshipsBrowserInner = memo(({ actions }: { actions: ReactNode | unde
               <IconX />
             </ActionIcon>
           </Group>
-        </Panel>
+        </TopPanel>
       )}
     </>
   )
@@ -286,7 +285,7 @@ const TopLeftPanel = ({
   onStepForward,
 }: TopLeftPanelProps) => {
   return (
-    <Panel position="top-left">
+    <TopPanel position="top-left">
       <Group gap={4} wrap={'nowrap'}>
         <AnimatePresence mode="popLayout">
           {hasStepBack && (
@@ -332,7 +331,7 @@ const TopLeftPanel = ({
         </AnimatePresence>
         <SelectElement />
       </Group>
-    </Panel>
+    </TopPanel>
   )
 }
 

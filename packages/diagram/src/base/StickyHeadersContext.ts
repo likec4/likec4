@@ -11,7 +11,7 @@ export type StickyHeaders = {
    */
   layer: HTMLElement
   /**
-   * Space at the top of the viewport taken by panels, in pixels
+   * Bottom of the panels at the top of the viewport, in pixels
    */
   top: number
   /**
