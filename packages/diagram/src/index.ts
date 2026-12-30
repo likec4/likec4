@@ -38,6 +38,7 @@ export {
 export { createHotkeyActorLogic, type ListenToEscape } from './likec4diagram/state/hotkeyActor'
 export { selectEditToggle } from './likec4diagram/state/machine.setup'
 export type { DiagramActorRef } from './likec4diagram/state/types'
+export type { OutlineSteps } from './likec4diagram/ui'
 export { SequenceOutline } from './likec4diagram/ui'
 export { EditorPanel } from './navigationpanel/editorpanel'
 export {

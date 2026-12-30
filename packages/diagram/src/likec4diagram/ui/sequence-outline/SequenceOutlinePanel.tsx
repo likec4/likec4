@@ -5,7 +5,7 @@ import { PortalToContainer } from '../../../components/PortalToContainer'
 import { SEQ_TRANSITION } from './motion'
 import { OutlineBody } from './OutlineBody'
 import { OutlineHeader } from './OutlineHeader'
-import { OutlineHost } from './OutlineHost'
+import { type OutlineSteps, OutlineHost } from './OutlineHost'
 import { OutlinePanelResizeHandle } from './OutlinePanelResizeHandle'
 import { StoreProvider, useOutlinePanelWidth } from './StoreProvider'
 
@@ -41,13 +41,19 @@ SequenceOutlinePanel.displayName = 'SequenceOutlinePanel'
  *
  * `controls: false` is for a host that has the walkthrough controls: leaves out the title and the progress,
  * the step buttons and the close button. The active step has the button to the next one then.
+ *
+ * `steps: 'current'` shows only the card of the active step, and the outline is as tall as the card
+ * (up to its parent). The host switches between this and all steps.
  */
-export const SequenceOutline = memo(({ controls = true }: { controls?: boolean | undefined }) => {
+export const SequenceOutline = memo(({ controls = true, steps = 'all' }: {
+  controls?: boolean | undefined
+  steps?: OutlineSteps | undefined
+}) => {
   return (
     <StoreProvider>
       <MotionConfig transition={SEQ_TRANSITION}>
         <LayoutGroup>
-          <OutlineHost controls={controls}>
+          <OutlineHost controls={controls} steps={steps}>
             <div
               className={vstack({
                 gap: '0',
@@ -56,9 +62,11 @@ export const SequenceOutline = memo(({ controls = true }: { controls?: boolean |
                 height: '100%',
                 minHeight: '0',
                 overflow: 'hidden',
+                '&[data-steps=current]': { height: 'auto' },
               })}
+              data-steps={steps}
             >
-              <OutlineHeader />
+              {steps === 'all' && <OutlineHeader />}
               <OutlineBody />
             </div>
           </OutlineHost>

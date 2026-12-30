@@ -1,4 +1,5 @@
-import { SequenceOutline } from '@likec4/diagram'
+import { type OutlineSteps, SequenceOutline } from '@likec4/diagram'
+import { HStack, Txt } from '@likec4/styles/jsx'
 import { Activity } from 'react'
 import { ChangedViews } from '../changes/ChangedViews'
 import { DiffFooter } from '../changes/DiffFooter'
@@ -12,6 +13,7 @@ import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSel
 import { type LeftDockSection, selectLeftWidth } from '../state/dock'
 import { selectIsComparing, selectIsDiffDock, selectLeftDockMode, selectLeftDockOpen } from '../state/tab.selectors'
 import { useShellActions } from '../state/useShellActions'
+import { RecipeButton } from '../ui/buttons'
 import { DockHead, DockHeadButton } from '../ui/dock'
 import { ViewsNav } from '../views/ViewsNav'
 import { DockContent } from './DockContent'
@@ -37,6 +39,7 @@ const labels = {
 const selectLeft = selectDockShell(d => ({
   width: selectLeftWidth(d),
   section: d.left.section,
+  steps: d.left.walkthroughSteps,
 }))
 
 /**
@@ -45,12 +48,14 @@ const selectLeft = selectDockShell(d => ({
  * or what the selected model diff changes.
  * Whether it is open and what it shows are the active tab's (its `leftDock` region).
  * Its width is the same for all tabs (the layout's), the steps of a walkthrough have their own;
- * so is the choice between the views and the elements, and the views filter, which lives in this component.
+ * so are the choices between all steps and the current one, and between the views and the elements,
+ * and the views filter, which lives in this component.
  */
 export function LeftColumn() {
-  const { width, section } = useShellSelector(selectLeft)
+  const { width, section, steps } = useShellSelector(selectLeft)
   const { open, mode, comparing, diff } = useTabSelector(selectDock)
   const tab = useTab()
+  const onlyStep = mode === 'outline' && steps === 'current'
   const ref = useSwipeAway<HTMLElement>({
     side: 'left',
     enabled: open,
@@ -64,10 +69,11 @@ export function LeftColumn() {
         side="left"
         aria-label={leftDockLabel(mode, diff, section)}
         data-open={open}
+        fitContent={onlyStep}
         style={{ width }}>
         <DockContent open={open}>
           {diff && (mode === 'views' || mode === 'changes') && <DiffState mode={mode} />}
-          {mode === 'outline' && <SequenceOutline controls={false} />}
+          {mode === 'outline' && <WalkthroughState steps={steps} />}
           {comparing && <CompareLayoutsState />}
           <Activity mode={mode === 'views' && !diff ? 'visible' : 'hidden'}>
             <BrowseState section={section} />
@@ -76,7 +82,8 @@ export function LeftColumn() {
         {/* comparing layouts: with the dock closed too */}
         {(comparing || (open && mode === 'changes')) && <KeepSelectionHighlighted />}
       </SideDock>
-      {open && <DockResizeHandle dock={mode === 'outline' ? 'steps' : 'views'} width={width} />}
+      {/* not for a single step: the handle is as tall as the shell, and the card is not */}
+      {open && !onlyStep && <DockResizeHandle dock={mode === 'outline' ? 'steps' : 'views'} width={width} />}
     </>
   )
 }
@@ -120,6 +127,29 @@ function BrowseState({ section }: { section: LeftDockSection }) {
       <Activity mode={section === 'elements' ? 'visible' : 'hidden'}>
         <ElementsTree />
       </Activity>
+    </>
+  )
+}
+
+/**
+ * The steps of the walkthrough: all of them, or the card of the current one.
+ * The button says what it leads to
+ */
+function WalkthroughState({ steps }: { steps: OutlineSteps }) {
+  const trigger = useShellActions()
+  const onlyStep = steps === 'current'
+  return (
+    <>
+      <HStack justifyContent="space-between" paddingInlineStart="2.5" paddingInlineEnd="1.5" paddingTop="1.5">
+        <Txt caption>{onlyStep ? 'Current step' : 'Outline'}</Txt>
+        <RecipeButton
+          variant="outline"
+          size="sm"
+          onClick={() => trigger.showSteps({ steps: onlyStep ? 'all' : 'current' })}>
+          {onlyStep ? 'All steps' : 'Only this step'}
+        </RecipeButton>
+      </HStack>
+      <SequenceOutline controls={false} steps={steps} />
     </>
   )
 }

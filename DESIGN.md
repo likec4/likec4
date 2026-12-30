@@ -195,6 +195,10 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   the pointer. They follow the order of the page, and leave out what the element has not. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
+- **Steps of a walkthrough** — the left dock shows all steps, or only the card of the current one: then the dock is
+  as tall as the card, and the diagram is seen under it. An `outline` button in its first row leads to the other one
+  and says so, `Only this step` or `All steps`; the choice is kept for all tabs. A single card names the next step
+  beside `Next`.
 - **Editing in the inspector** — while the diagram is edited, an inspector in a dock of a node of the view ends its head
   with two tabs, as the left dock has: `Edit styles`, the first each time the editing starts, with the styles alone,
   and `Details` with all the rest. The tab stays while other nodes are picked. The expanded page has no such tabs.

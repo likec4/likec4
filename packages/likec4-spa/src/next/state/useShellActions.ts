@@ -1,3 +1,4 @@
+import type { OutlineSteps } from '@likec4/diagram'
 import type { Insets, LeftDockSection } from './dock'
 import type { NavigateToParams } from './shell.machine'
 import { useMemo } from 'react'
@@ -14,6 +15,7 @@ export function useShellActions() {
     resizeRight: ({ width }: { width: number }) => shell.send({ type: 'dock.resizeRight', width }),
     showLeftSection: ({ section }: { section: LeftDockSection }) =>
       shell.send({ type: 'dock.showLeftSection', section }),
+    showSteps: ({ steps }: { steps: OutlineSteps }) => shell.send({ type: 'dock.showSteps', steps }),
     centerMeasured: ({ insets, shellWidth }: { insets: Insets; shellWidth: number }) =>
       shell.send({ type: 'dock.centerMeasured', insets, shellWidth }),
     openSearch: ({ request }: { request?: string } = {}) => shell.send({ type: 'dock.openSearch', request }),

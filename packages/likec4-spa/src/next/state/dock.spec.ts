@@ -174,6 +174,21 @@ describe('dock: the left dock', () => {
     dock.send({ type: 'dock.showLeftSection', section: 'elements' })
     expect(dock.state).toBe(state)
   })
+
+  it('keeps whether a walkthrough shows all steps or the current one, whatever tab is shown', () => {
+    const dock = createDock()
+    expect(dock.state.left.walkthroughSteps).toBe('all')
+
+    dock.followTab({ leftOpen: true, walkthrough: true })
+    dock.send({ type: 'dock.showSteps', steps: 'current' })
+    dock.followTab({ leftOpen: false })
+    dock.followTab({ leftOpen: true, walkthrough: true })
+    expect(dock.state.left.walkthroughSteps).toBe('current')
+
+    const state = dock.state
+    dock.send({ type: 'dock.showSteps', steps: 'current' })
+    expect(dock.state).toBe(state)
+  })
 })
 
 describe('dock: storage', () => {
@@ -192,13 +207,13 @@ describe('dock: storage', () => {
   it('keeps the widths, the left dock and whether the inspector is pinned, not a floating one', () => {
     DockStorage.write({
       ...initialDock,
-      left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
+      left: { open: true, width: 320, walkthroughWidth: 500, walkthroughSteps: 'current', section: 'elements' },
       right: { mode: 'peek', pinned: false, width: 400 },
       search: true,
     })
     expect(DockStorage.read()).toEqual({
       ...initialDock,
-      left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
+      left: { open: true, width: 320, walkthroughWidth: 500, walkthroughSteps: 'current', section: 'elements' },
       right: { mode: 'closed', pinned: false, width: 400 },
     })
   })
@@ -220,7 +235,13 @@ describe('dock: storage', () => {
       'likec4.next.dock-shell',
       JSON.stringify({ version: 1, context: { left: { open: true, width: 320, walkthroughWidth: 500 } } }),
     )
-    expect(DockStorage.read().left).toEqual({ open: true, width: 320, walkthroughWidth: 500, section: 'views' })
+    expect(DockStorage.read().left).toEqual({
+      open: true,
+      width: 320,
+      walkthroughWidth: 500,
+      walkthroughSteps: 'all',
+      section: 'views',
+    })
 
     stored.set('likec4.next.dock-shell', '{ not json')
     expect(DockStorage.read()).toBe(initialDock)

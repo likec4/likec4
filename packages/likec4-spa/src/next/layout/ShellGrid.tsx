@@ -64,6 +64,10 @@ export const SideDock = styled('aside', {
     },
   },
   variants: {
+    /** Only as tall as what it shows (one step of a walkthrough): the diagram is seen under it */
+    fitContent: {
+      true: { alignSelf: 'start', maxHeight: '100%' },
+    },
     side: {
       // The gap to the center is a margin, so a collapsed column takes the whole panel off screen
       left: { gridArea: 'left', justifySelf: 'end', marginRight: '2', ...hiddenWhenCovered },

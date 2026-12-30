@@ -1,4 +1,4 @@
-import type { ViewPaddings } from '@likec4/diagram'
+import type { OutlineSteps, ViewPaddings } from '@likec4/diagram'
 import { shallowEqual } from 'fast-equals'
 import { z } from 'zod'
 
@@ -52,6 +52,10 @@ export interface DockState {
      * Its width during a walkthrough, the same for all tabs too
      */
     readonly walkthroughWidth: number
+    /**
+     * What it shows during a walkthrough: all steps, or only the card of the current one. The same for all tabs
+     */
+    readonly walkthroughSteps: OutlineSteps
     /**
      * What it lists while the tab asks for nothing else (see {@link LeftDockSection}), the same for all tabs
      */
@@ -144,6 +148,10 @@ export type DockEvent =
    * The left dock lists the views, or the elements
    */
   | { type: 'dock.showLeftSection'; section: LeftDockSection }
+  /**
+   * The steps of a walkthrough: all of them, or only the current one
+   */
+  | { type: 'dock.showSteps'; steps: OutlineSteps }
   | { type: 'dock.resizeRight'; width: number }
   /**
    * The free center was measured, and the shell around it (the window was resized, a dock moved)
@@ -157,7 +165,13 @@ export type DockEvent =
   | { type: 'dock.followTab'; layout: TabLayout }
 
 export const initialDock: DockState = {
-  left: { open: false, width: LEFT_WIDTH.default, walkthroughWidth: WALKTHROUGH_WIDTH.default, section: 'views' },
+  left: {
+    open: false,
+    width: LEFT_WIDTH.default,
+    walkthroughWidth: WALKTHROUGH_WIDTH.default,
+    walkthroughSteps: 'all',
+    section: 'views',
+  },
   right: { mode: 'pinned', pinned: true, width: RIGHT_WIDTH.default },
   center: {
     top: 60,
@@ -195,6 +209,10 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
       }
     case 'dock.showLeftSection':
       return event.section === dock.left.section ? dock : { ...dock, left: { ...dock.left, section: event.section } }
+    case 'dock.showSteps':
+      return event.steps === dock.left.walkthroughSteps
+        ? dock
+        : { ...dock, left: { ...dock.left, walkthroughSteps: event.steps } }
     case 'dock.resizeRight':
       return {
         ...dock,
@@ -295,6 +313,7 @@ const StoredDockSchema = z.object({
       open: z.boolean().default(defaultLeft.open),
       width: z.number().default(defaultLeft.width),
       walkthroughWidth: z.number().default(defaultLeft.walkthroughWidth),
+      walkthroughSteps: z.enum(['all', 'current']).default(defaultLeft.walkthroughSteps),
       section: z.enum(['views', 'elements']).default(defaultLeft.section),
     }).default(defaultLeft),
     right: z.object({

@@ -1,11 +1,12 @@
 import type { StepPath } from '@likec4/core/types'
-import { HStack, styled } from '@likec4/styles/jsx'
+import { HStack, styled, Txt } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
 import { IconChevronRight } from '@tabler/icons-react'
 import { useEffect, useRef } from 'react'
 import { useDiagram } from '../../../hooks/safeContext'
 import { useOutlineHost } from './OutlineHost'
 import { useSelectContext } from './StoreProvider'
+import { findStep } from './tree'
 
 const ActionButton = styled('button', button, { defaultProps: { type: 'button' } })
 
@@ -15,9 +16,14 @@ const ActionButton = styled('button', button, { defaultProps: { type: 'button' }
  */
 export function ActiveStepActions() {
   const diagram = useDiagram()
-  const { moveFocusRef } = useOutlineHost()
+  const { moveFocusRef, steps } = useOutlineHost()
   const ref = useRef<HTMLButtonElement>(null)
   const next = useSelectContext(s => s.next)
+  // without the list the step ahead is not in sight
+  const nextLabel = useSelectContext(s => {
+    const step = steps === 'current' && s.next ? findStep(s.outlineTree, s.next)?.nodeProps : null
+    return step ? step.label ?? `${step.source} → ${step.target}` : null
+  })
 
   // The card of another step has another button: it takes over the focus of the one pressed
   useEffect(() => {
@@ -63,6 +69,7 @@ export function ActiveStepActions() {
             Finish
           </ActionButton>
         )}
+      {nextLabel && <Txt caption truncate title={nextLabel}>{nextLabel}</Txt>}
     </HStack>
   )
 }
