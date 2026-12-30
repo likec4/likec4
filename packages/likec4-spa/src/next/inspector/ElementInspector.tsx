@@ -1,9 +1,8 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { DeploymentFqn, Fqn } from '@likec4/core/types'
-import { nameFromFqn } from '@likec4/core'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
-import { type HTMLStyledProps, HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
+import { HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
 import { Collapse } from '@mantine/core'
 import { type ReactNode, Fragment, useId, useState } from 'react'
 import { entries } from 'remeda'
@@ -22,11 +21,18 @@ import { Fact, FactList, FactText } from '../ui/sections'
 import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
 import { ElementStyle } from './ElementStyle'
-import { type EditableNode, useEditableDeploymentNode, useEditableNode, useViewsOfElement } from './hooks'
+import {
+  type EditableNode,
+  type ViewOfElement,
+  useEditableDeploymentNode,
+  useEditableNode,
+  useViewsOfElement,
+} from './hooks'
 import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { Parents } from './Parents'
+import { type InspectorSection, SectionTabs } from './SectionTabs'
 
 /** How many relationships a list shows before "show more" */
 const RELATIONSHIPS_LIMIT = 8
@@ -47,30 +53,32 @@ export function ElementInspector({ fqn, expanded = false }: {
   const model = useLikeC4Model()
   const show = useShowElement()
   const look = useElementLook()
+  const views = useViewsOfElement(fqn, model)
   const element = model.findElement(fqn)
   if (!element) {
     return null
   }
 
+  // with one section there is nothing to switch
+  const sections = expanded ? sectionsOf(element, views.length) : []
+  const hasTabs = sections.length > 1
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
 
   return (
     <InspectorBody expanded={expanded}>
-      {/* where the page is: the parents lead up, and scroll away with it */}
-      {expanded && <Parents parents={[...element.ancestors()].reverse()} onShow={show} />}
       {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
-      <StickyHead>
+      <StickyHead divided={hasTabs}>
+        {/* where the page is: the parents lead up */}
+        {expanded && <Parents parents={[...element.ancestors()].reverse()} onShow={show} />}
         <InspectorHead
           mark={<ElementMark element={element} fill={look(element).fill} />}
           title={element.title}
-          // in a dock it is a path: the ancestors open in the inspector. Expanded, the parents above say it
-          identifier={expanded
-            ? <Identifier>{element.id}</Identifier>
-            : <FqnPath element={element} onShow={show} />}
+          identifier={<Identifier>{element.id}</Identifier>}
           expanded={expanded}
         >
           <ExpandedActions element={element} />
         </InspectorHead>
+        {hasTabs && <SectionTabs sections={sections} />}
       </StickyHead>
       <SectionOverview element={element} technologies={technologies} expanded={expanded} />
 
@@ -83,7 +91,7 @@ export function ElementInspector({ fqn, expanded = false }: {
 
       <SectionNestedElements element={element} wide={expanded} />
 
-      <SectionViews fqn={fqn} model={model} />
+      <SectionViews fqn={fqn} views={views} />
 
       <SectionDeployedTo element={element} />
 
@@ -91,6 +99,26 @@ export function ElementInspector({ fqn, expanded = false }: {
       <SectionRelationships element={element} wide={expanded} />
     </InspectorBody>
   )
+}
+
+/**
+ * The tabs of the expanded inspector: the sections the element has, in the order of the page.
+ * The overview is the facts, the description, the links and the metadata: what the element is by itself
+ */
+function sectionsOf(element: LikeC4Model.Element, views: number): InspectorSection[] {
+  return [
+    { id: 'overview', label: 'Overview' },
+    ...[
+      { id: 'nested', label: 'Nested elements', count: [...element.children()].length },
+      { id: 'views', label: 'Views', count: views },
+      { id: 'deployments', label: 'Deployments', count: [...element.deployments()].length },
+      {
+        id: 'relationships',
+        label: 'Relationships',
+        count: [...element.incoming()].length + [...element.outgoing()].length,
+      },
+    ].filter(s => s.count > 0),
+  ]
 }
 
 /**
@@ -242,6 +270,7 @@ export function SectionRelationships({ element, wide, title = 'Relationships' }:
 
   return (
     <TitledSection
+      id="relationships"
       divided
       title={title}
       count={incoming.length + outgoing.length}
@@ -302,7 +331,7 @@ function SectionNestedElements({ element, wide }: {
   }
 
   return (
-    <TitledSection divided title="Nested elements" count={children.length}>
+    <TitledSection id="nested" divided title="Nested elements" count={children.length}>
       <RowList
         {...wide && {
           display: 'grid',
@@ -318,8 +347,7 @@ function SectionNestedElements({ element, wide }: {
   )
 }
 
-function SectionViews({ fqn, model }: { fqn: Fqn; model: LikeC4Model.Layouted }) {
-  const views = useViewsOfElement(fqn, model)
+function SectionViews({ fqn, views }: { fqn: Fqn; views: ReadonlyArray<ViewOfElement> }) {
   const tab = useTab()
 
   if (views.length === 0) {
@@ -327,7 +355,7 @@ function SectionViews({ fqn, model }: { fqn: Fqn; model: LikeC4Model.Layouted })
   }
 
   return (
-    <TitledSection divided title="Views" count={views.length}>
+    <TitledSection id="views" divided title="Views" count={views.length}>
       <RowList>
         {views.map(v => (
           <RowLink
@@ -374,7 +402,7 @@ function SectionDeployedTo({ element }: { element: LikeC4Model.Element }) {
   }
 
   return (
-    <TitledSection divided title="Deployed to" count={instances.length}>
+    <TitledSection id="deployments" divided title="Deployed to" count={instances.length}>
       <Wrap gap="1.5">
         {instances.map(instance => (
           <DeployedTo
@@ -439,7 +467,9 @@ function SectionMetadata({ element }: { element: LikeC4Model.Element }) {
  * The sections about the element's place in the model (relationships, nested, views) have a line above.
  */
 export function TitledSection(
-  { title, count, action, divided = false, children }: {
+  { id, title, count, action, divided = false, children }: {
+    /** For the tabs of the expanded inspector to find it, see `SectionTabs` */
+    id?: string
     title: string
     count?: number
     action?: ReactNode
@@ -449,6 +479,7 @@ export function TitledSection(
 ) {
   return (
     <styled.section
+      data-section={id}
       marginTop="5"
       paddingTop={divided ? '4' : undefined}
       borderTopWidth={divided ? 'default' : undefined}
@@ -501,48 +532,6 @@ export function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string
         </Fragment>
       ))}
     </FactList>
-  )
-}
-
-/**
- * The identifier of the element as a path: each ancestor in it, underlined with dots, shows that ancestor in the inspector
- */
-function FqnPath(
-  { element, onShow, ...props }:
-    & { element: LikeC4Model.Element; onShow: (e: LikeC4Model.Element) => void }
-    & HTMLStyledProps<'div'>,
-) {
-  const ancestors = [...element.ancestors()].reverse()
-  return (
-    <HStack
-      aria-label="Identifier"
-      textStyle="caption"
-      fontFamily="mono"
-      overflowWrap="anywhere"
-      // long identifiers wrap by segments
-      flexWrap="wrap"
-      gap="0"
-      {...props}
-    >
-      {ancestors.map(ancestor => (
-        <Fragment key={ancestor.id}>
-          <InlineButton
-            type="button"
-            title={`Show ${ancestor.title}`}
-            onClick={() => onShow(ancestor)}
-            display="inline"
-            dimmed
-            // the ancestors are links, the element itself is not
-            textDecoration="[underline dotted {colors.text.subtle}]"
-            textUnderlineOffset="[3px]"
-          >
-            {nameFromFqn(ancestor.id)}
-          </InlineButton>
-          <styled.span aria-hidden="true" paddingInline="[1px]">.</styled.span>
-        </Fragment>
-      ))}
-      <styled.span color="text">{nameFromFqn(element.id)}</styled.span>
-    </HStack>
   )
 }
 

@@ -53,9 +53,9 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
 
   return (
     <InspectorBody expanded={expanded}>
-      {/* where the page is: the deployment nodes above lead up, and scroll away with it */}
-      {expanded && <Parents parents={[...node.ancestors()].reverse()} onShow={showNode} />}
       <StickyHead>
+        {/* where the page is: the deployment nodes above lead up */}
+        {expanded && <Parents parents={[...node.ancestors()].reverse()} onShow={showNode} />}
         <InspectorHead
           mark={<ElementMark element={node} fill={look(node).fill} />}
           title={node.title}

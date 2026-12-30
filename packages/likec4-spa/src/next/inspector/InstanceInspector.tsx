@@ -64,9 +64,9 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
 
   return (
     <InspectorBody expanded={expanded}>
-      {/* where the page is: the deployment nodes above lead up, and scroll away with it */}
-      {expanded && <Parents parents={[...instance.ancestors()].reverse()} onShow={showNode} />}
       <StickyHead>
+        {/* where the page is: the deployment nodes above lead up */}
+        {expanded && <Parents parents={[...instance.ancestors()].reverse()} onShow={showNode} />}
         <InspectorHead
           mark={<ElementMark element={instance} fill={look.fill} />}
           title={instance.title}

@@ -16,10 +16,7 @@ const Path = styled('nav', {
     display: 'flex',
     alignItems: 'baseline',
     gap: '1',
-    // the head below starts over the padding of the body (see `StickyHead`): its surface would cover this line.
-    // No margin below: the expanded head has its padding on top
-    position: 'relative',
-    zIndex: '[2]',
+    // no margin below: the expanded head has its padding on top
     // clear of the button in the corner of the page, as the title below
     paddingInlineEnd: '[var(--inspector-actions, 0px)]',
     '& > [data-long]': {

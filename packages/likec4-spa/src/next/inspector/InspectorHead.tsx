@@ -177,7 +177,7 @@ export function Identifier({ children }: { children: string }) {
 export function InspectorHead({ mark, title, identifier, expanded, children }: {
   mark: ReactNode
   title: string
-  /** An {@link Identifier}, or the identifier as a path of links */
+  /** An {@link Identifier} */
   identifier: ReactNode
   expanded: boolean
   /** The actions of the expanded inspector */

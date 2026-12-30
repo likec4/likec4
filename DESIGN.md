@@ -185,7 +185,10 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
 - **Expanded inspector** — a page in place of the diagram, for an element, a deployed instance or a deployment node.
   The parents of what it shows are a `caption` line above the title, each a link. Before them an arrow goes back
   to the element the page showed before (it came from one by a link or by the search). The way back to the view is
-  after the tabs, and the button in its top right corner collapses the page into the dock again. From 720px of its width
+  after the tabs, and the button in its top right corner collapses the page into the dock again. The parents, the title
+  and the actions stay in sight while the page scrolls under them. On the page of an element they end with its sections
+  (`SectionTabs`: default buttons with their counts, a line under them): a click scrolls to the section, and the section
+  that is read is the current one. They follow the order of the page, and leave out what the element has not. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.

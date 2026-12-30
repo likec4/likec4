@@ -47,12 +47,14 @@ export const DockBody = styled('div', {
  * The head of an inspector: stays at the top of its {@link DockBody} (padding 4, 3 on top) while the rest scrolls
  * under it, on the dock's own surface; a line under it once something has gone under it
  * (where the browser tells a stuck element, `scroll-state`; elsewhere no line)
+ *
+ * @param divided the line is there from the start: the head ends with tabs, what they switch is under the line
  */
-export function StickyHead({ children }: PropsWithChildren) {
+export function StickyHead({ divided = false, children }: PropsWithChildren<{ divided?: boolean }>) {
   return (
     <StickyHeadBox>
       {children}
-      <StuckLine aria-hidden />
+      <StuckLine aria-hidden always={divided} />
     </StickyHeadBox>
   )
 }
@@ -84,6 +86,11 @@ const StuckLine = styled('div', {
     transitionDuration: '[150ms]',
     '@container scroll-state(stuck: top)': {
       backgroundColor: 'border.subtle',
+    },
+  },
+  variants: {
+    always: {
+      true: { backgroundColor: 'border.subtle' },
     },
   },
 })
