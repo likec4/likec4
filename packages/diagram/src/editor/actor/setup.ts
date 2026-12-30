@@ -25,7 +25,7 @@ export namespace EditorCalls {
     params: { input: ApplyLatestToManual.Input },
   ) => Promise<ApplyLatestToManual.Output>
   export namespace ApplyLatestToManual {
-    export type Input = { viewId: t.ViewId; current: t.LayoutedView | undefined }
+    export type Input = { viewId: t.ViewId; current?: t.LayoutedView | undefined }
     export type Output = { updated: t.LayoutedView }
   }
 

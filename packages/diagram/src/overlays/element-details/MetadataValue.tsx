@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { css } from '@likec4/styles/css'
 import { Badge, UnstyledButton } from '@mantine/core'
 import { Link } from '../../components/Link'
+import { isWebUrl } from '../../utils/web-url'
 
 export function MetadataProvider({ children }: { children: ReactNode }) {
   return <>{children}</>
@@ -13,7 +14,7 @@ export type MetadataEntries = ReadonlyArray<readonly [key: string, value: string
  * Splits a metadata value into separate values:
  * arrays as is, multiline strings by line.
  */
-export function metadataValues(value: string | readonly string[]): string[] {
+function metadataValues(value: string | readonly string[]): string[] {
   if (typeof value !== 'string') {
     return [...value]
   }
@@ -93,10 +94,6 @@ const chipButton = css({
 })
 
 type OnSearch = (key: string, value?: string) => void
-
-function isWebUrl(value: string): boolean {
-  return /^https?:\/\/\S+$/i.test(value) && URL.canParse(value)
-}
 
 function SearchableValue({ name, value, onSearch }: { name: string; value: string; onSearch: OnSearch }) {
   return (

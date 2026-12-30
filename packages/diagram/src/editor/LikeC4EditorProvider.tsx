@@ -1,5 +1,5 @@
 import type { LikeC4EditorCallbacks } from './LikeC4EditorCallbacks'
-import { type PropsWithChildren, createContext, useContext } from 'react'
+import { type PropsWithChildren, createContext, use } from 'react'
 
 const LikeC4EditorReactContext = createContext<LikeC4EditorCallbacks | null>(null)
 
@@ -30,7 +30,7 @@ export type LikeC4EditorProviderProps = PropsWithChildren<{
  * ```
  */
 export function LikeC4EditorProvider({ children, editor }: LikeC4EditorProviderProps) {
-  return <LikeC4EditorReactContext.Provider value={editor}>{children}</LikeC4EditorReactContext.Provider>
+  return <LikeC4EditorReactContext value={editor}>{children}</LikeC4EditorReactContext>
 }
 
 /**
@@ -39,7 +39,7 @@ export function LikeC4EditorProvider({ children, editor }: LikeC4EditorProviderP
  * @param children - The children to render.
  */
 export function EnsureEditorContext({ children }: PropsWithChildren) {
-  const ctx = useContext(LikeC4EditorReactContext)
+  const ctx = use(LikeC4EditorReactContext)
   if (!ctx) {
     return null
   }
@@ -48,5 +48,5 @@ export function EnsureEditorContext({ children }: PropsWithChildren) {
 }
 
 export function useOptionalLikeC4Editor() {
-  return useContext(LikeC4EditorReactContext)
+  return use(LikeC4EditorReactContext)
 }

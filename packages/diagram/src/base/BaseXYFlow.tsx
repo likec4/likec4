@@ -30,7 +30,7 @@ import { type XYBackground, Background } from './Background'
 import { Base } from './Base'
 import { LargeGraphSize, MaxZoom, MinZoom } from './const'
 import { EdgeLabelLayerContext } from './EdgeLabelLayerContext'
-import { getKeyboardZoomAction } from './keyboardZoom'
+import { type KeyboardZoomAction, getKeyboardZoomAction } from './keyboardZoom'
 import { StickyHeadersContext } from './StickyHeadersContext'
 
 // React Flow renders a single, shared description element that every node (and
@@ -101,6 +101,11 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
      */
     stickyHeaders?: boolean
     onViewportResize?: undefined | (() => void)
+    /**
+     * Takes over the zoom shortcuts (Ctrl/Cmd with `+`, `-` or `0`) of the focused canvas
+     * @param zoom does what the shortcut does by default
+     */
+    onKeyboardZoom?: undefined | ((action: KeyboardZoomAction, zoom: () => Promise<boolean>) => void)
   }
   & SetRequired<
     Omit<
@@ -142,6 +147,7 @@ export function BaseXYFlow<
     zoomOnDoubleClick = false,
     nodeClickDistance = 2,
     onViewportResize,
+    onKeyboardZoom,
     onMoveEnd,
     onNodeMouseEnter,
     onNodeMouseLeave,
@@ -195,17 +201,21 @@ export function BaseXYFlow<
       return
     }
     event.preventDefault()
-    switch (action) {
-      case 'zoom-in':
-        void xyflow.zoomIn()
-        return
-      case 'zoom-out':
-        void xyflow.zoomOut()
-        return
-      case 'reset':
-        void xyflow.fitView(fitViewOptions)
-        return
+    const zoom = () => {
+      switch (action) {
+        case 'zoom-in':
+          return xyflow.zoomIn()
+        case 'zoom-out':
+          return xyflow.zoomOut()
+        case 'reset':
+          return xyflow.fitView(fitViewOptions)
+      }
     }
+    if (onKeyboardZoom) {
+      onKeyboardZoom(action, zoom)
+      return
+    }
+    void zoom()
   })
 
   const diagram = (

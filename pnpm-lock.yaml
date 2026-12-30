@@ -558,8 +558,8 @@ catalogs:
       specifier: ^6.4.4
       version: 6.4.4
     fuse.js:
-      specifier: ^7.5.0
-      version: 7.5.0
+      specifier: 7.6.0-beta.7
+      version: 7.6.0-beta.7
     immer:
       specifier: ^11.2.13
       version: 11.2.13
@@ -569,6 +569,9 @@ catalogs:
     json5:
       specifier: ^2.2.3
       version: 2.2.3
+    jsurl2:
+      specifier: ^2.2.0
+      version: 2.2.0
     khroma:
       specifier: 2.1.0
       version: 2.1.0
@@ -1445,12 +1448,12 @@ importers:
       '@likec4/core':
         specifier: workspace:*
         version: link:../core
+      '@likec4/layouts':
+        specifier: workspace:*
+        version: link:../layouts
       '@likec4/styles':
         specifier: workspace:*
         version: link:../../styled-system/styles
-      '@lume/kiwi':
-        specifier: catalog:utils
-        version: 0.4.4
       '@mantine/core':
         specifier: catalog:mantine
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1496,15 +1499,12 @@ importers:
       d3-shape:
         specifier: ^3.2.0
         version: 3.2.0
-      defu:
-        specifier: catalog:utils
-        version: 6.1.7
       fast-equals:
         specifier: catalog:utils
         version: 6.4.4
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       immer:
         specifier: catalog:utils
         version: 11.2.13
@@ -2123,6 +2123,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       chokidar:
         specifier: catalog:externals
         version: 5.0.0
@@ -2165,6 +2174,9 @@ importers:
       vite-plugin-singlefile:
         specifier: ^2.3.4
         version: 2.3.4(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       yargs:
         specifier: 17.7.3
         version: 17.7.3
@@ -2334,6 +2346,9 @@ importers:
       remeda:
         specifier: catalog:utils
         version: 2.62.4
+      rolldown:
+        specifier: catalog:tsdown
+        version: 1.5.0
       semver:
         specifier: ^7.8.5
         version: 7.8.6
@@ -2397,6 +2412,15 @@ importers:
       '@mantine/hooks':
         specifier: catalog:mantine
         version: 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       immer:
         specifier: catalog:utils
         version: 11.2.13
@@ -2412,6 +2436,9 @@ importers:
       type-fest:
         specifier: ^4.41.0
         version: 4.41.0
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       zod:
         specifier: catalog:externals
         version: 4.6.7
@@ -2500,15 +2527,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@xstate/react':
-        specifier: catalog:xstate
-        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
-      '@xstate/store':
-        specifier: catalog:xstate
-        version: 4.3.0(xstate@5.33.4)
-      '@xstate/store-react':
-        specifier: catalog:xstate
-        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
         version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2545,6 +2563,9 @@ importers:
       json5:
         specifier: catalog:utils
         version: 2.2.3
+      jsurl2:
+        specifier: catalog:utils
+        version: 2.2.0
       ky:
         specifier: ^1.14.3
         version: 1.14.3
@@ -2617,9 +2638,6 @@ importers:
       vitest:
         specifier: catalog:vitest
         version: 4.1.12(@types/node@22.20.8)(@vitest/ui@4.1.12)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      xstate:
-        specifier: catalog:xstate
-        version: 5.33.4
       zx:
         specifier: 'catalog:'
         version: 8.8.5
@@ -2817,7 +2835,7 @@ importers:
         version: 6.1.7
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       langium:
         specifier: catalog:langium
         version: 4.4.0
@@ -2863,6 +2881,15 @@ importers:
       '@mantine/hooks':
         specifier: catalog:mantine
         version: 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       immer:
         specifier: catalog:utils
         version: 11.2.13
@@ -2878,6 +2905,9 @@ importers:
       type-fest:
         specifier: ^4.41.0
         version: 4.41.0
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       zod:
         specifier: catalog:externals
         version: 4.6.7
@@ -2939,15 +2969,6 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@xstate/react':
-        specifier: catalog:xstate
-        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
-      '@xstate/store':
-        specifier: catalog:xstate
-        version: 4.3.0(xstate@5.33.4)
-      '@xstate/store-react':
-        specifier: catalog:xstate
-        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
         version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3020,9 +3041,6 @@ importers:
       vite-plugin-dts:
         specifier: catalog:vite
         version: 5.1.2(@microsoft/api-extractor@7.59.4(@types/node@24.12.4))(esbuild@0.28.2)(rolldown@1.5.0)(supports-color@10.1.0)(typescript@6.0.3)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      xstate:
-        specifier: catalog:xstate
-        version: 5.33.4
       zx:
         specifier: 'catalog:'
         version: 8.8.5
@@ -8121,8 +8139,8 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
-  fuse.js@7.5.0:
-    resolution: {integrity: sha512-sQtrEfA+ez/3G0cCZecF70oqpCRttCexYUG4mUrtWL49ULUzUyxokt5kyqwtKzj1270RaKih+hcP3qLcumccow==}
+  fuse.js@7.6.0-beta.7:
+    resolution: {integrity: sha512-L5POCG5Wmi2QGWm06/1FBpcVzNoodVYX8BrIjenGsRZ3RKdRLrrWPuOa0nbK1/5cTtSFxULKEsPX2m6rmFl6Cw==}
     engines: {node: '>=10'}
 
   gaxios@7.1.4:
@@ -8580,6 +8598,9 @@ packages:
 
   jsonschema@1.5.0:
     resolution: {integrity: sha512-K+A9hhqbn0f3pJX17Q/7H6yQfD/5OXgdrR5UE12gMXCiN9D5Xq2o5mddV2QEcX/bjla99ASsAAQUyMCCRWAEhw==}
+
+  jsurl2@2.2.0:
+    resolution: {integrity: sha512-jFwgc2G7eVMF6/uyxsF+7DbNEg7fj7SRWmJuVfu/SAOK0iIH9gOpLK9FL1jLvENCXS7kYsYcmFxRFQFyQEb7jg==}
 
   jwa@2.0.1:
     resolution: {integrity: sha512-hRF04fqJIP8Abbkq5NKGN0Bbr3JxlQ+qhZufXVr0DvujKy93ZCbXZMHDL4EOtodSbCWxOqR8MS1tXA5hwqCXDg==}
@@ -15469,7 +15490,7 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  fuse.js@7.5.0: {}
+  fuse.js@7.6.0-beta.7: {}
 
   gaxios@7.1.4(supports-color@10.1.0):
     dependencies:
@@ -15956,6 +15977,8 @@ snapshots:
       graceful-fs: 4.2.11
 
   jsonschema@1.5.0: {}
+
+  jsurl2@2.2.0: {}
 
   jwa@2.0.1:
     dependencies:

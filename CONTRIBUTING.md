@@ -96,6 +96,27 @@ This repository's contents are:
 - `/apps/playground` - Vite SPA, site [playground.likec4.dev](https://playground.likec4.dev)
 - `/packages` contains the source for packages
 
+### How it works inside
+
+These guides explain how the parts of LikeC4 fit together, and the rules we follow when changing them.
+We wrote them for coding agents, but they are just as useful for people. No need to read them all: open the one for the part you want to change.
+
+- [Glossary](./GLOSSARY.md): what we call things, such as an element and a node, or a drift and a diff.
+- [Project map](./.agents/instructions/project-map.md): where things live in the repository.
+- [Model and API](./.agents/instructions/model-api.md): how a model goes from DSL to a layouted view, the public API, and the model builder. For `core`, `language-server`, `language-services` and `generators`.
+- [Webapp](./.agents/instructions/webapp.md): how the app gets its data from the language server, and where to make changes. Then open the package you need:
+  - [Diagram](./.agents/instructions/diagram.md): the layers and the state of the diagram.
+  - [SPA](./.agents/instructions/spa.md): the web app around the diagram.
+  - [Vite plugin](./.agents/instructions/vite-plugin.md): virtual modules and RPC between the app and the language server.
+  - [Packaging](./.agents/instructions/packaging.md): how all of it gets into the `likec4` package.
+- [Sequence layout](./.agents/instructions/sequence.md): how to work on the layout of sequence diagrams.
+- [Design rules](./DESIGN.md): colors, typography, surfaces and components of the UI.
+- [Documentation](./.agents/instructions/docs.md): how the docs site is organized, translations and redirects.
+- [Decisions](./docs/adrs): why some things are the way they are.
+
+[AGENTS.md](./AGENTS.md) has what applies to every change: commands, generated files, code style, tests, commits and changesets.\
+If you use a coding agent, it starts from this file too.
+
 ### Packages
 
 #### `/packages/likec4`
@@ -105,7 +126,7 @@ This repository's contents are:
 
 #### SPA `/packages/likec4-spa`
 
-- **Purpose**: The webapp (`@likec4/spa`) that renders architecture diagrams. Extracted from the former `/packages/likec4/app/`. Bundled into the static site by `likec4`.
+- **Purpose**: The webapp (`@likec4/spa`) that renders architecture diagrams. Bundled into the static site by `likec4`.
 - **Technology**: [Vite](https://vite.dev/), [React](https://react.dev/), [TanStack Router](https://tanstack.com/router), [Mantine](https://mantine.dev/)
 - **Dev**: `pnpm dev` (or any `pnpm dev:*`) picks up changes across packages.
 

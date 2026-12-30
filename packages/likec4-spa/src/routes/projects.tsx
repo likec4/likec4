@@ -1,7 +1,6 @@
 import { Box } from '@likec4/styles/jsx'
-import { useDocumentTitle } from '@mantine/hooks'
 import { createFileRoute, redirect, stripSearchParams } from '@tanstack/react-router'
-import { pageTitle } from 'likec4:app-config'
+import { pageTitle, tryNext } from 'likec4:app-config'
 import { lazy } from 'react'
 import { z } from 'zod'
 
@@ -24,6 +23,12 @@ export const Route = createFileRoute('/projects')({
     ],
   },
   beforeLoad: async ({ context: { $projects } }) => {
+    // also for a single project: `/next` sends it to its index view
+    if (tryNext) {
+      throw redirect({
+        to: '/next/',
+      })
+    }
     if ($projects.get().length < 2) {
       throw redirect({
         to: '/single-index/',
@@ -42,7 +47,6 @@ export const Route = createFileRoute('/projects')({
 })
 
 function RouteComponent() {
-  useDocumentTitle(`Projects - ${pageTitle}`)
   const view = Route.useSearch({ select: s => s.view ?? 'cards' })
   const navigate = Route.useNavigate()
   return (

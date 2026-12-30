@@ -6,7 +6,8 @@ import {
   memoEdge,
 } from '../../../base-primitives'
 import { edgePathThroughLabel } from '../../../utils/edge-path-through-label'
-import { RelationshipEdgeLabel, useColoredEdge } from './RelationshipEdgeLabel'
+import { useColoredEdge } from './edge-color'
+import { RelationshipEdgeLabel } from './RelationshipEdgeLabel'
 
 export const RelationshipEdge = memoEdge<RelationshipsBrowserTypes.EdgeProps>((props) => {
   const { relations, existsInCurrentView, labelBBox } = props.data

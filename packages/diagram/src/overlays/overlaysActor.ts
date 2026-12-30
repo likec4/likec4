@@ -8,6 +8,8 @@
 import type { Fqn } from '@likec4/core/types'
 import type { KeyboardEvent } from 'react'
 import type { DetailsSubject } from './element-details/subject'
+import type { RelationshipDetailsRequest } from './relationship-details/actor'
+import type { RelationshipsBrowserRequest } from './relationships-browser/actor'
 import type { Overlays } from './types'
 import { getHotkeyHandler } from '@mantine/hooks'
 import { isString, last, reverse } from 'remeda'
@@ -17,9 +19,12 @@ import {
   type StateMachine,
   assertEvent,
   fromCallback,
+  raise,
+  sendTo,
   setup,
 } from 'xstate'
-import { isEventFromSearch } from '../utils/search-event'
+import { typedSystem } from '../likec4diagram/state/utils'
+import { isEscapeForPopover, isEventFromSearch } from '../utils/search-event'
 import { elementDetailsLogic } from './element-details/actor'
 import { relationshipDetailsLogic } from './relationship-details/actor'
 import { relationshipsBrowserLogic } from './relationships-browser/actor'
@@ -34,6 +39,14 @@ export type OverlayActorEvent =
   | { type: 'change.elementDetails'; actorId: string; subject: DetailsSubject }
   | { type: 'close'; actorId?: string | undefined } // Close last overlay if actorId is not provided
   | { type: 'close.all' }
+  /**
+   * From an open relationships browser
+   */
+  | RelationshipsBrowserRequest
+  /**
+   * From an open relationship details
+   */
+  | RelationshipDetailsRequest
 
 export interface OverlaysContext {
   seq: number
@@ -63,9 +76,10 @@ const hotkeyLogic = fromCallback(({ sendBack }: {
       preventDefault: true,
     }],
   ])
-  // Escape pressed in the search (opened on top of an overlay) closes the search, not the overlay
+  // Escape pressed in the search (opened on top of an overlay) closes the search, not the overlay,
+  // and an open popover (a dropdown of the overlay) closes before the overlay
   const onKeyDown = (event: globalThis.KeyboardEvent) => {
-    if (!isEventFromSearch(event)) {
+    if (!isEventFromSearch(event) && !isEscapeForPopover(event)) {
       handler(event)
     }
   }
@@ -325,6 +339,28 @@ const _overlaysActorLogic = machine.createMachine({
     'close.all': {
       actions: closeAllOverlays(),
       target: '#idle',
+    },
+    // The relationships browser asks, the overlays of the diagram do it
+    'relationshipsBrowser.openRelationshipDetails': {
+      actions: raise(({ event }) => ({
+        type: 'open.relationshipDetails' as const,
+        viewId: event.viewId,
+        source: event.source,
+        target: event.target,
+      })),
+    },
+    'relationshipsBrowser.openSource': {
+      actions: sendTo(typedSystem.diagramActor, ({ event }) => ({
+        type: 'open.source' as const,
+        relation: event.relation,
+      })),
+    },
+    // The relationship details ask, the diagram does it
+    'relationshipDetails.openSource': {
+      actions: sendTo(typedSystem.diagramActor, ({ event }) => ({
+        type: 'open.source' as const,
+        relation: event.relation,
+      })),
     },
   },
   states: {

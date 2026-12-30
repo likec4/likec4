@@ -9,7 +9,7 @@ import { Tooltip } from '@mantine/core'
 import { EdgeActionButton, EdgeLabel } from '../../../base-primitives'
 import { useEnabledFeatures } from '../../../context'
 import { useDiagram } from '../../../hooks/useDiagram'
-import { useRelationshipsBrowser, useRelationshipsBrowserState } from '../hooks'
+import { useRelationshipsBrowser } from '../hooks'
 
 const warningTooltip = css({
   backgroundColor: 'status.warning.filled',
@@ -17,25 +17,6 @@ const warningTooltip = css({
 })
 
 type EdgeProps = Pick<RelationshipsBrowserTypes.EdgeProps, 'id' | 'data' | 'selected' | 'selectable'>
-
-/**
- * Relationships that are grouped, or are not in the current view, have own color
- */
-export function edgeColor(
-  { relations, existsInCurrentView, color }: RelationshipsBrowserTypes.EdgeData,
-  isGlobalScope: boolean,
-): RelationshipsBrowserTypes.EdgeData['color'] {
-  return (isGlobalScope && relations.length > 1) || !existsInCurrentView ? 'amber' : color
-}
-
-/**
- * @returns same props with the color to display
- */
-export function useColoredEdge<P extends EdgeProps>(props: P): P {
-  const isGlobalScope = useRelationshipsBrowserState(state => state.context.scope === 'global')
-  const color = edgeColor(props.data, isGlobalScope)
-  return color === props.data.color ? props : { ...props, data: { ...props.data, color } }
-}
 
 export function RelationshipEdgeLabel({ edgeProps }: { edgeProps: EdgeProps }) {
   const browser = useRelationshipsBrowser()

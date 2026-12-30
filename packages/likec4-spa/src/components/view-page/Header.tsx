@@ -7,28 +7,22 @@
 
 import { css, cx } from '@likec4/styles/css'
 import { button } from '@likec4/styles/recipes'
-import {
-  Menu,
-  MenuDropdown,
-  MenuItem,
-  MenuLabel,
-  MenuTarget,
-} from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { useStore } from '@nanostores/react'
 import { IconChevronDown, IconShare } from '@tabler/icons-react'
 import {
   Link,
   useMatches,
+  useParams,
   useRouteContext,
 } from '@tanstack/react-router'
+import { tryNext } from 'likec4:app-config'
 import { AnimatePresence } from 'motion/react'
-import { memo, useCallback, useState } from 'react'
-import { enabledWebappExportFormats } from '../../export-formats'
-import { useCurrentProject, useCurrentViewId } from '../../hooks'
+import { memo } from 'react'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from '../NavigationPanel'
-import { menuLabelClass, menuRowClass } from './menu-styles'
+import { TryNextLink } from '../TryNextLink'
+import { ExportMenu } from './ExportMenu'
 import { SelectProject } from './SelectProject'
 import { ShareModal } from './ShareModal'
 import { useHeaderVisible } from './state'
@@ -64,6 +58,7 @@ export const Header = memo(() => {
       return matches.some(({ routeId }) => routeId === '/project/$projectId/view/$viewId/')
     },
   })
+  const view = useParams({ from: '/project/$projectId/view/$viewId' })
   const [opened, { open, close }] = useDisclosure(false)
 
   const headerVisible = useHeaderVisible()
@@ -82,6 +77,7 @@ export const Header = memo(() => {
               {isReactDiagramRoute
                 ? (
                   <>
+                    <TryNextLink view={view} />
                     <SelectProject />
                     {projects.length <= 1 && (
                       <button
@@ -92,12 +88,23 @@ export const Header = memo(() => {
                         Share
                       </button>
                     )}
-                    <ExportButton />
+                    <ExportMenu
+                      trigger="click-hover"
+                      openDelay={300}
+                      target={
+                        <button type="button" className={menuTargetClass}>
+                          Export
+                          <IconChevronDown className={chevronClass} />
+                        </button>
+                      }
+                    />
                   </>
                 )
                 : (
                   <Link
                     to={'../'}
+                    // the tab of the shell the export was opened from
+                    {...(tryNext && { search: true })}
                     className={button({ size: 'md' })}>
                     Back to diagram
                   </Link>
@@ -113,151 +120,3 @@ export const Header = memo(() => {
     </>
   )
 })
-
-const enableDownload = <P extends Record<string, unknown>>(params: P): P & { download: true } => ({
-  ...params,
-  download: true,
-})
-
-const enableJpegDownload = <P extends Record<string, unknown>>(params: P): P & { download: true; format: 'jpeg' } => ({
-  ...params,
-  download: true,
-  format: 'jpeg' as const,
-})
-
-function ExportButton() {
-  const [isDrawioLoading, setIsDrawioLoading] = useState(false)
-  const project = useCurrentProject()
-  const viewId = useCurrentViewId()
-  const enabledFormats = new Set(enabledWebappExportFormats(project))
-
-  const handleDrawioExport = useCallback(async () => {
-    try {
-      setIsDrawioLoading(true)
-      const { loadDrawioSources } = await import('likec4:drawio')
-      const { drawioEditUrl } = await loadDrawioSources(project.id)
-      const url = drawioEditUrl(viewId)
-      window.open(url, '_blank', 'noopener,noreferrer')
-    } catch (error) {
-      console.error('Failed to export to Draw.io:', error)
-    } finally {
-      setIsDrawioLoading(false)
-    }
-  }, [project.id, viewId])
-
-  if (enabledFormats.size === 0) {
-    return null
-  }
-
-  return (
-    <Menu width={200} trigger="click-hover" openDelay={300}>
-      <MenuTarget>
-        <button type="button" className={menuTargetClass}>
-          Export
-          <IconChevronDown className={chevronClass} />
-        </button>
-      </MenuTarget>
-
-      <MenuDropdown>
-        <MenuLabel className={menuLabelClass}>Current view</MenuLabel>
-        {enabledFormats.has('png') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                target="_blank"
-                to="/project/$projectId/export/$viewId/"
-                params={{ projectId: project.id, viewId }}
-                search={enableDownload}
-                {...props} />
-            )}
-          >
-            Export as .png
-          </MenuItem>
-        )}
-        {enabledFormats.has('jpg') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                target="_blank"
-                to="/project/$projectId/export/$viewId/"
-                params={{ projectId: project.id, viewId }}
-                search={enableJpegDownload}
-                {...props} />
-            )}
-          >
-            Export as .jpg
-          </MenuItem>
-        )}
-        {enabledFormats.has('dot') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                to="/project/$projectId/view/$viewId/dot/"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
-            )}
-          >
-            Export as .dot
-          </MenuItem>
-        )}
-        {enabledFormats.has('d2') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                to="/project/$projectId/view/$viewId/d2"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
-            )}
-          >
-            Export as .d2
-          </MenuItem>
-        )}
-        {enabledFormats.has('mmd') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                to="/project/$projectId/view/$viewId/mmd"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
-            )}>
-            Export as .mmd
-          </MenuItem>
-        )}
-        {enabledFormats.has('puml') && (
-          <MenuItem
-            className={menuRowClass}
-            renderRoot={(props) => (
-              <Link
-                to="/project/$projectId/view/$viewId/puml"
-                params={{ projectId: project.id, viewId }}
-                search
-                {...props} />
-            )}>
-            Export as .puml
-          </MenuItem>
-        )}
-        {enabledFormats.has('drawio') && (
-          <MenuItem className={menuRowClass} disabled={isDrawioLoading} onClick={handleDrawioExport}>
-            Export to Draw.io
-          </MenuItem>
-        )}
-        {/*
-          <MenuItem disabled>Export to Miro</MenuItem>
-        <MenuItem disabled>Export to Notion</MenuItem>
-        <MenuDivider />
-        <MenuLabel>All views</MenuLabel>
-        <MenuItem disabled>
-          Download as ZIP
-        </MenuItem> */}
-      </MenuDropdown>
-    </Menu>
-  )
-}

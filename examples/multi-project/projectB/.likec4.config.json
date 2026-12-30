@@ -1,4 +1,7 @@
 {
   "name": "projectB",
-  "title": "Multi-Projects / Project B"
+  "title": "Multi-Projects / Project B",
+  "metadata": {
+    "area": "Multi-Projects"
+  }
 }

@@ -2,129 +2,27 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
-import type { LayoutedElementView } from '@likec4/core/types'
-import type { ReactFlowInstance, ReactFlowState } from '@xyflow/react'
-import type { XYFlowInstance, XYStoreApi } from '../../hooks/useXYFlow'
 import type { RelationshipsBrowserTypes } from '../../overlays/relationships-browser/_types'
-import type { Input as RelationshipsBrowserInput } from '../../overlays/relationships-browser/actor'
+import type { TestDiagram } from './__tests__/fixtures'
 import { scalar } from '@likec4/core/types'
-import { describe, expect, it } from 'vitest'
-import { createActor, fromCallback } from 'xstate'
-import { DefaultFeatures } from '../../context/DiagramFeatures'
-import { overlaysActorLogic } from '../../overlays/overlaysActor'
-import { diagramMachine } from './machine'
+import { describe } from 'vitest'
+import { LayoutRelationshipsViewResult } from '../../overlays/relationships-browser/layout'
+import { defaultBounds, it, mockCanvas } from './__tests__/fixtures'
 
-const mockView = {
-  _type: 'element' as const,
-  _stage: 'layouted' as const,
-  id: scalar.ViewId('view:relationships-browser'),
-  title: 'Relationships Browser',
-  description: null,
-  tags: null,
-  links: null,
-  hash: 'relationships-browser',
-  autoLayout: { direction: 'TB' as const },
-  nodes: [],
-  edges: [],
-  bounds: { x: 0, y: 0, width: 800, height: 600 },
-} satisfies LayoutedElementView
+/**
+ * Opens the relationships browser of `system`, and mounts its canvas.
+ * The overlays actor is the real one, as the fixtures provide it.
+ */
+function openRelationshipsBrowser(diagram: TestDiagram) {
+  diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('system') })
 
-type RelationshipsBrowserXYFlowInstance = ReactFlowInstance<
-  RelationshipsBrowserTypes.AnyNode,
-  RelationshipsBrowserTypes.Edge
->
-type RelationshipsBrowserXYStoreApi = {
-  getState: () => ReactFlowState<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
-  setState: () => void
-  subscribe: () => () => void
-}
-
-const mockXYStore = {
-  getState: () => ({
-    width: 800,
-    height: 600,
-    transform: [0, 0, 1] as [number, number, number],
-    panZoom: undefined,
-    panBy: async () => false,
-  }),
-  setState: () => {},
-  subscribe: () => () => {},
-} as unknown as RelationshipsBrowserXYStoreApi
-
-const mockXYFlow = {
-  getViewport: () => ({ x: 0, y: 0, zoom: 1 }),
-  setViewport: () => Promise.resolve(true),
-  getZoom: () => 1,
-  setCenter: () => Promise.resolve(),
-  getInternalNode: () => undefined,
-  flowToScreenPosition: (pt: { x: number; y: number }) => pt,
-  fitView: async () => true,
-} as unknown as RelationshipsBrowserXYFlowInstance
-
-function isRelationshipsBrowserOpenEvent(
-  event: { type: string },
-): event is RelationshipsBrowserInput & { type: 'open.relationshipsBrowser' } {
-  return event.type === 'open.relationshipsBrowser'
-}
-
-function openRelationshipsBrowser(scope?: 'global' | 'view') {
-  const overlays = createActor(
-    overlaysActorLogic.provide({
-      actors: {
-        hotkey: fromCallback(() => () => {}),
-      },
-    }),
-    { input: {} as never },
-  )
-  overlays.start()
-  const actor = createActor(
-    diagramMachine.provide({
-      actors: {
-        mediaPrint: fromCallback(() => () => {}),
-        overlays: fromCallback(({ receive }) => {
-          receive(event => {
-            if (isRelationshipsBrowserOpenEvent(event)) {
-              overlays.send(event)
-            }
-          })
-        }) as any,
-      },
-    }),
-    {
-      input: {
-        view: mockView,
-        xystore: mockXYStore as unknown as XYStoreApi,
-        zoomable: true,
-        pannable: true,
-        nodesDraggable: false,
-        nodesSelectable: false,
-        fitViewPadding: {},
-        where: null,
-        relationshipBrowserScope: scope,
-        features: {
-          ...DefaultFeatures,
-          enableRelationshipBrowser: true,
-        },
-      },
-    },
-  )
-  actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow as unknown as XYFlowInstance })
-  actor.send({
-    type: 'update.view',
-    view: mockView,
-    source: 'external',
-    xynodes: [],
-    xyedges: [],
-  })
-  actor.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('system') })
-
-  const browser = overlays.getSnapshot().children['relationshipsBrowser-1']
-  expect(browser).toBeDefined()
+  const overlays = diagram.snapshot.children.overlays
+  const browser = overlays?.getSnapshot().children['relationshipsBrowser-1']
   if (!browser) {
     throw new Error('Relationships browser actor was not created')
   }
-  browser.send({ type: 'xyflow.init', instance: mockXYFlow, store: mockXYStore })
+  const canvas = mockCanvas<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>()
+  browser.send({ type: 'xyflow.init', instance: canvas.instance, store: canvas.xystore })
   browser.send({
     type: 'update.view',
     layouted: {
@@ -133,35 +31,109 @@ function openRelationshipsBrowser(scope?: 'global' | 'view') {
       subjectExistsInScope: true,
       nodes: [],
       edges: [],
-      bounds: { x: 0, y: 0, width: 800, height: 600 },
+      bounds: defaultBounds,
     },
   })
-
-  return {
-    actor,
-    overlays,
-    browser,
-  }
+  return browser
 }
 
 describe('relationship browser scope', () => {
-  it('propagates an explicit global scope to the browser actor context', () => {
-    const { actor, overlays, browser } = openRelationshipsBrowser('view')
-
-    expect(browser!.getSnapshot().context.scope).toBe('view')
-    actor.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('cloud'), scope: 'global' })
-    expect(browser!.getSnapshot().context.scope).toBe('global')
-
-    overlays.stop()
-    actor.stop()
-  })
-
-  it('defaults an omitted scope to view in the browser actor context', () => {
-    const { actor, overlays, browser } = openRelationshipsBrowser()
+  it('propagates an explicit global scope to the browser actor context', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({
+      input: { relationshipBrowserScope: 'view' },
+      features: { enableRelationshipBrowser: true },
+    })
+    const browser = openRelationshipsBrowser(diagram)
 
     expect(browser.getSnapshot().context.scope).toBe('view')
+    diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('cloud'), scope: 'global' })
+    expect(browser.getSnapshot().context.scope).toBe('global')
+  })
 
-    overlays.stop()
-    actor.stop()
+  it('defaults an omitted scope to view in the browser actor context', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ features: { enableRelationshipBrowser: true } })
+    const browser = openRelationshipsBrowser(diagram)
+
+    expect(browser.getSnapshot().context.scope).toBe('view')
+  })
+})
+
+describe('relationship browser of a large graph', () => {
+  const largeView: LayoutRelationshipsViewResult = {
+    subject: scalar.Fqn('system'),
+    isLarge: true,
+    subjectExistsInScope: true,
+    nodes: [{
+      id: scalar.Fqn('subjects-system'),
+      parent: null,
+      kind: LayoutRelationshipsViewResult.Empty,
+      children: [],
+      column: 'subjects',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+      ports: { in: [], out: [] },
+    } as unknown as LayoutRelationshipsViewResult.Node],
+    edges: [],
+    bounds: defaultBounds,
+  }
+
+  it('has the nodes at once with their layout, static edges are drawn between them', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ features: { enableRelationshipBrowser: true } })
+    const browser = openRelationshipsBrowser(diagram)
+
+    browser.send({ type: 'update.view', layouted: largeView })
+
+    const { layouted, xynodes } = browser.getSnapshot().context
+    expect(layouted).toBe(largeView)
+    expect(xynodes.map(n => n.id)).toEqual(['subjects-system'])
+  })
+})
+
+describe('relationship browser shown by the host', () => {
+  it('opens in the overlay by default, and emits as well', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ features: { enableRelationshipBrowser: true } })
+    const emitted: unknown[] = []
+    diagram.actor.on('openRelationshipsBrowser', e => emitted.push(e))
+
+    diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('system') })
+
+    expect(diagram.snapshot.children.overlays?.getSnapshot().context.overlays).toHaveLength(1)
+    expect(emitted).toEqual([
+      { type: 'openRelationshipsBrowser', fqn: 'system', scope: 'view', viewId: diagram.context.view.id },
+    ])
+  })
+
+  it('opens no overlay when the host overrides the guard', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({
+      input: { relationshipBrowserScope: 'view' },
+      features: { enableRelationshipBrowser: true },
+      guards: { 'relationshipsBrowser: in overlay': () => false },
+    })
+    const emitted: unknown[] = []
+    diagram.actor.on('openRelationshipsBrowser', e => emitted.push(e))
+
+    diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('system') })
+    diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('cloud'), scope: 'global' })
+
+    expect(emitted).toEqual([
+      { type: 'openRelationshipsBrowser', fqn: 'system', scope: 'view', viewId: diagram.context.view.id },
+      { type: 'openRelationshipsBrowser', fqn: 'cloud', scope: 'global', viewId: diagram.context.view.id },
+    ])
+    expect(diagram.snapshot.children.overlays?.getSnapshot().context.overlays ?? []).toEqual([])
+  })
+
+  it('emits nothing while the feature is off', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({
+      features: { enableRelationshipBrowser: false },
+      guards: { 'relationshipsBrowser: in overlay': () => false },
+    })
+    const emitted: unknown[] = []
+    diagram.actor.on('openRelationshipsBrowser', e => emitted.push(e))
+
+    diagram.send({ type: 'open.relationshipsBrowser', fqn: scalar.Fqn('system') })
+
+    expect(emitted).toEqual([])
   })
 })

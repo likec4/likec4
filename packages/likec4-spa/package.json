@@ -27,7 +27,7 @@
     "typecheck": "tsc --build --verbose",
     "clean": "likec4ops clean",
     "predev": "pandacss codegen",
-    "dev": "tsx watch --conditions=sources --exclude=\"./../../{examples,e2e,styled-system}/**/*.{js,ts,mjs,mts}\" --exclude=\"./../core/src/styles/**/*.ts\" ./start-dev.ts",
+    "dev": "tsx watch --conditions=sources --exclude=\"./../../{examples,e2e,styled-system}/**/*.{js,ts,mjs,mts}\" --exclude=\"./../core/src/styles/**/*.ts\" --exclude=\"./../layouts/src/sequence/**/*.ts\" ./start-dev.ts",
     "dev:debug": "tsx --inspect-brk --conditions=sources ./start-dev.ts",
     "dev:single-project": "pnpm dev ../../examples/cloud-system",
     "dev:docs": "pnpm dev ../../apps/docs/src",
@@ -36,6 +36,7 @@
     "dev:template": "pnpm dev ../create-likec4/template",
     "dev:customization": "pnpm dev --app-config=../../examples/customization-roughjs/likec4.app.config.ts",
     "dev:e2e": "pnpm dev ../../e2e/src",
+    "dev:projects-overview": "pnpm dev --app-config=../../examples/projects-overview/likec4.app.config.ts",
     "test": "vitest run --no-isolate",
     "vitest:ui": "vitest --no-isolate --ui"
   },
@@ -43,11 +44,15 @@
     "@floating-ui/dom": "catalog:react",
     "@mantine/core": "catalog:mantine",
     "@mantine/hooks": "catalog:mantine",
+    "@xstate/react": "catalog:xstate",
+    "@xstate/store": "catalog:xstate",
+    "@xstate/store-react": "catalog:xstate",
     "immer": "catalog:utils",
     "motion": "catalog:react",
     "react": "catalog:react",
     "react-dom": "catalog:react",
     "type-fest": "catalog:externals",
+    "xstate": "catalog:xstate",
     "zod": "catalog:externals"
   },
   "devDependencies": {
@@ -79,9 +84,6 @@
     "@types/react": "catalog:react",
     "@types/react-dom": "catalog:react",
     "@vitejs/plugin-react": "catalog:vite",
-    "@xstate/react": "catalog:xstate",
-    "@xstate/store": "catalog:xstate",
-    "@xstate/store-react": "catalog:xstate",
     "@xyflow/react": "catalog:xyflow",
     "@xyflow/system": "catalog:xyflow",
     "autoprefixer": "^10.6.2",
@@ -94,6 +96,7 @@
     "is-inside-container": "^1.0.0",
     "jiti": "catalog:externals",
     "json5": "catalog:utils",
+    "jsurl2": "catalog:utils",
     "ky": "^1.14.3",
     "nanostores": "catalog:react",
     "oxc-transform-react": "catalog:tsdown",
@@ -118,7 +121,6 @@
     "vite-plugin-dts": "catalog:vite",
     "vite-plugin-singlefile": "^2.3.4",
     "vitest": "catalog:vitest",
-    "xstate": "catalog:xstate",
     "zx": "catalog:"
   }
 }

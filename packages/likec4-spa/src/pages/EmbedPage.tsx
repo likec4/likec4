@@ -6,11 +6,10 @@
 
 import type { BBox } from '@likec4/core/types'
 import type { CSSProperties } from 'react'
-import { pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
+import { LikeC4ModelProvider, pickViewBounds, StaticLikeC4Diagram } from '@likec4/diagram'
 import { useFullscreenDocument } from '@mantine/hooks'
 import { useSearch } from '@tanstack/react-router'
 import { FullscreenButton } from '../components/FullscreenButton'
-import { LikeC4ModelContext } from '../context/LikeC4ModelContext'
 import { useCurrentViewModel, useTransparentBackground } from '../hooks'
 import { useRelationshipBrowserScope } from '../relationship-browser/scope'
 
@@ -42,8 +41,9 @@ export function EmbedPage() {
   } = useSearch({
     strict: false,
   })
+  const viewModel = useCurrentViewModel()
   const [relationshipBrowserScope] = useRelationshipBrowserScope()
-  const diagram = useCurrentViewModel().$layouted
+  const diagram = viewModel.$layouted
 
   const { fullscreen, toggle } = useFullscreenDocument()
 
@@ -53,7 +53,7 @@ export function EmbedPage() {
 
   return (
     <div className="group" style={fullscreen ? fullscreenLayout : embedLayout(bounds, padding)}>
-      <LikeC4ModelContext>
+      <LikeC4ModelProvider likec4model={viewModel.$model}>
         <StaticLikeC4Diagram
           // Remount to fit the view again, the user may have moved it in full screen
           key={fullscreen ? 'fullscreen' : 'embed'}
@@ -69,7 +69,7 @@ export function EmbedPage() {
           relationshipBrowserScope={relationshipBrowserScope}
           initialWidth={bounds.width}
           initialHeight={bounds.height} />
-      </LikeC4ModelContext>
+      </LikeC4ModelProvider>
       <FullscreenButton fullscreen={fullscreen} onClick={toggle} />
     </div>
   )

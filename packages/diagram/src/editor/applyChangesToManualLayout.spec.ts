@@ -290,6 +290,67 @@ describe('applyChangesToManualLayout', () => {
     }
   })
 
+  describe('labels of the edges that both layouts have', () => {
+    /** As the views of a model are: an apply must not write into what it is given */
+    const deepFreeze = <T>(value: T): T => {
+      if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+        Object.freeze(value)
+        Object.values(value).forEach(deepFreeze)
+      }
+      return value
+    }
+
+    it('should drop the label that the latest has no more', ({ expect }) => {
+      const { snapshot, layouted } = prepareFixtures({
+        edges: {
+          edge7: d => {
+            d.label = null
+            delete d.labelBBox
+          },
+        },
+      })
+      expect(snapshot.edges.find(e => e.id === 'edge7')?.labelBBox).toBeDefined()
+
+      const result = applyChangesToManualLayout(deepFreeze(snapshot), deepFreeze(layouted))
+      const edge = result.edges.find(e => e.id === 'edge7')
+      expect(edge?.label).toBeNull()
+      expect(edge?.labelBBox).toBeUndefined()
+      expect(edge?.isLabelCustomized).toBeUndefined()
+    })
+
+    it('should keep the place of a label, with the size the latest has', ({ expect }) => {
+      const { resultEdges, manualEdges } = testData({
+        edges: {
+          edge7: d => {
+            d.label = 'uses a lot'
+            d.labelBBox = { x: 5000, y: 5000, width: 90, height: 24 }
+          },
+        },
+      })
+      const manual = manualEdges.edge7.labelBBox!
+      expect(resultEdges.edge7.label).toBe('uses a lot')
+      expect(resultEdges.edge7.labelBBox).toEqual({ x: manual.x, y: manual.y, width: 90, height: 24 })
+    })
+
+    it('should put a new label on the path of the manual layout', ({ expect }) => {
+      const { snapshot, layouted } = prepareFixtures({
+        edges: {
+          edge1: d => {
+            d.label = 'calls'
+            d.labelBBox = { x: 5000, y: 5000, width: 40, height: 20 }
+          },
+        },
+      })
+      const result = applyChangesToManualLayout(deepFreeze(snapshot), deepFreeze(layouted))
+      const edge = result.edges.find(e => e.id === 'edge1')!
+      const manual = snapshot.edges.find(e => e.id === 'edge1')!
+      const [x, y] = manual.points[Math.floor(manual.points.length / 2)]!
+      expect(edge.label).toBe('calls')
+      expect(edge.labelBBox).toEqual({ x: Math.round(x - 20), y: Math.round(y - 10), width: 40, height: 20 })
+      expect(edge.points).toEqual(manual.points)
+    })
+  })
+
   it('should include edges between added nodes', ({ expect }) => {
     const { result, resultEdges, latestEdges } = testData({
       nodes: {

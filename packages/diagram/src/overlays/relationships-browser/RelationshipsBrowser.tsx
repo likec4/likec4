@@ -5,6 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { ReactNode } from 'react'
 import type { SnapshotFrom } from 'xstate'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { RelationshipsBrowserActorRef } from './actor'
@@ -23,6 +24,7 @@ import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { CompoundNode, ElementNode, EmptyNode, RelationshipEdge } from './custom'
+import { emphasizedEdges } from './emphasized-edges'
 import {
   RelationshipsBrowserActorContext,
   useRelationshipsBrowser,
@@ -30,8 +32,9 @@ import {
 } from './hooks'
 import { useRelationshipsView } from './layout'
 import { NodeDetailContext } from './NodeDetailContext'
+import { buildRelationshipUrl } from './relationship-url'
 import { SelectElement } from './SelectElement'
-import { emphasizedEdges, StaticEdges } from './StaticEdges'
+import { StaticEdges } from './StaticEdges'
 
 const nodeTypes: RelationshipsBrowserTypes.NodeRenderers = {
   element: ElementNode,
@@ -44,9 +47,19 @@ const edgeTypes = {
 }
 export type RelationshipsBrowserProps = {
   actorRef: RelationshipsBrowserActorRef
+  /**
+   * `transparent` to show it over what is behind (a host drawing it over its diagram)
+   * @default 'dots'
+   */
+  background?: 'transparent' | 'dots' | undefined
+  /**
+   * Shown beside the close button, in place of the button that copies the link:
+   * for a host whose URL does not open the browser
+   */
+  actions?: ReactNode | undefined
 }
 
-export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
+export function RelationshipsBrowser({ actorRef, background = 'dots', actions }: RelationshipsBrowserProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -68,7 +81,7 @@ export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipsBrowserXYFlow />
+            <RelationshipsBrowserXYFlow background={background} actions={actions} />
           </AnimatePresence>
         </LayoutGroup>
       </ReactFlowProvider>
@@ -96,7 +109,10 @@ const selectorEq = (a: ReturnType<typeof selector>, b: ReturnType<typeof selecto
   shallowEqual(a.nodes, b.nodes) &&
   shallowEqual(a.edges, b.edges)
 
-const RelationshipsBrowserXYFlow = memo(() => {
+const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
+  background: 'transparent' | 'dots'
+  actions: ReactNode | undefined
+}) => {
   const browser = useRelationshipsBrowser()
   const { enableStickyCompoundHeaders } = useEnabledFeatures()
   const {
@@ -172,9 +188,10 @@ const RelationshipsBrowserXYFlow = memo(() => {
         nodesSelectable
         pannable
         zoomable
+        background={background}
       >
         {isLarge && <StaticEdges />}
-        <RelationshipsBrowserInner />
+        <RelationshipsBrowserInner actions={actions} />
       </BaseXYFlow>
     </NodeDetailContext.Provider>
   )
@@ -187,7 +204,7 @@ const selector2 = (state: SnapshotFrom<RelationshipsBrowserActorRef>) => ({
   closeable: state.context.closeable,
 })
 
-const RelationshipsBrowserInner = memo(() => {
+const RelationshipsBrowserInner = memo(({ actions }: { actions: ReactNode | undefined }) => {
   const browser = useRelationshipsBrowser()
   const {
     subjectId,
@@ -238,7 +255,7 @@ const RelationshipsBrowserInner = memo(() => {
       {closeable && (
         <Panel position="top-right">
           <Group gap={4} wrap={'nowrap'}>
-            <CopyLinkButton subjectId={subjectId} scope={scope} />
+            {actions ?? <CopyLinkButton subjectId={subjectId} scope={scope} />}
             <ActionIcon
               variant="default"
               onClick={(e) => {
@@ -336,31 +353,6 @@ const Tooltip = MantineTooltip.withProps({
   offset: 4,
   withinPortal: false,
 })
-
-/**
- * Builds a shareable URL with the relationships parameter.
- * Handles both browser history routing and hash-based routing.
- * Preserves base paths when app is hosted under a sub-path.
- */
-export function buildRelationshipUrl(subjectId: string, scope: 'global' | 'view'): string {
-  const currentUrl = new URL(window.location.href)
-
-  // Hash-based routing: /#/view/name or /base/path/index.html#/view/name
-  if (currentUrl.hash.startsWith('#/')) {
-    const hashUrl = new URL(currentUrl.hash.substring(1), currentUrl.origin)
-    hashUrl.searchParams.set('relationships', subjectId)
-    hashUrl.searchParams.set('relationshipsScope', scope)
-
-    const cleanPath = hashUrl.pathname.replace(/\/$/, '')
-
-    return `${currentUrl.origin}${currentUrl.pathname}${currentUrl.search}#${cleanPath}${hashUrl.search}`
-  }
-
-  // Standard browser history routing
-  currentUrl.searchParams.set('relationships', subjectId)
-  currentUrl.searchParams.set('relationshipsScope', scope)
-  return currentUrl.href
-}
 
 /**
  * Button that copies a direct link to the current relationship view.

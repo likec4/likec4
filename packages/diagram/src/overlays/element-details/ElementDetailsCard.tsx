@@ -13,7 +13,7 @@ import type { DetailsSubject } from './subject'
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 // oxlint-disable no-misused-spread
-import { ancestorsFqn, isAncestor, nameFromFqn, nonNullable } from '@likec4/core'
+import { isAncestor, nonNullable } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
 import { HStack, styled, Txt } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
@@ -57,6 +57,7 @@ import { metadataSearchQuery } from '../../search/metadata-search'
 import { stopPropagation } from '../../utils'
 import * as styles from './ElementDetailsCard.css'
 import { CardFooter, CardFooterSection, ElementTitle } from './ElementDetailsCard.css'
+import { fqnPathSegments } from './fqn-segments'
 import { MetadataList, MetadataProvider } from './MetadataValue'
 import { PropertiesSplit } from './PropertiesSplit'
 import { TabPanelDeployments } from './TabPanelDeployments'
@@ -726,14 +727,6 @@ const fqnCopyStatus = css({
     color: 'status.success.light.text',
   },
 })
-
-/**
- * Segments of an FQN, each with the path from the root to it.
- * `cloud.backend.api` → `cloud` (cloud), `backend` (cloud.backend), `api` (cloud.backend.api)
- */
-export function fqnPathSegments<T extends string>(fqn: T): Array<{ name: string; path: T }> {
-  return [...ancestorsFqn(fqn).toReversed(), fqn].map(path => ({ name: nameFromFqn(path), path }))
-}
 
 function ElementFqn<T extends Fqn | DeploymentFqn>({ fqn }: { fqn: T }) {
   const [hovered, setHovered] = useState<T | null>(null)

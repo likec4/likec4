@@ -7,6 +7,7 @@ describe('resolveAppOptions', () => {
     expect(resolveAppOptions({})).toEqual({
       title: 'LikeC4',
       useHashHistory: false,
+      tryNext: false,
       webcomponentPrefix: 'likec4',
     })
   })
@@ -16,6 +17,7 @@ describe('resolveAppOptions', () => {
       title: 'ACME',
       theme: 'dark',
       useHashHistory: true,
+      tryNext: true,
       webcomponentPrefix: 'acme',
       customization: './likec4.customization.tsx',
     } as const
@@ -43,6 +45,7 @@ describe('resolveAppOptions', () => {
       title: 'Legacy',
       theme: 'light',
       useHashHistory: true,
+      tryNext: false,
       webcomponentPrefix: 'old',
     })
   })

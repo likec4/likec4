@@ -263,6 +263,13 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
   enableDynamicViewWalkthrough?: boolean | undefined
 
   /**
+   * Show the step outline docked inside the diagram while a walkthrough runs.
+   * Turn it off to render `SequenceOutline` elsewhere, inside `LikeC4DiagramProvider`.
+   * @default true
+   */
+  enableWalkthroughOutline?: boolean | undefined
+
+  /**
    * Enable "Compare with auto layout" action when view was manually modified and out of sync with latest model
    * @default true if `onLayoutTypeChange` is set, false otherwise
    */
@@ -295,6 +302,14 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
    * @default true
    */
   enableNotes?: boolean | undefined
+
+  /**
+   * Experimental: navigating between views, the camera goes through an element both views show,
+   * or the views crossfade. Off under `prefers-reduced-motion`
+   *
+   * @default false
+   */
+  enableExperimentalViewTransitions?: boolean | undefined
 
   /**
    * Improve performance by hiding certain elements and reducing visual effects (disable mix-blend, shadows, animations)
@@ -471,9 +486,11 @@ export function useNormalizedDiagramProps(
     enableNotations = false,
     showNavigationButtons = !!onNavigateTo,
     enableDynamicViewWalkthrough = false,
+    enableWalkthroughOutline = true,
     dynamicViewVariant,
     enableSearch = false,
     enableNotes = true,
+    enableExperimentalViewTransitions = false,
     initialWidth,
     initialHeight,
     reduceGraphics = 'auto',
@@ -544,7 +561,9 @@ export function useNormalizedDiagramProps(
       enableRelationshipBrowser: enableRelationshipBrowser && hasLikeC4Model,
       enableSearch: enableSearch && hasLikeC4Model,
       enableNavigationButtons: showNavigationButtons && !!onNavigateTo,
+      // Not by the type of the view: the diagram may navigate to a dynamic view
       enableDynamicViewWalkthrough: enableDynamicViewWalkthrough && hasLikeC4Model,
+      enableWalkthroughOutline: enableDynamicViewWalkthrough && hasLikeC4Model && enableWalkthroughOutline,
       enableNotations,
       enableVscode: !!onOpenSource,
       enableControls: controls,
@@ -552,6 +571,10 @@ export function useNormalizedDiagramProps(
       enableStickyCompoundHeaders,
       enableCompareWithLatest,
       enableNotes,
+      enableEditNodeToolbar: hasEditor,
+      enableExperimentalViewTransitions,
+      // Embedded in a page, the diagram is shown whole
+      enableFitSequenceByWidth: false,
     },
     dynamicViewVariant,
     relationshipBrowserScope,

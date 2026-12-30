@@ -154,6 +154,27 @@
       "import": "./react/index.mjs",
       "default": "./react/index.mjs"
     },
+    "./styles/css": {
+      "types": "./styles/css/index.d.mts",
+      "default": "./styles/css/index.mjs"
+    },
+    "./styles/tokens": {
+      "types": "./styles/tokens/index.d.mts",
+      "default": "./styles/tokens/index.mjs"
+    },
+    "./styles/types": "./styles/types/index.d.mts",
+    "./styles/patterns": {
+      "types": "./styles/patterns/index.d.mts",
+      "default": "./styles/patterns/index.mjs"
+    },
+    "./styles/recipes": {
+      "types": "./styles/recipes/index.d.mts",
+      "default": "./styles/recipes/index.mjs"
+    },
+    "./styles/jsx": {
+      "types": "./styles/jsx/index.d.mts",
+      "default": "./styles/jsx/index.mjs"
+    },
     "./vite-plugin-modules": {
       "types": "./vite-plugin-modules.d.ts"
     },
@@ -213,6 +234,9 @@
     "@mantine/core": "catalog:mantine",
     "@mantine/hooks": "catalog:mantine",
     "@vitejs/plugin-react": "catalog:vite",
+    "@xstate/react": "catalog:xstate",
+    "@xstate/store": "catalog:xstate",
+    "@xstate/store-react": "catalog:xstate",
     "chokidar": "catalog:externals",
     "fdir": "catalog:externals",
     "immer": "catalog:utils",
@@ -227,6 +251,7 @@
     "type-fest": "catalog:externals",
     "vite": "catalog:vite",
     "vite-plugin-singlefile": "^2.3.4",
+    "xstate": "catalog:xstate",
     "yargs": "17.7.3",
     "zod": "catalog:externals"
   },
@@ -285,6 +310,7 @@
     "react-error-boundary": "catalog:react",
     "react-resizable-panels": "catalog:react",
     "remeda": "catalog:utils",
+    "rolldown": "catalog:tsdown",
     "semver": "^7.8.5",
     "strip-indent": "catalog:utils",
     "tinyrainbow": "catalog:utils",

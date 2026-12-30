@@ -22,7 +22,16 @@ type Port = {
   position: 'left' | 'right' | 'top' | 'bottom'
 }
 
-export function calcSequenceLayout(view: LayoutedDynamicView): LayoutedDynamicView.Sequence.Layout {
+/**
+ * Calculates the sequence layout of a dynamic view.
+ * Runs on the server when the view is laid out, and in the browser when a subflow is collapsed.
+ *
+ * @param collapsedFlows Subflows collapsed by the user, their steps are marked as hidden
+ */
+export function calcSequenceLayout(
+  view: LayoutedDynamicView,
+  collapsedFlows: StepPath[] = [],
+): LayoutedDynamicView.Sequence.Layout {
   const flow = dynamicViewFlow(view)
 
   const actorNodes = new Set<DiagramNode>()
@@ -122,9 +131,7 @@ export function calcSequenceLayout(view: LayoutedDynamicView): LayoutedDynamicVi
     steps,
     compounds: buildCompounds(actors, view.nodes),
     flow,
-    // When we layout on a backend, we don't have collapsed flows
-    // This is a case for UI
-    collapsedFlows: [],
+    collapsedFlows,
   })
 
   const bounds = layout.getViewBounds()
@@ -150,6 +157,7 @@ export function calcSequenceLayout(view: LayoutedDynamicView): LayoutedDynamicVi
       id: s.id,
       sourceHandle: s.id + '_source',
       targetHandle: s.id + '_target',
+      ...layout.isStepCollapsed(s) && ({ hidden: true }),
       ...s.label && ({
         labelBBox: {
           width: s.label.width,
@@ -183,6 +191,7 @@ function toSeqActor({ actor, ports, layout }: {
         height: bbox.height,
         type: p.type,
         position: p.position,
+        ...layout.isStepCollapsed(p.step) && ({ hidden: true }),
       })
     }),
   }

@@ -11,16 +11,12 @@ import { cva, cx } from '@likec4/styles/css'
 import { useStore, useStoreApi } from '@xyflow/react'
 import { getNodeDimensions, XYDrag } from '@xyflow/system'
 import { shallowEqual } from 'fast-equals'
-import { createContext, useCallback, useContext, useEffect } from 'react'
+import { useCallback, useContext, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { ZIndexes } from '../../base/const'
 import { isZoomTooSmall } from '../../hooks/useXYFlow'
+import { CompoundHeaderContext } from './CompoundHeaderContext'
 import { type StickyHeader, HEADER_HEIGHT, stickyHeader } from './sticky-header'
-
-/**
- * Element of the sticky header, `null` while the header is at its own place
- */
-export const CompoundHeaderContext = createContext<HTMLElement | null>(null)
 
 /**
  * Part of the compound header (title or button), moves to the sticky header when there is one.

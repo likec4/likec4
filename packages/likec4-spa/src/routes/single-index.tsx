@@ -5,7 +5,8 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import { createFileRoute, notFound, stripSearchParams } from '@tanstack/react-router'
+import { createFileRoute, notFound, redirect, stripSearchParams } from '@tanstack/react-router'
+import { tryNext } from 'likec4:app-config'
 import { loadDiffs } from 'likec4:diffs'
 import { loadProjectIcons } from 'likec4:icons'
 import { loadModel } from 'likec4:model'
@@ -27,6 +28,13 @@ export const Route = createFileRoute('/single-index')({
         view: 'cards',
       }),
     ],
+  },
+  beforeLoad: () => {
+    if (tryNext) {
+      throw redirect({
+        to: '/next/',
+      })
+    }
   },
   loader: async ({ context }) => {
     const projectId = context.projectId

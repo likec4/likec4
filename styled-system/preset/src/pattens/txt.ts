@@ -17,6 +17,10 @@ export const txt = definePattern({
       description: 'Font weight semibold (default: false)',
       type: 'boolean',
     },
+    caption: {
+      description: 'Text style caption',
+      type: 'boolean',
+    },
     dimmed: {
       description: 'Whether the text should be dimmed (default: false)',
       type: 'boolean',
@@ -46,24 +50,34 @@ export const txt = definePattern({
     size: 'md',
   },
   transform(props, _helpers) {
-    const { inline, size, dimmed, lh, fw, likec4color, nouserselect, medium, semibold, ...rest } = props
+    let { inline, size, dimmed, caption, lh, fw, likec4color, nouserselect, medium, semibold, ...rest } = props
     if (dimmed && likec4color) {
       throw new Error('dimmed and likec4color are mutually exclusive')
     }
-    const hasNoTextStyle = !(typeof rest['textStyle'] === 'string' && rest['textStyle'] !== '')
-    const hasLhOrFw = !!lh || !!fw
+    let hasTextStyle = typeof rest['textStyle'] === 'string' && rest['textStyle'] !== ''
+
+    if (hasTextStyle && caption === true) {
+      throw new Error('textStyle and caption are mutually exclusive')
+    }
+    if (caption === true && dimmed === true) {
+      throw new Error('caption and dimmed are mutually exclusive')
+    }
+
+    if (caption) {
+      rest['textStyle'] = 'caption'
+      hasTextStyle = true
+    }
+
+    if (!hasTextStyle) {
+      rest['textStyle'] = dimmed ? `dimmed.${size}` : size
+    }
+
     return {
       cursor: 'default',
+      display: 'block',
       ...(inline && { display: 'inline-block' }),
       ...(likec4color && { 'data-likec4-color': likec4color }),
       ...(nouserselect && { userSelect: 'none' }),
-      ...(hasNoTextStyle && !hasLhOrFw && {
-        textStyle: dimmed ? `dimmed.${size}` : size,
-      }),
-      ...(hasNoTextStyle && hasLhOrFw && {
-        fontSize: size,
-        // color: dimmed ? 'text.dimmed' : 'text',
-      }),
       ...(medium && { fontWeight: 'medium' }),
       ...(semibold && { fontWeight: 'semibold' }),
       ...(lh && { lineHeight: lh }),
@@ -71,7 +85,7 @@ export const txt = definePattern({
       ...rest,
     }
   },
-  jsxElement: 'div',
+  jsxElement: 'span',
   jsxName: 'Txt',
   jsx: ['Txt'],
 })
