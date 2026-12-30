@@ -43,6 +43,11 @@ const main = defineCommand({
       description: 'verbose output',
       default: false,
     },
+    tryNext: {
+      alias: 'next',
+      type: 'boolean',
+      description: 'try next version',
+    },
   },
   async run(context) {
     process.env['NODE_ENV'] = 'development'
@@ -51,6 +56,7 @@ const main = defineCommand({
       appConfig: context.args.appConfig,
       path: resolve(context.args.workspace || '../../examples/'),
       customization: context.args.customization ? resolve(context.args.customization) : undefined,
+      tryNext: context.args.tryNext,
     })
     const includeProjects = context.args.project
       ?.split(',')
@@ -74,6 +80,7 @@ const main = defineCommand({
       title: config.title,
       theme: config.theme,
       useHashHistory: config.useHashHistory,
+      tryNext: config.tryNext,
       webcomponentPrefix: config.webcomponentPrefix,
       customization: config.customization,
       projectsOverview: config.projectsOverview,

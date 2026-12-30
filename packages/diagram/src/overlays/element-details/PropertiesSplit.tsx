@@ -41,7 +41,7 @@ const separator = css({
     _before: {
       left: '[7px]',
       width: '[2px]',
-      backgroundColor: 'primary.border',
+      backgroundColor: 'accent.filled.border',
     },
   },
 })
@@ -153,7 +153,7 @@ function Split({ main, sidebar }: { main: ReactNode; sidebar: ReactNode }) {
               (
                 <>
                   <IconChevronLeft size={14} stroke={2} />
-                  <Txt size="xs" cursor={'inherit'}>Properties</Txt>
+                  <Txt textStyle="caption" color="inherit" cursor={'inherit'}>Properties</Txt>
                 </>
               ) :
               <IconChevronRight size={14} stroke={2} />}

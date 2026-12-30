@@ -4,11 +4,12 @@ import type { ProjectDiffs } from 'likec4:diffs'
 import type { ElementIconRenderer } from 'likec4:icons'
 import type { ReadableAtom } from 'nanostores'
 import type { ProjectDiffsState } from '../components/model-diff/state'
-import { IconRendererProvider } from '@likec4/diagram'
+import { IconRendererProvider, LikeC4StylesProvider } from '@likec4/diagram'
+import { useStore } from '@nanostores/react'
 import { useSearch } from '@tanstack/react-router'
 import { type PropsWithChildren, useEffect, useMemo } from 'react'
 import { createProjectAtoms } from './atoms'
-import { LikeC4ProjectCtx } from './safeCtx'
+import { LikeC4ProjectCtx, useLikeC4ProjectContext } from './safeCtx'
 
 /**
  * Provides the project the user is in: its model and diffs as atoms, and its icons.
@@ -31,10 +32,21 @@ export function LikeC4ProjectContext(
   return (
     <LikeC4ProjectCtx value={value}>
       <IconRendererProvider value={IconRenderer}>
-        {children}
+        <LikeC4ProjectStylesProvider>
+          {children}
+        </LikeC4ProjectStylesProvider>
       </IconRendererProvider>
       <KeepSyncWithSearchParam key={projectId} selectDiff={value.selectDiff} />
     </LikeC4ProjectCtx>
+  )
+}
+
+function LikeC4ProjectStylesProvider({ children }: PropsWithChildren) {
+  const styles = useStore(useLikeC4ProjectContext().$styles)
+  return (
+    <LikeC4StylesProvider value={styles}>
+      {children}
+    </LikeC4StylesProvider>
   )
 }
 

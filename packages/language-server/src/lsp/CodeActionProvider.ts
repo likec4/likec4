@@ -88,7 +88,11 @@ export class LikeC4CodeActionProvider implements CodeActionProvider {
       const indent = ' '.repeat(startLine.range.start.character)
 
       const quotes = selectedNode.text.slice(0, 1).repeat(3)
-      const lines = dedent(astNode.text).split('\n').map(line => indent + '  ' + line)
+      // `astNode.text` is already unescaped, but the parser unescapes Markdown strings as well
+      const escaped = dedent(astNode.text)
+        .replaceAll('\\', '\\\\')
+        .replaceAll(quotes, quotes.replace(/./g, '\\$&'))
+      const lines = escaped.split('\n').map(line => indent + '  ' + line)
       return [
         CodeAction.create(
           'Convert to Markdown',

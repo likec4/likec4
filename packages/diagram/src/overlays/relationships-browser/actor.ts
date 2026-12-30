@@ -1,4 +1,4 @@
-import type { BBox, Fqn, ViewId } from '@likec4/core'
+import type { BBox, Fqn, RelationId, ViewId } from '@likec4/core'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { LayoutRelationshipsViewResult } from './layout'
 import { delay, invariant, nonNullable } from '@likec4/core/utils'
@@ -10,8 +10,8 @@ import {
   applyEdgeChanges,
   applyNodeChanges,
 } from '@xyflow/react'
-import { type InternalNodeUpdate, getViewportForBounds } from '@xyflow/system'
-import { hasAtLeast, isNullish, omit } from 'remeda'
+import { type InternalNodeUpdate, getNodeDimensions, getViewportForBounds } from '@xyflow/system'
+import { hasAtLeast, isNullish } from 'remeda'
 import {
   type ActorRef,
   type BaseActorRef,
@@ -23,15 +23,16 @@ import {
   enqueueActions,
   fromPromise,
   raise,
+  sendParent,
   setup,
 } from 'xstate'
 import { Base } from '../../base'
-import { MinZoom, ZIndexes } from '../../base/const'
+import { MinZoom } from '../../base/const'
 import { updateEdges } from '../../base/updateEdges'
 import { updateNodes } from '../../base/updateNodes'
-import { typedSystem } from '../../likec4diagram/state/utils'
-import { getNodeCenter } from '../../utils/xyflow'
+import { prefersReducedMotion } from '../../likec4diagram/state/navigation-dive'
 import { ViewPadding } from './const'
+import { copyNode, enter, finishRunning, glide, hasLeft, leave, moveBetweenViewports } from './subject-transition'
 import { viewToNodesEdge } from './useViewToNodesEdges'
 
 type XYFLowInstance = ReactFlowInstance<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
@@ -67,121 +68,118 @@ export const layouter = fromPromise<{
     xystore,
     update,
   } = input
-  let {
-    nodes: currentNodes,
-    width,
-    height,
-  } = xystore.getState()
+  const { nodes: currentNodes, nodeLookup, width, height, domNode, transform } = xystore.getState()
   const next = viewToNodesEdge(update)
+  const parent = nonNullable(self._parent) as BaseActorRef<Events>
 
-  const updateXYData = () => {
+  const zoom = xyflow.getZoom()
+  const viewport = { x: transform[0], y: transform[1], zoom }
+  const nextviewport = getViewportForBounds(update.bounds, width, height, MinZoom, Math.max(zoom, 1), ViewPadding)
+
+  // Both at once, so the nodes are drawn once in their new places
+  const swap = () => {
     const { nodes, edges } = xystore.getState()
-    return {
+    const data = {
       xynodes: updateNodes(nodes, next.xynodes),
       xyedges: updateEdges(edges, next.xyedges),
     }
+    void xyflow.setViewport(nextviewport)
+    parent.send({ type: 'update.xydata', ...data })
+    return data
   }
-  const parent = nonNullable(self._parent) as BaseActorRef<Events>
 
-  let zoom = xyflow.getZoom()
-  const maxZoom = Math.max(zoom, 1)
-  const nextviewport = getViewportForBounds(update.bounds, width, height, MinZoom, maxZoom, ViewPadding)
+  // Only nodes of a large graph have handles, others are measured
+  if (update.isLarge || currentNodes.some(n => n.handles)) {
+    // Too much to animate, and React Flow has only a part of the graph
+    await xyflow.setViewport(nextviewport)
+    if (domNode) {
+      // The transition it interrupts has left the canvas faded out
+      finishRunning(domNode)
+    }
+    return next
+  }
 
   const nextSubjectNode =
     next.xynodes.find(n => n.type !== 'empty' && n.data.column === 'subjects' && n.data.fqn === subjectId) ??
       findRootSubject(next.xynodes)
   const currentSubjectNode = findRootSubject(currentNodes)
 
-  const existingNode = navigateFromNode
+  if (!domNode || !nextSubjectNode || nextSubjectNode.type === 'empty' || !currentSubjectNode) {
+    return swap()
+  }
+
+  if (nextSubjectNode.data.fqn === currentSubjectNode.data.fqn && !hasLeft(domNode)) {
+    const before = new Map([...nodeLookup.values()].map(n => [n.id, n.internals.positionAbsolute]))
+    const data = swap()
+    await nextFrame()
+    if (!signal.aborted && !prefersReducedMotion()) {
+      glide(
+        domNode,
+        new Map(update.nodes.flatMap(n => {
+          const was = before.get(n.id)
+          return was
+            ? [[n.id, {
+              x: (was.x * zoom + viewport.x - nextviewport.x) / nextviewport.zoom - n.x,
+              y: (was.y * zoom + viewport.y - nextviewport.y) / nextviewport.zoom - n.y,
+            }]]
+            : []
+        })),
+      )
+    }
+    return data
+  }
+
+  // The element picked, or the subject among the neighbours of the current one (back and forward)
+  const pickedNode = navigateFromNode
     ? currentNodes.find(n => n.id === navigateFromNode)
     : currentNodes.find(n => n.type !== 'empty' && n.data.column !== 'subjects' && n.data.fqn === subjectId)
+  const picked = pickedNode && nodeLookup.get(pickedNode.id)
+  const nextSubject = update.nodes.find(n => n.id === nextSubjectNode.id)
 
-  if (
-    !nextSubjectNode || !existingNode || nextSubjectNode.type === 'empty' || !currentSubjectNode ||
-    nextSubjectNode.data.fqn === currentSubjectNode.data.fqn
-  ) {
-    await xyflow.setViewport(nextviewport)
-    return updateXYData()
+  let keep: Parameters<typeof leave>[1] = null
+  if (picked && nextSubject && !prefersReducedMotion()) {
+    const from = { ...picked.internals.positionAbsolute, ...getNodeDimensions(picked) }
+    keep = {
+      nodeId: picked.id,
+      from,
+      move: moveBetweenViewports({ rect: from, viewport }, { rect: nextSubject, viewport: nextviewport }),
+    }
   }
 
-  const nextSubjectCenter = {
-    x: nextSubjectNode.position.x + (nextSubjectNode.initialWidth ?? 0) / 2,
-    y: nextSubjectNode.position.y + (nextSubjectNode.initialHeight ?? 0) / 2,
-  }
-
-  // Center of current subject
-  const currentSubjectInternalNode = xyflow.getInternalNode(currentSubjectNode.id)!
-  const currentSubjectCenter = getNodeCenter(currentSubjectInternalNode)
-
-  // Move to center of existing node
-  // const existingInternalNode = xyflow.getInternalNode(existingNode.id)!
-  // const existingDimensions = getNodeDimensions(existingInternalNode)
-
-  // Dim all nodes except the existing node
-  // Hide nested nodes
-  const nested = new Set<string>()
-  currentNodes.forEach(n => {
-    if (n.id === existingNode.id) {
-      return
-    }
-    if (n.data.column === 'subjects') {
-      nested.add(n.id)
-      return
-    }
-    if (n.parentId && (n.parentId === existingNode.id || nested.has(n.parentId))) {
-      nested.add(n.id)
-    }
-  })
-  currentNodes = updateNodes(
-    currentNodes,
-    currentNodes.flatMap(n => {
-      if (nested.has(n.id)) {
-        return []
-      }
-      if (n.id !== existingNode.id) {
-        return {
-          ...n,
-          data: {
-            ...n.data,
-            dimmed: n.data.column === 'subjects' ? 'immediate' : true,
-          },
-        } as RelationshipsBrowserTypes.Node
-      }
-      // Move existing node
-      return {
-        ...omit(n, ['parentId']),
-        position: {
-          x: currentSubjectCenter.x - n.initialWidth / 2,
-          y: currentSubjectCenter.y - n.initialHeight / 2,
-        },
-        zIndex: ZIndexes.Max,
-        hidden: false,
-        data: {
-          ...n.data,
-          dimmed: false,
-        },
-      } as RelationshipsBrowserTypes.Node
-    }),
-  )
+  // The element goes as it is at rest: not hovered (it is larger then), nor selected
   parent.send({
     type: 'update.xydata',
-    xynodes: currentNodes,
-    xyedges: [],
+    xynodes: currentNodes.map(n =>
+      n.selected || n.data.hovered
+        ? { ...n, selected: false, data: { ...n.data, hovered: false } } as RelationshipsBrowserTypes.Node
+        : n
+    ),
+    xyedges: xystore.getState().edges,
   })
-
-  // allow framer to render
-  await delay(120)
-  next.xynodes = next.xynodes.map(Base.setDimmed(false))
-
+  await delay(leave(domNode, keep))
   if (signal.aborted) {
-    return updateXYData()
+    return next
   }
-  const duration = 300
-  xyflow.setCenter(currentSubjectCenter.x, currentSubjectCenter.y, { zoom, duration, interpolate: 'smooth' })
-  await delay(duration)
-  await xyflow.setCenter(nextSubjectCenter.x, nextSubjectCenter.y, { zoom })
-  return updateXYData()
+
+  const isRedrawn = picked?.type !== nextSubjectNode.type
+  const copy = keep && nextSubject && isRedrawn ? copyNode(domNode, keep.nodeId, nextSubject) : null
+  const data = swap()
+  await nextFrame()
+  if (!signal.aborted) {
+    enter(domNode, data.xynodes, { kept: keep && !isRedrawn ? nextSubjectNode.id : null, copy })
+  }
+  return data
 })
+
+/**
+ * The next frame before it is painted; not later than 100ms (a hidden page has no frames)
+ */
+async function nextFrame(): Promise<void> {
+  await Promise.race([
+    new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+    delay(100),
+  ])
+}
 
 export type Input = {
   subject: Fqn
@@ -236,6 +234,20 @@ export type Events =
   | { type: 'update.view'; layouted: LayoutRelationshipsViewResult }
   | { type: 'close' }
 
+/**
+ * What the browser asks of the actor that spawned it (its parent): it does not reach the diagram itself,
+ * so any owner may host it (the overlays of a diagram, or an app showing it on its own)
+ */
+export type RelationshipsBrowserRequest =
+  /**
+   * Show the details of the relationships between two elements
+   */
+  | { type: 'relationshipsBrowser.openRelationshipDetails'; viewId: ViewId; source: Fqn; target: Fqn }
+  /**
+   * Open the source of a relationship
+   */
+  | { type: 'relationshipsBrowser.openSource'; relation: RelationId }
+
 type Tags = 'active'
 
 const machine = setup({
@@ -284,9 +296,26 @@ const updateView = () =>
     }
   })
 
+/**
+ * The layouter replaces the nodes, on its way to the new layout.
+ * To and from a large graph there is no transition, and `StaticEdges` needs the nodes together with their layout
+ */
+const updateLayouted = () =>
+  machine.assign(({ context, event }) => {
+    assertEvent(event, 'update.view')
+    return {
+      layouted: event.layouted,
+      ...(event.layouted.isLarge || context.layouted?.isLarge) && viewToNodesEdge(event.layouted),
+    }
+  })
+
 const xyflowUpdateNodeInternals = () =>
   machine.createAction(({ context }) => {
     invariant(context.xystore, 'xystore is not initialized')
+    if (context.layouted?.isLarge) {
+      // Use layout handles on hover and selection, since scale animations can skew measurements.
+      return
+    }
     const { domNode, updateNodeInternals } = context.xystore.getState()
     const nodeIds = new Set(context.xyedges.flatMap((e) => [e.source, e.target]))
 
@@ -306,6 +335,15 @@ const xyflowUpdateNodeInternals = () =>
 
     updateNodeInternals(updates, { triggerFitView: false })
   })
+
+const refreshLayoutHandles = (context: Context, edges: RelationshipsBrowserTypes.Edge[]) => {
+  if (!context.layouted?.isLarge || edges.length === 0) {
+    return context.xynodes
+  }
+  const endpoints = new Set(edges.flatMap(edge => [edge.source, edge.target]))
+  // React Flow rebuilds handle bounds from node.handles when the node object changes.
+  return context.xynodes.map(node => endpoints.has(node.id) ? { ...node } : node)
+}
 
 const xyflowFitDiagram = (params?: { duration?: number; bounds?: BBox }) =>
   machine.createAction(({ context, event }) => {
@@ -350,14 +388,18 @@ const xyflowApplyEdgeChanges = () =>
   })
 
 const openRelationshipSource = () =>
-  machine.enqueueActions(({ system, event }) => {
+  machine.enqueueActions(({ event, enqueue }) => {
     if (event.type !== 'xyflow.edgeClick') {
       return
     }
-    const diagramActor = typedSystem(system).diagramActorRef
     const relations = event.edge.data.relations
     if (hasAtLeast(relations, 1)) {
-      diagramActor.send({ type: 'open.source', relation: relations[0] })
+      enqueue(sendParent(
+        {
+          type: 'relationshipsBrowser.openSource',
+          relation: relations[0],
+        } satisfies RelationshipsBrowserRequest,
+      ))
     }
   })
 
@@ -441,17 +483,19 @@ const _relationshipsBrowserLogic = machine.createMachine({
         'xyflow.edgeClick': [
           {
             guard: 'hasViewId',
-            actions: enqueueActions(({ event, context, system, enqueue }) => {
+            actions: enqueueActions(({ event, context, enqueue }) => {
               if (
                 event.edge.selected || event.edge.data.relations.length > 1
                 // (context.xyedges.some(e => e.data.dimmed === true || e.data.dimmed === 'immediate') && !event.edge.data.dimmed)
               ) {
-                enqueue.sendTo(typedSystem(system).overlaysActorRef!, {
-                  type: 'open.relationshipDetails',
-                  viewId: context.viewId!,
-                  source: event.edge.data.sourceFqn,
-                  target: event.edge.data.targetFqn,
-                })
+                enqueue(sendParent(
+                  {
+                    type: 'relationshipsBrowser.openRelationshipDetails',
+                    viewId: nonNullable(context.viewId),
+                    source: event.edge.data.sourceFqn,
+                    target: event.edge.data.targetFqn,
+                  } satisfies RelationshipsBrowserRequest,
+                ))
               } else {
                 enqueue(openRelationshipSource())
               }
@@ -474,7 +518,7 @@ const _relationshipsBrowserLogic = machine.createMachine({
           actions: xyflowFitDiagram(),
         },
         'update.view': {
-          actions: updateView(),
+          actions: updateLayouted(),
           target: '.layouting',
         },
         'change.scope': {
@@ -508,6 +552,7 @@ const _relationshipsBrowserLogic = machine.createMachine({
             'xyflow.edgeMouseEnter': {
               actions: [
                 assign({
+                  xynodes: ({ context, event }) => refreshLayoutHandles(context, [event.edge]),
                   xyedges: ({ context, event }) => {
                     const hasDimmed = context.xyedges.some(edge => edge.data.dimmed !== false || edge.selected)
                     return context.xyedges.map(edge => {
@@ -517,7 +562,8 @@ const _relationshipsBrowserLogic = machine.createMachine({
                           dimmed: false,
                         })
                       }
-                      return hasDimmed && !edge.selected ? Base.setDimmed(edge, 'immediate') : edge
+                      const other = Base.setHovered(edge, false)
+                      return hasDimmed && !edge.selected ? Base.setDimmed(other, 'immediate') : other
                     })
                   },
                 }),
@@ -567,6 +613,9 @@ const _relationshipsBrowserLogic = machine.createMachine({
             },
             'xyflow.selectionChange': {
               actions: enqueueActions(({ event, context, enqueue }) => {
+                if (context.layouted?.isLarge && event.edges.length > 0) {
+                  enqueue.assign({ xynodes: refreshLayoutHandles(context, event.edges) })
+                }
                 if (
                   event.edges.length === 0 && context.xyedges.some(e => e.data.dimmed) &&
                   !context.xyedges.some(e => e.data.hovered)
@@ -598,10 +647,8 @@ const _relationshipsBrowserLogic = machine.createMachine({
                   xyedges: event.output.xyedges,
                   navigateFromNode: null,
                 })
-                enqueue.raise({ type: 'fitDiagram', duration: 200 }, { id: 'fitDiagram', delay: 50 })
-                for (let i = 1; i < 8; i++) {
-                  enqueue.raise({ type: 'xyflow.updateNodeInternals' }, { delay: 120 + i * 75 })
-                }
+                // the nodes that stay may have other ports
+                enqueue.raise({ type: 'xyflow.updateNodeInternals' }, { delay: 50 })
               }),
             },
           },
@@ -612,6 +659,9 @@ const _relationshipsBrowserLogic = machine.createMachine({
                 xyedges: ({ event }) => event.xyedges,
               }),
             },
+            // the nodes on the screen are on their way out
+            'xyflow.nodeClick': {},
+            'xyflow.edgeClick': {},
             'xyflow.applyEdgeChanges': {
               // actions: log('layouting: ignore xyflow.applyEdgeChanges'),
             },

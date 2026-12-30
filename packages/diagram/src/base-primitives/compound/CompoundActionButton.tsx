@@ -16,6 +16,7 @@ import { IconZoomScan } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
 import { stopPropagation } from '../../utils/xyflow'
 import { compoundActionBtn } from './actionbtns.css'
+import { CompoundHeaderPart } from './CompoundHeader'
 
 type CompoundActionButtonProps = Simplify<
   BaseNodeProps & {
@@ -63,33 +64,35 @@ export function CompoundActionButton({
   let variant: keyof typeof variants = isHoverDebounced ? 'hovered' : 'normal'
 
   return (
-    <m.div
-      initial={false}
-      variants={variants}
-      animate={variant}
-      whileHover="whileHover"
-      whileTap="whileTap"
-      className="likec4-compound-navigation compound-action"
-      onClick={stopPropagation}
-      tabIndex={-1}
-    >
-      <ActionIcon
-        className={cx(
-          'nodrag nopan',
-          compoundActionBtn({
-            delay: isHovered && !isHoverDebounced,
-          }),
-          actionBtn({ variant: 'transparent' }),
-        )}
-        tabIndex={isActionVisible ? 0 : -1}
-        inert={isActionVisible ? undefined : true}
-        aria-label={ariaLabel}
-        // Otherwise node receives click event and is selected
-        onClick={onClick}
-        onDoubleClick={stopPropagation}
+    <CompoundHeaderPart>
+      <m.div
+        initial={false}
+        variants={variants}
+        animate={variant}
+        whileHover="whileHover"
+        whileTap="whileTap"
+        className="likec4-compound-navigation compound-action"
+        onClick={stopPropagation}
+        tabIndex={-1}
       >
-        {icon ?? <IconZoomScan stroke={2} />}
-      </ActionIcon>
-    </m.div>
+        <ActionIcon
+          className={cx(
+            'nodrag nopan',
+            compoundActionBtn({
+              delay: isHovered && !isHoverDebounced,
+            }),
+            actionBtn({ variant: 'transparent' }),
+          )}
+          tabIndex={isActionVisible ? 0 : -1}
+          inert={isActionVisible ? undefined : true}
+          aria-label={ariaLabel}
+          // Otherwise node receives click event and is selected
+          onClick={onClick}
+          onDoubleClick={stopPropagation}
+        >
+          {icon ?? <IconZoomScan stroke={2} />}
+        </ActionIcon>
+      </m.div>
+    </CompoundHeaderPart>
   )
 }

@@ -214,8 +214,8 @@ catalogs:
       specifier: ^8.18.2
       version: 8.18.2
     ws:
-      specifier: ^8.23.2
-      version: 8.23.2
+      specifier: ^8.23.3
+      version: 8.23.4
   astro:
     '@astrojs/check':
       specifier: 0.9.10
@@ -224,8 +224,8 @@ catalogs:
       specifier: 7.1.0
       version: 7.1.0
     '@astrojs/starlight':
-      specifier: 0.42.10
-      version: 0.42.10
+      specifier: 0.43.4
+      version: 0.43.4
     '@astrojs/starlight-tailwind':
       specifier: 5.0.0
       version: 5.0.0
@@ -416,14 +416,14 @@ catalogs:
       specifier: ^2.1.11
       version: 2.1.11
     '@hono/oauth-providers':
-      specifier: ^0.9.1
-      version: 0.9.1
+      specifier: ^0.9.2
+      version: 0.9.4
     '@hono/zod-validator':
       specifier: ^0.9.1
       version: 0.9.1
     hono:
       specifier: ^4.13.23
-      version: 4.13.23
+      version: 4.13.26
     hono-sessions:
       specifier: ^0.8.1
       version: 0.8.1
@@ -462,11 +462,11 @@ catalogs:
       version: 1.32.2
   react:
     '@babel/core':
-      specifier: ^7.29.13
-      version: 7.29.13
+      specifier: ^7.29.21
+      version: 7.29.21
     '@floating-ui/dom':
-      specifier: ^1.8.0
-      version: 1.8.0
+      specifier: ^1.8.1
+      version: 1.8.1
     '@nanostores/media-query':
       specifier: 0.1.2
       version: 0.1.2
@@ -474,8 +474,8 @@ catalogs:
       specifier: 2.0.1
       version: 2.0.1
     '@react-hookz/web':
-      specifier: ^26.1.0
-      version: 26.1.0
+      specifier: ^26.1.1
+      version: 26.1.4
     '@tabler/icons-react':
       specifier: 3.53.0
       version: 3.53.0
@@ -531,8 +531,8 @@ catalogs:
       version: 0.23.10
   utils:
     '@logtape/logtape':
-      specifier: ^2.4.2
-      version: 2.4.2
+      specifier: ^2.4.3
+      version: 2.4.3
     '@lume/kiwi':
       specifier: ^0.4.4
       version: 0.4.4
@@ -558,17 +558,20 @@ catalogs:
       specifier: ^6.4.4
       version: 6.4.4
     fuse.js:
-      specifier: ^7.5.0
-      version: 7.5.0
+      specifier: 7.6.0-beta.7
+      version: 7.6.0-beta.7
     immer:
-      specifier: ^11.2.13
-      version: 11.2.13
+      specifier: ^11.2.26
+      version: 11.2.26
     indent-string:
       specifier: ^6.0.0
       version: 6.0.0
     json5:
       specifier: ^2.2.3
       version: 2.2.3
+    jsurl2:
+      specifier: ^2.2.0
+      version: 2.2.0
     khroma:
       specifier: 2.1.0
       version: 2.1.0
@@ -779,10 +782,10 @@ importers:
         version: 7.1.0(@types/node@24.12.4)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(esbuild@0.28.2)(jiti@2.7.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tsx@4.23.15)(yaml@2.9.1)
       '@astrojs/starlight':
         specifier: catalog:astro
-        version: 0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
+        version: 0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
       '@astrojs/starlight-tailwind':
         specifier: catalog:astro
-        version: 5.0.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(tailwindcss@4.3.2)
+        version: 5.0.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(tailwindcss@4.3.2)
       '@expressive-code/plugin-collapsible-sections':
         specifier: catalog:astro
         version: 0.44.4
@@ -851,13 +854,13 @@ importers:
         version: 4.5.0
       starlight-heading-badges:
         specifier: catalog:astro
-        version: 0.8.0(patch_hash=a8b7588554a489266da6e408b1218f040a1553f1ee234d04df66c22cf6d50559)(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(supports-color@10.1.0)
+        version: 0.8.0(patch_hash=a8b7588554a489266da6e408b1218f040a1553f1ee234d04df66c22cf6d50559)(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(supports-color@10.1.0)
       starlight-links-validator:
         specifier: catalog:astro
-        version: 0.27.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)
+        version: 0.27.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)
       starlight-package-managers:
         specifier: catalog:astro
-        version: 0.13.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))
+        version: 0.13.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))
       tailwindcss:
         specifier: catalog:css
         version: 4.3.2
@@ -911,10 +914,10 @@ importers:
         version: 37.3.11
       '@hono/oauth-providers':
         specifier: catalog:hono
-        version: 0.9.1(hono@4.13.23)
+        version: 0.9.4(hono@4.13.26)
       '@hono/zod-validator':
         specifier: catalog:hono
-        version: 0.9.1(hono@4.13.23)(zod@4.6.7)
+        version: 0.9.1(hono@4.13.26)(zod@4.6.7)
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
@@ -965,7 +968,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@statelyai/inspect':
         specifier: ^0.7.2
         version: 0.7.2(xstate@5.33.4)
@@ -1001,7 +1004,7 @@ importers:
         version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
-        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/system':
         specifier: catalog:xyflow
         version: 0.0.84
@@ -1016,10 +1019,10 @@ importers:
         version: 6.4.4
       hono:
         specifier: catalog:hono
-        version: 4.13.23
+        version: 4.13.26
       hono-sessions:
         specifier: catalog:hono
-        version: 0.8.1(hono@4.13.23)
+        version: 0.8.1(hono@4.13.26)
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
@@ -1290,7 +1293,7 @@ importers:
     dependencies:
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       type-fest:
         specifier: ^4.41.0
         version: 4.41.0
@@ -1441,16 +1444,16 @@ importers:
         version: 1.1.8
       '@floating-ui/dom':
         specifier: catalog:react
-        version: 1.8.0
+        version: 1.8.1
       '@likec4/core':
         specifier: workspace:*
         version: link:../core
+      '@likec4/layouts':
+        specifier: workspace:*
+        version: link:../layouts
       '@likec4/styles':
         specifier: workspace:*
         version: link:../../styled-system/styles
-      '@lume/kiwi':
-        specifier: catalog:utils
-        version: 0.4.4
       '@mantine/core':
         specifier: catalog:mantine
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1465,7 +1468,7 @@ importers:
         version: 2.0.1(nanostores@1.5.5)(react@19.3.1)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -1483,7 +1486,7 @@ importers:
         version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
-        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/system':
         specifier: catalog:xyflow
         version: 0.0.84
@@ -1496,18 +1499,15 @@ importers:
       d3-shape:
         specifier: ^3.2.0
         version: 3.2.0
-      defu:
-        specifier: catalog:utils
-        version: 6.1.7
       fast-equals:
         specifier: catalog:utils
         version: 6.4.4
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1616,7 +1616,7 @@ importers:
         version: link:../log
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       indent-string:
         specifier: catalog:utils
         version: 6.0.0
@@ -1737,7 +1737,7 @@ importers:
         version: 6.4.0(picomatch@4.0.7)
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       indent-string:
         specifier: catalog:utils
         version: 6.0.0
@@ -2089,7 +2089,7 @@ importers:
     dependencies:
       '@floating-ui/dom':
         specifier: catalog:react
-        version: 1.8.0
+        version: 1.8.1
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
@@ -2123,6 +2123,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       chokidar:
         specifier: catalog:externals
         version: 5.0.0
@@ -2131,7 +2140,7 @@ importers:
         version: 6.4.0(picomatch@4.0.7)
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       jiti:
         specifier: catalog:externals
         version: 2.7.0
@@ -2163,8 +2172,11 @@ importers:
         specifier: catalog:vite
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       vite-plugin-singlefile:
-        specifier: ^2.3.3
-        version: 2.3.3(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^2.3.4
+        version: 2.3.4(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       yargs:
         specifier: 17.7.3
         version: 17.7.3
@@ -2334,6 +2346,9 @@ importers:
       remeda:
         specifier: catalog:utils
         version: 2.62.4
+      rolldown:
+        specifier: catalog:tsdown
+        version: 1.5.0
       semver:
         specifier: ^7.8.5
         version: 7.8.6
@@ -2390,16 +2405,25 @@ importers:
     dependencies:
       '@floating-ui/dom':
         specifier: catalog:react
-        version: 1.8.0
+        version: 1.8.1
       '@mantine/core':
         specifier: catalog:mantine
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mantine/hooks':
         specifier: catalog:mantine
         version: 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2412,6 +2436,9 @@ importers:
       type-fest:
         specifier: ^4.41.0
         version: 4.41.0
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       zod:
         specifier: catalog:externals
         version: 4.6.7
@@ -2454,7 +2481,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -2500,18 +2527,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@xstate/react':
-        specifier: catalog:xstate
-        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
-      '@xstate/store':
-        specifier: catalog:xstate
-        version: 4.3.0(xstate@5.33.4)
-      '@xstate/store-react':
-        specifier: catalog:xstate
-        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
-        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/system':
         specifier: catalog:xyflow
         version: 0.0.84
@@ -2545,6 +2563,9 @@ importers:
       json5:
         specifier: catalog:utils
         version: 2.2.3
+      jsurl2:
+        specifier: catalog:utils
+        version: 2.2.0
       ky:
         specifier: ^1.14.3
         version: 1.14.3
@@ -2612,14 +2633,11 @@ importers:
         specifier: catalog:vite
         version: 5.1.2(@microsoft/api-extractor@7.59.4(@types/node@22.20.8))(esbuild@0.28.2)(rolldown@1.5.0)(supports-color@10.1.0)(typescript@6.0.3)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       vite-plugin-singlefile:
-        specifier: ^2.3.3
-        version: 2.3.3(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+        specifier: ^2.3.4
+        version: 2.3.4(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: catalog:vitest
         version: 4.1.12(@types/node@22.20.8)(@vitest/ui@4.1.12)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      xstate:
-        specifier: catalog:xstate
-        version: 5.33.4
       zx:
         specifier: 'catalog:'
         version: 8.8.5
@@ -2628,7 +2646,7 @@ importers:
     dependencies:
       '@logtape/logtape':
         specifier: catalog:utils
-        version: 2.4.2
+        version: 2.4.3
     devDependencies:
       '@likec4/devops':
         specifier: workspace:*
@@ -2711,10 +2729,10 @@ importers:
     dependencies:
       '@hono/mcp':
         specifier: catalog:hono
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23)(unstorage@1.17.6))(hono@4.13.23)(zod@4.6.7)
+        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6))(hono@4.13.26)(zod@4.6.7)
       '@hono/node-server':
         specifier: catalog:hono
-        version: 2.1.11(hono@4.13.23)
+        version: 2.1.11(hono@4.13.26)
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
@@ -2732,7 +2750,7 @@ importers:
         version: 6.4.0(picomatch@4.0.7)
       hono:
         specifier: catalog:hono
-        version: 4.13.23
+        version: 4.13.26
       jiti:
         specifier: catalog:externals
         version: 2.7.0
@@ -2817,7 +2835,7 @@ importers:
         version: 6.1.7
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       langium:
         specifier: catalog:langium
         version: 4.4.0
@@ -2856,16 +2874,25 @@ importers:
     dependencies:
       '@floating-ui/dom':
         specifier: catalog:react
-        version: 1.8.0
+        version: 1.8.1
       '@mantine/core':
         specifier: catalog:mantine
         version: 9.9.1(@mantine/hooks@9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@mantine/hooks':
         specifier: catalog:mantine
         version: 9.9.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@xstate/react':
+        specifier: catalog:xstate
+        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
+      '@xstate/store':
+        specifier: catalog:xstate
+        version: 4.3.0(xstate@5.33.4)
+      '@xstate/store-react':
+        specifier: catalog:xstate
+        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       immer:
         specifier: catalog:utils
-        version: 11.2.13
+        version: 11.2.26
       motion:
         specifier: catalog:react
         version: 14.14.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2878,13 +2905,16 @@ importers:
       type-fest:
         specifier: ^4.41.0
         version: 4.41.0
+      xstate:
+        specifier: catalog:xstate
+        version: 5.33.4
       zod:
         specifier: catalog:externals
         version: 4.6.7
     devDependencies:
       '@babel/core':
         specifier: catalog:react
-        version: 7.29.13(supports-color@10.1.0)
+        version: 7.29.21(supports-color@10.1.0)
       '@dagrejs/dagre':
         specifier: 'catalog:'
         version: 1.1.8
@@ -2920,7 +2950,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -2939,18 +2969,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: catalog:vite
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      '@xstate/react':
-        specifier: catalog:xstate
-        version: 6.1.0(@types/react@19.3.3)(react@19.3.1)(xstate@5.33.4)
-      '@xstate/store':
-        specifier: catalog:xstate
-        version: 4.3.0(xstate@5.33.4)
-      '@xstate/store-react':
-        specifier: catalog:xstate
-        version: 2.1.0(react@19.3.1)(xstate@5.33.4)
       '@xyflow/react':
         specifier: catalog:xyflow
-        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/system':
         specifier: catalog:xyflow
         version: 0.0.84
@@ -3020,9 +3041,6 @@ importers:
       vite-plugin-dts:
         specifier: catalog:vite
         version: 5.1.2(@microsoft/api-extractor@7.59.4(@types/node@24.12.4))(esbuild@0.28.2)(rolldown@1.5.0)(supports-color@10.1.0)(typescript@6.0.3)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
-      xstate:
-        specifier: catalog:xstate
-        version: 5.33.4
       zx:
         specifier: 'catalog:'
         version: 8.8.5
@@ -3111,7 +3129,7 @@ importers:
         version: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       ws:
         specifier: catalog:ai
-        version: 8.23.2
+        version: 8.23.4
       zod:
         specifier: catalog:externals
         version: 4.6.7
@@ -3136,7 +3154,7 @@ importers:
         version: 0.22.0(@tanstack/ai@0.69.0(zod@4.6.7))(zod@4.6.7)
       '@tanstack/ai-openai':
         specifier: catalog:ai
-        version: 0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+        version: 0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -3371,7 +3389,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -3398,7 +3416,7 @@ importers:
         version: 6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@xyflow/react':
         specifier: catalog:xyflow
-        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@xyflow/system':
         specifier: catalog:xyflow
         version: 0.0.84
@@ -3728,8 +3746,8 @@ packages:
       '@astrojs/starlight': '>=0.38.0'
       tailwindcss: ^4.0.0
 
-  '@astrojs/starlight@0.42.10':
-    resolution: {integrity: sha512-gdy/kWrcEKv4fJLTdO+zwPf4auBsDZNb7diklRT9LCR4MsTaMHRa15V3o6YACnOoZMflqxY9/3BLmExb/cne9g==}
+  '@astrojs/starlight@0.43.4':
+    resolution: {integrity: sha512-rykVQSfSuXYknY2rMJlNvFBtNEFDU8WJV1eZJC67k7MF3WmyfPc5CIj7GjW6+1J5CKQ3w+vLyStVJgWfor/ECQ==}
     peerDependencies:
       '@astrojs/markdown-remark': ^7.3.0
       astro: ^7.2.10
@@ -3744,58 +3762,58 @@ packages:
   '@astrojs/yaml2ts@0.2.4':
     resolution: {integrity: sha512-8oddpOae35pJsXPQXhTkM0ypfKPskVsh2bCxRtbf7e+/Epw2nReakFYpLKjZMEr75CsoF203PMnCocpfz0s69A==}
 
-  '@babel/code-frame@7.29.7':
-    resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
+  '@babel/code-frame@7.29.20':
+    resolution: {integrity: sha512-ftjFDL2cqMzvvK/x59SijatQjZM4E3T3bPdE7SyLerjEKvoVwQ6KZHGNqadPM75GWCIWNf6oH5HhF+0zP1bVIA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/compat-data@7.29.7':
-    resolution: {integrity: sha512-locTkQyKvwIEgBzVrn8693ebc97F2U8ZHjbXwDXJ5Fn2TCpNwTlKcaKLkdHop5c/icOFE7qt7Q9JC5hnKNa6Gg==}
+  '@babel/compat-data@7.29.17':
+    resolution: {integrity: sha512-pC/HCNB1loXYCLB9S7FDieWKJiXH8LJTUGFvVAm+7hWUKBjL07EcvVITNH9KlXdS/TTSbChZHZCYx/yag6LbRw==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/core@7.29.13':
-    resolution: {integrity: sha512-j1nvOQCZYSgp7HLmisnCXFTpVvFODiijQ9QHkORfGKWH6YDtskTEeCJS7eV545GZ9UBzrq0e2xsOd5QQ5PjIqw==}
+  '@babel/core@7.29.21':
+    resolution: {integrity: sha512-WD4kaNmOSQGaxkOK22xRSuTBuiMmzUkyikrdDB7chb6WGJjhK+WGoKDWzZYMP7cq7/NLKLhRILEjkS04CgDSxg==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/generator@7.29.13':
-    resolution: {integrity: sha512-T5FRo+RzVHvGjWOuF1Ljc44b+NXAOazodHkGUHp4I3zCkQ4/sNVJm56h1S278LMR0bY5xBhztGziSbli8zObIw==}
+  '@babel/generator@7.29.21':
+    resolution: {integrity: sha512-XTvECOgxeSxxAn7QIbxC9yVz/FfQ1V3OTu/KXvPMT3oueG3BOHToGVlvRRt2FYV+dXiecxQ5Cc+MbcbQ8QKaBw==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-compilation-targets@7.29.13':
-    resolution: {integrity: sha512-8WxJ4/Vmes3ghacj8VOJy3NW8eyHiFY/4thU/LSBuBE470+igjR/j1ZTNn8fV5VdNrLx6iXUwig526UdOvfP0w==}
+  '@babel/helper-compilation-targets@7.29.17':
+    resolution: {integrity: sha512-6uFqkZstBw0lSRaEr/7HNuqURHubX4BvnN0FbbIBNFa5/nUcKLp5AFubCcUlbik9mI/Ztsz3mdjjpqoF3dVqrA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-globals@7.29.7':
-    resolution: {integrity: sha512-3nQVUAtvkKH9zahfWgw96Jc/uFOmjACE1kQz82E2lqWmHBgjzbNlsC22nuQTfahmWeQtTq5nQ/4Nnd2A1wj4zA==}
+  '@babel/helper-globals@7.29.17':
+    resolution: {integrity: sha512-SeQUwFlH8hH1vjUmBFeqwxt6Nsjp01MKEZOtZPJ86lpA4GBdb/o0dShjC+Awf7v74/+84KIL1RiJ4TOJj6gU+A==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-module-imports@7.29.7':
-    resolution: {integrity: sha512-ejHwrQQYcm9xnTivShn2IDOlIzInN34AXskvq9QicvCtEzq1Vzclu/tKF8Jq1Cg8JG2GL6/EmjgsCT7lXepE3g==}
+  '@babel/helper-module-imports@7.29.17':
+    resolution: {integrity: sha512-bLxkfvUEHeWShbadKTm7EfDCkosXZh6PjWEa9bYiCuob24c0nm388ara2Hz6KisGaXe+XCsi6VyfJNSJjeUUwg==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-module-transforms@7.29.13':
-    resolution: {integrity: sha512-/U96wOz+SCoZ7Da/8kjDGltcNY280JPQcRNPK0Hk3PTbdpaiBDQImtC6JsbVwb1HGMr3usZQU2WsWVjhYNmRzw==}
+  '@babel/helper-module-transforms@7.29.20':
+    resolution: {integrity: sha512-rKaxCI9DAri2gcz+ha+Ck14stgOhrMtJ6GDbh5I2J21YjaR6pjlRG3hCrTmXk0NVmcDJXH0OYQgPanW3k9SI9A==}
     engines: {node: '>=6.9.0'}
     peerDependencies:
       '@babel/core': ^7.0.0
 
-  '@babel/helper-string-parser@7.29.13':
-    resolution: {integrity: sha512-fWegr+WsEsiMVW4KUNdIIzzMTZSzNiqhy0//6+2MRi2d5NFNsL/AYwBQW8eBnRbTBVRnDVzjaJEUqKaCWjMMdQ==}
+  '@babel/helper-string-parser@7.29.20':
+    resolution: {integrity: sha512-sPRQqeKNPZPktD7DhGmytVyH0Ay2SSAMww5db18ElaHSYjeQAJU6sDteBQSNRK9lJyOMPReVD5AzsFDAE2vhew==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-validator-identifier@7.29.7':
-    resolution: {integrity: sha512-qehxGkRj55h/ff8EMaJ+cYhyaKlHIxqYDn682wQD7RNp9UujOQsHog2uS0r2vzr4pW+sXf90NeeayjcNaX3fFg==}
+  '@babel/helper-validator-identifier@7.29.20':
+    resolution: {integrity: sha512-k1kpe/n+l8pQW3pgxjRZQbnesfk1DSQpVV7pQ98VEe0EtK4LD79cFg576z6epzA/5WsKv5Gm866TD2tkH2+kvA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helper-validator-option@7.29.7':
-    resolution: {integrity: sha512-N9ZErrD+yW5geCDtBqnOoxmR8+tNKiGuxKlDpuJxfsqpa2dFcexaziGAE/qoHLiDDreVNMupxGmSoNlyvsA3gw==}
+  '@babel/helper-validator-option@7.29.17':
+    resolution: {integrity: sha512-Pr+bjfbd4TYVax16KyHVyElTnid5nbWQWQvA/dPlESoKVZ8B4eTAUhoqug/mtD9hWAEgIQIOyvjUBMI9HjdrGw==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/helpers@7.29.13':
-    resolution: {integrity: sha512-laoRpD/kO/iA4CDlgJbixHekg7oPvWALK0PQyK3Ob2I2njZRvVAD77RfWCIImtqWCq6KijoBoZK7bp/HlTWASQ==}
+  '@babel/helpers@7.29.20':
+    resolution: {integrity: sha512-4XQ2h72x+yjcaUL1YSrHhd/OOzR5AKC6eIVS1goz1/4oGAMzRAyAiHPUKzHPmia/HWVna43J4IC148e6jEMIUg==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/parser@7.29.13':
-    resolution: {integrity: sha512-fJM50YYjlTiBhgdkGmC1tBpv+FMAyo4annf2X6Aks+0yRlaiVkYW/3f07xAfVVkYIoZ9fFZp+mEThUFnuybhkQ==}
+  '@babel/parser@7.29.21':
+    resolution: {integrity: sha512-PBD4t1z/yythmTKxpfqMBzoILri96GfWiGk/oB9N6D9dRdX+8MRgv7SWuS2JKGMgqzPv8OmCRjQndxa0y9km7Q==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -3803,16 +3821,16 @@ packages:
     resolution: {integrity: sha512-vbavdySgbTTrmFE+EsiqUTzlOr5bzlnJtUv9PynGCAKvfQqjIXbvFdumPM/GxMDfyuGMJaJAU6TO4zc1Jf1i8Q==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/template@7.29.7':
-    resolution: {integrity: sha512-puq+Gf35oI24FeN11LkoUQFqv9uwNeWpxXZi/Ji3rRIoKAzKnxRaZ+Gkj0vKS9ZCiTESfng1N9LyOyXvo+m+Gg==}
+  '@babel/template@7.29.17':
+    resolution: {integrity: sha512-D4nOLKOzIBwn7/Z78h3UPEwzFObmPVTukBJ9+63BijgMVeLj6mQ77FJb6YCZ4QBo6VjAk/yj4QnpKusTcBy6vA==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/traverse@7.29.13':
-    resolution: {integrity: sha512-0ve0xMlFA73dgY1oyJRY6RoW+/bncdcOQqg6jjYcVfXBK90OdLXjm9R6lmRetdZVrPjXkKIoMVBqYFPjcAlZ4Q==}
+  '@babel/traverse@7.29.20':
+    resolution: {integrity: sha512-yJWBUn9KwtMmRXwyAd0fSntKcxke1Mre5zP58Img03DpZnp1Rz/w4OFAn0y/7Jz3EaaonB8ENwe68URV8d8Rhg==}
     engines: {node: '>=6.9.0'}
 
-  '@babel/types@7.29.11':
-    resolution: {integrity: sha512-WCsemW40Cpc6gouC1SrY6PBaZ+oLRlEVY9XBvZBI7il/HyUrb2nJ505wE1MHEFyDZNnrWDEuy4jL50WVHfTTSQ==}
+  '@babel/types@7.29.20':
+    resolution: {integrity: sha512-Ba/6lOf3owPUZdMZL2e28M8VRCJ9MTC8Kni0sIdTAneihvp+frPRIuVDBMktmpx2Wpk74ZH7OYQ+SZq+KN58Kg==}
     engines: {node: '>=6.9.0'}
 
   '@bruits/satteri-android-arm64@0.11.7':
@@ -4632,11 +4650,11 @@ packages:
   '@expressive-code/plugin-text-markers@0.44.0':
     resolution: {integrity: sha512-0/m3A5b+lz2upyNq+wzZ1S69HRoJmyFs5LsR42lVZ9pmGRlBiSBYQpvqlji4DBj1+Riamxc0AvcCr5kuzOQeWA==}
 
-  '@floating-ui/core@1.8.0':
-    resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
+  '@floating-ui/core@1.8.1':
+    resolution: {integrity: sha512-ICELHXRERaMRzWhB8/3NbOyS+2C/bCmb1xblaZnXoI8Uv5L1vRLtw7ZHKKWC3OXstsWfBxQQRYFWnJbE4pR1lA==}
 
-  '@floating-ui/dom@1.8.0':
-    resolution: {integrity: sha512-yXSrzeHZBTZadLOlfyhCkJHNeLJnHRnRInwdZ40L7ZiaAtrBwoYlsDrX3v5zB1Utk7CLfzcOVnVVWoXEky7Ceg==}
+  '@floating-ui/dom@1.8.1':
+    resolution: {integrity: sha512-KNnegGZCJPfvsRRI8EdkX2iV2VLeUgpRg2H7kN4a7YlYLHP1bT3KtN9PDMVdHRbKVSNiZTtyo+fLuVWFJ+RvxQ==}
 
   '@floating-ui/react-dom@2.1.9':
     resolution: {integrity: sha512-JDjEFGCpImxDCA7JJKviA0M9+RtmJdj0m/NVU5IMgBK+AmZouAQQ7/+2GLH0GXXY0YMw9oXPB8hKdbPYg5QLYg==}
@@ -4650,8 +4668,8 @@ packages:
       react: 19.3.1
       react-dom: 19.3.1
 
-  '@floating-ui/utils@0.2.12':
-    resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+  '@floating-ui/utils@0.2.13':
+    resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
   '@fontsource-variable/ibm-plex-sans@5.3.1':
     resolution: {integrity: sha512-q1+RXYULMId4Bi579nef8g5v1frmpfniMguOQrVzENha/xDrXlwP2WNl6hkZuNm0lLfHKHIaxVpZX85TKnaoyw==}
@@ -4679,8 +4697,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/oauth-providers@0.9.1':
-    resolution: {integrity: sha512-dpnw9xJbYMyHsmlv+jYHB6jk4BY2FlwiRNVMiM7h0y19eprq11+7XaSBrBoTApHgY7sB0XpilH9VEVuY52aqnw==}
+  '@hono/oauth-providers@0.9.4':
+    resolution: {integrity: sha512-v4Uk/y9g1b/+rZ+FRwAlJItgJYvUydYQ2qzK7KtjwNoSRuQqZu2Ck8Yiy72ntiLTytGE7dJe/uA13ag/mbGeUg==}
     engines: {node: '>=18.4.0'}
     peerDependencies:
       hono: '>=3.0.0'
@@ -5315,8 +5333,8 @@ packages:
     peerDependencies:
       tslib: '2'
 
-  '@logtape/logtape@2.4.2':
-    resolution: {integrity: sha512-YJyC1gEMgWmTqJTRtKkjgasEbi8/0gP7Dj8n6bL46gQIAhpTY8uXJ+1QYMOgF5asotlGMvy3G7ejXUe45Yd1MQ==}
+  '@logtape/logtape@2.4.3':
+    resolution: {integrity: sha512-EkXZ9QjKT3yTeA3HN3eCNlMJ0heTx3+WIC1RUAH68qvkqIZRwIbRSBzM7vBXSjtf4qSON9h0j9X1gvQeIywr+w==}
 
   '@lume/kiwi@0.4.4':
     resolution: {integrity: sha512-ie0YTKgiZqD4TXlJ4eUbfi4UEoKs6YlLRYNTfPm5eUXwfudTBmPRs7Qcxz2SWKDpVTwThv3sWG6zwtyAA0nPpw==}
@@ -6046,8 +6064,8 @@ packages:
   '@radix-ui/colors@3.0.0':
     resolution: {integrity: sha512-FUOsGBkHrYJwCSEtWRCIfQbZG7q1e6DgxCIOe1SUQzDe/7rXXeA47s8yCn6fuTNQAj1Zq4oTFi9Yjp3wzElcxg==}
 
-  '@react-hookz/web@26.1.0':
-    resolution: {integrity: sha512-GKErtGGoaPNWc8rp4SE/rVgJT1kJ/3s6n3q+Vs6DM4TRVsLqbsIGU9u3jTwcV3tCYgxAwz9DqJZxCaal89Lxqg==}
+  '@react-hookz/web@26.1.4':
+    resolution: {integrity: sha512-qCWIDIirRYA3zSjlZOZq4Xat6u/jGzV7NEoQkkKROn6eMPD9OLcyfZbWbB62WFzUb3G/x2OroJuI4AlJucoLhw==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       js-cookie: ^3.0.5
@@ -7017,8 +7035,8 @@ packages:
     resolution: {integrity: sha512-WmoN8qaIAo7WTYWbAZuG8PYEhn5fkz7dZrqTBZ7dtt//lL2Gwms1IcnQ5yHqjDfX8Ft5j4YzDM23f87zBfDe9g==}
     deprecated: Potential CWE-502 - Update to 1.3.1 or higher
 
-  '@ver0/deep-equal@2.0.1':
-    resolution: {integrity: sha512-JVSbDwzKASqorJum+ATnnZNIkni4K4G3aeJDsTgEhHcm0CiCwAVaLbhFByeNAir1HExEWjHxhIXVR+d8ZzeJGw==}
+  '@ver0/deep-equal@2.1.2':
+    resolution: {integrity: sha512-OIMaw1X0wPIwFa5l8Kfbdr5+RJ/S5aGu4UZjRgoSYqRXix2Ah5p4IDrXUreg5DCQA/NiCQ9hULDuTDrk0bzm0A==}
     engines: {node: '>=20'}
 
   '@vitejs/plugin-react@6.3.1':
@@ -7865,6 +7883,10 @@ packages:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
     engines: {node: '>=0.12'}
 
+  entities@6.0.1:
+    resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
+    engines: {node: '>=0.12'}
+
   entities@8.1.0:
     resolution: {integrity: sha512-kxL7msIffSuh9aaFAMD7rxAIuTRMAHMeBtgHW2yUdWw732ZNh4MehkF2gdjvtdmikkaIP9bFDDJOPlsvm7avrA==}
     engines: {node: '>=20.19.0'}
@@ -8121,8 +8143,8 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
-  fuse.js@7.5.0:
-    resolution: {integrity: sha512-sQtrEfA+ez/3G0cCZecF70oqpCRttCexYUG4mUrtWL49ULUzUyxokt5kyqwtKzj1270RaKih+hcP3qLcumccow==}
+  fuse.js@7.6.0-beta.7:
+    resolution: {integrity: sha512-L5POCG5Wmi2QGWm06/1FBpcVzNoodVYX8BrIjenGsRZ3RKdRLrrWPuOa0nbK1/5cTtSFxULKEsPX2m6rmFl6Cw==}
     engines: {node: '>=10'}
 
   gaxios@7.1.4:
@@ -8326,8 +8348,8 @@ packages:
     peerDependencies:
       hono: ^4.0.0
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
+  hono@4.13.26:
+    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -8372,8 +8394,9 @@ packages:
     resolution: {integrity: sha512-Y93lCzHYgGWdrJ66yIktxiaGULYc6oGiABxhcO5AufBeOyoIdZF7bIfLaOrbM0iGIOXQQgxxRrFEnb+Y6w1n4A==}
     engines: {node: '>=10.18'}
 
-  i18next@26.7.2:
-    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
+  i18next@27.2.16:
+    resolution: {integrity: sha512-eSnnyDZknNWxoqasLCZxf6VsDFwIjLKgLExelNWn74t6rR/EgSE1IJB+KulmXCp2x9AGjGhCBEGUXVfg2HkJYw==}
+    engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
@@ -8384,8 +8407,8 @@ packages:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
 
-  immer@11.2.13:
-    resolution: {integrity: sha512-APCAndbWjj/fqxe7EXYq1TesdC30XCMPifhd0lyGVELvwLu6d5URaTzdvm6TX78NmuuuMa0/Nxv/D7BcXx5NnQ==}
+  immer@11.2.26:
+    resolution: {integrity: sha512-NHZ1azJ8XTJY0eShnZuSFlvWY+jwtmpx1J69sXHssT9Fl9teTT1en/Majtd/2Ya6JlQwdlwBgKXECybMjgPdqw==}
 
   import-lazy@4.0.0:
     resolution: {integrity: sha512-rKtvo6a868b5Hu3heneU+L4yEQ4jYKLtjpnPeUdK7h0yzXGmyBTypknlkCvHFBqfX9YlorEiMM6Dnq/5atfHkw==}
@@ -8580,6 +8603,9 @@ packages:
 
   jsonschema@1.5.0:
     resolution: {integrity: sha512-K+A9hhqbn0f3pJX17Q/7H6yQfD/5OXgdrR5UE12gMXCiN9D5Xq2o5mddV2QEcX/bjla99ASsAAQUyMCCRWAEhw==}
+
+  jsurl2@2.2.0:
+    resolution: {integrity: sha512-jFwgc2G7eVMF6/uyxsF+7DbNEg7fj7SRWmJuVfu/SAOK0iIH9gOpLK9FL1jLvENCXS7kYsYcmFxRFQFyQEb7jg==}
 
   jwa@2.0.1:
     resolution: {integrity: sha512-hRF04fqJIP8Abbkq5NKGN0Bbr3JxlQ+qhZufXVr0DvujKy93ZCbXZMHDL4EOtodSbCWxOqR8MS1tXA5hwqCXDg==}
@@ -9342,8 +9368,8 @@ packages:
   parse-numeric-range@1.3.0:
     resolution: {integrity: sha512-twN+njEipszzlMJd4ONUYgSfZPDxgHhT9Ahed5uTigpQn90FggW4SA/AIPq/6a149fTbE9qBEcSwE3FAEp6wQQ==}
 
-  parse5@7.2.1:
-    resolution: {integrity: sha512-BuBYQYlv1ckiPdQi/ohiivi9Sagc9JG+Ozs0r7b/0iK3sKmrb0b9FdWdBbOdx6hBCM/F9Ir82ofnBhtZOjCRPQ==}
+  parse5@7.3.0:
+    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
   parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
@@ -10538,8 +10564,8 @@ packages:
       vite:
         optional: true
 
-  vite-plugin-singlefile@2.3.3:
-    resolution: {integrity: sha512-XVnGH0QzbOa8fxRSsHdCarVN1BSBXNi7uLMQYlrGRN5apdHkk62XQWRJhVever0lnfuyBkwn+kvVChdm/OoOUg==}
+  vite-plugin-singlefile@2.3.4:
+    resolution: {integrity: sha512-1FAhlTCL6KJDpSUudrVU+gspapvS+tmKCg70vwNaAU6tyXn3E/C6+NnwQIze06byhBRv7VggZ78K0h+J/Rsdrg==}
     engines: {node: '>18.0.0'}
     peerDependencies:
       rollup: ^4.59.0
@@ -10891,8 +10917,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.2:
-    resolution: {integrity: sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -11241,12 +11267,12 @@ snapshots:
       sitemap: 9.0.1
       zod: 4.6.7
 
-  '@astrojs/starlight-tailwind@5.0.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(tailwindcss@4.3.2)':
+  '@astrojs/starlight-tailwind@5.0.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(tailwindcss@4.3.2)':
     dependencies:
-      '@astrojs/starlight': 0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
       tailwindcss: 4.3.2
 
-  '@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)':
+  '@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)':
     dependencies:
       '@astrojs/markdown-satteri': 0.4.7
       '@astrojs/mdx': 8.0.3(@astrojs/markdown-satteri@0.4.7)(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -11262,7 +11288,7 @@ snapshots:
       hast-util-to-html: 9.0.5
       hast-util-to-string: 3.0.1
       hastscript: 9.0.1
-      i18next: 26.7.2(typescript@6.0.3)
+      i18next: 27.2.16(typescript@6.0.3)
       klona: 2.0.6
       magic-string: 1.4.5
       mdast-util-directive: 3.1.0(supports-color@10.1.0)
@@ -11271,7 +11297,6 @@ snapshots:
       pagefind: 1.5.2
       remark-directive: 4.0.0(supports-color@10.1.0)
       satteri: 0.10.5
-      ultrahtml: 1.7.0
       unified: 11.0.5
       unist-util-visit: 5.1.0
       vfile: 6.0.3
@@ -11291,25 +11316,25 @@ snapshots:
     dependencies:
       yaml: 2.9.1
 
-  '@babel/code-frame@7.29.7':
+  '@babel/code-frame@7.29.20':
     dependencies:
-      '@babel/helper-validator-identifier': 7.29.7
+      '@babel/helper-validator-identifier': 7.29.20
       js-tokens: 4.0.0
       picocolors: 1.1.1
 
-  '@babel/compat-data@7.29.7': {}
+  '@babel/compat-data@7.29.17': {}
 
-  '@babel/core@7.29.13(supports-color@10.1.0)':
+  '@babel/core@7.29.21(supports-color@10.1.0)':
     dependencies:
-      '@babel/code-frame': 7.29.7
-      '@babel/generator': 7.29.13
-      '@babel/helper-compilation-targets': 7.29.13
-      '@babel/helper-module-transforms': 7.29.13(@babel/core@7.29.13(supports-color@10.1.0))(supports-color@10.1.0)
-      '@babel/helpers': 7.29.13
-      '@babel/parser': 7.29.13
-      '@babel/template': 7.29.7
-      '@babel/traverse': 7.29.13(supports-color@10.1.0)
-      '@babel/types': 7.29.11
+      '@babel/code-frame': 7.29.20
+      '@babel/generator': 7.29.21
+      '@babel/helper-compilation-targets': 7.29.17
+      '@babel/helper-module-transforms': 7.29.20(@babel/core@7.29.21(supports-color@10.1.0))(supports-color@10.1.0)
+      '@babel/helpers': 7.29.20
+      '@babel/parser': 7.29.21
+      '@babel/template': 7.29.17
+      '@babel/traverse': 7.29.20(supports-color@10.1.0)
+      '@babel/types': 7.29.20
       '@jridgewell/remapping': 2.3.5
       convert-source-map: 2.0.0
       debug: 4.4.3(supports-color@10.1.0)
@@ -11319,79 +11344,79 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/generator@7.29.13':
+  '@babel/generator@7.29.21':
     dependencies:
-      '@babel/parser': 7.29.13
-      '@babel/types': 7.29.11
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
       '@jridgewell/gen-mapping': 0.3.13
       '@jridgewell/trace-mapping': 0.3.31
       jsesc: 3.1.0
 
-  '@babel/helper-compilation-targets@7.29.13':
+  '@babel/helper-compilation-targets@7.29.17':
     dependencies:
-      '@babel/compat-data': 7.29.7
-      '@babel/helper-validator-option': 7.29.7
+      '@babel/compat-data': 7.29.17
+      '@babel/helper-validator-option': 7.29.17
       browserslist: 4.29.4
       lru-cache: 5.1.1
       semver: 6.3.1
 
-  '@babel/helper-globals@7.29.7': {}
+  '@babel/helper-globals@7.29.17': {}
 
-  '@babel/helper-module-imports@7.29.7(supports-color@10.1.0)':
+  '@babel/helper-module-imports@7.29.17(supports-color@10.1.0)':
     dependencies:
-      '@babel/traverse': 7.29.13(supports-color@10.1.0)
-      '@babel/types': 7.29.11
+      '@babel/traverse': 7.29.20(supports-color@10.1.0)
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/helper-module-transforms@7.29.13(@babel/core@7.29.13(supports-color@10.1.0))(supports-color@10.1.0)':
+  '@babel/helper-module-transforms@7.29.20(@babel/core@7.29.21(supports-color@10.1.0))(supports-color@10.1.0)':
     dependencies:
-      '@babel/core': 7.29.13(supports-color@10.1.0)
-      '@babel/helper-module-imports': 7.29.7(supports-color@10.1.0)
-      '@babel/helper-validator-identifier': 7.29.7
-      '@babel/traverse': 7.29.13(supports-color@10.1.0)
+      '@babel/core': 7.29.21(supports-color@10.1.0)
+      '@babel/helper-module-imports': 7.29.17(supports-color@10.1.0)
+      '@babel/helper-validator-identifier': 7.29.20
+      '@babel/traverse': 7.29.20(supports-color@10.1.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/helper-string-parser@7.29.13': {}
+  '@babel/helper-string-parser@7.29.20': {}
 
-  '@babel/helper-validator-identifier@7.29.7': {}
+  '@babel/helper-validator-identifier@7.29.20': {}
 
-  '@babel/helper-validator-option@7.29.7': {}
+  '@babel/helper-validator-option@7.29.17': {}
 
-  '@babel/helpers@7.29.13':
+  '@babel/helpers@7.29.20':
     dependencies:
-      '@babel/template': 7.29.7
-      '@babel/types': 7.29.11
+      '@babel/template': 7.29.17
+      '@babel/types': 7.29.20
 
-  '@babel/parser@7.29.13':
+  '@babel/parser@7.29.21':
     dependencies:
-      '@babel/types': 7.29.11
+      '@babel/types': 7.29.20
 
   '@babel/runtime@7.27.6': {}
 
-  '@babel/template@7.29.7':
+  '@babel/template@7.29.17':
     dependencies:
-      '@babel/code-frame': 7.29.7
-      '@babel/parser': 7.29.13
-      '@babel/types': 7.29.11
+      '@babel/code-frame': 7.29.20
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
 
-  '@babel/traverse@7.29.13(supports-color@10.1.0)':
+  '@babel/traverse@7.29.20(supports-color@10.1.0)':
     dependencies:
-      '@babel/code-frame': 7.29.7
-      '@babel/generator': 7.29.13
-      '@babel/helper-globals': 7.29.7
-      '@babel/parser': 7.29.13
-      '@babel/template': 7.29.7
-      '@babel/types': 7.29.11
+      '@babel/code-frame': 7.29.20
+      '@babel/generator': 7.29.21
+      '@babel/helper-globals': 7.29.17
+      '@babel/parser': 7.29.21
+      '@babel/template': 7.29.17
+      '@babel/types': 7.29.20
       debug: 4.4.3(supports-color@10.1.0)
     transitivePeerDependencies:
       - supports-color
 
-  '@babel/types@7.29.11':
+  '@babel/types@7.29.20':
     dependencies:
-      '@babel/helper-string-parser': 7.29.13
-      '@babel/helper-validator-identifier': 7.29.7
+      '@babel/helper-string-parser': 7.29.20
+      '@babel/helper-validator-identifier': 7.29.20
 
   '@bruits/satteri-android-arm64@0.11.7':
     optional: true
@@ -12170,30 +12195,30 @@ snapshots:
     dependencies:
       '@expressive-code/core': 0.44.4
 
-  '@floating-ui/core@1.8.0':
+  '@floating-ui/core@1.8.1':
     dependencies:
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/utils': 0.2.13
 
-  '@floating-ui/dom@1.8.0':
+  '@floating-ui/dom@1.8.1':
     dependencies:
-      '@floating-ui/core': 1.8.0
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/core': 1.8.1
+      '@floating-ui/utils': 0.2.13
 
   '@floating-ui/react-dom@2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@floating-ui/dom': 1.8.0
+      '@floating-ui/dom': 1.8.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/react@0.27.20(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@floating-ui/react-dom': 2.1.9(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@floating-ui/utils': 0.2.12
+      '@floating-ui/utils': 0.2.13
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       tabbable: 6.2.0
 
-  '@floating-ui/utils@0.2.12': {}
+  '@floating-ui/utils@0.2.13': {}
 
   '@fontsource-variable/ibm-plex-sans@5.3.1': {}
 
@@ -12202,7 +12227,7 @@ snapshots:
       google-auth-library: 10.6.2(supports-color@10.1.0)
       p-retry: 4.6.2
       protobufjs: 7.6.6
-      ws: 8.23.2
+      ws: 8.23.4
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.1.0)(zod@4.6.7)
     transitivePeerDependencies:
@@ -12210,25 +12235,25 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.23)(unstorage@1.17.6))(hono@4.13.23)(zod@4.6.7)':
+  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6))(hono@4.13.26)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.1.0)(zod@4.6.7)
-      hono: 4.13.23
-      hono-rate-limiter: 0.5.4(hono@4.13.23)(unstorage@1.17.6)
+      hono: 4.13.26
+      hono-rate-limiter: 0.5.4(hono@4.13.26)(unstorage@1.17.6)
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
-  '@hono/node-server@2.1.11(hono@4.13.23)':
+  '@hono/node-server@2.1.11(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
-  '@hono/oauth-providers@0.9.1(hono@4.13.23)':
+  '@hono/oauth-providers@0.9.4(hono@4.13.26)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
 
-  '@hono/zod-validator@0.9.1(hono@4.13.23)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.1(hono@4.13.26)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
       zod: 4.6.7
 
   '@hpcc-js/wasm-graphviz@1.30.0': {}
@@ -12703,7 +12728,7 @@ snapshots:
       '@jsonjoy.com/codegen': 17.67.0(tslib@2.8.1)
       tslib: 2.8.1
 
-  '@logtape/logtape@2.4.2': {}
+  '@logtape/logtape@2.4.3': {}
 
   '@lume/kiwi@0.4.4': {}
 
@@ -12907,7 +12932,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.23)
+      '@hono/node-server': 2.1.11(hono@4.13.26)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -12917,7 +12942,7 @@ snapshots:
       eventsource-parser: 3.0.6
       express: 5.2.1(supports-color@10.1.0)
       express-rate-limit: 8.3.1(express@5.2.1(supports-color@10.1.0))
-      hono: 4.13.23
+      hono: 4.13.26
       jose: 6.1.3
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -13339,9 +13364,9 @@ snapshots:
 
   '@radix-ui/colors@3.0.0': {}
 
-  '@react-hookz/web@26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@react-hookz/web@26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ver0/deep-equal': 2.0.1
+      '@ver0/deep-equal': 2.1.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -13634,11 +13659,11 @@ snapshots:
   '@statelyai/inspect@0.7.2(xstate@5.33.4)':
     dependencies:
       fast-safe-stringify: 2.1.1
-      isomorphic-ws: 5.0.0(ws@8.23.2)
+      isomorphic-ws: 5.0.0(ws@8.23.4)
       partysocket: 0.0.25
       safe-stable-stringify: 2.5.0
       superjson: 1.13.3
-      ws: 8.23.2
+      ws: 8.23.4
       xstate: 5.33.4
     transitivePeerDependencies:
       - bufferutil
@@ -13776,12 +13801,12 @@ snapshots:
       - ws
       - zod
 
-  '@tanstack/ai-openai@0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)':
+  '@tanstack/ai-openai@0.30.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)':
     dependencies:
       '@tanstack/ai': 0.69.0(zod@4.6.7)
       '@tanstack/ai-utils': 0.4.2
-      '@tanstack/openai-base': 0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
-      openai: 7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+      '@tanstack/openai-base': 0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)
+      openai: 7.34.0(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -13857,11 +13882,11 @@ snapshots:
       - ws
       - zod
 
-  '@tanstack/openai-base@0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)':
+  '@tanstack/openai-base@0.14.0(@tanstack/ai@0.69.0(zod@4.6.7))(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)':
     dependencies:
       '@tanstack/ai': 0.69.0(zod@4.6.7)
       '@tanstack/ai-utils': 0.4.2
-      openai: 7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7)
+      openai: 7.34.0(undici@8.10.2)(ws@8.23.4)(zod@4.6.7)
     transitivePeerDependencies:
       - '@aws-sdk/credential-provider-node'
       - '@smithy/hash-node'
@@ -13918,7 +13943,7 @@ snapshots:
 
   '@tanstack/router-generator@1.168.0(supports-color@10.1.0)':
     dependencies:
-      '@babel/types': 7.29.11
+      '@babel/types': 7.29.20
       '@tanstack/router-core': 1.171.39
       '@tanstack/router-utils': 1.163.0(supports-color@10.1.0)
       '@tanstack/virtual-file-routes': 1.162.0
@@ -13931,9 +13956,9 @@ snapshots:
 
   '@tanstack/router-plugin@1.169.0(@tanstack/react-router@1.170.46(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(esbuild@0.28.2)(rolldown@1.5.0)(supports-color@10.1.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
-      '@babel/core': 7.29.13(supports-color@10.1.0)
-      '@babel/template': 7.29.7
-      '@babel/types': 7.29.11
+      '@babel/core': 7.29.21(supports-color@10.1.0)
+      '@babel/template': 7.29.17
+      '@babel/types': 7.29.20
       '@tanstack/router-core': 1.171.39
       '@tanstack/router-generator': 1.168.0(supports-color@10.1.0)
       '@tanstack/router-utils': 1.163.0(supports-color@10.1.0)
@@ -13955,9 +13980,9 @@ snapshots:
 
   '@tanstack/router-utils@1.163.0(supports-color@10.1.0)':
     dependencies:
-      '@babel/generator': 7.29.13
-      '@babel/parser': 7.29.13
-      '@babel/types': 7.29.11
+      '@babel/generator': 7.29.21
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
       ansis: 4.5.0
       babel-dead-code-elimination: 1.0.12(supports-color@10.1.0)
       diff: 9.0.0
@@ -14242,7 +14267,7 @@ snapshots:
 
   '@ungap/structured-clone@1.3.0': {}
 
-  '@ver0/deep-equal@2.0.1': {}
+  '@ver0/deep-equal@2.1.2': {}
 
   '@vitejs/plugin-react@6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
@@ -14428,13 +14453,13 @@ snapshots:
     optionalDependencies:
       xstate: 5.33.4
 
-  '@xyflow/react@12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@xyflow/react@12.12.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(immer@11.2.26)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@xyflow/system': 0.0.84
       classcat: 5.0.5
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      zustand: 4.5.7(@types/react@19.3.3)(immer@11.2.13)(react@19.3.1)
+      zustand: 4.5.7(@types/react@19.3.3)(immer@11.2.26)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
@@ -14687,10 +14712,10 @@ snapshots:
 
   babel-dead-code-elimination@1.0.12(supports-color@10.1.0):
     dependencies:
-      '@babel/core': 7.29.13(supports-color@10.1.0)
-      '@babel/parser': 7.29.13
-      '@babel/traverse': 7.29.13(supports-color@10.1.0)
-      '@babel/types': 7.29.11
+      '@babel/core': 7.29.21(supports-color@10.1.0)
+      '@babel/parser': 7.29.21
+      '@babel/traverse': 7.29.20(supports-color@10.1.0)
+      '@babel/types': 7.29.20
     transitivePeerDependencies:
       - supports-color
 
@@ -15189,6 +15214,8 @@ snapshots:
 
   entities@4.5.0: {}
 
+  entities@6.0.1: {}
+
   entities@8.1.0: {}
 
   env-paths@4.0.0:
@@ -15469,7 +15496,7 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  fuse.js@7.5.0: {}
+  fuse.js@7.6.0-beta.7: {}
 
   gaxios@7.1.4(supports-color@10.1.0):
     dependencies:
@@ -15632,7 +15659,7 @@ snapshots:
       '@types/hast': 3.0.5
       devlop: 1.1.0
       hast-util-from-parse5: 8.0.3
-      parse5: 7.2.1
+      parse5: 7.3.0
       vfile: 6.0.3
       vfile-message: 4.0.2
 
@@ -15688,7 +15715,7 @@ snapshots:
       hast-util-to-parse5: 8.0.0
       html-void-elements: 3.0.0
       mdast-util-to-hast: 13.2.1
-      parse5: 7.2.1
+      parse5: 7.3.0
       unist-util-position: 5.0.0
       unist-util-visit: 5.1.0
       vfile: 6.0.3
@@ -15766,19 +15793,19 @@ snapshots:
       property-information: 7.0.0
       space-separated-tokens: 2.0.2
 
-  hono-rate-limiter@0.5.4(hono@4.13.23)(unstorage@1.17.6):
+  hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6):
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
     optionalDependencies:
       unstorage: 1.17.6
 
-  hono-sessions@0.8.1(hono@4.13.23):
+  hono-sessions@0.8.1(hono@4.13.26):
     dependencies:
-      hono: 4.13.23
+      hono: 4.13.26
       iron-webcrypto: 1.2.1
       ohash: 2.0.12
 
-  hono@4.13.23: {}
+  hono@4.13.26: {}
 
   hookable@6.1.2: {}
 
@@ -15817,7 +15844,7 @@ snapshots:
 
   hyperdyperid@1.2.0: {}
 
-  i18next@26.7.2(typescript@6.0.3):
+  i18next@27.2.16(typescript@6.0.3):
     optionalDependencies:
       typescript: 6.0.3
 
@@ -15825,7 +15852,7 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
-  immer@11.2.13: {}
+  immer@11.2.26: {}
 
   import-lazy@4.0.0: {}
 
@@ -15906,9 +15933,9 @@ snapshots:
 
   isexe@4.0.0: {}
 
-  isomorphic-ws@5.0.0(ws@8.23.2):
+  isomorphic-ws@5.0.0(ws@8.23.4):
     dependencies:
-      ws: 8.23.2
+      ws: 8.23.4
 
   javascript-stringify@2.1.0: {}
 
@@ -15956,6 +15983,8 @@ snapshots:
       graceful-fs: 4.2.11
 
   jsonschema@1.5.0: {}
+
+  jsurl2@2.2.0: {}
 
   jwa@2.0.1:
     dependencies:
@@ -16147,8 +16176,8 @@ snapshots:
 
   magicast@0.5.5:
     dependencies:
-      '@babel/parser': 7.29.13
-      '@babel/types': 7.29.11
+      '@babel/parser': 7.29.21
+      '@babel/types': 7.29.20
       source-map-js: 1.3.0
 
   markdown-table@3.0.4: {}
@@ -16807,10 +16836,10 @@ snapshots:
       ws: 8.22.0
       zod: 4.6.7
 
-  openai@7.34.0(undici@8.10.2)(ws@8.23.2)(zod@4.6.7):
+  openai@7.34.0(undici@8.10.2)(ws@8.23.4)(zod@4.6.7):
     optionalDependencies:
       undici: 8.10.2
-      ws: 8.23.2
+      ws: 8.23.4
       zod: 4.6.7
 
   oxc-transform-react@0.158.0:
@@ -16940,9 +16969,9 @@ snapshots:
 
   parse-numeric-range@1.3.0: {}
 
-  parse5@7.2.1:
+  parse5@7.3.0:
     dependencies:
-      entities: 4.5.0
+      entities: 6.0.1
 
   parseurl@1.3.3: {}
 
@@ -17835,11 +17864,11 @@ snapshots:
       '@stablelib/base64': 1.0.1
       fast-sha256: 1.3.0
 
-  starlight-heading-badges@0.8.0(patch_hash=a8b7588554a489266da6e408b1218f040a1553f1ee234d04df66c22cf6d50559)(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(supports-color@10.1.0):
+  starlight-heading-badges@0.8.0(patch_hash=a8b7588554a489266da6e408b1218f040a1553f1ee234d04df66c22cf6d50559)(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(supports-color@10.1.0):
     dependencies:
       '@astrojs/markdown-remark': 7.2.0(supports-color@10.1.0)
       '@astrojs/markdown-satteri': 0.3.4
-      '@astrojs/starlight': 0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
       github-slugger: 2.0.0
       mdast-util-directive: 3.1.0(supports-color@10.1.0)
       satteri: 0.9.4
@@ -17847,10 +17876,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  starlight-links-validator@0.27.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0):
+  starlight-links-validator@0.27.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0):
     dependencies:
       '@astrojs/markdown-satteri': 0.4.7
-      '@astrojs/starlight': 0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
       astro: 7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
       github-slugger: 2.0.0
       hast-util-from-html: 2.0.3
@@ -17865,9 +17894,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  starlight-package-managers@0.13.0(@astrojs/starlight@0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)):
+  starlight-package-managers@0.13.0(@astrojs/starlight@0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)):
     dependencies:
-      '@astrojs/starlight': 0.42.10(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
+      '@astrojs/starlight': 0.43.4(astro@7.4.7(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
 
   statuses@2.0.2: {}
 
@@ -18383,9 +18412,9 @@ snapshots:
       - typescript
       - webpack
 
-  vite-plugin-singlefile@2.3.3(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
+  vite-plugin-singlefile@2.3.4(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
-      micromatch: 4.0.8
+      picomatch: 4.0.7
       vite: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
   vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1):
@@ -18761,7 +18790,7 @@ snapshots:
 
   ws@8.22.0: {}
 
-  ws@8.23.2: {}
+  ws@8.23.4: {}
 
   xstate@5.33.4: {}
 
@@ -18844,12 +18873,12 @@ snapshots:
 
   zod@4.6.7: {}
 
-  zustand@4.5.7(@types/react@19.3.3)(immer@11.2.13)(react@19.3.1):
+  zustand@4.5.7(@types/react@19.3.3)(immer@11.2.26)(react@19.3.1):
     dependencies:
       use-sync-external-store: 1.7.0(patch_hash=3c56b253a1d58869acdf4f484f74b68d9efc5f908b46b6548a9f54eb4ce4146b)(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.3
-      immer: 11.2.13
+      immer: 11.2.26
       react: 19.3.1
 
   zwitch@2.0.4: {}

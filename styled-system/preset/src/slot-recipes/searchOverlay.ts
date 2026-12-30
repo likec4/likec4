@@ -27,6 +27,9 @@ export const searchOverlay = defineSlotRecipe({
     'buttonTitle',
     'buttonDescription',
     'buttonMeta',
+    'buttonCount',
+    'buttonChip',
+    'currentMark',
     'badge',
     'hint',
     'footer',
@@ -73,14 +76,8 @@ export const searchOverlay = defineSlotRecipe({
       border: '[1px solid transparent]',
       background: {
         base: 'transparent',
-        _focusWithin: {
-          base: 'mantine.gray[4]/55',
-          _dark: 'mantine.dark[5]/55',
-        },
-        _groupHover: {
-          base: 'mantine.gray[3]/35',
-          _dark: 'mantine.dark[5]/35',
-        },
+        _focusWithin: 'control',
+        _groupHover: 'control.hover',
       },
       '& > svg': {
         flexShrink: '0',
@@ -299,10 +296,61 @@ export const searchOverlay = defineSlotRecipe({
       whiteSpace: 'nowrap',
       lineHeight: '[1.1]',
       color: {
-        base: 'text.non-essential',
+        base: 'text.subtle',
         _groupHover: 'likec4.accent.1',
         _groupFocus: 'likec4.accent.1',
         [treeNodeFocus]: 'likec4.accent.1',
+      },
+    },
+    // counters of a result ("3 views"): readable at rest, the light accent on the hovered / focused row
+    buttonCount: {
+      flex: 'none',
+      textStyle: 'count',
+      whiteSpace: 'nowrap',
+      lineHeight: '[1.1]',
+      color: {
+        base: 'text.dimmed',
+        // the lightest accent: `likec4.accent.1` is 4.34:1 on the light hovered row
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+        [treeNodeFocus]: 'likec4.accent.0',
+      },
+    },
+    // a chip on the gray `control` fill (element ID): the control label color at rest
+    buttonChip: {
+      display: 'block',
+      flexShrink: '0',
+      fontSize: 'xs',
+      lineHeight: 'sm',
+      fontWeight: 'medium',
+      whiteSpace: 'nowrap',
+      padding: '[1px 5px]',
+      borderRadius: 'sm',
+      backgroundColor: 'control',
+      // on the hovered row the gray fill lightens the accent: the lightest accent keeps 4.5:1
+      color: {
+        base: 'control.text',
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+        [treeNodeFocus]: 'likec4.accent.0',
+      },
+    },
+    // "you are here" mark of the current item: the quiet light accent at rest,
+    // dark with light text on the hovered / focused row (a solid accent)
+    currentMark: {
+      flexShrink: '0',
+      textStyle: 'count',
+      paddingInline: '1.5',
+      borderRadius: 'sm',
+      color: {
+        base: 'accent.light.text',
+        _groupHover: 'likec4.accent.0',
+        _groupFocus: 'likec4.accent.0',
+      },
+      backgroundColor: {
+        base: 'accent.light',
+        _groupHover: 'likec4.accent.9',
+        _groupFocus: 'likec4.accent.9',
       },
     },
     badge: {

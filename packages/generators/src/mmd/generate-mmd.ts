@@ -1,10 +1,12 @@
 import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { LikeC4Styles } from '@likec4/core/styles'
 import type { aux, Color, NodeId, ProcessedView as AnyView, RelationshipLineType } from '@likec4/core/types'
+import type { SequenceMessage, SequenceSyntax, SequenceView } from '../sequence/print-sequence'
 import { nonexhaustive } from '@likec4/core'
 import { CompositeGeneratorNode, joinToNode } from 'langium/generate'
 import { groupBy, isNullish as isNil } from 'remeda'
 import { NL, toStringLF } from '../newline'
+import { isSequenceView, printSequence } from '../sequence/print-sequence'
 
 const capitalizeFirstLetter = (value: string) => value.charAt(0).toLocaleUpperCase() + value.slice(1)
 
@@ -28,8 +30,15 @@ const toSingleQuotes = (str: string): string => str.replace(/\\?"/g, `'`)
  */
 const toMarkdownStringText = (str: string): string => toSingleQuotes(str).replaceAll('`', `'`)
 
+/**
+ * A quoted string in Mermaid shape data (`@{ label: "..." }`). Mermaid ends the string at any double quote,
+ * even at an escaped one, so `\"` is written as `\u0022`, which Mermaid decodes back to a double quote.
+ */
+const toShapeDataString = (str: string): string =>
+  JSON.stringify(str).replace(/\\./g, escaped => escaped === '\\"' ? '\\u0022' : escaped)
+
 const mmdshape = ({ shape, title }: Node): string => {
-  const label = `label: ${JSON.stringify(title)}`
+  const label = `label: ${toShapeDataString(title)}`
   switch (shape) {
     case 'queue': {
       return `@{ shape: horizontal-cylinder, ${label} }`
@@ -150,8 +159,89 @@ function printEdgeStyles(styles: LikeC4Styles, edges: ReadonlyArray<Edge>): Comp
   )
 }
 
+const printFrontmatter = (viewmodel: LikeC4ViewModel<aux.Unknown>): CompositeGeneratorNode =>
+  new CompositeGeneratorNode().append(
+    '---',
+    NL,
+    `title: ${JSON.stringify(toSingleQuotes(viewmodel.titleOrId))}`,
+    NL,
+    '---',
+    NL,
+  )
+
+/**
+ * Names that can't be a participant in Mermaid 11 or 13, in any case, e.g. `End` or `Details`.
+ */
+const SEQUENCE_KEYWORDS =
+  /^(accdescr|acctitle|activate|actor|alt|and|autonumber|box|break|create|critical|deactivate|destroy|details|else|end|links?|loop|note|off|opt|option|over|par|par_over|participant|properties|rect|sequencediagram|title)$/i
+
+/**
+ * Text in a Mermaid sequence diagram: `;` ends the line and `#` starts a character code.
+ */
+const toSequenceText = (value: string): string =>
+  value
+    .replace(/[#;<>]/g, char => `#${char.charCodeAt(0)};`)
+    .replace(/\s*\n\s*/g, '<br/>')
+
+/**
+ * Mermaid 11 fails on `A->>B:` at the end of the diagram, so a message without text gets a space.
+ */
+const toMessageText = ({ label, technology }: SequenceMessage['edge']): string =>
+  toSequenceText(label || technology || '') || '#32;'
+
+const mermaidLine = (keyword: string, text: string): string => text ? `${keyword} ${toSequenceText(text)}` : keyword
+
+const mermaidSequence: SequenceSyntax = {
+  toName: id => {
+    const name = fqnName(id)
+    return SEQUENCE_KEYWORDS.test(name) ? `${name}_` : name
+  },
+  participant: ({ shape, title }, name) =>
+    `${shape === 'person' ? 'actor' : 'participant'} ${name} as ${toSequenceText(title)}`,
+  message: ({ source, target, edge, isDashed }) =>
+    `${source}${isDashed ? '-->>' : '->>'}${target}: ${toMessageText(edge)}`,
+  openBlock: (type, title) =>
+    // Mermaid has no `try`, `critical` is its block with branches for failures
+    type === 'try'
+      ? mermaidLine('critical', title ? `try: ${title}` : 'try')
+      : mermaidLine(type, title),
+  nextBranch: (type, title) => {
+    switch (type) {
+      case 'else':
+        return mermaidLine('else', title)
+      case 'parallel':
+        return 'and'
+      case 'catch':
+      case 'finally':
+        return mermaidLine('option', title ? `${type}: ${title}` : type)
+      default:
+        nonexhaustive(type)
+    }
+  },
+}
+
+function generateMermaidSequence(
+  viewmodel: LikeC4ViewModel<aux.Unknown>,
+  view: SequenceView,
+): string {
+  return toStringLF(
+    printFrontmatter(viewmodel)
+      .append('sequenceDiagram', NL)
+      .indent({
+        indentedChildren: [printSequence(viewmodel, view, mermaidSequence)],
+        indentation: 2,
+      }),
+  )
+}
+
+/**
+ * Generates a Mermaid flowchart, or a sequence diagram for dynamic views with `variant sequence`.
+ */
 export function generateMermaid(viewmodel: LikeC4ViewModel<aux.Unknown>) {
   const view = viewmodel.$view
+  if (isSequenceView(view)) {
+    return generateMermaidSequence(viewmodel, view)
+  }
   const styles = viewmodel.$model.$styles
   const { nodes, edges } = view
   const names = new Map<NodeId, string>()
@@ -204,15 +294,7 @@ export function generateMermaid(viewmodel: LikeC4ViewModel<aux.Unknown>) {
   }
 
   return toStringLF(
-    new CompositeGeneratorNode()
-      .append(
-        '---',
-        NL,
-        `title: ${JSON.stringify(toSingleQuotes(viewmodel.titleOrId))}`,
-        NL,
-        '---',
-        NL,
-      )
+    printFrontmatter(viewmodel)
       .append('graph ', view.autoLayout.direction, NL)
       .indent({
         indentedChildren: indent => {

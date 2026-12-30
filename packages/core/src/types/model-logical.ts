@@ -62,15 +62,24 @@ type WithSizes<S extends PartialSizes> = Simplify<S & Required<Pick<S, keyof Par
 
 /**
  * Ensures that the sizes are set to default values if they are not set
+ * Order of precedence for text size and padding:
+ * - the value from style (if set)
+ * - default value (if set), even if style sets size
+ * - size (from style, or default size)
+ *
+ * Icon size falls back to size.
  */
 export function ensureSizes<S extends PartialSizes>(
   style: S,
-  defaultSize = defaultStyle.defaults.size,
+  defaults = defaultStyle.defaults,
 ): WithSizes<S> {
   let { size, textSize, padding, iconSize } = style
-  size ??= defaultSize
-  textSize ??= size
-  padding ??= size
+
+  size ??= defaults.size
+
+  // Default text size and padding win over the size from style
+  textSize ??= defaults.text ?? size
+  padding ??= defaults.padding ?? size
   iconSize ??= size
 
   return {

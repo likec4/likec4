@@ -9,15 +9,16 @@ import type { OnMove, OnMoveEnd } from '@xyflow/system'
 import type { MouseEvent as ReactMouseEvent, PropsWithChildren } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { Simplify } from 'type-fest'
+import type { KeyboardZoomAction } from '../base/keyboardZoom'
+import type { XYFlowInstance } from '../hooks/useXYFlow'
 import type { LikeC4DiagramProperties, NodeRenderers } from '../LikeC4Diagram.props'
 import type { Types } from './types'
 import { type EdgeId, nonNullable } from '@likec4/core'
 import { cx } from '@likec4/styles/css'
-import { useDebouncedCallback, useTimeout } from '@mantine/hooks'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
 import { IS_SERVER } from '../base/const'
@@ -28,6 +29,7 @@ import {
   useCallbackRef,
   useDiagramSelector,
   useUpdateEffect,
+  useXYFlow,
   useXYStoreApi,
 } from '../hooks'
 import { useDiagram } from '../hooks/useDiagram'
@@ -116,6 +118,7 @@ const selectXYProps = selectDiagramSnapshot((snapshot) => {
     fitViewPadding: ctx.fitViewPadding,
     enableFitView: ctx.features.enableFitView,
     enableControls: ctx.features.enableControls,
+    enableStickyCompoundHeaders: ctx.features.enableStickyCompoundHeaders,
     ...(controlledViewport && {
       viewport: controlledViewport,
     }),
@@ -150,6 +153,12 @@ export function LikeC4DiagramXYFlow({
     ...safeReactFlowProps
   } = reactFlowProps
   const diagram = useDiagram()
+  // A canvas mounted again for a diagram that had one (a tab shown again) starts at the viewport the diagram kept,
+  // not at xyflow's default: else its first frame shows the diagram at (0, 0, zoom 1) before `canvas.attach` puts it back
+  const [defaultViewport] = useState(() => {
+    const { initialized, viewport } = diagram.getContext()
+    return initialized.xyflow ? { ...viewport } : undefined
+  })
   let {
     enableReadOnly,
     isGraphVariant,
@@ -162,6 +171,7 @@ export function LikeC4DiagramXYFlow({
     nodesSelectable,
     viewRouting,
     enableControls,
+    enableStickyCompoundHeaders,
     ...props
   } = useDiagramSelector(selectXYProps)
   const isEditorLocked = useEditorActorStateHasTag('locked')
@@ -180,6 +190,18 @@ export function LikeC4DiagramXYFlow({
 
   const $panning = useRootContainer()
   const xystore = useXYStoreApi()
+  const xyflow = useXYFlow()
+
+  // The actor outlives the canvas: tell it when the canvas goes away and comes back.
+  // xyflow calls onInit once per store, so a canvas shown again (Activity, StrictMode)
+  // attaches from here with the instance it got before.
+  const instanceRef = useRef<XYFlowInstance | null>(null)
+  useEffect(() => {
+    if (instanceRef.current) {
+      diagram.send({ type: 'canvas.attach', instance: instanceRef.current, xystore })
+    }
+    return () => diagram.send({ type: 'canvas.detach' })
+  }, [diagram, xystore])
   const wasDragged = useRef(false)
 
   const nodeDragHandlers = useNodeDragHandlers({
@@ -213,6 +235,18 @@ export function LikeC4DiagramXYFlow({
     onViewportResize = useCallbackRef(() => {
       diagram.send({ type: 'xyflow.resized' })
     }),
+    onKeyboardZoom = useCallbackRef(async (action: KeyboardZoomAction, zoom: () => Promise<boolean>) => {
+      // the diagram knows how to fit itself (a sequence may fit by its width)
+      if (action === 'reset' && enableFitView) {
+        diagram.fitDiagram()
+        return
+      }
+      await zoom()
+      if (action !== 'reset') {
+        // React Flow reports it as a move by code, and the diagram would fit itself again on the next resize
+        diagram.send({ type: 'xyflow.viewportMoved', viewport: xyflow.getViewport(), manually: true })
+      }
+    }),
     nodeTypes = useCustomCompareMemo(
       () => prepareNodeTypes(renderNodes),
       [renderNodes],
@@ -230,6 +264,7 @@ export function LikeC4DiagramXYFlow({
       className={cx(initialized ? 'initialized' : 'not-initialized')}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
+      stickyHeaders={enableStickyCompoundHeaders}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}
@@ -239,6 +274,7 @@ export function LikeC4DiagramXYFlow({
       background={initialized ? background : 'transparent'}
       // Fitview is handled in onInit
       fitView={false}
+      {...defaultViewport && { defaultViewport }}
       onNodeClick={useCallbackRef((e, node) => {
         if (e.isPropagationStopped()) {
           return
@@ -285,6 +321,9 @@ export function LikeC4DiagramXYFlow({
           edgeIds: edges.map(edge => edge.data.id),
         })
       })}
+      {...enableReadOnly && {
+        deleteKeyCode: null,
+      }}
       onPaneClick={useCallbackRef((e) => {
         if (e.isPropagationStopped()) {
           return
@@ -332,8 +371,10 @@ export function LikeC4DiagramXYFlow({
       })}
       onMove={onMove}
       onMoveEnd={onMoveEnd}
+      onKeyboardZoom={onKeyboardZoom}
       onInit={useCallbackRef((instance) => {
-        diagram.send({ type: 'xyflow.init', instance })
+        instanceRef.current = instance
+        diagram.send({ type: 'canvas.attach', instance, xystore })
       })}
       onNodeContextMenu={useCallbackRef((event, node) => {
         const diagramNode = diagram.findDiagramNode(node.data.id)

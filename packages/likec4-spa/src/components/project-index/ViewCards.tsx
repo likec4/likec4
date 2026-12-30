@@ -1,14 +1,12 @@
 import type { ProjectId } from '@likec4/core/types'
-import { StaticLikeC4Diagram, ViewIcon } from '@likec4/diagram'
+import { LikeC4ViewThumbnail, ViewIcon } from '@likec4/diagram'
 import { Markdown } from '@likec4/diagram/custom'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
-import { useInViewport } from '@mantine/hooks'
 import { IconFolder } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
-import { randomInteger } from 'remeda'
-import { LikeC4ModelContext } from '../../context/LikeC4ModelContext'
+import { tryNext } from 'likec4:app-config'
+import { ErrorBoundary } from 'react-error-boundary'
 import { Card, CardGrid, CardTitle, CardTitles } from '../ui/Card'
 import { DataTable, TableName } from '../ui/DataTable'
 import { type IndexView, viewTypeLabel } from './views'
@@ -33,7 +31,10 @@ function ViewCard({ projectId, view }: { projectId: ProjectId; view: IndexView }
           <ViewIcon view={view} size={14} />
           <CardTitles>
             <CardTitle size="md">
-              <Link to="/project/$projectId/view/$viewId/" params={{ projectId, viewId: view.id }} title={view.title}>
+              <Link
+                to={tryNext ? '/project/$projectId/next/$viewId/' : '/project/$projectId/view/$viewId/'}
+                params={{ projectId, viewId: view.id }}
+                title={view.title}>
                 {view.title}
               </Link>
             </CardTitle>
@@ -57,30 +58,21 @@ function ViewCard({ projectId, view }: { projectId: ProjectId; view: IndexView }
 }
 
 /**
- * Renders the diagram only once the card is in the viewport, a bit later to keep scrolling smooth
+ * The diagram as a plain SVG of its layout
  */
 function Preview({ view }: { view: IndexView }) {
-  const [visible, setVisible] = useState(false)
-  const { ref, inViewport } = useInViewport()
-  useEffect(() => {
-    if (!inViewport || visible) return
-    const tm = setTimeout(() => setVisible(true), randomInteger(10, 100))
-    return () => clearTimeout(tm)
-  }, [inViewport, visible])
   return (
-    <PreviewBox ref={ref}>
-      {visible && (
-        // The model brings the styles of the project (custom palette)
-        <LikeC4ModelContext>
-          <StaticLikeC4Diagram
-            background={'transparent'}
-            view={view.view}
-            fitView
-            fitViewPadding={'12px'}
-            reduceGraphics
-          />
-        </LikeC4ModelContext>
-      )}
+    <PreviewBox>
+      {/* A diagram that fails keeps its box, the card stays in the grid (React logs the error) */}
+      <ErrorBoundary
+        resetKeys={[view.view]}
+        fallbackRender={({ error }) => (
+          <PreviewFailed title={error instanceof Error ? error.message : String(error)}>
+            Unable to render the diagram
+          </PreviewFailed>
+        )}>
+        <LikeC4ViewThumbnail view={view.view} />
+      </ErrorBoundary>
     </PreviewBox>
   )
 }
@@ -89,7 +81,10 @@ const PreviewBox = styled('div', {
   base: {
     position: 'relative',
     height: '[180px]',
+    padding: '2',
     overflow: 'hidden',
+    // a project may have hundreds of views: those out of the screen are not painted
+    contentVisibility: 'auto',
     borderTopRadius: 'md',
     borderBottomWidth: '1',
     borderBottomStyle: 'solid',
@@ -97,6 +92,20 @@ const PreviewBox = styled('div', {
     backgroundColor: 'surface.canvas',
     backgroundImage: '[radial-gradient(var(--colors-diagram-background-pattern) 1px, transparent 1px)]',
     backgroundSize: '[16px 16px]',
+  },
+})
+
+const PreviewFailed = styled('div', {
+  base: {
+    position: 'absolute',
+    inset: '0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4',
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    textAlign: 'center',
   },
 })
 

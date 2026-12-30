@@ -1,0 +1,534 @@
+specification {
+  element system
+}
+
+model {
+  hub = system 'Hub'
+  leaf001 = system
+  leaf002 = system
+  leaf003 = system
+  leaf004 = system
+  leaf005 = system
+  leaf006 = system
+  leaf007 = system
+  leaf008 = system
+  leaf009 = system
+  leaf010 = system
+  leaf011 = system
+  leaf012 = system
+  leaf013 = system
+  leaf014 = system
+  leaf015 = system
+  leaf016 = system
+  leaf017 = system
+  leaf018 = system
+  leaf019 = system
+  leaf020 = system
+  leaf021 = system
+  leaf022 = system
+  leaf023 = system
+  leaf024 = system
+  leaf025 = system
+  leaf026 = system
+  leaf027 = system
+  leaf028 = system
+  leaf029 = system
+  leaf030 = system
+  leaf031 = system
+  leaf032 = system
+  leaf033 = system
+  leaf034 = system
+  leaf035 = system
+  leaf036 = system
+  leaf037 = system
+  leaf038 = system
+  leaf039 = system
+  leaf040 = system
+  leaf041 = system
+  leaf042 = system
+  leaf043 = system
+  leaf044 = system
+  leaf045 = system
+  leaf046 = system
+  leaf047 = system
+  leaf048 = system
+  leaf049 = system
+  leaf050 = system
+  leaf051 = system
+  leaf052 = system
+  leaf053 = system
+  leaf054 = system
+  leaf055 = system
+  leaf056 = system
+  leaf057 = system
+  leaf058 = system
+  leaf059 = system
+  leaf060 = system
+  leaf061 = system
+  leaf062 = system
+  leaf063 = system
+  leaf064 = system
+  leaf065 = system
+  leaf066 = system
+  leaf067 = system
+  leaf068 = system
+  leaf069 = system
+  leaf070 = system
+  leaf071 = system
+  leaf072 = system
+  leaf073 = system
+  leaf074 = system
+  leaf075 = system
+  leaf076 = system
+  leaf077 = system
+  leaf078 = system
+  leaf079 = system
+  leaf080 = system
+  leaf081 = system
+  leaf082 = system
+  leaf083 = system
+  leaf084 = system
+  leaf085 = system
+  leaf086 = system
+  leaf087 = system
+  leaf088 = system
+  leaf089 = system
+  leaf090 = system
+  leaf091 = system
+  leaf092 = system
+  leaf093 = system
+  leaf094 = system
+  leaf095 = system
+  leaf096 = system
+  leaf097 = system
+  leaf098 = system
+  leaf099 = system
+  leaf100 = system
+  leaf101 = system
+  leaf102 = system
+  leaf103 = system
+  leaf104 = system
+  leaf105 = system
+  leaf106 = system
+  leaf107 = system
+  leaf108 = system
+  leaf109 = system
+  leaf110 = system
+  leaf111 = system
+  leaf112 = system
+  leaf113 = system
+  leaf114 = system
+  leaf115 = system
+  leaf116 = system
+  leaf117 = system
+  leaf118 = system
+  leaf119 = system
+  leaf120 = system
+  leaf121 = system
+  leaf122 = system
+  leaf123 = system
+  leaf124 = system
+  leaf125 = system
+  leaf126 = system
+  leaf127 = system
+  leaf128 = system
+  leaf129 = system
+  leaf130 = system
+  leaf131 = system
+  leaf132 = system
+  leaf133 = system
+  leaf134 = system
+  leaf135 = system
+  leaf136 = system
+  leaf137 = system
+  leaf138 = system
+  leaf139 = system
+  leaf140 = system
+  leaf141 = system
+  leaf142 = system
+  leaf143 = system
+  leaf144 = system
+  leaf145 = system
+  leaf146 = system
+  leaf147 = system
+  leaf148 = system
+  leaf149 = system
+  leaf150 = system
+  leaf151 = system
+  leaf152 = system
+  leaf153 = system
+  leaf154 = system
+  leaf155 = system
+  leaf156 = system
+  leaf157 = system
+  leaf158 = system
+  leaf159 = system
+  leaf160 = system
+  leaf161 = system
+  leaf162 = system
+  leaf163 = system
+  leaf164 = system
+  leaf165 = system
+  leaf166 = system
+  leaf167 = system
+  leaf168 = system
+  leaf169 = system
+  leaf170 = system
+  leaf171 = system
+  leaf172 = system
+  leaf173 = system
+  leaf174 = system
+  leaf175 = system
+  leaf176 = system
+  leaf177 = system
+  leaf178 = system
+  leaf179 = system
+  leaf180 = system
+  leaf181 = system
+  leaf182 = system
+  leaf183 = system
+  leaf184 = system
+  leaf185 = system
+  leaf186 = system
+  leaf187 = system
+  leaf188 = system
+  leaf189 = system
+  leaf190 = system
+  leaf191 = system
+  leaf192 = system
+  leaf193 = system
+  leaf194 = system
+  leaf195 = system
+  leaf196 = system
+  leaf197 = system
+  leaf198 = system
+  leaf199 = system
+  leaf200 = system
+  leaf201 = system
+  leaf202 = system
+  leaf203 = system
+  leaf204 = system
+  leaf205 = system
+  leaf206 = system
+  leaf207 = system
+  leaf208 = system
+  leaf209 = system
+  leaf210 = system
+  leaf211 = system
+  leaf212 = system
+  leaf213 = system
+  leaf214 = system
+  leaf215 = system
+  leaf216 = system
+  leaf217 = system
+  leaf218 = system
+  leaf219 = system
+  leaf220 = system
+  leaf221 = system
+  leaf222 = system
+  leaf223 = system
+  leaf224 = system
+  leaf225 = system
+  leaf226 = system
+  leaf227 = system
+  leaf228 = system
+  leaf229 = system
+  leaf230 = system
+  leaf231 = system
+  leaf232 = system
+  leaf233 = system
+  leaf234 = system
+  leaf235 = system
+  leaf236 = system
+  leaf237 = system
+  leaf238 = system
+  leaf239 = system
+  leaf240 = system
+  leaf241 = system
+  leaf242 = system
+  leaf243 = system
+  leaf244 = system
+  leaf245 = system
+  leaf246 = system
+  leaf247 = system
+  leaf248 = system
+  leaf249 = system
+  leaf250 = system
+  leaf251 = system
+  leaf252 = system
+  leaf253 = system
+  leaf254 = system
+  leaf255 = system
+  leaf256 = system
+  leaf257 = system
+  leaf258 = system
+  leaf259 = system
+  leaf260 = system
+
+  hub -> leaf001 'Calls leaf001'
+  hub -> leaf002 'Calls leaf002'
+  hub -> leaf003 'Calls leaf003'
+  hub -> leaf004 'Calls leaf004'
+  hub -> leaf005 'Calls leaf005'
+  hub -> leaf006 'Calls leaf006'
+  hub -> leaf007 'Calls leaf007'
+  hub -> leaf008 'Calls leaf008'
+  hub -> leaf009 'Calls leaf009'
+  hub -> leaf010 'Calls leaf010'
+  hub -> leaf011 'Calls leaf011'
+  hub -> leaf012 'Calls leaf012'
+  hub -> leaf013 'Calls leaf013'
+  hub -> leaf014 'Calls leaf014'
+  hub -> leaf015 'Calls leaf015'
+  hub -> leaf016 'Calls leaf016'
+  hub -> leaf017 'Calls leaf017'
+  hub -> leaf018 'Calls leaf018'
+  hub -> leaf019 'Calls leaf019'
+  hub -> leaf020 'Calls leaf020'
+  hub -> leaf021 'Calls leaf021'
+  hub -> leaf022 'Calls leaf022'
+  hub -> leaf023 'Calls leaf023'
+  hub -> leaf024 'Calls leaf024'
+  hub -> leaf025 'Calls leaf025'
+  hub -> leaf026 'Calls leaf026'
+  hub -> leaf027 'Calls leaf027'
+  hub -> leaf028 'Calls leaf028'
+  hub -> leaf029 'Calls leaf029'
+  hub -> leaf030 'Calls leaf030'
+  hub -> leaf031 'Calls leaf031'
+  hub -> leaf032 'Calls leaf032'
+  hub -> leaf033 'Calls leaf033'
+  hub -> leaf034 'Calls leaf034'
+  hub -> leaf035 'Calls leaf035'
+  hub -> leaf036 'Calls leaf036'
+  hub -> leaf037 'Calls leaf037'
+  hub -> leaf038 'Calls leaf038'
+  hub -> leaf039 'Calls leaf039'
+  hub -> leaf040 'Calls leaf040'
+  hub -> leaf041 'Calls leaf041'
+  hub -> leaf042 'Calls leaf042'
+  hub -> leaf043 'Calls leaf043'
+  hub -> leaf044 'Calls leaf044'
+  hub -> leaf045 'Calls leaf045'
+  hub -> leaf046 'Calls leaf046'
+  hub -> leaf047 'Calls leaf047'
+  hub -> leaf048 'Calls leaf048'
+  hub -> leaf049 'Calls leaf049'
+  hub -> leaf050 'Calls leaf050'
+  hub -> leaf051 'Calls leaf051'
+  hub -> leaf052 'Calls leaf052'
+  hub -> leaf053 'Calls leaf053'
+  hub -> leaf054 'Calls leaf054'
+  hub -> leaf055 'Calls leaf055'
+  hub -> leaf056 'Calls leaf056'
+  hub -> leaf057 'Calls leaf057'
+  hub -> leaf058 'Calls leaf058'
+  hub -> leaf059 'Calls leaf059'
+  hub -> leaf060 'Calls leaf060'
+  hub -> leaf061 'Calls leaf061'
+  hub -> leaf062 'Calls leaf062'
+  hub -> leaf063 'Calls leaf063'
+  hub -> leaf064 'Calls leaf064'
+  hub -> leaf065 'Calls leaf065'
+  hub -> leaf066 'Calls leaf066'
+  hub -> leaf067 'Calls leaf067'
+  hub -> leaf068 'Calls leaf068'
+  hub -> leaf069 'Calls leaf069'
+  hub -> leaf070 'Calls leaf070'
+  hub -> leaf071 'Calls leaf071'
+  hub -> leaf072 'Calls leaf072'
+  hub -> leaf073 'Calls leaf073'
+  hub -> leaf074 'Calls leaf074'
+  hub -> leaf075 'Calls leaf075'
+  hub -> leaf076 'Calls leaf076'
+  hub -> leaf077 'Calls leaf077'
+  hub -> leaf078 'Calls leaf078'
+  hub -> leaf079 'Calls leaf079'
+  hub -> leaf080 'Calls leaf080'
+  hub -> leaf081 'Calls leaf081'
+  hub -> leaf082 'Calls leaf082'
+  hub -> leaf083 'Calls leaf083'
+  hub -> leaf084 'Calls leaf084'
+  hub -> leaf085 'Calls leaf085'
+  hub -> leaf086 'Calls leaf086'
+  hub -> leaf087 'Calls leaf087'
+  hub -> leaf088 'Calls leaf088'
+  hub -> leaf089 'Calls leaf089'
+  hub -> leaf090 'Calls leaf090'
+  hub -> leaf091 'Calls leaf091'
+  hub -> leaf092 'Calls leaf092'
+  hub -> leaf093 'Calls leaf093'
+  hub -> leaf094 'Calls leaf094'
+  hub -> leaf095 'Calls leaf095'
+  hub -> leaf096 'Calls leaf096'
+  hub -> leaf097 'Calls leaf097'
+  hub -> leaf098 'Calls leaf098'
+  hub -> leaf099 'Calls leaf099'
+  hub -> leaf100 'Calls leaf100'
+  hub -> leaf101 'Calls leaf101'
+  hub -> leaf102 'Calls leaf102'
+  hub -> leaf103 'Calls leaf103'
+  hub -> leaf104 'Calls leaf104'
+  hub -> leaf105 'Calls leaf105'
+  hub -> leaf106 'Calls leaf106'
+  hub -> leaf107 'Calls leaf107'
+  hub -> leaf108 'Calls leaf108'
+  hub -> leaf109 'Calls leaf109'
+  hub -> leaf110 'Calls leaf110'
+  hub -> leaf111 'Calls leaf111'
+  hub -> leaf112 'Calls leaf112'
+  hub -> leaf113 'Calls leaf113'
+  hub -> leaf114 'Calls leaf114'
+  hub -> leaf115 'Calls leaf115'
+  hub -> leaf116 'Calls leaf116'
+  hub -> leaf117 'Calls leaf117'
+  hub -> leaf118 'Calls leaf118'
+  hub -> leaf119 'Calls leaf119'
+  hub -> leaf120 'Calls leaf120'
+  hub -> leaf121 'Calls leaf121'
+  hub -> leaf122 'Calls leaf122'
+  hub -> leaf123 'Calls leaf123'
+  hub -> leaf124 'Calls leaf124'
+  hub -> leaf125 'Calls leaf125'
+  hub -> leaf126 'Calls leaf126'
+  hub -> leaf127 'Calls leaf127'
+  hub -> leaf128 'Calls leaf128'
+  hub -> leaf129 'Calls leaf129'
+  hub -> leaf130 'Calls leaf130'
+  hub -> leaf131 'Calls leaf131'
+  hub -> leaf132 'Calls leaf132'
+  hub -> leaf133 'Calls leaf133'
+  hub -> leaf134 'Calls leaf134'
+  hub -> leaf135 'Calls leaf135'
+  hub -> leaf136 'Calls leaf136'
+  hub -> leaf137 'Calls leaf137'
+  hub -> leaf138 'Calls leaf138'
+  hub -> leaf139 'Calls leaf139'
+  hub -> leaf140 'Calls leaf140'
+  hub -> leaf141 'Calls leaf141'
+  hub -> leaf142 'Calls leaf142'
+  hub -> leaf143 'Calls leaf143'
+  hub -> leaf144 'Calls leaf144'
+  hub -> leaf145 'Calls leaf145'
+  hub -> leaf146 'Calls leaf146'
+  hub -> leaf147 'Calls leaf147'
+  hub -> leaf148 'Calls leaf148'
+  hub -> leaf149 'Calls leaf149'
+  hub -> leaf150 'Calls leaf150'
+  hub -> leaf151 'Calls leaf151'
+  hub -> leaf152 'Calls leaf152'
+  hub -> leaf153 'Calls leaf153'
+  hub -> leaf154 'Calls leaf154'
+  hub -> leaf155 'Calls leaf155'
+  hub -> leaf156 'Calls leaf156'
+  hub -> leaf157 'Calls leaf157'
+  hub -> leaf158 'Calls leaf158'
+  hub -> leaf159 'Calls leaf159'
+  hub -> leaf160 'Calls leaf160'
+  hub -> leaf161 'Calls leaf161'
+  hub -> leaf162 'Calls leaf162'
+  hub -> leaf163 'Calls leaf163'
+  hub -> leaf164 'Calls leaf164'
+  hub -> leaf165 'Calls leaf165'
+  hub -> leaf166 'Calls leaf166'
+  hub -> leaf167 'Calls leaf167'
+  hub -> leaf168 'Calls leaf168'
+  hub -> leaf169 'Calls leaf169'
+  hub -> leaf170 'Calls leaf170'
+  hub -> leaf171 'Calls leaf171'
+  hub -> leaf172 'Calls leaf172'
+  hub -> leaf173 'Calls leaf173'
+  hub -> leaf174 'Calls leaf174'
+  hub -> leaf175 'Calls leaf175'
+  hub -> leaf176 'Calls leaf176'
+  hub -> leaf177 'Calls leaf177'
+  hub -> leaf178 'Calls leaf178'
+  hub -> leaf179 'Calls leaf179'
+  hub -> leaf180 'Calls leaf180'
+  hub -> leaf181 'Calls leaf181'
+  hub -> leaf182 'Calls leaf182'
+  hub -> leaf183 'Calls leaf183'
+  hub -> leaf184 'Calls leaf184'
+  hub -> leaf185 'Calls leaf185'
+  hub -> leaf186 'Calls leaf186'
+  hub -> leaf187 'Calls leaf187'
+  hub -> leaf188 'Calls leaf188'
+  hub -> leaf189 'Calls leaf189'
+  hub -> leaf190 'Calls leaf190'
+  hub -> leaf191 'Calls leaf191'
+  hub -> leaf192 'Calls leaf192'
+  hub -> leaf193 'Calls leaf193'
+  hub -> leaf194 'Calls leaf194'
+  hub -> leaf195 'Calls leaf195'
+  hub -> leaf196 'Calls leaf196'
+  hub -> leaf197 'Calls leaf197'
+  hub -> leaf198 'Calls leaf198'
+  hub -> leaf199 'Calls leaf199'
+  hub -> leaf200 'Calls leaf200'
+  hub -> leaf201 'Calls leaf201'
+  hub -> leaf202 'Calls leaf202'
+  hub -> leaf203 'Calls leaf203'
+  hub -> leaf204 'Calls leaf204'
+  hub -> leaf205 'Calls leaf205'
+  hub -> leaf206 'Calls leaf206'
+  hub -> leaf207 'Calls leaf207'
+  hub -> leaf208 'Calls leaf208'
+  hub -> leaf209 'Calls leaf209'
+  hub -> leaf210 'Calls leaf210'
+  hub -> leaf211 'Calls leaf211'
+  hub -> leaf212 'Calls leaf212'
+  hub -> leaf213 'Calls leaf213'
+  hub -> leaf214 'Calls leaf214'
+  hub -> leaf215 'Calls leaf215'
+  hub -> leaf216 'Calls leaf216'
+  hub -> leaf217 'Calls leaf217'
+  hub -> leaf218 'Calls leaf218'
+  hub -> leaf219 'Calls leaf219'
+  hub -> leaf220 'Calls leaf220'
+  hub -> leaf221 'Calls leaf221'
+  hub -> leaf222 'Calls leaf222'
+  hub -> leaf223 'Calls leaf223'
+  hub -> leaf224 'Calls leaf224'
+  hub -> leaf225 'Calls leaf225'
+  hub -> leaf226 'Calls leaf226'
+  hub -> leaf227 'Calls leaf227'
+  hub -> leaf228 'Calls leaf228'
+  hub -> leaf229 'Calls leaf229'
+  hub -> leaf230 'Calls leaf230'
+  hub -> leaf231 'Calls leaf231'
+  hub -> leaf232 'Calls leaf232'
+  hub -> leaf233 'Calls leaf233'
+  hub -> leaf234 'Calls leaf234'
+  hub -> leaf235 'Calls leaf235'
+  hub -> leaf236 'Calls leaf236'
+  hub -> leaf237 'Calls leaf237'
+  hub -> leaf238 'Calls leaf238'
+  hub -> leaf239 'Calls leaf239'
+  hub -> leaf240 'Calls leaf240'
+  hub -> leaf241 'Calls leaf241'
+  hub -> leaf242 'Calls leaf242'
+  hub -> leaf243 'Calls leaf243'
+  hub -> leaf244 'Calls leaf244'
+  hub -> leaf245 'Calls leaf245'
+  hub -> leaf246 'Calls leaf246'
+  hub -> leaf247 'Calls leaf247'
+  hub -> leaf248 'Calls leaf248'
+  hub -> leaf249 'Calls leaf249'
+  hub -> leaf250 'Calls leaf250'
+  hub -> leaf251 'Calls leaf251'
+  hub -> leaf252 'Calls leaf252'
+  hub -> leaf253 'Calls leaf253'
+  hub -> leaf254 'Calls leaf254'
+  hub -> leaf255 'Calls leaf255'
+  hub -> leaf256 'Calls leaf256'
+  hub -> leaf257 'Calls leaf257'
+  hub -> leaf258 'Calls leaf258'
+  hub -> leaf259 'Calls leaf259'
+  hub -> leaf260 'Calls leaf260'
+}
+
+views {
+  view index {
+    include hub, leaf130
+  }
+}

@@ -93,7 +93,7 @@ bunx likec4 export json -o model.json --pretty --skip-layout [project-dir]
 bunx likec4 export drawio --all-in-one -o ./diagrams [project-dir]
 ```
 
-**export png** options: `--outdir` (`-o`), `--theme` [light|dark], `--flat`, `--filter` (`-f`, glob patterns), `--seq` (sequence layout for dynamic views), `--timeout` (default 15s)
+**export png** options: `--outdir` (`-o`), `--theme` [light|dark], `--flat`, `--filter` (`-f`, glob patterns), `--seq` / `--no-seq` (sequence or diagram layout for all dynamic views, default: `variant` of each view), `--timeout` (default 15s)
 **export json** options: `--outfile` (`-o`, default "likec4.json"), `--pretty`, `--skip-layout`
 **export drawio** options: `--outdir` (`-o`), `--all-in-one`, `--roundtrip`, `--uncompressed`, `--profile` [default|leanix]
 

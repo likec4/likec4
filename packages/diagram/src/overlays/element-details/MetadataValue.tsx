@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { css } from '@likec4/styles/css'
 import { Badge, UnstyledButton } from '@mantine/core'
+import { Link } from '../../components/Link'
+import { isWebUrl } from '../../utils/web-url'
 
 export function MetadataProvider({ children }: { children: ReactNode }) {
   return <>{children}</>
@@ -12,7 +14,7 @@ export type MetadataEntries = ReadonlyArray<readonly [key: string, value: string
  * Splits a metadata value into separate values:
  * arrays as is, multiline strings by line.
  */
-export function metadataValues(value: string | readonly string[]): string[] {
+function metadataValues(value: string | readonly string[]): string[] {
   if (typeof value !== 'string') {
     return [...value]
   }
@@ -64,10 +66,7 @@ const chip = css({
   maxWidth: '100%',
   backgroundColor: {
     base: 'transparent',
-    _hover: {
-      base: 'mantine.gray[1]',
-      _dark: 'mantine.dark[5]',
-    },
+    _hover: 'control.hover',
   },
 })
 
@@ -94,17 +93,42 @@ const chipButton = css({
   transition: 'fast',
 })
 
+type OnSearch = (key: string, value?: string) => void
+
+function SearchableValue({ name, value, onSearch }: { name: string; value: string; onSearch: OnSearch }) {
+  return (
+    <Badge
+      variant="default"
+      radius="sm"
+      size="sm"
+      tt="none"
+      classNames={{ root: chip, label: chipLabel }}
+    >
+      <UnstyledButton
+        className={chipButton}
+        title={`Find elements with ${name}: ${value}`}
+        onClick={e => {
+          e.stopPropagation()
+          onSearch(name, value)
+        }}>
+        {value}
+      </UnstyledButton>
+    </Badge>
+  )
+}
+
 type MetadataListProps = {
   entries: MetadataEntries
   /**
    * Called when a key (`value` is undefined) or a key-value pair is clicked
    */
-  onSearch: (key: string, value?: string) => void
+  onSearch: OnSearch
 }
 
 /**
  * Metadata as compact rows: key followed by its values.
  * Keys and values are clickable, to find other elements with the same metadata.
+ * Web addresses are links.
  */
 export function MetadataList({ entries, onSearch }: MetadataListProps) {
   return (
@@ -122,24 +146,9 @@ export function MetadataList({ entries, onSearch }: MetadataListProps) {
           </UnstyledButton>
           <div className={values}>
             {metadataValues(value).map((v, i) => (
-              <Badge
-                key={i}
-                variant="default"
-                radius="sm"
-                size="sm"
-                tt="none"
-                classNames={{ root: chip, label: chipLabel }}
-              >
-                <UnstyledButton
-                  className={chipButton}
-                  title={`Find elements with ${key}: ${v}`}
-                  onClick={e => {
-                    e.stopPropagation()
-                    onSearch(key, v)
-                  }}>
-                  {v}
-                </UnstyledButton>
-              </Badge>
+              isWebUrl(v)
+                ? <Link key={i} value={{ url: v }} />
+                : <SearchableValue key={i} name={key} value={v} onSearch={onSearch} />
             ))}
           </div>
         </div>

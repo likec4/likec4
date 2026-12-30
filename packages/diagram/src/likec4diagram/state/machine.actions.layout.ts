@@ -7,9 +7,7 @@ import type { Viewport } from '@xyflow/react'
 // oxlint-disable no-floating-promises
 import {
   BBox,
-  invariant,
   isNonEmptyArray,
-  nonNullable,
 } from '@likec4/core'
 import {
   getNodesBounds,
@@ -23,15 +21,17 @@ import { calcEdgeBounds } from '../../utils/view-bounds'
 import { type Context, isActiveWalkthrough, machine } from './machine.setup'
 import {
   activeStepBounds,
+  calcViewportForWidth,
   focusedBounds,
   getEdgeBounds,
+  isFittedByWidth,
   viewBounds,
 } from './utils'
 
 const calcMaxZoom = (context: Context, transform: [number, number, number] = [0, 0, 1]) => {
   const [, , zoom] = transform
   if (isActiveWalkthrough(context) && context.dynamicViewVariant === 'sequence') {
-    return Math.max(zoom, 1.4)
+    return Math.max(zoom, 1.3)
   }
   return Math.max(zoom, 1)
 }
@@ -48,7 +48,7 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
       duration = event.duration
     }
     duration = duration ?? 450
-    const { panZoom } = nonNullable(context.xystore).getState()
+    const { panZoom } = context.xystore.getState()
     const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
     panZoom?.setViewport({
@@ -58,6 +58,26 @@ export const setViewport = (params?: { viewport: Viewport; duration?: number }) 
     }, animationProps).catch((err) => {
       console.error('Error during setViewport', { err })
     })
+  })
+
+/**
+ * Keeps the current viewport of the canvas in the context, to put it back on another canvas
+ */
+export const rememberViewport = () =>
+  machine.assign(({ context }) => {
+    const [x, y, zoom] = context.xystore.getState().transform
+    return {
+      viewport: { x, y, zoom },
+    }
+  })
+
+/**
+ * Puts the viewport kept by {@link rememberViewport} on a canvas that attached again, without animation:
+ * the view comes back exactly as it was left, fitted or moved by the user
+ */
+export const restoreViewport = () =>
+  machine.enqueueActions(({ context, enqueue }) => {
+    enqueue(setViewport({ viewport: context.viewport, duration: 0 }))
   })
 
 export const setViewportCenter = (params?: { x: number; y: number }) =>
@@ -70,7 +90,6 @@ export const setViewportCenter = (params?: { x: number; y: number }) =>
     } else {
       center = BBox.center(viewBounds(context))
     }
-    invariant(context.xyflow, 'xyflow is not initialized')
     const zoom = context.xyflow.getZoom()
     context.xyflow.setCenter(
       Math.round(center.x),
@@ -119,8 +138,11 @@ export const centerOnNodeOrEdge = () =>
     }
   })
 
-function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
-  let { width, height, panZoom, transform } = nonNullable(context.xystore).getState()
+/**
+ * The viewport that fits the bounds in the canvas
+ */
+export function viewportToFitBounds(context: Context, bounds: BBox, zoom?: number): Viewport {
+  let { width, height, transform } = context.xystore.getState()
   let left = undefined
 
   // Keep the active step clear of the step outline.
@@ -146,7 +168,15 @@ function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, z
   if (left !== undefined) {
     viewport.x += left
   }
+  return viewport
+}
 
+function fitBoundsInViewport(context: Context, bounds: BBox, duration: number, zoom?: number) {
+  moveToFit(context, viewportToFitBounds(context, bounds, zoom), duration)
+}
+
+function moveToFit(context: Context, viewport: Viewport, duration: number) {
+  const { panZoom } = context.xystore.getState()
   const animationProps = duration > 0 ? { duration, interpolate: 'smooth' as const } : undefined
 
   panZoom?.setViewport(viewport, animationProps).catch((err) => {
@@ -166,8 +196,16 @@ export const fitDiagram = (params?: { duration?: number; bounds?: BBox; zoom?: n
       duration = event.duration
     }
     // Default values
-    bounds ??= viewBounds(context)
     duration ??= 450
+    // The whole view, unless the walkthrough outline takes a part of the canvas
+    if (
+      !bounds && zoom === undefined
+      && !isActiveWalkthrough(context) && isFittedByWidth(context)
+    ) {
+      moveToFit(context, calcViewportForWidth(context, viewBounds(context)), duration)
+      return
+    }
+    bounds ??= viewBounds(context)
     fitBoundsInViewport(context, bounds, duration, zoom)
   })
 
@@ -220,19 +258,23 @@ export const raiseUpdateView = (view?: DiagramView) =>
     view: view ?? context.view,
   }), { delay: DEFAULT_DELAY })
 
+/**
+ * Keeps the viewport to return to: the one given, or asked for by the event, or the current one
+ */
 export const assignViewportBefore = (viewport?: Viewport | false) =>
-  machine.assign(({ context }) => {
+  machine.assign(({ context, event }) => {
     // Assign to indicate that there is no need to restore viewports
     if (viewport === false) {
       return ({
         viewportBefore: null,
       })
     }
+    const returnTo = 'returnTo' in event ? event.returnTo : undefined
     return {
       // We can assign
       viewportBefore: {
         wasChangedManually: context.viewportChangedManually,
-        value: viewport ?? { ...context.viewport },
+        value: { ...(viewport ?? returnTo ?? context.viewport) },
       },
     }
   })

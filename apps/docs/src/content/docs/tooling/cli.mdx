@@ -242,7 +242,7 @@ You will be prompted with a command to install if it's not found.
 | `--dark`                     | Use dark theme, shortcut for `--theme=dark`                                                                      |
 | `--light`                    | Use light theme, shortcut for `--theme=light`                                                                    |
 | `--use-dot`, `--use-dot-bin` | Use local binaries of Graphviz ("dot") instead of bundled WASM; `false` by default, `true` when inside container |
-| `--seq, --sequence`          | Use sequence layout for dynamic views                                                                            |
+| `--seq, --sequence`          | Use sequence layout for all dynamic views, `--no-seq` for diagram<br/>If not specified, uses the [variant](/dsl/views/dynamic/#variants) of each view |
 | `--flat, --flatten`          | Flatten all images in outdir, ignoring source structure                                                          |
 | `--filter, -f`               | Include views with ids matching given patterns (repeatable)<br/>Multiple patterns are combined with OR           |
 | `--quality, -q`              | JPEG quality from 1 to 100 (default is 80); only used by `likec4 export jpg`                                     |
@@ -346,6 +346,7 @@ likec4 gen mermaid -o ./diagrams src/likec4
 ```
 
 One file is generated per view, keeping the folder structure of the sources.
+Mermaid and PlantUML files of dynamic views with [`variant sequence`](/dsl/views/dynamic/#sequence) are sequence diagrams, unless the view has no steps.
 
 | Option                       | Description                                                                                                     |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |

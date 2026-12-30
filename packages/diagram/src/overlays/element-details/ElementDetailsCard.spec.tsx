@@ -4,7 +4,8 @@ import { Builder } from '@likec4/core/builder'
 import { MantineProvider } from '@mantine/core'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
-import { ElementDetailsCard, fqnPathSegments } from './ElementDetailsCard'
+import { ElementDetailsCard } from './ElementDetailsCard'
+import { fqnPathSegments } from './fqn-segments'
 
 const model = Builder.specification({
   elements: ['app'],
@@ -46,6 +47,10 @@ const model = Builder.specification({
   .views((v, _) => _(v.deploymentView('production').with(v.$include('prod.**'))))
   .toLikeC4Model()
 
+vi.hoisted(() => {
+  // With `--no-isolate` another spec may have loaded the component already, without the mocks below
+  vi.resetModules()
+})
 vi.mock('../../hooks/useCurrentViewModel', () => ({
   useCurrentViewModel: () => model.view('production'),
 }))

@@ -50,6 +50,7 @@ describe('app config', () => {
       expect(await loadAppConfig(file)).toEqual({
         title: 'LikeC4',
         useHashHistory: false,
+        tryNext: false,
         webcomponentPrefix: 'likec4',
         build: { singleFile: false, webcomponent: true },
         server: {},

@@ -2,6 +2,7 @@
 dist/
 react/**
 skills/**
+styles/**
 config/schema.json
 !react/tsconfig.json
 !react/*.ts

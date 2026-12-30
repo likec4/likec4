@@ -20,6 +20,12 @@ async function pickLandscapeView(page: Page) {
   await page.getByRole('button', { name: /Landscape view/ }).click()
 }
 
+test('workspace map renders project nodes in the packaged viewer', async ({ page }) => {
+  await page.goto('/projects/')
+  await page.locator('label').filter({ hasText: /^Map$/ }).click()
+  await expect(page.locator('.projects-map.initialized .react-flow__node').first()).toBeVisible()
+})
+
 /**
  * E2E tests for the overview page header features:
  * search bar, theme toggle, and logo.

@@ -1,4 +1,7 @@
 {
   name: 'boutique',
-  title: 'Boutique'
+  title: 'Boutique',
+  metadata: {
+    area: 'Multi-Projects'
+  }
 }

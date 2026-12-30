@@ -11,6 +11,7 @@ import {
 } from '../components/project-index/ElementsInventory'
 import { ViewCards, ViewsTable } from '../components/project-index/ViewCards'
 import { type ViewSort, indexViews, sortViews } from '../components/project-index/views'
+import { TryNextLink } from '../components/TryNextLink'
 import { Metric, MetricsRow } from '../components/ui/Metric'
 import {
   Page,
@@ -122,6 +123,7 @@ export function ProjectIndexPage({ section, onSectionChange, mode, onModeChange 
                       pressed={filter.notInViews}
                       onChange={notInViews => setFilter({ ...filter, notInViews })} />
                     <ToolbarSpacer />
+                    <TryNextLink />
                     <ColorSchemeToggle />
                   </Toolbar>
                   <PageSection as="main">
@@ -140,6 +142,7 @@ export function ProjectIndexPage({ section, onSectionChange, mode, onModeChange 
                     <SortMenu options={SORT_OPTIONS} value={sort} onChange={setSort} label="Sort views by" />
                     <ToolbarSpacer />
                     <ViewModeSwitch modes={MODES} value={mode} onChange={onModeChange} />
+                    <TryNextLink />
                     <ColorSchemeToggle />
                   </Toolbar>
                   <PageSection as="main">

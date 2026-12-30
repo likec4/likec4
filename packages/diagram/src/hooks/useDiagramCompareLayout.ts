@@ -1,10 +1,12 @@
 import type * as t from '@likec4/core/types'
+import type { EditorActorSnapshot } from '../editor/actor/machine'
 import type {
   DiagramActorSnapshot,
 } from '../likec4diagram/state/types'
 import { nonNullable } from '@likec4/core'
 import { useSelector as useXstateSelector } from '@xstate/react'
 import { deepEqual as eq } from 'fast-equals'
+import { useMemo } from 'react'
 import { deriveToggledFeatures, isComparingLayouts } from '../likec4diagram/state/machine.setup'
 import { typedSystem } from '../likec4diagram/state/utils'
 import { useDiagramActorRef } from './safeContext'
@@ -64,7 +66,22 @@ export function selectCompareLayoutState(snapshot: DiagramActorSnapshot): {
 /**
  * Current manual-layout comparison state exposed by {@link useDiagramCompareLayout}.
  */
-export type DiagramCompareLayoutState = ReturnType<typeof selectCompareLayoutState>
+export type DiagramCompareLayoutState = ReturnType<typeof selectCompareLayoutState> & {
+  /**
+   * True while the editor has edits of the manual layout that are not saved yet (in progress, queued or being saved).
+   * The latest layout must not be applied meanwhile: the saved manual layout is not the one the user sees.
+   */
+  hasPendingEdits: boolean
+}
+
+const selectEditor = (snapshot: DiagramActorSnapshot) => snapshot.children.editor ?? null
+
+const selectHasPendingEdits = (snapshot: EditorActorSnapshot | undefined): boolean =>
+  !!snapshot && snapshot.status === 'active' && (
+    snapshot.hasTag('busy')
+    || snapshot.context.syncQueue.length > 0
+    || snapshot.context.editing !== null
+  )
 
 /**
  * Manual-layout actions exposed by {@link useDiagramCompareLayout}.
@@ -81,6 +98,8 @@ export type DiagramCompareLayoutOps = {
 
   /**
    * Merges the latest layout into the manual layout.
+   * While the diagram shows the latest layout, into the manual layout as it is saved
+   * (not while {@link DiagramCompareLayoutState.hasPendingEdits}).
    */
   applyLatestToManual: () => void
 
@@ -100,7 +119,10 @@ export function useDiagramCompareLayout(): [
   DiagramCompareLayoutOps,
 ] {
   const actorRef = useDiagramActorRef()
-  const state = useXstateSelector(actorRef, selectCompareLayoutState, eq)
+  const compareState = useXstateSelector(actorRef, selectCompareLayoutState, eq)
+  const editorRef = useXstateSelector(actorRef, selectEditor)
+  const hasPendingEdits = useXstateSelector(editorRef ?? undefined, selectHasPendingEdits)
+  const state = useMemo(() => ({ ...compareState, hasPendingEdits }), [compareState, hasPendingEdits])
 
   const switchLayout = useCallbackRef((layoutType: t.LayoutType) => {
     if (!state.isEnabled) {
@@ -127,6 +149,11 @@ export function useDiagramCompareLayout(): [
   const applyLatestToManual = useCallbackRef(() => {
     if (!state.isEnabled) {
       console.warn('Compare with latest feature is not enabled')
+      return
+    }
+    // on the latest layout the saved manual layout is updated: it must be the one the user left
+    if (state.layout === 'auto' && state.hasPendingEdits) {
+      console.warn('Manual layout has unsaved edits, the latest layout is not applied')
       return
     }
 

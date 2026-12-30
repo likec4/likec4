@@ -31,7 +31,7 @@ const SortButton = styled('button', {
     },
     _focus: {
       outline: 'none',
-      borderColor: 'primary.border',
+      borderColor: 'accent.filled.border',
       boxShadow: '[0 0 0 1px var(--colors-primary-border)]',
     },
     '&[aria-expanded="true"]': {

@@ -4,6 +4,7 @@ import type { BaseEdgePropsWithData } from '../../base/types'
 import { css, cx } from '@likec4/styles/css'
 import { edgePath } from '@likec4/styles/recipes'
 import { type PointerEventHandler, forwardRef } from 'react'
+import { cutDashedPath } from '../../utils/cubic-path'
 import { arrowTypeToMarker, EdgeMarkers } from './EdgeMarkers'
 
 type Data = UndefinedOnPartialDeep<
@@ -65,6 +66,8 @@ export const EdgePath = forwardRef<SVGPathElement, EdgePathProps>(({
   }
 
   const classes = edgePath()
+  const pieces = isDashed ? cutDashedPath(svgPath) : [svgPath]
+  const isCut = pieces.length > 1
 
   return (
     <>
@@ -114,21 +117,26 @@ export const EdgePath = forwardRef<SVGPathElement, EdgePathProps>(({
           style={style}
           strokeLinecap={'round'}
         />
-        <path
-          ref={svgPathRef}
-          className={cx(
-            'react-flow__edge-path',
-            classes.path,
-            selectable && 'react-flow__edge-interaction',
-          )}
-          d={svgPath}
-          style={style}
-          strokeWidth={strokeWidth}
-          strokeLinecap={'round'}
-          strokeDasharray={strokeDasharray}
-          markerStart={MarkerStart ? `url(#start${id})` : undefined}
-          markerEnd={MarkerEnd ? `url(#end${id})` : undefined}
-        />
+        {/* The whole path is needed to measure it */}
+        {isCut && <path ref={svgPathRef} d={svgPath} fill="none" stroke="none" />}
+        {pieces.map((piece, i) => (
+          <path
+            key={i}
+            ref={isCut ? undefined : svgPathRef}
+            className={cx(
+              'react-flow__edge-path',
+              classes.path,
+              selectable && 'react-flow__edge-interaction',
+            )}
+            d={piece}
+            style={style}
+            strokeWidth={strokeWidth}
+            strokeLinecap={'round'}
+            strokeDasharray={strokeDasharray}
+            markerStart={MarkerStart && i === 0 ? `url(#start${id})` : undefined}
+            markerEnd={MarkerEnd && i === pieces.length - 1 ? `url(#end${id})` : undefined}
+          />
+        ))}
       </g>
     </>
   )

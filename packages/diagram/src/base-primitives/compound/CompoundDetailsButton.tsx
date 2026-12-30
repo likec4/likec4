@@ -16,6 +16,7 @@ import { IconId } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
 import { stopPropagation } from '../../utils/xyflow'
 import { compoundActionBtn } from './actionbtns.css'
+import { CompoundHeaderPart } from './CompoundHeader'
 
 type CompoundDetailsButtonProps = Simplify<
   BaseNodeProps & {
@@ -59,30 +60,32 @@ export function CompoundDetailsButton({
   const variant: keyof typeof variants = isHoverDebounced ? 'hovered' : 'normal'
 
   return (
-    <m.div
-      initial={false}
-      variants={variants}
-      animate={variant}
-      whileHover="whileHover"
-      whileTap="whileTap"
-      className="likec4-compound-details details-button"
-      tabIndex={-1}
-    >
-      <ActionIcon
-        className={cx(
-          'nodrag nopan',
-          compoundActionBtn({
-            delay: isHovered && !isHoverDebounced,
-          }),
-          actionBtn({ variant: 'transparent' }),
-        )}
-        tabIndex={isActionVisible ? 0 : -1}
-        inert={isActionVisible ? undefined : true}
-        aria-label={ariaLabel}
-        onClick={onClick}
-        onDoubleClick={stopPropagation}>
-        {icon ?? <IconId stroke={1.8} style={{ width: '75%' }} />}
-      </ActionIcon>
-    </m.div>
+    <CompoundHeaderPart>
+      <m.div
+        initial={false}
+        variants={variants}
+        animate={variant}
+        whileHover="whileHover"
+        whileTap="whileTap"
+        className="likec4-compound-details details-button"
+        tabIndex={-1}
+      >
+        <ActionIcon
+          className={cx(
+            'nodrag nopan',
+            compoundActionBtn({
+              delay: isHovered && !isHoverDebounced,
+            }),
+            actionBtn({ variant: 'transparent' }),
+          )}
+          tabIndex={isActionVisible ? 0 : -1}
+          inert={isActionVisible ? undefined : true}
+          aria-label={ariaLabel}
+          onClick={onClick}
+          onDoubleClick={stopPropagation}>
+          {icon ?? <IconId stroke={1.8} style={{ width: '75%' }} />}
+        </ActionIcon>
+      </m.div>
+    </CompoundHeaderPart>
   )
 }

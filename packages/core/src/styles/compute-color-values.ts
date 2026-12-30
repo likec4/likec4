@@ -28,7 +28,7 @@ export function isValidColor(color: string | chroma.Color): boolean {
 }
 
 export function computeColorValues(color: ColorLiteral): ThemeColorValues {
-  invariant(chroma.valid(color), `Invalid color: ${color}`)
+  invariant(isValidColor(color), `Invalid color: ${color}`)
   const normalizedRefColor = color.trim()
   const refColor = (
     normalizedRefColor.startsWith('#') ? normalizedRefColor : chroma(normalizedRefColor).hex()

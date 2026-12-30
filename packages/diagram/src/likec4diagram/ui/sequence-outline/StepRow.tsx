@@ -9,8 +9,10 @@ import { m } from 'motion/react'
 import { useRef } from 'react'
 import { MarkdownWithRefs } from '../../../components/markdown'
 import { useDiagram } from '../../../hooks/safeContext'
+import { ActiveStepActions } from './ActiveStepActions'
 import { recessed } from './depth-of-field'
 import { SEQ_CARD_LAYOUT_ID } from './motion'
+import { useOutlineHost } from './OutlineHost'
 
 /** A step the walkthrough is not on: one line, clickable, recessed with its level. */
 export function StepRow({ node, recession, active }: {
@@ -56,6 +58,7 @@ export function StepRow({ node, recession, active }: {
 /** The step you are on: lifted onto its own surface, with room for its notes. */
 const ActiveStepCard = ({ node }: { node: OutlineTreeNodeStep }) => {
   const ref = useRef<HTMLDivElement>(null)
+  const { controls } = useOutlineHost()
   const { stepnum, source, target, label, notes } = node.nodeProps
 
   return (
@@ -103,12 +106,7 @@ const ActiveStepCard = ({ node }: { node: OutlineTreeNodeStep }) => {
           className={css({
             marginTop: '1',
             marginLeft: '[30px]',
-            textStyle: 'dimmed.xxs',
-            fontSize: '[8px]',
-            color: '[color-mix(in srgb, {colors.text}, transparent 20%)]',
-            fontWeight: 'medium',
-            letterSpacing: 'caps.sm',
-            textTransform: 'uppercase',
+            textStyle: 'caption',
             userSelect: 'none',
           })}>
           {source}
@@ -140,6 +138,7 @@ const ActiveStepCard = ({ node }: { node: OutlineTreeNodeStep }) => {
           }}
         />
       )}
+      {!controls && <ActiveStepActions />}
     </m.div>
   )
 }
@@ -155,10 +154,7 @@ const stepBadgeCss = cva({
     paddingInline: '1',
     rounded: 'sm',
     bg: 'surface.sunken',
-    color: 'text.dimmed',
-    fontSize: '[10px]',
-    fontWeight: 'bold',
-    fontVariantNumeric: 'tabular-nums',
+    textStyle: 'count',
     userSelect: 'none',
   },
   variants: {
@@ -167,9 +163,9 @@ const stepBadgeCss = cva({
         minWidth: '[22px]',
         height: '[20px]',
         // Composited over the panel rather than the tinted card, so the alpha lands predictably.
-        background: '[linear-gradient(var(--seq-badge-bg), var(--seq-badge-bg)), {colors.likec4.panel.bg}]',
+        background: '[linear-gradient(var(--seq-badge-bg), var(--seq-badge-bg)), {colors.surface.default}]',
         color: '[var(--seq-badge-fg)]',
-        fontSize: '[11px]',
+        fontSize: 'tiny',
       },
       false: {
         // step inside flow should have luminosity blend mode

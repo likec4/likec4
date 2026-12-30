@@ -15,7 +15,7 @@ type Data = UndefinedOnPartialDeep<
 >
 type EdgeLabelProps = PropsWithChildren<
   HTMLAttributes<HTMLDivElement> & {
-    edgeProps: BaseEdgePropsWithData<Data>
+    edgeProps: Pick<BaseEdgePropsWithData<Data>, 'id' | 'data' | 'selectable'>
     isSequenceStep?: boolean
     stepNum?: number
     pointerEvents?: 'all' | 'none'

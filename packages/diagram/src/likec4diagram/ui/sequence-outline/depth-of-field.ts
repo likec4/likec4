@@ -27,7 +27,7 @@ const SHADE_STEP = '4.55%'
 
 /** Panel surface, shaded by the current `--seq-r`. */
 export const shadedPanelBg = css.raw({
-  background: `[color-mix(in srgb, {colors.likec4.panel.bg}, #000 calc(var(--seq-r, 0) * ${SHADE_STEP}))]`,
+  background: `[color-mix(in srgb, {colors.surface.default}, #000 calc(var(--seq-r, 0) * ${SHADE_STEP}))]`,
 })
 
 /** A row that has stepped back: lower contrast and saturation, restored on hover. */
@@ -74,7 +74,7 @@ export const nestedBand = css.raw({
 
 /** The fragment you are standing inside, framed the way the canvas frames it. */
 export const activeFrame = css.raw({
-  background: '[linear-gradient(var(--seq-frame-bg), var(--seq-frame-bg)), {colors.likec4.panel.bg}]',
+  background: '[linear-gradient(var(--seq-frame-bg), var(--seq-frame-bg)), {colors.surface.default}]',
   // Clear of the frame line on every side, so the step does not sit on the border.
   paddingInline: '3',
   paddingBlock: '1.5',

@@ -13,6 +13,7 @@ import {
   dynamicViewFlow,
   NodeId,
 } from '@likec4/core/types'
+import { calcSequenceLayout } from '@likec4/layouts/sequence'
 import {
   entries,
   filter,
@@ -24,8 +25,13 @@ import {
   pipe,
   piped,
 } from 'remeda'
-import { SeqZIndex } from './const'
-import { calcSequenceLayout } from './sequence-view'
+
+const SeqZIndex = {
+  compound: 1,
+  subflows: 10,
+  actor: 50,
+  step: 100,
+}
 
 type Ctx = {
   view: Omit<LayoutedDynamicView, 'sequenceLayout' | 'flow'>
@@ -59,9 +65,10 @@ export function sequenceLayoutToXY(
 } {
   const flow = dynamicViewFlow(view)
 
-  // We recalculate layout here if any flow is collapsed or layout is manual
-  const layout = !isEmptyish(collapsedFlows) || view._layout === 'manual'
-    ? calcSequenceLayout(view, flow, calcCollapsedFlows(collapsedFlows))
+  // We recalculate layout here if any flow is collapsed or layout is manual.
+  // Also in development: the dev server does not restart on changes of the layouter, its layout may be outdated
+  const layout = !isEmptyish(collapsedFlows) || view._layout === 'manual' || import.meta.hot
+    ? calcSequenceLayout(view, calcCollapsedFlows(collapsedFlows))
     : view.sequenceLayout
 
   const ctx: Ctx = {

@@ -29,7 +29,52 @@ model {
     backend = app 'Backend V2' {
       #api
       icon tech:nestjs
-      description 'The next version of backend'
+      technology 'NestJS, PostgreSQL'
+      link https://github.com/likec4/likec4/tree/main/examples/cloud-system 'Repository'
+      link https://docs.nestjs.com 'NestJS docs'
+      link https://example.com/runbooks/backend-v2 'Runbook'
+      link ./cloud/next.c4#L29 'Source'
+      link https://example.com/dashboards/backend-v2?orgId=1&from=now-6h&to=now
+      description '''
+        The next version of the backend: a modular monolith that replaces the legacy services one domain at a time.
+        It owns accounts, billing and notifications, and is the only writer of their tables.
+
+        ## Responsibilities
+
+        - Serves the **GraphQL** API ([[cloud.next.graphql]]) to the customer apps and the dashboard.
+        - Publishes domain events to the queues, so that other systems react without calling it.
+        - Runs the scheduled jobs: invoices on the first day of the month, reminders every night.
+
+        ## How a request goes
+
+        1. The GraphQL layer checks the token and resolves the account.
+        2. The domain service loads the aggregate, applies the command and saves it in one transaction.
+        3. The outbox worker publishes the events of that transaction, at least once.
+
+        > A handler never calls another domain directly. It publishes an event, and the other domain subscribes.
+
+        The events go through [[cloud.next.events|the events manager]] to the queues of [[amazon]]:
+        see [[view:cloud-to-amazon]] for the whole way, and [[view:production]] for where it runs.
+
+        ## Limits
+
+        | What                | Limit        | Why                                  |
+        | ------------------- | ------------ | ------------------------------------ |
+        | Requests per client | 600 a minute | The database pool has 40 connections |
+        | Payload             | 1 MB         | Larger uploads go to the storage     |
+        | Job run             | 15 minutes   | Longer ones are split into batches   |
+
+        ## Running it
+
+        ```bash
+        pnpm install
+        pnpm db:migrate
+        pnpm start:dev
+        ```
+
+        The configuration is read from the environment: `DATABASE_URL`, `QUEUE_URL` and `JWT_ISSUER` are required,
+        everything else has a default. See the [runbook](https://example.com/runbook) before the first deploy.
+      '''
     }
 
     graphql = component 'GraphQL' {
