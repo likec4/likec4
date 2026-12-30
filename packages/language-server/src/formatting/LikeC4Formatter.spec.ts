@@ -994,6 +994,40 @@ describe('formating', () => {
     )
 
     it(
+      'formats relationship styles',
+      async ({ expect, format }) =>
+        expect(
+          await format`
+          specification {
+            relationship async
+            tag critical
+          }
+          views {
+            view {
+              style   relationship.tag = #critical  ,relationship.kind != async{
+              color red
+                  line dotted
+              }
+            }
+          }`,
+        ).toMatchInlineSnapshot(`
+          "
+          specification {
+            relationship async
+            tag critical
+          }
+          views {
+            view {
+              style relationship.tag = #critical, relationship.kind != async {
+                color red
+                line dotted
+              }
+            }
+          }"
+        `),
+    )
+
+    it(
       'formats view declarations',
       async ({ expect, format }) =>
         expect(
