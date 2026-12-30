@@ -68,6 +68,7 @@ const stubBrotliId = '\0likec4:stub-brotli'
 /**
  * fontkit statically imports `brotli/decompress.js` (~490KB), but uses it only to decode WOFF2 fonts.
  * We embed TTF faces (see packages/layouts/scripts/generate-fonts.ts), so it is replaced with a stub.
+ * fontkit 3 imports the named `decompress` export; older builds used the default export.
  */
 export function stubBrotli(): Rolldown.Plugin {
   return {
@@ -79,7 +80,8 @@ export function stubBrotli(): Rolldown.Plugin {
     load: {
       filter: { id: new RegExp(`^${stubBrotliId}$`) },
       handler: () =>
-        `export default function decompress() { throw new Error('WOFF2 fonts are not supported, brotli is stubbed') }`,
+        `export function decompress() { throw new Error('WOFF2 fonts are not supported, brotli is stubbed') }
+export default decompress`,
     },
   }
 }
