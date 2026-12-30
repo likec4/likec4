@@ -67,9 +67,7 @@ const ScopeButton = styled('button', {
       boxShadow: 'xs',
     },
     '& [data-scope-counts]': {
-      fontSize: 'tiny',
-      color: 'text.dimmed',
-      fontVariantNumeric: 'tabular-nums',
+      textStyle: 'count',
     },
   },
 })

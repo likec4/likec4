@@ -45,7 +45,7 @@ export function WalkthroughBar() {
       minWidth="0"
       alignSelf="center"
       height="[40px]"
-      paddingInline="1.5"
+      paddingInline="2"
       layerStyle="surface.panel"
       pointerEvents="auto"
     >

@@ -12,7 +12,7 @@ export const TabGroup = styled('div', {
     minWidth: '[68px]',
     maxWidth: '[180px]',
     height: '[28px]',
-    borderRadius: 'sm',
+    borderRadius: '[6px]',
     // the active tab: the fill of the layer style and a hairline
     '&[data-selected]': { flex: 'none', boxShadow: '[inset 0 0 0 1px var(--colors-border-subtle)]' },
     // the close button shows over the view icon
