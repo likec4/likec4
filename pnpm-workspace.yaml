@@ -135,7 +135,7 @@ catalogs:
     "@hono/node-server": ^2.1.11
     "@hono/oauth-providers": ^0.9.2
     "@hono/zod-validator": ^0.9.3
-    hono: ^4.13.23
+    hono: ^4.13.28
     hono-sessions: ^0.8.1
   langium:
     langium: 4.5.0
