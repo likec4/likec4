@@ -34,6 +34,23 @@ export const showPicked = () =>
   })
 
 /**
+ * The way back of the expanded inspector, which went from one element to another (the URL did, so the browser
+ * may have gone back or forward as well): the elements it showed before, the last one at the end.
+ * Going to one of them is going back to it: the way ends before it. The same element (its title changed) keeps it
+ */
+export function expandedBack(
+  back: ReadonlyArray<InspectorSubject>,
+  from: ElementSubject,
+  to: ElementSubject,
+): ReadonlyArray<InspectorSubject> {
+  if (shallowEqual(from, to)) {
+    return back
+  }
+  const before = back.findIndex(subject => shallowEqual(subject, to))
+  return before >= 0 ? back.slice(0, before) : [...back, from]
+}
+
+/**
  * Shows an element on a view: on the view of the tab it is focused there and the inspector shows it at once;
  * for another view the diagram goes there (the URL follows, then the tab), and the inspector shows it then
  */

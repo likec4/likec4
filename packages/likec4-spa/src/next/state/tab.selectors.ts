@@ -210,6 +210,13 @@ export function selectInspectedElement(snapshot: TabSnapshot): Fqn | null {
 }
 
 /**
+ * Whether the inspector has what it showed before to go back to
+ */
+export function selectInspectorCanGoBack(snapshot: TabSnapshot): boolean {
+  return snapshot.context.inspector.back.length > 0
+}
+
+/**
  * What the inspector shows, and whether it can go back
  */
 export function selectInspector(snapshot: TabSnapshot): { subject: InspectorSubject; canGoBack: boolean } {

@@ -1,6 +1,5 @@
 import type { Fqn } from '@likec4/core/types'
 import type { LoadedViewContext } from '../hooks'
-import type { TabActorRef } from './state/tab.machine'
 import type { DeploymentAnswer } from './state/tab.machine.setup'
 import type { ElementSubject } from './state/tab.state'
 import { type LayoutedView, type ProjectId, nameFromFqn } from '@likec4/core'
@@ -27,6 +26,7 @@ import { newTabId, useNavigateToTab } from './state/navigation'
 import { pushRecentView } from './state/recent'
 import { $savedTabs, saveTabs } from './state/saved-tabs'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
+import { type TabActorRef, tabMachine } from './state/tab.machine'
 
 /**
  * The docking shell on the view of the URL, loaded
@@ -138,6 +138,14 @@ function useShellActorRef(input: () => ShellInput): ShellActorRef {
               tabId: tabId ?? newTabId(),
             })
           },
+        },
+        actors: {
+          // a tab changes its own URL in place (see `replaceUrl`)
+          tab: tabMachine.provide({
+            actions: {
+              replaceUrl: ({ context }, params) => navigate({ ...params, tabId: context.id, replace: true }),
+            },
+          }),
         },
       }),
       { input: input() },

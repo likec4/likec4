@@ -83,14 +83,15 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
                 <DeployedTo of={node} onShow={showNode} />
               </Fact>
             )}
-            {technologies.length > 0 && (
+            {/* a page says what the node has not, too (`empty`); a dock leaves it out */}
+            {(expanded || technologies.length > 0) && (
               <Fact label="technology">
-                <FactText>{technologies.join(', ')}</FactText>
+                {technologies.length > 0 && <FactText>{technologies.join(', ')}</FactText>}
               </Fact>
             )}
-            {node.tags.length > 0 && (
+            {(expanded || node.tags.length > 0) && (
               <Fact label="tags">
-                <Tags tags={node.tags} marginTop="0" />
+                {node.tags.length > 0 && <Tags tags={node.tags} marginTop="0" />}
               </Fact>
             )}
           </FactList>

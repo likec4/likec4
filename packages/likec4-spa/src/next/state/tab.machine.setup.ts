@@ -513,6 +513,15 @@ export const machine = setup({
     relationshipsBrowser: relationshipsBrowserLogic,
     relationshipDetails: relationshipDetailsLogic,
   },
+  actions: {
+    /**
+     * Changes the URL of the tab in place: the history of the browser gets no new entry.
+     * The host provides it (as `navigateTo` of the shell, which adds one)
+     */
+    replaceUrl: (_context, _params: NavigateToParams) => {
+      throw new Error('Must be provided')
+    },
+  },
   // A guard sees the context and the event, not the states: what it asks of another region,
   // it asks of what that region follows
   guards: {

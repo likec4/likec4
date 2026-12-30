@@ -1,5 +1,8 @@
 import { styled } from '@likec4/styles/jsx'
+import { IconArrowLeft } from '@tabler/icons-react'
 import { Fragment } from 'react'
+import { useTab, useTabSelector } from '../state/ctx'
+import { selectInspectorCanGoBack } from '../state/tab.selectors'
 import { InlineButton } from '../ui/buttons'
 
 /**
@@ -47,7 +50,8 @@ const Slash = styled('span', {
 /**
  * Where the expanded inspector is: the parents of what it shows, by their titles, from the outermost to the one
  * that holds it. Each is a button, and a slash follows each: the line reads on into the title below it.
- * Nothing without parents
+ * Before them, the way back to the element the inspector showed before this one, if it came from one.
+ * Nothing without parents and without a way back
  */
 export function Parents<P extends { id: string; title: string }>({ parents, onShow }: {
   /** From the outermost */
@@ -55,11 +59,29 @@ export function Parents<P extends { id: string; title: string }>({ parents, onSh
   /** A parent is clicked */
   onShow: (parent: P) => void
 }) {
-  if (parents.length === 0) {
+  const tab = useTab()
+  const canGoBack = useTabSelector(selectInspectorCanGoBack)
+  if (parents.length === 0 && !canGoBack) {
     return null
   }
   return (
     <Path aria-label="Parents">
+      {canGoBack && (
+        <InlineButton
+          aria-label="Back"
+          title="Back"
+          dimmed
+          flex="none"
+          alignSelf="center"
+          // a target of 24px around the arrow, which stays where the line starts
+          padding="[5px]"
+          margin="[-5px]"
+          marginInlineEnd="[-1px]"
+          onClick={() => tab.send({ type: 'inspector.back' })}
+        >
+          <IconArrowLeft size={14} stroke={1.75} aria-hidden="true" />
+        </InlineButton>
+      )}
       {parents.map(parent => (
         <Fragment key={parent.id}>
           <InlineButton

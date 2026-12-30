@@ -98,7 +98,6 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
                 fontSize="sm"
                 lineHeight="sm"
                 fontWeight="medium"
-                dimmed
               >
                 <ElementLabel look={elementLook(element)}>
                   <styled.span truncate title={element.title}>{element.title}</styled.span>
@@ -115,16 +114,19 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
             <Fact label="deployed to">
               <DeployedTo of={instance} onShow={showNode} />
             </Fact>
-            {technologies.length > 0 && (
+            {/* a page says what the instance has not, too (`empty`); a dock leaves it out */}
+            {(expanded || technologies.length > 0) && (
               <Fact label="technology">
-                {/* the sign at the end of the row: the signs of the inspector are in one column, on its right edge */}
-                <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
-                  <FactText>{technologies.join(', ')}</FactText>
-                  {own.technology == null && <Inherited from={element} />}
-                </HStack>
+                {technologies.length > 0 && (
+                  // the sign at the end of the row: the signs of the inspector are in one column, on its right edge
+                  <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
+                    <FactText>{technologies.join(', ')}</FactText>
+                    {own.technology == null && <Inherited from={element} />}
+                  </HStack>
+                )}
               </Fact>
             )}
-            <InstanceTags instance={instance} />
+            <InstanceTags instance={instance} showEmpty={expanded} />
           </FactList>
         }
       >
@@ -170,7 +172,7 @@ function Inherited({ from }: { from: LikeC4Model.Element }) {
         as="span"
         role="img"
         aria-label={`Inherited from ${from.title}`}
-        tabIndex={0}
+        tabIndex={-1}
         dimmed
         display="inline-flex"
         flex="none"
@@ -193,12 +195,15 @@ const HIDDEN_WHERE_NARROW = {
   },
 }
 
-/** A fact of the instance: its tags, then those it has from its element */
-function InstanceTags({ instance }: { instance: LikeC4Model.DeployedInstance }) {
+/**
+ * A fact of the instance: its tags, then those it has from its element
+ * @param showEmpty without tags the fact says so (`empty`), else it is left out
+ */
+function InstanceTags({ instance, showEmpty }: { instance: LikeC4Model.DeployedInstance; showEmpty: boolean }) {
   const own: ReadonlyArray<string> = instance.$instance.tags ?? []
   const inherited = instance.element.tags.filter(tag => !own.includes(tag))
   if (own.length === 0 && inherited.length === 0) {
-    return null
+    return showEmpty ? <Fact label="tags" /> : null
   }
   return (
     <Fact label="tags">

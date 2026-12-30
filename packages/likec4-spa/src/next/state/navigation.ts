@@ -19,6 +19,10 @@ export type NavigateToTabParams = {
    * What the inspector of the tab is expanded on
    */
   expanded?: ElementSubject | undefined
+  /**
+   * The URL changes in place: the history of the browser gets no new entry
+   */
+  replace?: boolean | undefined
 }
 
 /**
@@ -63,9 +67,10 @@ export function expandedFromSearch({ element, instance, deploymentNode }: Expand
  */
 export function useNavigateToTab(): (params: NavigateToTabParams) => void {
   const navigate = useNavigate()
-  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, expanded }) => {
+  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, expanded, replace = false }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
+      replace,
       params: { projectId, viewId },
       // `dynamic` was of the tab left: only how this tab draws its dynamic view, if it says
       search: prev => ({

@@ -6,7 +6,7 @@ import { closed } from './tab.machine.state.inspector.closed'
 import { expanded } from './tab.machine.state.inspector.expanded'
 import { peek } from './tab.machine.state.inspector.peek'
 import { pinned } from './tab.machine.state.inspector.pinned'
-import { inspect, revealElement, showPicked, tabUrl } from './tab.machine.state.inspector.shared'
+import { expandedBack, inspect, revealElement, showPicked, tabUrl } from './tab.machine.state.inspector.shared'
 import { expandedSubject, InspectViewSubject, isElementSubject } from './tab.state'
 
 /**
@@ -131,12 +131,21 @@ export const inspector = machine.createStateConfig({
     },
     'expandedElement.changed': {
       guard: ({ context, event }) => !shallowEqual(context.expandedElement, event.element),
-      actions: enqueueActions(({ event, enqueue }) => {
+      actions: enqueueActions(({ context, event, enqueue }) => {
+        const from = context.expandedElement
         enqueue.assign({ expandedElement: event.element })
-        if (event.element) {
-          // the inspector is on it, so it stays on it when it collapses
-          enqueue(inspect(expandedSubject(event.element)))
+        if (!event.element) {
+          return
         }
+        // the inspector is on it, so it stays on it when it collapses
+        const subject = expandedSubject(event.element)
+        if (!from) {
+          enqueue(inspect(subject))
+          return
+        }
+        // expanded already, it goes from one element to another: with a way back (see `expandedBack`)
+        const back = expandedBack(context.inspector.back, expandedSubject(from), subject)
+        enqueue.assign({ inspector: { ...context.inspector, subject, back } })
       }),
     },
   },

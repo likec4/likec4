@@ -3,8 +3,8 @@ import type { Fqn, ViewId } from '@likec4/core/types'
 import type { SearchHit } from './model-search'
 import { ifind, ihead } from '@likec4/core/utils'
 import { useCurrentViewId } from '../../hooks'
-import { useShellActor, useTab } from '../state/ctx'
-import { selectTabDiagram } from '../state/tab.selectors'
+import { useShellActor, useTab, useTabSelector } from '../state/ctx'
+import { selectInspectorMode, selectTabDiagram } from '../state/tab.selectors'
 
 export interface Action {
   readonly label: string
@@ -32,7 +32,9 @@ function viewToOpen(deployed: LikeC4Model.DeploymentElement, shownViewId: ViewId
 }
 
 /**
- * What the hit offers, the first on Enter, the second on ⌘Enter, the third on ⌥Enter
+ * What the hit offers, the first on Enter, the second on ⌘Enter, the third on ⌥Enter.
+ * An element is shown on a view first, and in the inspector first while the inspector is expanded:
+ * the user reads about elements there, and it stays expanded, on the element found
  */
 export function useHitActions(
   model: LikeC4Model.Layouted,
@@ -42,6 +44,7 @@ export function useHitActions(
   const tab = useTab()
   const viewId = useCurrentViewId()
   const shell = useShellActor()
+  const expanded = useTabSelector(selectInspectorMode) === 'expanded'
   const diagram = () => selectTabDiagram(tab.getSnapshot())
   const done = (fn: () => void) => () => {
     close()
@@ -51,7 +54,7 @@ export function useHitActions(
   if (!hit) {
     return []
   }
-  const reveal = (fqn: Fqn): Action | null => {
+  const reveal = (fqn: Fqn, keys: Action['keys']): Action | null => {
     const element = model.findElement(fqn)
     const view = element && viewToReveal(element, viewId)
     if (!element || !view) {
@@ -59,16 +62,19 @@ export function useHitActions(
     }
     return {
       label: view.id === viewId ? `Show on this view` : `Show on ${view.titleOrId}`,
-      keys: '↵',
+      keys,
       run: done(() => tab.send({ type: 'element.reveal', fqn, viewId: view.id })),
     }
   }
   const inspect = (fqn: Fqn, keys: Action['keys']): Action => ({
     label: 'Show in inspector',
     keys,
-    // as the details the diagram asks for: shown with a way back, the inspector opens if closed
+    // as the details the diagram asks for: shown with a way back, the inspector opens if closed,
+    // and an expanded one goes to it
     run: done(() => tab.send({ type: 'diagram.openElementDetails', subject: { type: 'element', fqn } })),
   })
+  /** An end of a relationship: where elements are shown first */
+  const end = (fqn: Fqn, keys: Action['keys']): Action => (expanded ? null : reveal(fqn, keys)) ?? inspect(fqn, keys)
   const relationships = (fqn: Fqn, keys: Action['keys']): Action => ({
     label: 'Relationships',
     keys,
@@ -77,10 +83,15 @@ export function useHitActions(
 
   switch (hit.type) {
     case 'element': {
-      const show = reveal(hit.id)
-      return show
-        ? [show, inspect(hit.id, '⌘↵'), relationships(hit.id, '⌥↵')]
-        : [inspect(hit.id, '↵'), relationships(hit.id, '⌘↵')]
+      const show = reveal(hit.id, expanded ? '⌘↵' : '↵')
+      switch (true) {
+        case show === null:
+          return [inspect(hit.id, '↵'), relationships(hit.id, '⌘↵')]
+        case expanded:
+          return [inspect(hit.id, '↵'), show, relationships(hit.id, '⌥↵')]
+        default:
+          return [show, inspect(hit.id, '⌘↵'), relationships(hit.id, '⌥↵')]
+      }
     }
     case 'view':
       return [
@@ -106,8 +117,8 @@ export function useHitActions(
             })
           ),
         },
-        { ...(reveal(hit.source.id) ?? inspect(hit.source.id, '⌘↵')), label: `Show ${hit.source.title}`, keys: '⌘↵' },
-        { ...(reveal(hit.target.id) ?? inspect(hit.target.id, '⌥↵')), label: `Show ${hit.target.title}`, keys: '⌥↵' },
+        { ...end(hit.source.id, '⌘↵'), label: `Show ${hit.source.title}` },
+        { ...end(hit.target.id, '⌥↵'), label: `Show ${hit.target.title}` },
       ]
     case 'deployment': {
       const deployed = model.deployment.findElement(hit.id)

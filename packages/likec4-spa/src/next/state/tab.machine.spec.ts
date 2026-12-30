@@ -69,7 +69,13 @@ function createTab(
   answers = true,
 ) {
   const diagramRef = createFakeDiagram()
-  const tab = createActor(tabMachine, {
+  const replaced = vi.fn<(expanded: ElementSubject | undefined) => void>()
+  const logic = tabMachine.provide({
+    actions: {
+      replaceUrl: (_, params) => replaced(params.expanded),
+    },
+  })
+  const tab = createActor(logic, {
     input: {
       id: 'tab-1',
       projectId: 'a' as ProjectId,
@@ -90,6 +96,8 @@ function createTab(
   return {
     tab,
     diagram,
+    /** What the tab changed its URL to in place: what its inspector is expanded on there */
+    replaced,
     /** How the inspector is shown */
     inspectorMode: () => selectInspectorMode(tab.getSnapshot()),
     open: () => selectLeftDockOpen(tab.getSnapshot()),
@@ -740,7 +748,7 @@ describe('tabMachine', () => {
     })
 
     it('expands on a deployed instance and on a deployment node too, and follows its links to them', () => {
-      const { tab, inspectorMode } = createTab(false)
+      const { tab, inspectorMode, replaced } = createTab(false)
       const asked = vi.fn<(expanded: ElementSubject | undefined) => void>()
       tab.on('navigateTo', event => asked(event.params.expanded))
       const instance = { type: 'instance', fqn: 'prod.eu.backend' as DeploymentFqn } as const
@@ -753,15 +761,49 @@ describe('tabMachine', () => {
       expect(inspectorMode()).toBe('expanded')
       expect(inspector(tab).subject).toEqual(instance)
 
-      // a link to the node it is deployed to: the URL goes there, the inspector stays expanded
+      // a link to the node it is deployed to: the URL goes there in place, the inspector stays expanded
       tab.send({ type: 'inspector.show', subject: node })
-      expect(asked).toHaveBeenLastCalledWith(node)
+      expect(replaced).toHaveBeenLastCalledWith(node)
+      expect(asked).toHaveBeenCalledTimes(1)
       tab.send({ type: 'expandedElement.changed', element: { ...node, title: 'EU' } })
       expect(inspectorMode()).toBe('expanded')
 
       // collapsed, the dock is left on it
       tab.send({ type: 'expandedElement.changed', element: null })
       expect(inspector(tab).subject).toEqual(node)
+    })
+
+    it('keeps the way back through the elements it was expanded on, and goes back in place', () => {
+      const { tab, replaced: asked } = createTab(false)
+      const a = { type: 'element', fqn: 'a' as Fqn } as const
+      const b = { type: 'element', fqn: 'b' as Fqn } as const
+      const node = { type: 'deploymentNode', fqn: 'prod.eu' as DeploymentFqn } as const
+      const expandOn = (subject: ElementSubject, title = 'Title') =>
+        tab.send({ type: 'expandedElement.changed', element: { ...subject, title } })
+
+      // expanded from the dock: nothing to go back to
+      expandOn(a)
+      expect(inspector(tab).canGoBack).toBe(false)
+      tab.send({ type: 'inspector.back' })
+      expect(asked).not.toHaveBeenCalled()
+
+      // from one to another (a link, the search): back to the one before
+      expandOn(b)
+      expandOn(node)
+      expect(inspector(tab).canGoBack).toBe(true)
+      // the same one with another title is not another one
+      expandOn(node, 'Renamed')
+      tab.send({ type: 'inspector.back' })
+      expect(asked).toHaveBeenLastCalledWith(b)
+
+      // the URL goes there: the way back ends before it
+      expandOn(b)
+      expect(inspector(tab).subject).toEqual(b)
+      tab.send({ type: 'inspector.back' })
+      expect(asked).toHaveBeenLastCalledWith(a)
+      // as when the browser goes back by itself
+      expandOn(a)
+      expect(inspector(tab).canGoBack).toBe(false)
     })
 
     it('asks for its URL with what it shows on a double click, and without it while expanded', () => {

@@ -5,6 +5,7 @@ import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
 import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
 import { type NavigateToParams, selectActiveTab, selectSavedTabs, shellMachine } from './shell.machine'
+import { tabMachine } from './tab.machine'
 import { selectLeftDockMode, selectLeftDockOpen } from './tab.selectors'
 
 const view = { id: 'index' } as DiagramView
@@ -18,9 +19,18 @@ const projectB = 'b' as ProjectId
 function createShell(leftOpen = false, saved: SavedTab[] = []) {
   // changes the URL in the app: here the URL stays, unless the test changes it
   const navigateTo = vi.fn<(params: NavigateToParams) => void>()
+  // a tab changes its own URL in place
+  const replaceUrl = vi.fn<(params: NavigateToParams) => void>()
   const machine = shellMachine.provide({
     actions: {
       navigateTo: (_, params) => navigateTo(params),
+    },
+    actors: {
+      tab: tabMachine.provide({
+        actions: {
+          replaceUrl: (_, params) => replaceUrl(params),
+        },
+      }),
     },
   })
   const shell = createActor(machine, {
@@ -38,7 +48,7 @@ function createShell(leftOpen = false, saved: SavedTab[] = []) {
   const url = (tabId: string, v = view, projectId = projectA) =>
     shell.send({ type: 'url.changed', tabId, projectId, view: v })
   const dock = () => shell.getSnapshot().context.dock
-  return { shell, activeTab, slot, tab, diagramOf, url, dock, navigateTo }
+  return { shell, activeTab, slot, tab, diagramOf, url, dock, navigateTo, replaceUrl }
 }
 
 describe('shellMachine', () => {
@@ -395,13 +405,13 @@ describe('shellMachine', () => {
       expect(s.dock().right.mode).toBe('pinned')
     })
 
-    it('follows the links of the inspector through the URL', () => {
+    it('follows the links of the inspector through the URL, which the tab changes in place', () => {
       const s = createExpandable()
       s.urlWith(backend)
 
       s.tab('main').send({ type: 'inspector.show', subject: { type: 'element', fqn: ui.fqn } })
 
-      expect(s.navigateTo).toHaveBeenLastCalledWith({
+      expect(s.replaceUrl).toHaveBeenLastCalledWith({
         tabId: 'main',
         projectId: projectA,
         viewId: 'index',
@@ -417,7 +427,7 @@ describe('shellMachine', () => {
       s.urlWith(backend, 'main', withNodes)
 
       s.tab('main').send({ type: 'element.show', fqn: ui.fqn })
-      expect(s.navigateTo).toHaveBeenLastCalledWith(
+      expect(s.replaceUrl).toHaveBeenLastCalledWith(
         expect.objectContaining({ tabId: 'main', expanded: { type: 'element', fqn: ui.fqn } }),
       )
 

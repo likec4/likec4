@@ -156,7 +156,8 @@ because text styles live in the lower `compositions` layer.
   (a `caption`), in a dock and on the expanded page. Its kind is not there: it is the first of its facts.
 - A field is a `Fact` in a `FactList`: its label is `caption`, in small letters (`technology`, `deployed to`); a value
   that is only text is `FactText` (14px / 500); where there is none it says `empty` in `text.subtle`, quieter
-  than the label. Tags are a field (`tags`), not a row of their own.
+  than the label. Tags are a field (`tags`), not a row of their own. A dock leaves out the technology and the tags
+  that an element has not; the expanded page shows them as `empty`, as a relationship does.
 - A description to read (`InspectorDescription`) follows the title above it, by the mode and not by the width:
   15px under the 18px title of a dock, 16px under the 26px title of the expanded page. Line height 1.55,
   lines of about 75 characters on the page. Its headings are always smaller than that title.
@@ -182,8 +183,9 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
   The label and the icon are centered by flex, with no optical lift: lifted by 1px they read high on filled buttons.
 - **Expanded inspector** — a page in place of the diagram, for an element, a deployed instance or a deployment node.
-  The parents of what it shows are a `caption` line above the title, each a link; the way back to the view is after
-  the tabs, and the button in its top right corner collapses the page into the dock again. From 720px of its width
+  The parents of what it shows are a `caption` line above the title, each a link. Before them an arrow goes back
+  to the element the page showed before (it came from one by a link or by the search). The way back to the view is
+  after the tabs, and the button in its top right corner collapses the page into the dock again. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.

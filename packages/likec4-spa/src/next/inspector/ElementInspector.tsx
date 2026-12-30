@@ -179,14 +179,15 @@ function SectionOverview({ element, technologies, expanded }: {
           <Fact label="kind">
             <KindValue kind={element.kind} />
           </Fact>
-          {technologies.length > 0 && (
+          {/* a page says what the element has not, too (`empty`); a dock leaves it out */}
+          {(expanded || technologies.length > 0) && (
             <Fact label="technology">
-              <FactText>{technologies.join(', ')}</FactText>
+              {technologies.length > 0 && <FactText>{technologies.join(', ')}</FactText>}
             </Fact>
           )}
-          {element.tags.length > 0 && (
+          {(expanded || element.tags.length > 0) && (
             <Fact label="tags">
-              <Tags tags={element.tags} marginTop="0" />
+              {element.tags.length > 0 && <Tags tags={element.tags} marginTop="0" />}
             </Fact>
           )}
         </FactList>
