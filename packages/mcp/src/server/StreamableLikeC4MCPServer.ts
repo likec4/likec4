@@ -31,11 +31,18 @@ export interface StreamableLikeC4MCPServerOptions extends CreateMCPServerOptions
    * @default no authentication
    */
   auth?: HttpAuthOptions | undefined
+  /**
+   * Close an HTTP session after this many idle milliseconds.
+   * A client that disconnects without DELETE can reconnect during this period.
+   * @default 30 minutes
+   */
+  sessionIdleMs?: number | undefined
 }
 
 export function createHonoApp(factory: () => McpServer, options: StreamableLikeC4MCPServerOptions = {}) {
   const app = new Hono<{ Bindings: Bindings }>()
   const { allowedOrigins, auth } = options
+  const sessionIdleMs = options.sessionIdleMs ?? 30 * 60 * 1000
 
   if (allowedOrigins) {
     // CORS only hides the response from the page: rejecting the Origin stops the request itself,
@@ -86,7 +93,33 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
   // MCP endpoint
   // @hono/mcp 0.4 reuses a transport only when it issues a session id.
   // Each session keeps its own server so initialize capabilities and pending sampling requests stay together.
-  const sessions = new Map<string, { server: McpServer; transport: StreamableHTTPTransport }>()
+  type HttpSession = {
+    server: McpServer
+    transport: StreamableHTTPTransport
+    lastActive: number
+    active: number
+  }
+  const sessions = new Map<string, HttpSession>()
+
+  const closeSession = async (sessionId: string) => {
+    const session = sessions.get(sessionId)
+    if (!session) {
+      return
+    }
+    sessions.delete(sessionId)
+    await session.transport.close()
+    await session.server.close()
+  }
+
+  const sweep = setInterval(() => {
+    const now = Date.now()
+    for (const [sessionId, session] of sessions) {
+      if (session.active === 0 && now - session.lastActive >= sessionIdleMs) {
+        void closeSession(sessionId)
+      }
+    }
+  }, Math.min(60_000, Math.max(10, Math.floor(sessionIdleMs / 2))))
+  sweep.unref()
 
   app.all('/mcp', async c => {
     const sessionId = c.req.header('mcp-session-id')
@@ -102,8 +135,15 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
           id: null,
         }, 404)
       }
+      session.active += 1
+      session.lastActive = Date.now()
       setMcpServerCtx(session.server)
-      return await session.transport.handleRequest(c)
+      try {
+        return await session.transport.handleRequest(c)
+      } finally {
+        session.active -= 1
+        session.lastActive = Date.now()
+      }
     }
 
     const mcpServer = factory()
@@ -118,7 +158,12 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
     await mcpServer.connect(transport)
     const response = await transport.handleRequest(c)
     if (transport.sessionId) {
-      sessions.set(transport.sessionId, { server: mcpServer, transport })
+      sessions.set(transport.sessionId, {
+        server: mcpServer,
+        transport,
+        lastActive: Date.now(),
+        active: 0,
+      })
     } else {
       await mcpServer.close()
     }

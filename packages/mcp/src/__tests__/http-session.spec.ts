@@ -77,4 +77,31 @@ describe('http server sessions', () => {
     expect(tools.tools.map(tool => tool.name)).toEqual(['ask'])
     await second.client.close()
   })
+
+  it('expires a session that stays idle after the client disconnects', async () => {
+    const app = createHonoApp(samplingServer, { sessionIdleMs: 40 })
+    const first = connect(app)
+    await first.client.connect(first.transport)
+    const sessionId = first.transport.sessionId
+    expect(sessionId).toBeTruthy()
+    await first.client.close()
+
+    await new Promise(resolve => setTimeout(resolve, 120))
+
+    const listed = await app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'mcp-session-id': sessionId ?? '',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/list',
+        params: {},
+      }),
+    })
+    expect(listed.status).toBe(404)
+  })
 })
