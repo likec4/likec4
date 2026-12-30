@@ -208,8 +208,8 @@ export function ViewsParser<TBase extends WithPredicates & WithDeploymentView>(B
       let predicate = astNode.exprs
       while (predicate) {
         const { value, prev } = predicate
-        this.tryParse('views', value, () => {
-          const expr = this.parsePredicate(value)
+        this.tryParse('views', value, (exprNode) => {
+          const expr = this.parsePredicate(exprNode)
           exprs.unshift(expr)
         })
         if (!prev) {

@@ -138,8 +138,8 @@ catalogs:
     hono: ^4.13.23
     hono-sessions: ^0.8.1
   langium:
-    langium: 4.4.0
-    langium-cli: 4.4.0
+    langium: 4.5.0
+    langium-cli: 4.5.0
   mantine:
     "@mantine/colors-generator": 9.9.1
     "@mantine/core": 9.9.1
@@ -235,12 +235,12 @@ catalogs:
     # Must not be newer than `engines.vscode` in packages/vscode
     "@types/vscode": 1.107.0
     vscode: npm:@types/vscode@1.107.0
-    vscode-jsonrpc: 9.0.3
-    vscode-languageclient: 10.1.2
-    vscode-languageserver: 10.1.2
-    vscode-languageserver-protocol: 3.18.4
-    vscode-languageserver-textdocument: 1.0.15
-    vscode-languageserver-types: 3.18.4
+    vscode-jsonrpc: 10.0.2
+    vscode-languageclient: 12.0.0
+    vscode-languageserver: 11.0.2
+    vscode-languageserver-protocol: 3.18.7
+    vscode-languageserver-textdocument: 1.0.16
+    vscode-languageserver-types: 3.18.6
     vscode-oniguruma: 2.0.1
     vscode-textmate: 9.3.2
     vscode-uri: 3.2.0
