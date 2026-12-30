@@ -313,6 +313,7 @@ export class LikeC4Formatter extends AbstractFormatter {
       || ast.isDynamicViewBody(node)
       || ast.isDeploymentViewBody(node)
       || ast.isViewRuleStyle(node)
+      || ast.isViewRuleRelationshipStyle(node)
       || ast.isViewRuleGroup(node)
       || ast.isDeploymentViewRuleGroup(node)
       || ast.isCustomElementProperties(node)
@@ -681,6 +682,11 @@ export class LikeC4Formatter extends AbstractFormatter {
 
     this.on(node, ast.isDeploymentViewRuleStyle)
       ?.keyword('style').append(FormattingOptions.oneSpace)
+
+    this.on(node, ast.isViewRuleRelationshipStyle, (_, f) => {
+      f.keyword('style').append(FormattingOptions.oneSpace)
+      f.keywords(',').prepend(FormattingOptions.noSpace).append(FormattingOptions.oneSpace)
+    })
 
     this.on(node, ast.isFqnExpressions)
       ?.keyword(',')
