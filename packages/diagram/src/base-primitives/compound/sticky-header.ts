@@ -14,42 +14,34 @@ export type StickyHeader = {
   x: number
   y: number
   width: number
-  /**
-   * Whether the header left its place at the top of the compound, and covers the content
-   */
-  isOverContent: boolean
 }
 
 /**
- * Place of the compound header, when a part of the compound is out of the view.
- * The header follows the viewport, but never leaves the compound.
+ * Place of the compound header, when a side of the compound is out of the view.
+ * The header moves only sideways: it stays at the top of the compound, and goes out of the view with it.
  *
  * All values are in flow coordinates.
  *
- * @param top - headers do not go above this line
- * @returns `null` when the header is visible at its own place, or the compound is not visible at all
+ * @returns `null` when the whole header is visible at its own place, or not visible at all
  */
-export function stickyHeader(compound: BBox, viewport: BBox, top: number): StickyHeader | null {
+export function stickyHeader(compound: BBox, viewport: BBox): StickyHeader | null {
   const right = compound.x + compound.width,
-    bottom = compound.y + compound.height,
     viewportRight = viewport.x + viewport.width,
     viewportBottom = viewport.y + viewport.height
   if (
     compound.x >= viewportRight || right <= viewport.x
-    || compound.y >= viewportBottom || bottom <= viewport.y
+    || compound.y >= viewportBottom || compound.y + HEADER_HEIGHT <= viewport.y
   ) {
     return null
   }
-  if (compound.x >= viewport.x && right <= viewportRight && compound.y >= top) {
+  if (compound.x >= viewport.x && right <= viewportRight) {
     return null
   }
   const minWidth = Math.min(MIN_WIDTH, compound.width)
   const x = clamp(viewport.x, { min: compound.x, max: right - minWidth })
-  const y = clamp(top, { min: compound.y, max: Math.max(compound.y, bottom - HEADER_HEIGHT) })
   return {
     x,
-    y,
+    y: compound.y,
     width: clamp(viewportRight, { min: x + minWidth, max: right }) - x,
-    isOverContent: y > compound.y,
   }
 }

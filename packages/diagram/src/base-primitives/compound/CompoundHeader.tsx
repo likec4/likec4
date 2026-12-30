@@ -30,24 +30,12 @@ export function CompoundHeaderPart({ children }: PropsWithChildren) {
   return header ? createPortal(children, header) : children
 }
 
-type NodeLookup = ReactFlowState['nodeLookup']
-
-function countAncestors(nodeLookup: NodeLookup, id: string): number {
-  let count = 0
-  let parentId = nodeLookup.get(id)?.parentId
-  while (parentId) {
-    count++
-    parentId = nodeLookup.get(parentId)?.parentId
-  }
-  return count
-}
-
-type StickyHeaderState = StickyHeader & { level: number; draggable: boolean }
+type StickyHeaderState = StickyHeader & { draggable: boolean }
 
 /**
  * @param isShown - whether the sticky header is rendered now
  */
-function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeaderState | null {
+function useStickyHeader(id: string, isShown: boolean): StickyHeaderState | null {
   return useStore(
     useCallback(({ nodeLookup, nodesDraggable, transform: [tx, ty, zoom], width, height }: ReactFlowState) => {
       const node = nodeLookup.get(id)
@@ -58,16 +46,13 @@ function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeade
       if (node.dragging && !isShown) {
         return null
       }
-      const level = countAncestors(nodeLookup, id)
       const compound = { ...node.internals.positionAbsolute, ...getNodeDimensions(node) }
       const header = stickyHeader(
         compound,
         { x: -tx / zoom, y: -ty / zoom, width: width / zoom, height: height / zoom },
-        // Below headers of the ancestors
-        (top - ty) / zoom + level * HEADER_HEIGHT,
-      ) ?? (node.dragging ? { x: compound.x, y: compound.y, width: compound.width, isOverContent: false } : null)
-      return header && { ...header, level, draggable: node.draggable ?? nodesDraggable }
-    }, [id, top, isShown]),
+      ) ?? (node.dragging ? { x: compound.x, y: compound.y, width: compound.width } : null)
+      return header && { ...header, draggable: node.draggable ?? nodesDraggable }
+    }, [id, isShown]),
     shallowEqual,
   )
 }
@@ -118,6 +103,9 @@ const stickyHeaderCss = cva({
     top: '0',
     left: '0',
     borderBottomWidth: '0',
+    borderColor: 'transparent',
+    background: 'transparent',
+    boxShadow: 'none',
     '& .likec4-compound-title': {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -129,26 +117,6 @@ const stickyHeaderCss = cva({
     },
   },
   variants: {
-    isOverContent: {
-      true: {
-        // Elements under the header must not react to the cursor
-        pointerEvents: 'all',
-        '--_header-bg':
-          'color-mix(in oklab, var(--likec4-palette-fill) var(--_compound-transparency), var(--colors-diagram-background))',
-        background: '[var(--_header-bg)]',
-        backgroundClip: 'padding-box',
-        borderColor: 'transparent',
-        borderTopColor: '[var(--_header-bg)]',
-        borderTopStyle: 'solid',
-        borderRadius: '0',
-        boxShadow: '[0 6px 6px -4px rgb(0 0 0 / 35%)]',
-      },
-      false: {
-        background: 'transparent',
-        borderColor: 'transparent',
-        boxShadow: 'none',
-      },
-    },
     selectable: {
       true: {
         '& .action-btn': {
@@ -180,7 +148,7 @@ type CompoundStickyHeaderProps = HTMLAttributes<HTMLDivElement> & {
 }
 
 /**
- * Follows the viewport while the header of the compound is out of the view.
+ * Follows the viewport sideways while a side of the compound is out of the view.
  *
  * Rendered above the elements: the compound itself is below them.
  */
@@ -188,12 +156,12 @@ export function CompoundStickyHeader({
   element,
   nodeId,
   selectable,
-  headers: { layer, top, nodeClickDistance },
+  headers: { layer, nodeClickDistance },
   className,
   style,
   ...rest
 }: CompoundStickyHeaderProps) {
-  const header = useStickyHeader(nodeId, top, element !== null)
+  const header = useStickyHeader(nodeId, element !== null)
   const draggable = header?.draggable ?? false
   useDragByHeader(nodeId, element, { draggable, selectable, nodeClickDistance })
   if (!header) {
@@ -202,11 +170,10 @@ export function CompoundStickyHeader({
   return createPortal(
     <div
       {...rest}
-      className={cx(className, stickyHeaderCss({ isOverContent: header.isOverContent, selectable, draggable }))}
+      className={cx(className, stickyHeaderCss({ selectable, draggable }))}
       style={{
         ...style,
-        // Headers of the ancestors are above
-        zIndex: Math.max(ZIndexes.Max - header.level, ZIndexes.EdgeLabel + 1),
+        zIndex: ZIndexes.Max,
         width: header.width,
         height: HEADER_HEIGHT,
         transform: `translate(${header.x}px, ${header.y}px)`,

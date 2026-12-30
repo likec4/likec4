@@ -152,14 +152,14 @@ describe('sticky headers of compounds', () => {
     })
   })
 
-  describe('of a compound that starts above the view', () => {
+  describe('of a compound that starts to the left of the view', () => {
     const data = { id: system.id, title: 'System', color: system.color, depth: 1, style: {} }
     const node = {
       id: 'system',
       type: 'compound-element',
-      position: { x: 0, y: -100 },
-      initialWidth: 400,
-      initialHeight: 1000,
+      position: { x: -100, y: 20 },
+      initialWidth: 1000,
+      initialHeight: 400,
       data,
     }
     const nodeProps = {
@@ -185,10 +185,10 @@ describe('sticky headers of compounds', () => {
       expect(html).not.toContain('data-testid="portal"')
     })
 
-    it('stick to the top of the view in the layer', () => {
-      const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 })
+    it('stick to the left of the view in the layer', () => {
+      const html = render({ layer: {} as HTMLElement, nodeClickDistance: 2 })
       expect(html).toContain('data-testid="portal"')
-      expect(html).toContain('translate(0px, 50px)')
+      expect(html).toContain('translate(0px, 20px)')
     })
   })
 })

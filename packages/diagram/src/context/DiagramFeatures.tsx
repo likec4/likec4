@@ -25,7 +25,7 @@ const FeatureNames = [
   'FitView',
   'CompareWithLatest',
   /**
-   * Title and buttons of a compound follow the viewport while the compound is partly out of the view
+   * Title and buttons of a compound follow the viewport sideways while a side of the compound is out of the view
    */
   'StickyCompoundHeaders',
   'Notes',
