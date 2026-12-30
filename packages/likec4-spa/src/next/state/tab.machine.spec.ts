@@ -10,7 +10,7 @@ import type {
   ViewId,
 } from '@likec4/core/types'
 import type { DeploymentAnswer, TabDiff } from './tab.machine.setup'
-import type { DiagramTabState, ElementSubject, ReplayedEvent } from './tab.state'
+import type { DiagramTabState, ElementSubject } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { assign, createActor, setup } from 'xstate'
@@ -195,28 +195,14 @@ describe('tabMachine', () => {
       expect(send.mock.calls.filter(([e]) => e.type !== 'emit')).toEqual([])
     })
 
-    it('puts back what a shared link has: the middle of the canvas, the comparison and the selection', () => {
-      const replay: ReplayedEvent[] = [
-        { type: 'compare.start' },
-        { type: 'xyflow.select', nodes: ['customer' as NodeId], edges: [] },
-      ]
-      const { diagram } = createTab(false, {
-        ...restore,
-        walkthroughStepId: null,
-        collapsedFlows: [],
-        center: { x: 100, y: 200, zoom: 2 },
-        replay,
-      })
+    it('puts back the selection', () => {
+      const selected = { nodes: ['customer' as NodeId], edges: [] }
+      const { diagram } = createTab(false, { ...restore, selected })
       const send = vi.spyOn(diagram, 'send')
 
       initialized(diagram)
 
-      const viewport = { x: 300, y: 0, zoom: 2 }
-      expect(send.mock.calls.map(([e]) => e).filter(e => e.type !== 'emit')).toEqual([
-        { type: 'xyflow.setViewport', viewport, duration: 0 },
-        { type: 'xyflow.viewportMoved', viewport, manually: true },
-        ...replay,
-      ])
+      expect(send).toHaveBeenCalledWith({ type: 'xyflow.select', ...selected })
     })
 
     it('keeps the fit of a viewport the user did not move', () => {

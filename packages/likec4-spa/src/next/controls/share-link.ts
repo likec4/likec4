@@ -4,11 +4,12 @@ import { useRouter } from '@tanstack/react-router'
 import { useHashHistory } from 'likec4:app-config'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { useShellActor } from '../state/ctx'
-import { encodeSharedTab } from '../state/shared-tab'
+import { SharedTabCodec } from '../state/shared-tab'
 import { selectTabToShare } from '../state/shell.machine'
+import { SAVED_TAB_VERSION } from '../state/tab.state'
 
 /**
- * Makes a link to the tab as it is on the screen now (see `SharedTab`)
+ * Makes a link to the tab as it is on the screen now (see `SharedTabCodec`)
  */
 export function useShareLink(): () => string {
   const router = useRouter()
@@ -16,17 +17,15 @@ export function useShareLink(): () => string {
   const { $diffState } = useLikeC4ProjectContext()
   return useCallbackRef(() => {
     const tab = nonNullable(selectTabToShare(shell.getSnapshot()), 'no tab is shown')
-    const { diffId, mode } = $diffState.get()
-    const state = encodeSharedTab({
-      ...tab,
-      link: { ...tab.link, ...diffId && { diff: { id: diffId, mode } } },
-    })
     const { publicHref } = router.buildLocation({
       to: '/project/$projectId/next/$viewId/share/',
       params: { projectId: tab.projectId, viewId: tab.viewId },
+      // the model diff is of the project, not of the tab: the URL has it, as everywhere
+      search: { diff: $diffState.get().diffId ?? undefined },
     })
-    // not by the router: it would escape the text, which is safe in a URL as it is
-    const href = `${publicHref}?state=${state}`
+    const state = SharedTabCodec.encode({ ...tab, version: SAVED_TAB_VERSION })
+    // not by the router: it would escape the text
+    const href = `${publicHref}${publicHref.includes('?') ? '&' : '?'}state=${state}`
     return new URL(useHashHistory ? `#${href}` : href, window.location.href).href
   })
 }

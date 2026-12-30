@@ -22,14 +22,10 @@ const diagramState = {
    */
   view: { _type: 'element' } as object,
   /**
-   * What is selected on the canvas, for a shared link
+   * What is selected on the canvas
    */
   xynodes: [] as Array<{ selected: boolean; data: { id: string } }>,
   xyedges: [] as Array<{ selected: boolean; data: { id: string } }>,
-  /**
-   * The size of the canvas
-   */
-  xystore: { getState: () => ({ width: 1000, height: 800 }) },
   projectId: undefined as unknown,
   features: { enableEditor: false },
   toggledFeatures: { enableReadOnly: true },

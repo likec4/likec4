@@ -13,7 +13,6 @@ import { isString } from 'remeda'
 import { type ActorRefFrom, type SnapshotFrom, assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import { newTabId } from './navigation'
-import { type TabToShare, captureTabToShare } from './shared-tab'
 import { type TabActorRef, type TabSnapshot, tabMachine } from './tab.machine'
 import {
   selectInspectorMode,
@@ -110,11 +109,6 @@ export type ShellEvents =
      */
     expandedElement?: ExpandedElement | null | undefined
   }
-  /**
-   * A dormant tab for the URL to show: one saved while the shell runs (a shared link opened in it) comes last
-   * in the tab bar, one the shell has is replaced. A live tab stays as it is
-   */
-  | { type: 'tab.put'; tab: SavedTab }
   | { type: 'tab.close'; tabId: string }
   /**
    * Navigate and change the URL
@@ -435,7 +429,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
-                  inspectorStartsAs: (sameView ? saved.link?.inspector : undefined) ?? inspectorOfTab(context, false),
+                  inspectorStartsAs: saved.inspectorStartsAs ?? inspectorOfTab(context, false),
                 },
               }),
               dormant: null,
@@ -457,20 +451,6 @@ const showUrlTab = () =>
     if (context.activeTabId !== tabId || context.openedTabId !== null) {
       enqueue.assign({ activeTabId: tabId, openedTabId: null })
     }
-  })
-
-/**
- * Adds a dormant tab, or puts it in place of the dormant one with its id
- */
-const putTab = () =>
-  machine.assign({
-    tabs: ({ context, event }) => {
-      assertEvent(event, 'tab.put')
-      const put: ShellTab = { id: event.tab.id, actor: null, dormant: event.tab }
-      return findTab(context, put.id)
-        ? context.tabs.map(t => t.id === put.id && t.dormant ? put : t)
-        : [...context.tabs, put]
-    },
   })
 
 /**
@@ -638,9 +618,6 @@ export const shellMachine = machine.createMachine({
     'dock.*': {
       actions: updateDock(),
     },
-    'tab.put': {
-      actions: putTab(),
-    },
     'navigateTo.newtab': {
       actions: navigateNewTab(),
     },
@@ -712,10 +689,15 @@ export function selectSavedTabs(snapshot: Pick<ShellSnapshot, 'context'>): Saved
 }
 
 /**
- * The tab shown, as it is now, saved to share it (see `encodeSharedTab`). `null` while the shell is `idle`.
- * The model diff is not of the shell but of the project: it is not in the link of the tab
+ * The tab shown, saved to share it: with its inspector, which a reload shows as the user keeps it.
+ * `null` while the shell is `idle`
  */
-export function selectTabToShare(snapshot: ShellSnapshot): TabToShare | null {
-  const tab = selectActiveTab(snapshot)
-  return tab && captureTabToShare(tab.getSnapshot(), snapshot.context.dock)
+export function selectTabToShare(snapshot: ShellSnapshot): SavedTab | null {
+  const tab = selectActiveTab(snapshot)?.getSnapshot()
+  if (!tab) {
+    return null
+  }
+  const inspector = selectInspectorMode(tab)
+  // the URL has it expanded
+  return { ...selectSavedTab(tab), ...inspector !== 'expanded' && { inspectorStartsAs: inspector } }
 }

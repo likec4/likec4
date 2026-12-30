@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
 import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
-import { encodeSharedTab } from './shared-tab'
 import {
   type NavigateToParams,
   selectActiveTab,
@@ -581,28 +580,13 @@ describe('shellMachine', () => {
       expect(diagramOf('main').getSnapshot().context.input).not.toHaveProperty('dynamicViewVariant')
     })
 
-    it('opens the tab of a shared link last, with its inspector as the link has it', () => {
-      const { shell, slot, activeTab, url } = createShell(false, [saved('main')])
+    it('wakes up the tab of a shared link with its inspector as the link has it', () => {
+      const { activeTab, url } = createShell(false, [saved('main'), { ...saved('shared'), inspectorStartsAs: 'peek' }])
 
-      shell.send({ type: 'tab.put', tab: { ...saved('shared'), link: { section: 'views', inspector: 'peek' } } })
-      expect(slot('shared').actor).toBeNull()
       url('shared')
 
-      expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 'shared'])
-      expect(activeTab()?.id).toBe('shared')
       expect(activeTab()?.getSnapshot().matches({ inspector: { docked: 'peek' } })).toBe(true)
       expect(activeTab()?.getSnapshot().context).toMatchObject({ restore: savedState, leftDock: { open: true } })
-    })
-
-    it('replaces a dormant tab, not a live one', () => {
-      const { shell, slot, url } = createShell(false, [saved('main'), saved('t2')])
-      shell.send({ type: 'tab.put', tab: saved('main', 'other') })
-      expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 't2'])
-      expect(slot('main').dormant).toEqual(saved('main', 'other'))
-
-      url('t2')
-      shell.send({ type: 'tab.put', tab: saved('t2', 'other') })
-      expect(slot('t2').actor).not.toBeNull()
     })
 
     it('saves a live tab as its diagram is now, the main tab first', () => {
@@ -639,12 +623,11 @@ describe('shellMachine', () => {
       }, saved('t2', 'other')])
     })
 
-    it('gives the tab shown to share: as saved, with the docks and the selection', () => {
+    it('gives the tab shown to share: as saved, with its inspector', () => {
       const { shell, diagramOf, url } = createShell(false, [saved('t2', 'other')])
       expect(selectTabToShare(shell.getSnapshot())).toBeNull()
 
       url('main')
-      shell.send({ type: 'dock.showLeftSection', section: 'elements' })
       diagramOf('main').send({
         type: 'set',
         context: {
@@ -654,20 +637,16 @@ describe('shellMachine', () => {
         },
       })
 
-      const tab = selectTabToShare(shell.getSnapshot())!
-      expect(tab).toMatchObject({
+      expect(selectTabToShare(shell.getSnapshot())).toMatchObject({
         id: 'main',
         projectId: projectA,
         viewId: 'index',
-        link: { section: 'elements', inspector: 'pinned' },
+        inspectorStartsAs: 'pinned',
         diagram: {
-          // of a canvas of 1000 x 800
-          center: { x: 200, y: 100, zoom: 2 },
-          replay: [{ type: 'xyflow.select', nodes: ['customer'], edges: [] }],
+          viewport: { x: 100, y: 200, zoom: 2 },
+          selected: { nodes: ['customer'], edges: [] },
         },
       })
-      // the link has nothing of whose tab it was
-      expect(encodeSharedTab(tab)).not.toMatch(/main|projectId|viewId|title|viewType/)
     })
 
     it('wakes up a dormant tab when the active one closes and only dormant ones are left', () => {

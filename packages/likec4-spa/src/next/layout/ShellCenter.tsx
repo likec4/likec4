@@ -2,7 +2,6 @@ import { EditorPanel } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
 import { useRafCallback, useResizeObserver } from '@react-hookz/web'
 import { use, useRef } from 'react'
-import { SharedLinkNotice } from '../controls/SharedLinkNotice'
 import { useShellActions } from '../state/useShellActions'
 import { Center } from './ShellGrid'
 import { ZoomControlsSlot } from './zoom-slot'
@@ -42,15 +41,6 @@ export function ShellCenter() {
     <Center ref={ref}>
       <styled.div position="absolute" top="2" left="2">
         <EditorPanel />
-      </styled.div>
-      <styled.div
-        position="absolute"
-        top="2"
-        insetInline="2"
-        display="flex"
-        justifyContent="center"
-        pointerEvents="none">
-        <SharedLinkNotice />
       </styled.div>
       <styled.div ref={setZoomSlot} position="absolute" bottom="2" left="2" />
     </Center>

@@ -1,4 +1,4 @@
-import type { DeploymentFqn, DiffId, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -7,17 +7,6 @@ import { z } from 'zod'
  * A non-empty string, typed as the id it stands for
  */
 const id = <T extends string>() => z.custom<T>(v => typeof v === 'string' && v.length > 0)
-
-/**
- * What a tab sends to its diagram again to bring it back, where the state below has no field for it.
- * Only these: a stored tab must not send just anything. Something new that a tab is to come back with is one more here
- */
-const ReplayedEventSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('compare.start') }),
-  z.object({ type: z.literal('xyflow.select'), nodes: z.array(id<NodeId>()), edges: z.array(id<EdgeId>()) }),
-])
-
-export type ReplayedEvent = z.infer<typeof ReplayedEventSchema>
 
 const DiagramTabStateSchema = z.object({
   /**
@@ -36,14 +25,9 @@ const DiagramTabStateSchema = z.object({
    */
   collapsedFlows: z.array(id<StepPath>()),
   /**
-   * The point of the view in the middle of the canvas, and the zoom: the viewport for a canvas of any size.
-   * It takes the place of `viewport`. Only the tab of a shared link has it, until it is shown
+   * What is selected on the canvas
    */
-  center: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional(),
-  /**
-   * Sent to the diagram in this order. Only the tab of a shared link has them, until it is shown
-   */
-  replay: z.array(ReplayedEventSchema).optional(),
+  selected: z.object({ nodes: z.array(id<NodeId>()), edges: z.array(id<EdgeId>()) }).optional(),
 })
 
 /**
@@ -51,16 +35,7 @@ const DiagramTabStateSchema = z.object({
  */
 export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
 
-/**
- * A point of a view and the zoom it is shown with
- */
-export interface ViewportCenter {
-  readonly x: number
-  readonly y: number
-  readonly zoom: number
-}
-
-export const InspectorSubjectSchema = z.discriminatedUnion('type', [
+const InspectorSubjectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('view') }),
   z.object({ type: z.literal('element'), fqn: id<Fqn>() }),
   z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>() }),
@@ -89,7 +64,7 @@ export function isElementSubject(subject: InspectorSubject): subject is ElementS
  */
 export const InspectViewSubject: InspectorSubject = { type: 'view' }
 
-export const RelationshipsBrowserStateSchema = z.object({
+const RelationshipsBrowserStateSchema = z.object({
   subject: id<Fqn>(),
   scope: z.enum(['global', 'view']),
 })
@@ -99,7 +74,7 @@ export const RelationshipsBrowserStateSchema = z.object({
  */
 export type RelationshipsBrowserState = z.infer<typeof RelationshipsBrowserStateSchema>
 
-export const RelationshipDetailsStateSchema = z.union([
+const RelationshipDetailsStateSchema = z.union([
   z.object({ edgeId: id<EdgeId>() }),
   z.object({ source: id<Fqn>(), target: id<Fqn>() }),
 ])
@@ -112,15 +87,11 @@ export type RelationshipDetailsState = z.infer<typeof RelationshipDetailsStateSc
 /** The title of the element, as it was: the tab is titled with it, a dormant one too */
 const title = z.string()
 
-const ExpandedElementSchema = z.preprocess(
-  // saved before the inspector could expand on the deployment model: an element of the model
-  value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
-  z.discriminatedUnion('type', [
-    z.object({ type: z.literal('element'), fqn: id<Fqn>(), title }),
-    z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>(), title }),
-    z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>(), title }),
-  ]),
-)
+export const ExpandedElementSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('element'), fqn: id<Fqn>(), title }),
+  z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>(), title }),
+  z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>(), title }),
+])
 
 /**
  * What the inspector of a tab is expanded on: an element of the model, a deployed instance or a deployment node
@@ -169,20 +140,15 @@ export const SavedTabSchema = z.object({
   /**
    * The element the inspector is expanded on, if it is (tabs saved before it could have none)
    */
-  expandedElement: ExpandedElementSchema.nullable().default(null),
+  expandedElement: z.preprocess(
+    // saved before the inspector could expand on the deployment model: an element of the model
+    value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
+    ExpandedElementSchema.nullable(),
+  ).default(null),
   /**
-   * Only the tab of a shared link has it, until it is shown: what the link has besides the tab itself.
-   * Such a tab was not checked against the model yet, the shell does it when it shows the tab (see `openLinkedTab`)
+   * How the inspector starts, in place of how the user keeps it. Only the tab of a shared link has it, until it is shown
    */
-  link: z.object({
-    /** The docks, in place of the ones the user keeps */
-    section: z.enum(['views', 'elements']),
-    inspector: z.enum(['closed', 'peek', 'pinned']),
-    /** The model diff to select in the project (none, if not given) */
-    diff: z.object({ id: id<DiffId>(), mode: z.enum(['as-is', 'changes', 'to-be']) }).optional(),
-    /** The layout the view is shown in, while its two layouts are compared */
-    comparing: z.enum(['manual', 'auto']).optional(),
-  }).optional(),
+  inspectorStartsAs: z.enum(['closed', 'peek', 'pinned']).optional(),
 })
 
 /**
@@ -202,6 +168,8 @@ export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
   const context = diagram.getSnapshot().context
   // During a walkthrough or a focus, the viewport the user had before it
   const before = context.viewportBefore
+  const nodes = context.xynodes.filter(n => n.selected).map(n => n.data.id)
+  const edges = context.xyedges.filter(e => e.selected).map(e => e.data.id)
   return {
     viewport: { ...(before?.value ?? context.viewport) },
     viewportChangedManually: before?.wasChangedManually ?? context.viewportChangedManually,
@@ -211,30 +179,7 @@ export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
     collapsedFlows: entries(context.collapsedSequenceFlows)
       .filter(([, collapsed]) => collapsed)
       .map(([flowId]) => flowId),
-  }
-}
-
-/**
- * What is in the middle of the canvas of the diagram with this viewport
- */
-export function centerOfViewport(diagram: DiagramActorRef, { x, y, zoom }: ViewportCenter): ViewportCenter {
-  const { width, height } = diagram.getSnapshot().context.xystore.getState()
-  return {
-    x: (width / 2 - x) / zoom,
-    y: (height / 2 - y) / zoom,
-    zoom,
-  }
-}
-
-/**
- * The viewport that has the point in the middle of the canvas of the diagram
- */
-function viewportOfCenter(diagram: DiagramActorRef, { x, y, zoom }: ViewportCenter): ViewportCenter {
-  const { width, height } = diagram.getSnapshot().context.xystore.getState()
-  return {
-    x: width / 2 - x * zoom,
-    y: height / 2 - y * zoom,
-    zoom,
+    ...(nodes.length + edges.length > 0) && { selected: { nodes, edges } },
   }
 }
 
@@ -248,13 +193,12 @@ export function replayDiagramState(diagram: DiagramActorRef, state: DiagramTabSt
     diagram.send({ type: 'sequence.flow.collapse', flowId })
   }
   if (state.viewportChangedManually) {
-    const viewport = state.center ? viewportOfCenter(diagram, state.center) : state.viewport
-    diagram.send({ type: 'xyflow.setViewport', viewport, duration: 0 })
+    diagram.send({ type: 'xyflow.setViewport', viewport: state.viewport, duration: 0 })
     // the user's viewport: the diagram keeps it at once (a walkthrough returns to it), and no fit moves it away
-    diagram.send({ type: 'xyflow.viewportMoved', viewport, manually: true })
+    diagram.send({ type: 'xyflow.viewportMoved', viewport: state.viewport, manually: true })
   }
-  for (const event of state.replay ?? []) {
-    diagram.send(event)
+  if (state.selected) {
+    diagram.send({ type: 'xyflow.select', ...state.selected })
   }
   // `switch (true)` does not narrow these
   if (state.walkthroughStepId) {

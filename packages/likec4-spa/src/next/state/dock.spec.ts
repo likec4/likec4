@@ -211,23 +211,6 @@ describe('dock: storage', () => {
     expect(DockStorage.read().right).toEqual({ mode: 'pinned', pinned: true, width: 400 })
   })
 
-  it('keeps the docks of the user while a shared link has its own, but the sizes shown', () => {
-    const kept = {
-      ...initialDock,
-      left: { ...initialDock.left, open: false, section: 'views' as const },
-      right: { mode: 'pinned' as const, pinned: true, width: 340 },
-    }
-    DockStorage.write({
-      ...initialDock,
-      left: { open: true, width: 320, walkthroughWidth: 500, section: 'elements' },
-      right: { mode: 'closed', pinned: false, width: 400 },
-    }, kept)
-    expect(DockStorage.read()).toMatchObject({
-      left: { open: false, width: 320, walkthroughWidth: 500, section: 'views' },
-      right: { mode: 'pinned', pinned: true, width: 400 },
-    })
-  })
-
   it('reads a value stored before the modes, and starts over from one it does not know', () => {
     stored.set('likec4.next.dock-shell', JSON.stringify({ version: 1, context: { right: { open: false } } }))
     expect(DockStorage.read().right).toEqual({ mode: 'closed', pinned: false, width: initialDock.right.width })

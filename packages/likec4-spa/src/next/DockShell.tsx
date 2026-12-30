@@ -16,14 +16,13 @@ import { deepEqual } from 'fast-equals'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
-import { useLikeC4ProjectContext, useLikeC4ViewContext } from '../context/safeCtx'
+import { useLikeC4ProjectContext } from '../context/safeCtx'
 import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
-import { type DockState, DockStorage, selectStoredDock } from './state/dock'
+import { DockStorage, selectStoredDock } from './state/dock'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
-import { openLinkedTab } from './state/open-shared-tab'
 import { pushRecentView } from './state/recent'
 import { $savedTabs, saveTabs } from './state/saved-tabs'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
@@ -191,9 +190,6 @@ function useShell(
   expanded: ElementSubject | null,
 ): ShellActorRef {
   const editor = useEditorActorLogic()
-  const project = useLikeC4ProjectContext()
-  const viewAtoms = useLikeC4ViewContext()
-  const navigate = useNavigateToTab()
   const features = shellFeatures()
 
   const shell = useShellActorRef(() => ({
@@ -216,8 +212,7 @@ function useShell(
       },
     })),
     dock: DockStorage.read(),
-    // without the tab of a link that was not shown (its view is gone): there is nothing to come back to
-    saved: $savedTabs.get().filter(t => !t.link || t.id === tabId),
+    saved: $savedTabs.get(),
     diagramInput: {
       features,
       zoomable: true,
@@ -261,40 +256,16 @@ function useShell(
     return found?.title ?? nameFromFqn(subject.fqn)
   }
 
-  // The docks as the user keeps them, once a shared link has opened its own over them
-  const keptDock = useRef<DockState | null>(null)
-
   const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
-    const { tabs, dock } = shell.getSnapshot().context
-    const tab = tabs.find(t => t.id === tabId)
-    // not of the shell: saved after it has started, by a shared link opened in the same page
-    const saved = tab ? tab.dormant : $savedTabs.get().find(t => t.id === tabId)
-    const linked = saved?.link && saved.projectId === projectId && saved.viewId === view.id
-      ? openLinkedTab({ tab: saved, view, expanded, project, viewAtoms })
-      : null
-    if (linked) {
-      keptDock.current ??= dock
-      shell.send({ type: 'tab.put', tab: linked.tab })
-      shell.send({ type: 'dock.showLeftSection', section: linked.tab.link?.section ?? 'views' })
-    }
-    const shown = linked ?? {
-      view,
-      diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
-      expanded,
-    }
     shell.send({
       type: 'url.changed',
       tabId,
       projectId,
-      view: shown.view,
-      diff: shown.diff,
+      view,
+      diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
       dynamicViewVariant,
-      expandedElement: shown.expanded ? { ...shown.expanded, title: titleOf(shown.expanded) } : null,
+      expandedElement: expanded ? { ...expanded, title: titleOf(expanded) } : null,
     })
-    // the model does not have what the link expands the inspector on: the URL goes without it
-    if (expanded && !shown.expanded) {
-      navigate({ tabId, projectId, viewId: view.id, dynamicViewVariant, replace: true })
-    }
   })
 
   // `dynamic` is not a dependency on purpose: it sets up a diagram as it is created,
@@ -307,7 +278,7 @@ function useShell(
   useEffect(() => {
     const subscription = shell
       .select(s => selectStoredDock(s.context.dock), deepEqual)
-      .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock, keptDock.current))
+      .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock))
     return () => {
       subscription.unsubscribe()
     }
