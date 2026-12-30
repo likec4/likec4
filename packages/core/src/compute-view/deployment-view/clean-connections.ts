@@ -166,11 +166,13 @@ export function cleanCrossBoundary(
   connections: Connections,
   explicitConnections: Connections = [],
 ): Array<Connection> {
+  // Otherwise a relationship removed below survives on the connection to the parent of its target
+  const withoutRedundant = cleanRedundantRelationships(connections)
   const crossBoundary = differenceConnections(
-    findCrossBoundaryConnections(connections),
+    findCrossBoundaryConnections(withoutRedundant),
     explicitConnections,
   )
-  return differenceConnections(connections, crossBoundary)
+  return differenceConnections(withoutRedundant, crossBoundary)
 }
 
 /**
