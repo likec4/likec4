@@ -12,6 +12,7 @@ declare const SHADOW_STYLE: string
 
 interface ImportMetaEnv {
   readonly VITE_KROKI_D2_SVG_URL?: string
+  readonly VITE_KROKI_PUML_SVG_URL?: string
 }
 
 interface ImportMeta {

@@ -23,6 +23,14 @@ export function convertToXYFlow({ dynamicViewVariant, elementViewVariant, ...par
   const isDynamic = view._type === 'dynamic'
   const isElement = view._type === 'element'
 
+  // Dynamic views have a flow since v1.59, only manual layouts saved before may miss it
+  if (isDynamic && !view.flow) {
+    throw new Error(
+      `Manual layout of dynamic view "${view.id}" was saved by an older version of LikeC4. ` +
+        `Reset the manual layout, or sync it with the latest.`,
+    )
+  }
+
   if (isDynamic && dynamicViewVariant !== 'sequence') {
     const { xynodes, xyedges } = diagramToXY(params)
     return {

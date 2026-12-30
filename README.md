@@ -1,6 +1,6 @@
 # Architecture as a code
 
-[Português (Brasil)](./README.pt-BR.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)
+[Português (Brasil)](./README.pt-BR.md) | [简体中文](./README.zh-CN.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md)
 
 Visualize, collaborate on, and evolve your software architecture with always up-to-date, live diagrams generated from your code.
 
@@ -44,8 +44,6 @@ And result:
 
 Template repository - [likec4/template](https://github.com/likec4/template)\
 Deployed - [https://template.likec4.dev](https://template.likec4.dev/view/index)
-
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
 
 Check [Tutorial](https://likec4.dev/tutorial/) - for a quick overview of LikeC4.
 

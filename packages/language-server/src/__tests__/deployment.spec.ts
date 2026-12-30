@@ -1,5 +1,5 @@
-import { describe, it } from 'vitest'
-import { createTestServices } from '../test/testServices'
+import { describe } from 'vitest'
+import { test as it } from '../test'
 import { test } from './asserts'
 
 describe('Deployment model:', () => {
@@ -162,8 +162,8 @@ describe('Deployment model:', () => {
       }
     `
 
-    it('resolve global deployment ref', async ({ expect }) => {
-      const { parse, validateAll } = createTestServices()
+    it('resolve global deployment ref', async ({ expect, t }) => {
+      const { parse, validateAll } = t
       await parse(`
         specification {
           element component
@@ -238,8 +238,8 @@ describe('Deployment model:', () => {
       }
     `
 
-    it('builds a bidirectional deployment relation with a tail arrow', async ({ expect }) => {
-      const { parse, validateAll, buildModel } = createTestServices()
+    it('builds a bidirectional deployment relation with a tail arrow', async ({ expect, t }) => {
+      const { parse, validateAll, buildModel } = t
       await parse(`
         specification {
           deploymentNode node

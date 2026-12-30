@@ -3,7 +3,8 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, it } from 'node:test'
+import { afterEach, before, describe, it } from 'node:test'
+import { csharpActionRules } from './code-to-likec4-csharp-rules.mjs'
 
 const repoRoot = path.resolve(import.meta.dirname, '..')
 const skillDir = path.join(repoRoot, 'skills/code-to-likec4')
@@ -368,4 +369,841 @@ void describe('code-to-likec4 skill', () => {
     assert.ok(!files.includes('.github/scripts/ci.py'))
     assert.ok(!files.includes('out/bundle.py'))
   })
+
+  void it('scans Java: Spring routes, imports, wildcard and same-package references', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const pkg = path.join(root, 'src/main/java/com/example')
+    for (const dir of ['web', 'service', 'repo']) mkdirSync(path.join(pkg, dir), { recursive: true })
+    mkdirSync(path.join(root, 'src/test/java/com/example'), { recursive: true })
+
+    writeFileSync(
+      path.join(pkg, 'web/UserController.java'),
+      [
+        'package com.example.web;',
+        '',
+        'import com.example.service.UserService;',
+        'import org.springframework.web.bind.annotation.*;',
+        '',
+        '@RestController',
+        '@RequestMapping("/api/users")',
+        'public class UserController {',
+        '  private final UserService users;',
+        '  public UserController(UserService users) { this.users = users; }',
+        '',
+        '  @GetMapping',
+        '  public java.util.List<String> list() { return users.names(); }',
+        '',
+        '  @GetMapping(value = "/{id}", produces = "application/json")',
+        '  public String get(@PathVariable("id") String id) { return id; }',
+        '',
+        '  @PostMapping(produces = "application/json")',
+        '  @ResponseStatus(org.springframework.http.HttpStatus.CREATED)',
+        '  public String create(@RequestBody String body) { return body; }',
+        '',
+        '  @RequestMapping(path = {"/legacy", "/old"}, method = RequestMethod.DELETE)',
+        '  public void remove() {}',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(pkg, 'service/UserService.java'),
+      [
+        'package com.example.service;',
+        '',
+        'import com.example.repo.*;',
+        '',
+        '@Service',
+        'public class UserService extends BaseService implements java.io.Serializable {',
+        '  private final UserRepository repo;',
+        '  public UserService(UserRepository repo) { this.repo = repo; }',
+        '  public java.util.List<String> names() { return java.util.List.of(); }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(pkg, 'service/BaseService.java'),
+      'package com.example.service;\n\npublic abstract class BaseService {}\n',
+    )
+    writeFileSync(
+      path.join(pkg, 'repo/UserRepository.java'),
+      [
+        'package com.example.repo;',
+        '',
+        'import org.springframework.data.jpa.repository.JpaRepository;',
+        '',
+        'public interface UserRepository extends JpaRepository<User, String> {}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(pkg, 'repo/User.java'), 'package com.example.repo;\n\npublic record User(String id) {}\n')
+    writeFileSync(path.join(pkg, 'repo/Audit.java'), 'package com.example.repo;\n\npublic enum Audit { ON, OFF }\n')
+    writeFileSync(
+      path.join(root, 'src/test/java/com/example/UserControllerTest.java'),
+      'package com.example;\n\nclass UserControllerTest {}\n',
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const labeled = path.join(root, 'ir.labeled.json')
+    const out = path.join(root, 'generated')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.java`) && !e.symbol)
+    assert.ok(!scanned.elements.some((e) => e.file.endsWith('UserControllerTest.java')))
+    assert.equal(file('UserController').lang, 'java')
+    assert.deepEqual(file('UserController')._rawImports, ['src/main/java/com/example/service/UserService.java'])
+    assert.deepEqual(file('UserService')._rawImports, [
+      'src/main/java/com/example/repo/UserRepository.java',
+      'src/main/java/com/example/service/BaseService.java',
+    ])
+    assert.deepEqual(file('UserService').extends, ['BaseService', 'Serializable'])
+    assert.deepEqual(file('UserRepository')._rawImports, ['src/main/java/com/example/repo/User.java'])
+    assert.ok(!scanned.elements.some((e) => e.symbol === 'UserController'))
+    const routes = Object.fromEntries(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, [e.route, e.line]]))
+    assert.deepEqual(routes, {
+      list: ['GET /api/users', 12],
+      get: ['GET /api/users/{id}', 15],
+      create: ['POST /api/users', 18],
+      remove: ['DELETE /api/users/legacy', 22],
+    })
+    assert.ok(scanned.proposals.some((p) => p.title === 'Relational Database' && p.technology === 'JPA'))
+    assert.ok(scanned.proposals.some((p) => p.kind === 'person' && p.title === 'Client'))
+
+    run('auto-label.mjs', ['--in', ir, '--out', labeled, '--system', 'demo'])
+    run('emit.mjs', ['--in', labeled, '--out', out, '--system', 'demo'])
+    const model = readFileSync(path.join(out, 'model.c4'), 'utf8')
+    assert.match(model, /demo\.src\.UserController -> demo\.src\.UserService\n/)
+    assert.match(model, /demo\.src\.UserService -> demo\.src\.UserRepository\n/)
+    assert.match(model, /demo\.src\.UserService -> demo\.src\.BaseService\n/)
+    assert.match(model, /demo\.src\.UserRepository -> demo\.src\.User\n/)
+    assert.doesNotMatch(model, /-> demo\.src\.Audit/)
+    assert.match(model, /description 'DELETE \/api\/users\/legacy'/)
+  })
+
+  void it('ignores Java annotations in comments, strings and nested types', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    mkdirSync(path.join(root, 'src'), { recursive: true })
+    writeFileSync(
+      path.join(root, 'src/Api.java'),
+      [
+        'package demo;',
+        '',
+        '// @GetMapping("/commented")',
+        '/* @PostMapping("/blocked") class Fake {} */',
+        '@RestController',
+        'public class Api {',
+        '  static final String DOCS = "http://x/@GetMapping(\\"/str\\") { class Str";',
+        '  static final char BRACE = \'{\';',
+        '',
+        '  @GetMapping("/ok")',
+        '  String ok() { return DOCS; }',
+        '',
+        '  static class Nested {',
+        '    @GetMapping("/nested")',
+        '    String nested() { return ""; }',
+        '  }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [['ok', 'GET /ok']])
+    assert.deepEqual(scanned.elements.filter((e) => e.symbol).map((e) => e.symbol), ['ok'])
+  })
+
+  void it('scopes Java prefixes per class, skips Feign clients and keeps overloads and duplicate modules apart', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const a = path.join(root, 'a/src/main/java/com/x')
+    const b = path.join(root, 'b/src/main/java/com/x')
+    for (const dir of [a, b, path.join(root, 'a/src/integrationTest/java/com/x')]) mkdirSync(dir, { recursive: true })
+    writeFileSync(path.join(a, 'Shared.java'), 'package com.x;\npublic class Shared {}\n')
+    writeFileSync(path.join(b, 'Shared.java'), 'package com.x;\npublic class Shared {}\n')
+    writeFileSync(path.join(b, 'UsesShared.java'), 'package com.x;\nclass UsesShared { Shared s; int n = MAX_SIZE; }\n')
+    writeFileSync(path.join(a, 'package-info.java'), 'package com.x;\n')
+    writeFileSync(
+      path.join(root, 'a/src/integrationTest/java/com/x/FlowCheck.java'),
+      'package com.x;\nclass FlowCheck {}\n',
+    )
+    writeFileSync(
+      path.join(a, 'Health.java'),
+      [
+        'package com.x;',
+        '',
+        'import jakarta.persistence.Entity;',
+        '',
+        '@RestController',
+        '@RequestMapping("/api")',
+        'public class Health {',
+        '  @GetMapping("/health") String health() { return ""; }',
+        '  @GetMapping(Paths.ITEM) String item() { return ""; }',
+        '  @RequestMapping(value = "/both", method = {RequestMethod.GET, RequestMethod.POST}) String both() { return ""; }',
+        '  @PostMapping("/save") String save(String a) { return a; }',
+        '  @PostMapping("/save2") String save(String a, String b) { return b; }',
+        '  @GetMapping("/sized") public @Size(max = 3) String sized() { return ""; }',
+        '  @org.springframework.web.bind.annotation.DeleteMapping("/gone") void gone() {}',
+        '}',
+        '',
+        '@RestController',
+        'class Other {',
+        '  @GetMapping("/other") String other() { return ""; }',
+        '}',
+        '',
+        '@FeignClient(name = "remote")',
+        'interface RemoteClient {',
+        '  @GetMapping("/remote") String remote();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['health_get', 'GET /api/health'],
+      ['item', 'GET /api/<Paths.ITEM>'],
+      ['both', 'GET,POST /api/both'],
+      ['save', 'POST /api/save'],
+      ['save_post', 'POST /api/save2'],
+      ['sized', 'GET /api/sized'],
+      ['gone', 'DELETE /api/gone'],
+      ['other_get', 'GET /other'],
+    ])
+    const uses = scanned.elements.find((e) => e.file.endsWith('UsesShared.java'))
+    assert.deepEqual(uses._rawImports, ['b/src/main/java/com/x/Shared.java'])
+    const shared = scanned.elements.filter((e) => e.file.endsWith('Shared.java') && !e.file.endsWith('UsesShared.java'))
+    assert.ok(shared.every((e) => e._rawImports.length === 0))
+    assert.ok(!scanned.elements.some((e) => /package-info|FlowCheck/.test(e.file)))
+    assert.ok(scanned.proposals.some((p) => p.source === 'client-lib:jakarta-persistence'))
+  })
+
+  void it('combines class-level request methods and resolves Java names like javac', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src/contest/java')
+    for (const dir of ['demo', 'mine', 'other']) mkdirSync(path.join(src, dir), { recursive: true })
+    mkdirSync(path.join(root, 'src/latest/java/other'), { recursive: true })
+    mkdirSync(path.join(root, 'src/testFixtures/java/demo'), { recursive: true })
+    writeFileSync(path.join(src, 'demo/Service.java'), 'package demo;\npublic class Service {}\n')
+    writeFileSync(
+      path.join(root, 'src/latest/java/other/Client.java'),
+      'package other;\nclass Client { demo.Service service; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/Helper.java'), 'package mine;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Helper.java'), 'package other;\npublic class Helper {}\n')
+    writeFileSync(path.join(src, 'other/Tool.java'), 'package other;\npublic class Tool {}\n')
+    writeFileSync(
+      path.join(src, 'mine/UsesHelper.java'),
+      'package mine;\nimport other.*;\nclass UsesHelper { Helper h; Tool t; }\n',
+    )
+    writeFileSync(path.join(src, 'mine/package-info.java'), 'package mine;\n')
+    writeFileSync(path.join(root, 'src/testFixtures/java/demo/Fixture.java'), 'package demo;\nclass Fixture {}\n')
+    writeFileSync(
+      path.join(src, 'mine/Api.java'),
+      [
+        'package mine;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @RequestMapping("/save") String save() { return ""; }',
+        '  @GetMapping("/read") String read() { return ""; }',
+        '}',
+        '',
+        '@RestController',
+        '@RequestMapping("/open")',
+        'class Open {',
+        '  @RequestMapping("/any") String any() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 7 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['read', 'POST,GET /api/read'],
+      ['any', 'ALL /open/any'],
+    ])
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.java`) && !e.symbol)
+    assert.deepEqual(file('Client')._rawImports, ['src/contest/java/demo/Service.java'])
+    assert.deepEqual(file('UsesHelper')._rawImports, [
+      'src/contest/java/mine/Helper.java',
+      'src/contest/java/other/Tool.java',
+    ])
+    assert.ok(!scanned.elements.some((e) => e.file.endsWith('Fixture.java')))
+  })
+
+  void it('reads request methods outside string arguments and skips test source sets under a src root', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const src = path.join(root, 'src')
+    for (const dir of ['main', 'integrationTest', 'testFixtures']) {
+      mkdirSync(path.join(src, dir, 'java/demo'), { recursive: true })
+    }
+    writeFileSync(path.join(src, 'integrationTest/java/demo/Flow.java'), 'package demo;\nclass Flow {}\n')
+    writeFileSync(path.join(src, 'testFixtures/java/demo/Support.java'), 'package demo;\nclass Support {}\n')
+    writeFileSync(
+      path.join(src, 'main/java/demo/Api.java'),
+      [
+        'package demo;',
+        '',
+        '@RestController',
+        '@RequestMapping(path = "/api", params = "method=GET", method = RequestMethod.POST)',
+        'public class Api {',
+        '  @PostMapping("/save") String save() { return ""; }',
+        '  @RequestMapping(value = "/find", headers = "X-method=PUT") String find() { return ""; }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', src, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 1 java files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [
+      ['save', 'POST /api/save'],
+      ['find', 'POST /api/find'],
+    ])
+  })
+
+  void it('scans C#: ASP.NET Core controllers, minimal APIs, usings and namespaces', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const dir of ['Api/Controllers', 'Core/Services', 'Core/Data']) {
+      mkdirSync(path.join(root, dir), { recursive: true })
+    }
+    writeFileSync(
+      path.join(root, 'Api/Controllers/UsersController.cs'),
+      [
+        'using Microsoft.AspNetCore.Mvc;',
+        'using Demo.Core.Services;',
+        'using Audit = Demo.Core.Services.AuditLog;',
+        '',
+        'namespace Demo.Api.Controllers;',
+        '',
+        '[ApiController]',
+        '[Route("api/[controller]")]',
+        'public class UsersController(UserService users, Audit audit) : ControllerBase',
+        '{',
+        '    [HttpGet]',
+        '    public ActionResult<IEnumerable<string>> List() => Ok(users.Names());',
+        '',
+        '    [HttpGet("{id:int}", Name = "GetUser")]',
+        '    public async Task<ActionResult<string>> Get(int id) => await Task.FromResult($"{id}");',
+        '',
+        '    [HttpPost]',
+        '    [Route("create")]',
+        '    public IActionResult Create([FromBody] string body) => Ok(body);',
+        '',
+        '    [HttpPut("{id}"), HttpPatch("{id}/partial")]',
+        '    public IActionResult Update(int id) => Ok();',
+        '',
+        '    [HttpDelete("/admin/[action]")]',
+        '    public IActionResult Purge() => Ok();',
+        '',
+        '    [Route("legacy")]',
+        '    public IActionResult Legacy() => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Api/Controllers/HomeController.cs'),
+      'namespace Demo.Api.Controllers;\n\npublic class HomeController : Controller\n{\n    [HttpGet]\n    public IActionResult Index() => View();\n}\n',
+    )
+    writeFileSync(
+      path.join(root, 'Api/Program.cs'),
+      [
+        'using Demo.Core.Data;',
+        '',
+        'var app = WebApplication.CreateBuilder(args).Build();',
+        'app.MapGet("/", () => "ok");',
+        'var todos = app.MapGroup("/todos");',
+        'todos.MapGet("/", (AppDb db) => db.Todos);',
+        'todos.MapPost("/{id}", (int id) => id);',
+        'app.MapGroup("/api").MapGroup("v2").MapDelete("items/{id}", (int id) => id);',
+        'app.MapMethods("/check", [HttpMethods.Options, "HEAD"], () => "GET");',
+        'app.MapGet(Handlers.Health);',
+        'app.Run();',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Core/Services/UserService.cs'),
+      [
+        'namespace Demo.Core',
+        '{',
+        '    namespace Services',
+        '    {',
+        '        using Demo.Core.Data;',
+        '',
+        '        public partial class UserService : ServiceBase<AppDb>, IUserService',
+        '        {',
+        '            private readonly AppDb _db;',
+        '            public IEnumerable<string> Names() => [];',
+        '        }',
+        '',
+        '        public interface IUserService { }',
+        '',
+        '        public abstract class ServiceBase<T> where T : class { }',
+        '',
+        '        public sealed class AuditLog { }',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'Core/Services/UserService.Queries.cs'),
+      'namespace Demo.Core.Services;\n\npublic partial class UserService\n{\n    public int Count() => 0;\n}\n',
+    )
+    writeFileSync(
+      path.join(root, 'Core/Data/AppDb.cs'),
+      [
+        'using Microsoft.EntityFrameworkCore;',
+        'using StackExchange.Redis;',
+        '',
+        'namespace Demo.Core.Data;',
+        '',
+        'public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)',
+        '{',
+        '    public DbSet<Todo> Todos => Set<Todo>();',
+        '}',
+        '',
+        'public record Todo(int Id, string Title);',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    const labeled = path.join(root, 'ir.labeled.json')
+    const out = path.join(root, 'generated')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /scan\.mjs: 0 ts\/js files \+ 0 java files \+ 6 c# files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    const file = (name) => scanned.elements.find((e) => e.file.endsWith(`/${name}.cs`) && !e.symbol)
+    assert.equal(file('UsersController').lang, 'cs')
+    // `UserService` resolves to one of its partial files; the alias resolves to the file declaring AuditLog.
+    assert.deepEqual(file('UsersController')._rawImports, [
+      'Core/Services/UserService.Queries.cs',
+      'Core/Services/UserService.cs',
+    ])
+    assert.deepEqual(file('UsersController').extends, ['ControllerBase'])
+    assert.deepEqual(file('UserService')._rawImports, ['Core/Data/AppDb.cs'])
+    assert.deepEqual(file('UserService').extends, ['ServiceBase', 'IUserService'])
+    assert.deepEqual(file('Program')._rawImports, ['Core/Data/AppDb.cs'])
+    assert.deepEqual(file('AppDb').extends, ['DbContext'])
+    assert.deepEqual(
+      scanned.elements.filter((e) => e.symbolKind === 'class').map((e) => e.symbol).sort(),
+      ['AuditLog', 'IUserService', 'ServiceBase', 'Todo'],
+    )
+    const routes = Object.fromEntries(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, [e.route, e.line]]))
+    assert.deepEqual(routes, {
+      'List': ['GET /api/Users', 11],
+      'Get': ['GET /api/Users/{id:int}', 14],
+      'Create': ['POST /api/Users/create', 17],
+      'Update': ['PUT /api/Users/{id}', 21],
+      'Update_patch': ['PATCH /api/Users/{id}/partial', 21],
+      'Purge': ['DELETE /admin/Purge', 24],
+      'Legacy': ['ALL /api/Users/legacy', 27],
+      'Index': ['GET /Home/Index', 5],
+      'GET /': ['GET /', 4],
+      'GET /todos': ['GET /todos', 6],
+      'POST /todos/{id}': ['POST /todos/{id}', 7],
+      'DELETE /api/v2/items/{id}': ['DELETE /api/v2/items/{id}', 8],
+      'OPTIONS,HEAD /check': ['OPTIONS,HEAD /check', 9],
+    })
+    assert.ok(scanned.proposals.some((p) => p.title === 'Relational Database' && p.technology === 'EF Core'))
+    assert.ok(scanned.proposals.some((p) => p.source === 'client-lib:StackExchange-Redis'))
+    assert.ok(scanned.proposals.some((p) => p.kind === 'person' && p.title === 'Client'))
+
+    run('auto-label.mjs', ['--in', ir, '--out', labeled, '--system', 'demo'])
+    run('emit.mjs', ['--in', labeled, '--out', out, '--system', 'demo'])
+    const model = readFileSync(path.join(out, 'model.c4'), 'utf8')
+    assert.match(model, /demo\.Api\.UsersController -> demo\.Core\.UserService\n/)
+    // emit.mjs names a file element after the file name up to its first dot, so the partial part takes `UserService`.
+    assert.match(model, /demo\.Core\.UserService_2 -> demo\.Core\.AppDb\n/)
+    assert.match(model, /demo\.Api\.Program -> demo\.Core\.AppDb\n/)
+    assert.match(model, /description 'DELETE \/admin\/Purge'/)
+  })
+
+  void it('ignores C# attributes in comments and strings, and skips tests, generated files and nested types', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (
+      const dir of ['Web/obj/Debug', 'Web/Migrations', 'Web.Tests', 'tests/Web.IntegrationTests', 'Shared', 'Other']
+    ) {
+      mkdirSync(path.join(root, dir), { recursive: true })
+    }
+    writeFileSync(path.join(root, 'Web/Web.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+    writeFileSync(path.join(root, 'Other/Other.csproj'), '<Project Sdk="Microsoft.NET.Sdk" />\n')
+    writeFileSync(path.join(root, 'Web/GlobalUsings.cs'), 'global using Demo.Shared;\n')
+    writeFileSync(path.join(root, 'Shared/Clock.cs'), 'namespace Demo.Shared;\n\npublic class Clock { }\n')
+    writeFileSync(path.join(root, 'Other/Uses.cs'), 'namespace Demo.Other;\n\npublic class Uses { Clock c; }\n')
+    writeFileSync(
+      path.join(root, 'Web/Api.cs'),
+      [
+        '﻿namespace Demo.Web;',
+        '',
+        '// [HttpGet("commented")]',
+        '/* [HttpPost("blocked")] class Fake { } */',
+        '[Route("api")]',
+        'public class Api : ControllerBase',
+        '{',
+        '    const string Doc = @"[HttpGet(""verbatim"")] { class Str";',
+        '    const string Raw = """',
+        '        [HttpGet("raw")] }',
+        '        """;',
+        '    const char Brace = \'{\';',
+        '    Clock clock;',
+        '',
+        '    [HttpGet("ok")]',
+        '    public string Ok() => Doc;',
+        '',
+        '    public class Nested',
+        '    {',
+        '        [HttpGet("nested")]',
+        '        public string Inner() => "";',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(root, 'Web/obj/Debug/Api.g.cs'), 'namespace Demo.Web;\npublic class Generated { }\n')
+    writeFileSync(path.join(root, 'Web/Api.Designer.cs'), 'namespace Demo.Web;\npublic partial class Designer { }\n')
+    writeFileSync(
+      path.join(root, 'Web/Migrations/20240101120000_Init.cs'),
+      'namespace Demo.Web;\npublic class Init { }\n',
+    )
+    writeFileSync(path.join(root, 'Web/Migrations/AppDbModelSnapshot.cs'), 'namespace Demo.Web;\nclass Snap { }\n')
+    writeFileSync(path.join(root, 'Web.Tests/ApiTests.cs'), 'namespace Demo.Web.Tests;\npublic class ApiTests { }\n')
+    writeFileSync(path.join(root, 'tests/Web.IntegrationTests/Flow.cs'), 'namespace Demo;\npublic class Flow { }\n')
+
+    const ir = path.join(root, 'ir.json')
+    const result = runFail('scan.mjs', ['--root', root, '--out', ir])
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stderr, /\+ 4 c# files/)
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]), [['Ok', 'GET /api/ok']])
+    assert.deepEqual(scanned.elements.filter((e) => e.symbol).map((e) => e.symbol), ['Ok'])
+    const api = scanned.elements.find((e) => e.file === 'Web/Api.cs' && !e.symbol)
+    assert.equal(api._module, 'Demo.Web.Api')
+    // The global using of the Web project reaches Web/Api.cs, not the Other project.
+    assert.deepEqual(api._rawImports, ['Shared/Clock.cs'])
+    assert.deepEqual(scanned.elements.find((e) => e.file === 'Other/Uses.cs')._rawImports, [])
+  })
+
+  void it('inherits C# controller routes, routes plain actions by convention and reads tricky literals', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    writeFileSync(
+      path.join(root, 'BaseApiController.cs'),
+      [
+        'namespace App;',
+        '',
+        '[ApiController]',
+        '[Route("api/[controller]")]',
+        'public abstract class BaseApiController : ControllerBase',
+        '{',
+        '    [HttpGet("health")]',
+        '    public IActionResult Health() => Ok();',
+        '',
+        '    [HttpGet("health/{part}")]',
+        '    public IActionResult Health(string part) => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    for (const version of ['V1', 'V2']) {
+      mkdirSync(path.join(root, version))
+      writeFileSync(
+        path.join(root, version, 'ItemsController.cs'),
+        [
+          `namespace App.${version};`,
+          '',
+          '#nullable enable',
+          '#region Items',
+          '[ApiController]',
+          `[Route("${version.toLowerCase()}/items")]`,
+          `[Route("api/${version.toLowerCase()}/items")]`,
+          'public class ItemsController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult List() => Ok();',
+          '}',
+          '#endregion',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(
+      path.join(root, 'OrdersController.cs'),
+      [
+        'namespace App;',
+        '',
+        'public class OrdersController : BaseApiController',
+        '{',
+        '    const string Quote = @"""";',
+        '    string Label(bool open) => $"{(open ? "{" : "}")}";',
+        '',
+        '    [HttpGet("{id}")]',
+        '    public (int, string) Get(int id) => (id, "");',
+        '',
+        '    [HttpPost("[action]")]',
+        '    public async Task<IActionResult> CreateAsync() => Ok();',
+        '',
+        '    public IActionResult Unrouted() => Ok();',
+        '',
+        '    public IActionResult Wrap<T>(T value) => Ok(value);',
+        '}',
+        '',
+        'public class Later : Dep { }',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(
+      path.join(root, 'HomeController.cs'),
+      [
+        'namespace App;',
+        '',
+        'public class HomeController : Controller',
+        '{',
+        '    public HomeController() { }',
+        '    public IActionResult Index() => View();',
+        '    public async Task<IActionResult> AboutAsync() => View();',
+        '    [NonAction] public string Helper() => "";',
+        '    [HttpPost] public IActionResult Save() => View();',
+        '    [AcceptVerbs(HttpVerbs.Get | HttpVerbs.Head)] public ActionResult Ping() => View();',
+        '    public static void Tool() { }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+    writeFileSync(path.join(root, 'Dep.cs'), 'namespace App;\n\npublic class Dep { }\n')
+    writeFileSync(
+      path.join(root, 'Program.cs'),
+      [
+        'var app = WebApplication.Create(args);',
+        'foreach (var record in records) { }',
+        'app.MapGroup("/todos").WithTags("Todos").MapGet("/{id}", (int id) => id);',
+        'app.Run();',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route]).sort(), [
+      ['AboutAsync', 'ALL /Home/About'],
+      ['CreateAsync', 'POST /api/Orders/Create'],
+      ['GET /todos/{id}', 'GET /todos/{id}'],
+      ['Get', 'GET /api/Orders/{id}'],
+      ['Health', 'GET /api/Orders/health'],
+      ['Health_get', 'GET /api/Orders/health/{part}'],
+      ['Index', 'ALL /Home/Index'],
+      ['List', 'GET /v1/items'],
+      ['List', 'GET /v2/items'],
+      ['List_get', 'GET /api/v1/items'],
+      ['List_get', 'GET /api/v2/items'],
+      ['Ping', 'GET,HEAD /Home/Ping'],
+      ['Save', 'POST /Home/Save'],
+      ['Unrouted', 'ALL /api/Orders'],
+    ])
+    const health = scanned.elements.find((e) => e.symbol === 'Health')
+    assert.equal(health.file, 'OrdersController.cs')
+    assert.deepEqual(scanned.elements.filter((e) => e.symbolKind === 'class').map((e) => [e.symbol, e.extends]), [
+      ['Later', ['Dep']],
+    ])
+    const orders = scanned.elements.find((e) => e.file === 'OrdersController.cs' && !e.symbol)
+    assert.deepEqual(orders._rawImports, ['BaseApiController.cs', 'Dep.cs'])
+  })
+
+  void it('keeps same-named C# controllers of different projects apart and follows qualified bases', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const service of ['orders', 'payments']) {
+      mkdirSync(path.join(root, service))
+      writeFileSync(path.join(root, service, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      writeFileSync(
+        path.join(root, service, 'HealthController.cs'),
+        [
+          'namespace Api.Controllers;',
+          '',
+          `[Route("${service}/health")]`,
+          'public class HealthController : ControllerBase',
+          '{',
+          '    [HttpGet]',
+          '    public IActionResult Get() => Ok();',
+          '}',
+          '',
+        ].join('\n'),
+      )
+    }
+    writeFileSync(
+      path.join(root, 'orders', 'OrdersController.cs'),
+      [
+        'namespace Api.V1',
+        '{',
+        '    [Route("api/v1/orders")]',
+        '    public class OrdersController : ControllerBase',
+        '    {',
+        '        [HttpGet]',
+        '        public IActionResult List() => Ok();',
+        '    }',
+        '}',
+        'namespace Api.V2',
+        '{',
+        '    [Route("api/v2/orders")]',
+        '    public class OrdersController : Api.V1.OrdersController',
+        '    {',
+        '        [HttpGet("{id}")]',
+        '        public IActionResult Get(int id) => Ok();',
+        '    }',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.file, e.route]).sort(), [
+      ['orders/HealthController.cs', 'GET /orders/health'],
+      ['orders/OrdersController.cs', 'GET /api/v1/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders'],
+      ['orders/OrdersController.cs', 'GET /api/v2/orders/{id}'],
+      ['payments/HealthController.cs', 'GET /payments/health'],
+    ])
+  })
+
+  void it('finds the base of a C# controller through the usings of its file or project', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    const write = (file, ...lines) => {
+      mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+      writeFileSync(path.join(root, file), `${lines.join('\n')}\n`)
+    }
+    for (const project of ['Common', 'Core', 'Orders', 'Payments', 'Zeta']) {
+      write(`${project}/${project}.csproj`, '<Project Sdk="Microsoft.NET.Sdk.Web" />')
+    }
+    // Decoys in the same project and around `Core`, so that the listing order cannot pick the right base by luck.
+    for (
+      const [file, ns] of [['Common', 'Common'], ['Core', 'Core'], ['Orders/Admin', 'Orders.Admin'], ['Zeta', 'Zeta']]
+    ) {
+      write(
+        `${file}/ApiBase.cs`,
+        `namespace ${ns};`,
+        `[Route("${ns.toLowerCase()}/[controller]")]`,
+        'public abstract class ApiBase<TKey> : ControllerBase',
+        '{',
+        '    [HttpGet("{id}")] public virtual IActionResult Get(TKey id) => Ok();',
+        '    [HttpGet("by-name/{name}")] public virtual IActionResult Get(string name) => Ok();',
+        '}',
+      )
+    }
+    write('Payments/GlobalUsings.cs', 'global using Core;')
+    for (const [name, using] of [['Orders', 'using Core;'], ['Payments', '']]) {
+      write(
+        `${name}/${name}Controller.cs`,
+        using,
+        `namespace ${name}.Controllers;`,
+        `public class ${name}Controller : ApiBase<Guid>`,
+        '{',
+        '    [HttpGet("find/{id}")] public override IActionResult Get(Guid id) => Ok();',
+        '}',
+      )
+    }
+
+    const { elements } = JSON.parse(run('scan.mjs', ['--root', root, '--out', '-']))
+    assert.deepEqual(elements.filter((e) => e.route).map((e) => [e.file, e.route]).sort(), [
+      ['Orders/OrdersController.cs', 'GET /core/Orders/by-name/{name}'],
+      ['Orders/OrdersController.cs', 'GET /core/Orders/find/{id}'],
+      ['Payments/PaymentsController.cs', 'GET /core/Payments/by-name/{name}'],
+      ['Payments/PaymentsController.cs', 'GET /core/Payments/find/{id}'],
+    ])
+  })
+
+  void it('shows C# route constants by name and reports actions where the controller declares them', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    writeFileSync(
+      path.join(root, 'OrdersController.cs'),
+      [
+        '[Route(Routes.Base + "/[controller]")]',
+        'public abstract class OrdersBase : ControllerBase',
+        '{',
+        '    [HttpGet(Routes.Item)] public virtual IActionResult Get() => Ok();',
+        '    [HttpGet("list")] public IActionResult List() => Ok();',
+        '}',
+        '',
+        '[Tags("orders")]',
+        'public class OrdersController : OrdersBase',
+        '{',
+        '    [HttpGet($"{Routes.Item}/lines"), ActionName("Lines")] public IActionResult Lines() => Ok();',
+        '    public override IActionResult Get() => Ok();',
+        '}',
+        '',
+      ].join('\n'),
+    )
+
+    const ir = path.join(root, 'ir.json')
+    run('scan.mjs', ['--root', root, '--out', ir])
+
+    const scanned = JSON.parse(readFileSync(ir, 'utf8'))
+    assert.deepEqual(scanned.elements.filter((e) => e.route).map((e) => [e.symbol, e.route, e.line]), [
+      ['Lines', 'GET /<Routes.Base>/Orders/<Routes.Item>/lines', 11],
+      ['Get', 'GET /<Routes.Base>/Orders/<Routes.Item>', 12],
+      ['List', 'GET /<Routes.Base>/Orders/list', 9],
+    ])
+  })
+})
+
+void describe('code-to-likec4 finds the C# routes ASP.NET Core serves', () => {
+  const routes = new Map()
+
+  // One scan for all rules, each in a project of its own.
+  before(() => {
+    const root = mkdtempSync(path.join(tmpdir(), 'code-to-likec4-'))
+    tempRoots.push(root)
+    for (const [i, { source }] of csharpActionRules.entries()) {
+      mkdirSync(path.join(root, `rule${i}`))
+      writeFileSync(path.join(root, `rule${i}`, 'Api.csproj'), '<Project Sdk="Microsoft.NET.Sdk.Web" />\n')
+      writeFileSync(path.join(root, `rule${i}`, 'Api.cs'), `namespace Rules\n{\n${source}\n}\n`)
+    }
+    const { elements } = JSON.parse(run('scan.mjs', ['--root', root, '--out', '-']))
+    for (const { file, route } of elements.filter((e) => e.route)) {
+      routes.set(file, [...(routes.get(file) ?? []), route])
+    }
+  })
+
+  for (const [i, { rule, routes: served }] of csharpActionRules.entries()) {
+    void it(rule, () => {
+      assert.deepEqual(routes.get(`rule${i}/Api.cs`)?.sort(), served.toSorted())
+    })
+  }
 })

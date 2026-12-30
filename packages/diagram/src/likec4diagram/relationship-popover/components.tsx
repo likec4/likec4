@@ -4,13 +4,14 @@
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 import type { Color } from '@likec4/core/types'
-import type { PropsWithChildren } from 'react'
+import type { ComponentPropsWithRef } from 'react'
 import { styled } from '@likec4/styles/jsx'
 import { txt } from '@likec4/styles/patterns'
 
-export const Endpoint = ({ children, likec4color }: PropsWithChildren<{ likec4color: Color }>) => {
+export const Endpoint = ({ likec4color, ...props }: ComponentPropsWithRef<'div'> & { likec4color: Color }) => {
   return (
     <div
+      {...props}
       data-likec4-color={likec4color}
       className={txt({
         size: 'xxs',
@@ -32,20 +33,19 @@ export const Endpoint = ({ children, likec4color }: PropsWithChildren<{ likec4co
         },
       })}
       style={{ minWidth: 0, maxWidth: 160 }}
-    >
-      {children}
-    </div>
+    />
   )
 }
 
 export const RelationshipTitle = styled('div', {
   base: {
-    whiteSpaceCollapse: 'preserve-breaks',
+    whiteSpace: 'preserve-breaks',
     fontSize: 'sm',
     lineHeight: 'sm',
     userSelect: 'all',
     overflowWrap: 'anywhere',
-    wordBreak: 'break-word',
     minWidth: '0',
+    wordBreak: 'break-all',
+    textWrap: 'balance',
   },
 })

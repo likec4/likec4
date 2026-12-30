@@ -8,9 +8,8 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { DiagramEdge, DiagramNode, EdgeId, ViewId } from '@likec4/core/types'
 import { autoPlacement, autoUpdate, computePosition, hide, offset, size } from '@floating-ui/dom'
-import { nameFromFqn } from '@likec4/core'
 import { css, cx } from '@likec4/styles/css'
-import { Box, HStack, styled, VStack } from '@likec4/styles/jsx'
+import { Box, HStack, styled, Txt, VStack } from '@likec4/styles/jsx'
 import { bleed } from '@likec4/styles/patterns'
 import { token } from '@likec4/styles/tokens'
 import {
@@ -33,6 +32,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -45,10 +45,12 @@ import { useRootContainerRef } from '../../context'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { selectDiagramContext, useDiagram, useDiagramSelector, useOnDiagramEvent } from '../../hooks/useDiagram'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
+import { computeEdgeDetailsViewData } from '../../overlays/relationship-details/compute'
 import { roundDpr } from '../../utils'
 import { findDiagramEdge, findDiagramNode } from '../state/utils'
 import { RelationshipPopoverActorLogic } from './actor'
 import { Endpoint, RelationshipTitle } from './components'
+import { endpointFqn, getEndpoint } from './endpoints'
 
 const selector = selectDiagramContext(c => {
   let selected: EdgeId | null = null
@@ -159,9 +161,18 @@ export const RelationshipPopover = memo(() => {
         }
       }),
       filter(isTruthy),
-      partition(r => r.source.id === edgeData.sourceNode.id && r.target.id === edgeData.targetNode.id),
+      partition(r =>
+        endpointFqn(r.source) === edgeData.sourceNode.id && endpointFqn(r.target) === edgeData.targetNode.id
+      ),
     ) :
     [[], []]
+
+  // The details overlay shows model relationships only
+  const canBrowse = useMemo(() => {
+    const view = likec4model.findView(viewId)
+    return !!view && !!edgeData.diagramEdge
+      && computeEdgeDetailsViewData([edgeData.diagramEdge.id], view).relationships.size > 0
+  }, [likec4model, viewId, edgeData.diagramEdge])
 
   let component: React.ReactNode = null
 
@@ -172,6 +183,7 @@ export const RelationshipPopover = memo(() => {
         direct={direct}
         nested={nested}
         diagramEdge={edgeData.diagramEdge}
+        canBrowse={canBrowse}
         sourceNode={edgeData.sourceNode}
         targetNode={edgeData.targetNode}
         onMouseEnter={onMouseEnter}
@@ -197,6 +209,7 @@ type RelationshipPopoverInternalProps = {
   direct: LikeC4Model.AnyRelation[]
   nested: LikeC4Model.AnyRelation[]
   diagramEdge: DiagramEdge
+  canBrowse: boolean
   sourceNode: DiagramNode
   targetNode: DiagramNode
   onMouseEnter: MouseEventHandler<HTMLDivElement>
@@ -206,6 +219,7 @@ const POPOVER_PADDING = 8
 const RelationshipPopoverInternal = ({
   viewId,
   diagramEdge,
+  canBrowse,
   direct,
   nested,
   sourceNode,
@@ -330,9 +344,7 @@ const RelationshipPopoverInternal = ({
       className={cx(
         'nowheel',
         css({
-          layerStyle: 'likec4.dropdown',
-          border: 'subtle',
-          rounded: 'sm',
+          layerStyle: 'surface.popover',
           p: '0',
           pointerEvents: {
             base: 'all',
@@ -357,22 +369,23 @@ const RelationshipPopoverInternal = ({
           diagram.select({ edges: [diagramEdge.id] })
         }}
       >
-        <Button
-          variant="default"
-          color="gray"
-          size="compact-xs"
-          style={{
-            alignSelf: 'flex-start',
-            fontWeight: 'medium',
-            ['--button-fz']: 'var(--font-sizes-xxs)',
-          }}
-          onClick={(e) => {
-            e.stopPropagation()
-            diagram.openRelationshipDetails(diagramEdge.id)
-          }}
-        >
-          browse relationships
-        </Button>
+        {canBrowse && (
+          <Button
+            variant="default"
+            size="compact-xs"
+            style={{
+              alignSelf: 'flex-start',
+              fontWeight: 'medium',
+              ['--button-fz']: 'var(--font-sizes-xs)',
+            }}
+            onClick={(e) => {
+              e.stopPropagation()
+              diagram.openRelationshipDetails(diagramEdge.id)
+            }}
+          >
+            browse relationships
+          </Button>
+        )}
         {direct.length > 0 && (
           <>
             <Label>DIRECT RELATIONSHIPS</Label>
@@ -414,8 +427,8 @@ const Relationship = forwardRef<
   onOpenSource,
   onTagClick,
 }, ref) => {
-  const sourceId = getEndpointId(r, 'source', sourceNode)
-  const targetId = getEndpointId(r, 'target', targetNode)
+  const source = getEndpoint(r, 'source', sourceNode)
+  const target = getEndpoint(r, 'target', targetNode)
   const links = r.links
   const tags = r.tags
   const infoIconRef = useRef<HTMLDivElement>(null)
@@ -432,46 +445,19 @@ const Relationship = forwardRef<
   }, [hasMetadata])
 
   const metadataTooltipLabel = metadataEntries && (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-      <div
-        style={{
-          fontWeight: 'bold',
-          fontSize: '10px',
-          color: '#868e96',
-          marginBottom: '2px',
-          letterSpacing: '0.5px',
-          textTransform: 'uppercase',
-        }}>
+    <div className={metadataStyles.root}>
+      <div className={metadataStyles.title}>
         Metadata
       </div>
-      <div
-        style={{
-          borderTop: '1px solid rgba(0, 0, 0, 0.1)',
-          paddingTop: '6px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '6px',
-        }}>
+      <div className={metadataStyles.list}>
         {metadataEntries.map(([key, value]) => {
           const displayValue = Array.isArray(value) ? value.join(', ') : value
           return (
-            <div key={key} style={{ display: 'flex', gap: '12px', fontSize: '12px', lineHeight: '1.4' }}>
-              <span
-                style={{
-                  fontWeight: 'bold',
-                  minWidth: '110px',
-                  color: '#495057',
-                  overflowWrap: 'anywhere',
-                }}>
+            <div key={key} className={metadataStyles.row}>
+              <span className={metadataStyles.key}>
                 {key}:
               </span>
-              <span
-                style={{
-                  color: '#212529',
-                  wordBreak: 'break-word',
-                  flex: 1,
-                  minWidth: '50%',
-                }}>
+              <span className={metadataStyles.value}>
                 {displayValue}
               </span>
             </div>
@@ -492,24 +478,21 @@ const Relationship = forwardRef<
         gap: '1',
         rounded: 'sm',
         backgroundColor: {
-          _hover: {
-            base: 'mantine.gray[1]',
-            _dark: 'mantine.dark[5]/70',
-          },
+          _hover: 'control.hover',
         },
       })}
     >
       <HStack gap={'0.5'}>
         <TooltipGroup openDelay={200}>
-          <Tooltip label={sourceId.full} offset={2} position="top-start">
+          <Tooltip label={source.id} offset={2} position="top-start">
             <Endpoint likec4color={sourceNode.color}>
-              {sourceId.short}
+              {source.label}
             </Endpoint>
           </Tooltip>
           <IconArrowRight stroke={2.5} size={'11px'} opacity={0.65} />
-          <Tooltip label={targetId.full} offset={2} position="top-start">
+          <Tooltip label={target.id} offset={2} position="top-start">
             <Endpoint likec4color={targetNode.color}>
-              {targetId.short}
+              {target.label}
             </Endpoint>
           </Tooltip>
           {onNavigateTo && (
@@ -560,16 +543,19 @@ const Relationship = forwardRef<
             offset={10}
             openDelay={300}
             withArrow
-            bg="white"
-            c="dark"
             zIndex={token.var('zIndex.tooltip')}
             withinPortal
             portalProps={metadataPortalTarget ? { target: metadataPortalTarget } : {}}
-            styles={{
-              tooltip: {
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-                border: '1px solid #dee2e6',
-              },
+            classNames={{
+              // metadata is a card with fields, not a hint: popover surface instead of the dark tooltip
+              tooltip: css({
+                layerStyle: 'surface.popover',
+                color: 'text',
+              }),
+              arrow: css({
+                backgroundColor: 'surface.popover',
+                borderColor: 'border.subtle',
+              }),
             }}
           >
             <Box ref={infoIconRef} display="inline-flex">
@@ -591,12 +577,19 @@ const Relationship = forwardRef<
       {r.technology && (
         <HStack gap="2">
           <Label>technology</Label>
-          <Text
-            size="xs"
-            className={css({ userSelect: 'all', wordBreak: 'break-word', minWidth: '0' })}
+          <Txt
+            textStyle="caption"
+            color="text"
+            css={{
+              userSelect: 'all',
+              whiteSpace: 'preserve-breaks',
+              wordBreak: 'break-all',
+              textWrap: 'balance',
+              minWidth: '0',
+            }}
           >
             {r.technology}
-          </Text>
+          </Txt>
         </HStack>
       )}
       {tags.length > 0 && (
@@ -625,12 +618,9 @@ const Relationship = forwardRef<
             css={{
               paddingLeft: '2.5',
               py: '1.5',
-              borderLeftWidth: '2',
+              borderLeftWidth: 'strong',
               borderLeftStyle: 'dotted',
-              borderLeftColor: {
-                base: 'mantine.gray[3]',
-                _dark: 'mantine.dark[4]',
-              },
+              borderLeftColor: 'border.default',
             }}
           >
             <MarkdownWithRefs value={r.summary} fontSize={'sm'} textScale={0.875} />
@@ -649,38 +639,56 @@ const Relationship = forwardRef<
   )
 })
 
+// A field list on the popover surface: caption labels, body values
+const metadataStyles = {
+  root: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5',
+  }),
+  title: css({
+    textStyle: 'caption',
+    fontWeight: 'medium',
+  }),
+  list: css({
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '1.5',
+    borderTop: 'subtle',
+    paddingTop: '1.5',
+  }),
+  row: css({
+    display: 'flex',
+    gap: '3',
+    fontSize: 'xs',
+    lineHeight: '[1.4]',
+  }),
+  key: css({
+    color: 'text.dimmed',
+    fontWeight: 'medium',
+    minWidth: '[110px]',
+    overflowWrap: 'anywhere',
+  }),
+  value: css({
+    color: 'text',
+    wordBreak: 'break-word',
+    flex: '1',
+    minWidth: '[50%]',
+  }),
+}
+
 const Label = styled('div', {
   base: {
     display: 'block',
-    fontSize: 'xxs',
-    fontWeight: 'medium',
+    textStyle: 'caption',
     userSelect: 'none',
     lineHeight: 'sm',
-    color: 'text.dimmed',
   },
 })
 
 const Tooltip = MantineTooltip.withProps({
-  color: 'dark',
-  fz: 'xs',
   label: '',
   children: null,
   offset: 8,
   withinPortal: false,
 })
-
-function getEndpointId(
-  r: LikeC4Model.AnyRelation,
-  endpoint: 'source' | 'target',
-  diagramNode: DiagramNode,
-) {
-  const diagramNodeId = r.isDeploymentRelation()
-    // Relation defined in deployment model. Use id of the deployment node as is.
-    ? diagramNode.id
-    // Relation defined in model. Get id of the model element
-    : diagramNode.modelRef || ''
-
-  const full = r[endpoint].id
-  const short = nameFromFqn(diagramNodeId) + full.slice(diagramNodeId.length)
-  return { full, short }
-}

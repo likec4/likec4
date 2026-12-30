@@ -5,6 +5,7 @@ import { PortalToContainer } from '../../../components/PortalToContainer'
 import { SEQ_TRANSITION } from './motion'
 import { OutlineBody } from './OutlineBody'
 import { OutlineHeader } from './OutlineHeader'
+import { OutlinePanelResizeHandle } from './OutlinePanelResizeHandle'
 import { StoreProvider, useOutlinePanelWidth } from './StoreProvider'
 
 /**
@@ -17,7 +18,7 @@ export const SequenceOutlinePanel = memo(() => {
       <PortalToContainer>
         <MotionConfig transition={SEQ_TRANSITION}>
           <LayoutGroup>
-            <AnimatePresence propagate mode="popLayout" anchorY="top">
+            <AnimatePresence>
               <SequenceOutlinePanelShell>
                 <OutlineHeader />
                 <OutlineBody />
@@ -36,15 +37,18 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
   return (
     <m.div
       layout="position"
+      // docked to the left edge: no panel shadow
+      data-docked
       className={vstack({
         position: 'absolute',
         top: '0',
         left: '0',
-        layerStyle: 'likec4.panel',
+        layerStyle: 'surface.panel',
         rounded: '0',
         gap: '0',
         padding: '0',
         pointerEvents: 'all',
+        // Keep in sync with fitBoundsInViewport (machine.actions.layout.ts)
         maxWidth: '[85cqw]',
         height: '100cqh',
         maxHeight: '100cqh',
@@ -59,6 +63,7 @@ const SequenceOutlinePanelShell = ({ children }: { children: React.ReactNode }) 
       exit={{ opacity: 0, translateX: -40 }}
     >
       {children}
+      <OutlinePanelResizeHandle width={outlinePanelWidth} />
     </m.div>
   )
 }

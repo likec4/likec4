@@ -76,7 +76,15 @@ Instructions:
 Full documentation: https://likec4.dev/llms-full.txt
 `
 
-export function createMCPServer(_services: LikeC4LanguageServices): McpServer {
+export interface CreateMCPServerOptions {
+  /**
+   * Do not register the tools and prompts that write to the workspace (`apply-semantic-layout`).
+   * @default false
+   */
+  readOnly?: boolean | undefined
+}
+
+export function createMCPServer(_services: LikeC4LanguageServices, options: CreateMCPServerOptions = {}): McpServer {
   const mcp = new McpServer(
     {
       name: 'LikeC4',
@@ -98,6 +106,10 @@ export function createMCPServer(_services: LikeC4LanguageServices): McpServer {
   mcp.server.onerror = (err) => {
     logger.error(loggable(err))
   }
+
+  const writeTools = options.readOnly
+    ? (server: McpServer) => server
+    : piped(applySemanticLayoutPrompt, applySemanticLayoutTool)
 
   return pipe(
     mcp,
@@ -127,9 +139,8 @@ export function createMCPServer(_services: LikeC4LanguageServices): McpServer {
       removalImpact,
       listDiffs,
     ),
+    writeTools,
     piped(
-      applySemanticLayoutPrompt,
-      applySemanticLayoutTool,
       renderViewTool,
       previewViewTool,
     ),

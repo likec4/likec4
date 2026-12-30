@@ -1,6 +1,6 @@
 # アーキテクチャをコードとして
 
-[English](./README.md) | [Português (Brasil)](./README.pt-BR.md) | [简体中文](./README.zh-CN.md)
+[English](./README.md) | [Português (Brasil)](./README.pt-BR.md) | [简体中文](./README.zh-CN.md) | [繁體中文](./README.zh-TW.md)
 
 コードから生成され、常に最新に保たれるライブ図を使って、ソフトウェアアーキテクチャを可視化し、共同作業し、進化させます。
 
@@ -43,8 +43,6 @@ npx likec4 start
 
 テンプレートリポジトリ — [likec4/template](https://github.com/likec4/template)\
 デプロイ先 — [https://template.likec4.dev](https://template.likec4.dev/view/index)
-
-[![StackBlitz で開く](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
 
 [チュートリアル](https://likec4.dev/tutorial/)で LikeC4 の概要をすばやく確認できます。
 

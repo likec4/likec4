@@ -1,6 +1,6 @@
 # 代码即架构
 
-[English](./README.md) | [Português (Brasil)](./README.pt-BR.md) | [日本語](./README.ja.md)
+[English](./README.md) | [Português (Brasil)](./README.pt-BR.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md)
 
 使用由代码生成且始终保持最新的实时图表，可视化、协作并演进软件架构。
 
@@ -43,8 +43,6 @@ npx likec4 start
 
 模板仓库 — [likec4/template](https://github.com/likec4/template)\
 已部署至 — [https://template.likec4.dev](https://template.likec4.dev/view/index)
-
-[![在 StackBlitz 中打开](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
 
 查看[教程](https://likec4.dev/tutorial/)，快速了解 LikeC4。
 

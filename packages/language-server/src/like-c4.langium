@@ -62,7 +62,8 @@ SpecificationElementKind:
       SpecificationElementStringProperty |
       LinkProperty |
       DescriptionFileProperty |
-      ElementStyleProperty
+      ElementStyleProperty |
+      MetadataProperty
     )*
   '}')?;
 
@@ -196,7 +197,9 @@ ExtendElementBody:
 '}'
 ;
 
+// Validation limits the string properties to the ones extend can set (see extend-single-values.ts)
 ExtendElementProperty:
+  ElementStringProperty |
   LinkProperty |
   MetadataProperty;
 
@@ -208,6 +211,7 @@ ExtendRelationBody:
 ;
 
 ExtendRelationProperty:
+  RelationStringProperty |
   LinkProperty |
   MetadataProperty;
 
@@ -1187,8 +1191,13 @@ ArrowProperty:
 RelationshipStyleProperty:
   ColorProperty | LineProperty | ArrowProperty;
 
+// A tag reference may resolve to a tag declared in specification, or declare the tag inline:
+// the first use of an undeclared tag acts as its declaration (see LikeC4NameProvider,
+// LikeC4ScopeComputation and LikeC4ScopeProvider). Only the `#name` form is exported for inline tags.
+type TagLike = Tag | TagRef;
+
 TagRef:
-  tag=[Tag:HashId]
+  tag=[TagLike:HashId]
 ;
 
 RelationKindDotRef:
@@ -1309,7 +1318,8 @@ Id returns string:
   RankValue |
   EdgeRoutingValue |
   // Allow reserved keywords as Id
-  'element' | 'model' | 'group' | 'node' | 'deployment' | 'instance' | 'relationship' | 'diff' | 'add' | 'remove' | 'routing';
+  'element' | 'model' | 'group' | 'node' | 'deployment' | 'instance' | 'relationship' |
+  'diff' | 'add' | 'remove' | 'routing' | 'order' | 'sizing';
 
 HashId returns string:
   Hash Id;

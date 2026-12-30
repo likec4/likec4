@@ -2,7 +2,15 @@ import * as c4 from '@likec4/core'
 import { exact } from '@likec4/core'
 import { nonNullable } from '@likec4/core/utils'
 import { filter, isTruthy, mapToObj, pipe } from 'remeda'
-import { type WithDescriptionFile, ast, parseMarkdownAsString, toColor, toRelationshipStyle } from '../../ast'
+import {
+  type WithDescriptionFile,
+  ast,
+  parseMarkdownAsString,
+  streamInlineTags,
+  tagNameOfTagRef,
+  toColor,
+  toRelationshipStyle,
+} from '../../ast'
 import { type Base, removeIndent } from './Base'
 
 export function SpecificationParser<TBase extends Base>(B: TBase) {
@@ -86,7 +94,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           const tag = tagSpec.tag.name as c4.Tag
           const astPath = this.getAstNodePath(tagSpec.tag)
           const color = toColor(tagSpec) ?? (tagSpec.color && this.parseColorLiteral(tagSpec.color))
-          if (tag in c4Specification.tags) {
+          if (Object.hasOwn(c4Specification.tags, tag)) {
             this.logError(`Tag ${tag} is already defined, skipping duplicate`, tagSpec, 'specification')
             continue
           }
@@ -98,6 +106,22 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           }
         } catch (e) {
           this.logError(e, tagSpec, 'specification')
+        }
+      }
+
+      // Tags used without a specification declaration are declared by their first use:
+      // register them in the specification, as if declared with `tag <name>` there.
+      for (const node of streamInlineTags(this.doc.parseResult.value)) {
+        try {
+          const tag = tagNameOfTagRef(node)
+          if (!tag || Object.hasOwn(c4Specification.tags, tag)) {
+            continue
+          }
+          c4Specification.tags[tag] = {
+            astPath: this.getAstNodePath(node),
+          }
+        } catch (e) {
+          this.logError(e, node, 'specification')
         }
       }
 
@@ -125,7 +149,9 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
       specAst: ast.SpecificationDeploymentNodeKind,
     ): { [key: c4.DeploymentKind]: c4.ElementSpecification & WithDescriptionFile }
     parseElementSpecificationNode(specAst: ast.SpecificationDeploymentNodeKind | ast.SpecificationElementKind) {
-      const { kind, props } = specAst
+      const kind = specAst.kind
+      // Deployment node kinds take a subset of these properties
+      const props: ast.SpecificationElementKind['props'] = specAst.props
       const kindName = kind.name
       if (!isTruthy(kindName)) {
         throw new Error('DeploymentNodeKind name is not resolved')
@@ -133,6 +159,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
       const tags = this.parseTags(specAst)
       const style = this.parseElementStyle(props.find(ast.isElementStyleProperty))
       const links = this.parseLinks(specAst)
+      const metadata = this.getMetadata(props.find(ast.isMetadataProperty))
       const bodyProps = pipe(
         props.filter(ast.isSpecificationElementStringProperty) ?? [],
         filter(p => this.isValid(p)),
@@ -150,6 +177,7 @@ export function SpecificationParser<TBase extends Base>(B: TBase) {
           ...this.parseDescriptionFile(specAst),
           tags: tags ?? undefined,
           ...(links && c4.isNonEmptyArray(links) && { links }),
+          ...(metadata && { metadata }),
           style,
         }) satisfies c4.ElementSpecification & WithDescriptionFile,
       }

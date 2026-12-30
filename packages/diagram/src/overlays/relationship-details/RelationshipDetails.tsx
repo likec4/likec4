@@ -142,6 +142,7 @@ const selector = ({ context }: RelationshipDetailsSnapshot) => ({
 
 const RelationshipDetailsInner = memo(() => {
   const browser = useRelationshipDetails()
+  const { enableStickyCompoundHeaders } = useEnabledFeatures()
   const {
     initialized,
     nodes,
@@ -166,6 +167,7 @@ const RelationshipDetailsInner = memo(() => {
         browser.send({ type: 'xyflow.applyEdgeChanges', changes })
       })}
       fitViewPadding={0.05}
+      stickyHeaders={enableStickyCompoundHeaders}
       onNodeClick={useCallbackRef((e, node) => {
         e.stopPropagation()
         browser.send({ type: 'xyflow.nodeClick', node })
@@ -206,7 +208,6 @@ const RelationshipDetailsInner = memo(() => {
       <Panel position="top-right">
         <ActionIcon
           variant="default"
-          color="gray"
           // color="gray"
           // size={'lg'}
           // data-autofocus
@@ -301,7 +302,6 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
               key={'back'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   historyOps.back()
@@ -322,7 +322,6 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
               key={'forward'}>
               <ActionIcon
                 variant="default"
-                color="gray"
                 onClick={e => {
                   e.stopPropagation()
                   historyOps.forward()

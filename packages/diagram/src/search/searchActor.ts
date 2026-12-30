@@ -13,6 +13,7 @@ import { typedSystem } from '../likec4diagram/state/utils'
 export type SearchActorEvent =
   | { type: 'open'; search?: string | undefined }
   | { type: 'close' }
+  | { type: 'reset' }
   | { type: 'change.search'; search: string }
   | { type: 'pickview.open'; elementFqn: Fqn }
   | { type: 'pickview.open.relationship'; relationId: RelationId }
@@ -42,9 +43,6 @@ const _searchActorLogic = setup({
     'MAX_WAIT_ANIMATION_END': 1000,
   },
   actions: {
-    'reset navigateTo': assign(() => ({
-      navigateTo: null,
-    })),
     'assign navigateTo': assign(({ event }) => {
       assertEvent(event, ['navigate.to'])
       return {
@@ -60,10 +58,16 @@ const _searchActorLogic = setup({
         return event.search ?? context.searchValue
       },
     }),
-    'reset pickViewFor': assign(() => ({
+    'reset: navigateTo': assign(() => ({
+      navigateTo: null,
+    })),
+    'reset: pickViewFor': assign(() => ({
       pickViewFor: null,
       pickViewForRelationship: null,
     })),
+    'reset: searchValue': assign({
+      searchValue: '',
+    }),
   },
 }).createMachine({
   id: 'search',
@@ -78,8 +82,8 @@ const _searchActorLogic = setup({
   states: {
     inactive: {
       entry: [
-        'reset navigateTo',
-        'reset pickViewFor',
+        'reset: navigateTo',
+        'reset: pickViewFor',
       ],
       on: {
         'open': {
@@ -126,7 +130,7 @@ const _searchActorLogic = setup({
       on: {
         'pickview.close': {
           target: 'opened',
-          actions: 'reset pickViewFor',
+          actions: 'reset: pickViewFor',
         },
         'navigate.to': {
           target: 'waitAnimationEnd',
@@ -174,6 +178,15 @@ const _searchActorLogic = setup({
           target: 'inactive',
         },
       },
+    },
+  },
+  on: {
+    'reset': {
+      actions: [
+        'reset: pickViewFor',
+        'reset: searchValue',
+      ],
+      target: '.inactive',
     },
   },
 })

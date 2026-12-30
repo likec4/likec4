@@ -39,21 +39,15 @@ export function ElementRow({ element, k, words, onOpen }: {
   const views = element.views.length
   return (
     <SearchPanel.Button type="button" className="group" data-col="el" data-k={k} onClick={() => onOpen(element)}>
-      <SearchPanel.ButtonIcon>{elementIcon(element.shape)}</SearchPanel.ButtonIcon>
+      <SearchPanel.ButtonIcon size="md">{elementIcon(element.shape)}</SearchPanel.ButtonIcon>
       <RowMain>
         <RowTitle>
-          <Title>
-            <Highlight component="span" highlight={words}>{element.title}</Highlight>
-          </Title>
-          <SearchPanel.Badge>
-            <Highlight component="span" highlight={words}>{element.kind}</Highlight>
-          </SearchPanel.Badge>
+          <Highlight component={Title} highlight={words}>{element.title}</Highlight>
+          <Highlight component={SearchPanel.Badge} highlight={words}>{element.kind}</Highlight>
         </RowTitle>
-        <Description>
-          {element.summary
-            ? <Highlight component="span" highlight={words}>{element.summary}</Highlight>
-            : <span>No description</span>}
-        </Description>
+        {element.summary
+          ? <Highlight component={Description} highlight={words}>{element.summary}</Highlight>
+          : <Description>No description</Description>}
       </RowMain>
       <SearchPanel.ButtonMeta>
         {views === 0 ? 'no views' : `${views} ${views === 1 ? 'view' : 'views'}`}
@@ -70,19 +64,13 @@ export function ViewRow({ view, k, words, onOpen }: {
 }) {
   return (
     <SearchPanel.Button type="button" className="group" data-col="vw" data-k={k} onClick={onOpen}>
-      <SearchPanel.ButtonIcon>
-        <ViewIcon view={{ id: view.id, _type: view.viewType }} size={16} />
+      <SearchPanel.ButtonIcon size="md">
+        <ViewIcon view={{ id: view.id, type: view.viewType }} />
       </SearchPanel.ButtonIcon>
       <RowMain>
-        <Title>
-          <Highlight component="span" highlight={words}>{view.title}</Highlight>
-        </Title>
+        <Highlight component={Title} highlight={words}>{view.title}</Highlight>
         <DescriptionCode>{view.id}</DescriptionCode>
-        {view.description && (
-          <Description>
-            <Highlight component="span" highlight={words}>{view.description}</Highlight>
-          </Description>
-        )}
+        {view.description && <Highlight component={Description} highlight={words}>{view.description}</Highlight>}
       </RowMain>
     </SearchPanel.Button>
   )
@@ -115,8 +103,8 @@ export function PickView({ element, projectTitle, onPick, onBack }: {
               data-col="pick"
               data-k={k}
               onClick={() => onPick(view.id)}>
-              <SearchPanel.ButtonIcon>
-                <ViewIcon view={view} size={16} />
+              <SearchPanel.ButtonIcon size="md">
+                <ViewIcon view={view} />
               </SearchPanel.ButtonIcon>
               <RowMain>
                 <Title>{view.title}</Title>
@@ -146,12 +134,15 @@ const RowTitle = styled('span', {
     alignItems: 'center',
     gap: 'xs',
     minWidth: '0',
+    flexWrap: 'nowrap',
   },
 })
 
 // Slot components of SearchPanel are not wrapped with styled(): typing such a wrapper takes TypeScript minutes
 
 const truncate = css({
+  // slots are spans inside the button
+  display: 'block',
   minWidth: '0',
   overflow: 'hidden',
   textOverflow: 'ellipsis',

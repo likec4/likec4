@@ -8,8 +8,8 @@ import {
   DefaultScopeComputation,
   MultiMap,
 } from 'langium'
-import { entries, filter, flatMap, forEachObj, groupBy, isNullish, isTruthy, pipe } from 'remeda'
-import { type LikeC4LangiumDocument, ast } from '../ast'
+import { filter, forEachObj, groupBy, isNullish, isTruthy, pipe } from 'remeda'
+import { type LikeC4LangiumDocument, ast, streamInlineTags } from '../ast'
 import { iconRegistry, isBundledIconGroup } from '../generated/icons'
 import { logWarnError } from '../logger'
 import { uniqueSingles } from '../utils'
@@ -52,6 +52,11 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
       // Process specification
       this.exportSpecification(specifications, docExports, document)
 
+      // Tags declared inline: the first use of each tag is exported, so other
+      // uses (in this and other documents of the project) can resolve to it.
+      // Specification tags are handed precedence in the scope provider.
+      this.exportInlineTags(document, docExports)
+
       // Process models and elements added by diffs
       this.exportModel([...models, ...diffs.flatMap(d => d.adds)], docExports, document)
 
@@ -66,6 +71,26 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
       logWarnError(e)
     }
     return docExports
+  }
+
+  private exportInlineTags(
+    document: LikeC4LangiumDocument,
+    docExports: AstNodeDescription[],
+  ) {
+    try {
+      const seen = new Set<string>()
+      for (const node of streamInlineTags(document.parseResult.value)) {
+        const name = node.tag.$refText
+        // A bare `#` is a tag being typed, not a declaration
+        if (!name || name.length < 2 || seen.has(name)) {
+          continue
+        }
+        seen.add(name)
+        docExports.push(this.descriptions.createDescription(node, name, document))
+      }
+    } catch (e) {
+      logWarnError(e)
+    }
   }
 
   private exportViews(

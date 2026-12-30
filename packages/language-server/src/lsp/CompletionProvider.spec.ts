@@ -62,7 +62,17 @@ describe('LikeC4CompletionProvider', () => {
     await completion({
       text,
       index: 4,
-      expectedItems: ['title', 'description', 'technology', 'notation', 'summary', 'link', 'descriptionFile', 'style'],
+      expectedItems: [
+        'title',
+        'description',
+        'technology',
+        'notation',
+        'summary',
+        'link',
+        'descriptionFile',
+        'style',
+        'metadata',
+      ],
     })
     await completion({
       text,
@@ -942,6 +952,31 @@ describe('LikeC4CompletionProvider', () => {
       expectedItems: [
         '#deprecated',
         '#experimental',
+      ],
+    })
+  })
+
+  it('should suggest tags declared inline', async ({ completion }) => {
+    const text = `
+      specification {
+        element component
+      }
+      model {
+        c1 = component {
+          #inline
+        }
+        c2 = component {
+          #<|>
+        }
+      }
+
+    `
+
+    await completion({
+      text,
+      index: 0,
+      expectedItems: [
+        '#inline',
       ],
     })
   })

@@ -59,7 +59,9 @@ describe('wrapEdgeLabel', () => {
 
   it('limits number of lines', () => {
     const label = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')
-    expect(wrapEdgeLabel(label, { maxLines: 3 }).lines).toHaveLength(3)
+    const lines = wrapEdgeLabel(label, { maxLines: 3 }).lines
+    expect(lines).toHaveLength(3)
+    expect(lines.at(-1)).toMatch(/…$/)
   })
 })
 
@@ -84,6 +86,12 @@ describe('edgeLabelBox', () => {
       width: 118,
       height: 38,
     })
+  })
+
+  it('truncates long technology to maxTextWidth', () => {
+    const technology = 'dwframework::dwBaseDrainerTemplate<dwObjectArray_t>::CGFNodeChannelPacketFingerprint_v2'
+    // 220 + 2 * 6
+    expect(edgeLabelBox({ label: 'short', technology })).toMatchObject({ label: 'short', width: 232 })
   })
 
   it('technology only', () => {

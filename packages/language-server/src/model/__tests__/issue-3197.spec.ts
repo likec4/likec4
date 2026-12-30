@@ -1,12 +1,12 @@
 import type { ViewId } from '@likec4/core'
 import { withReadableEdges } from '@likec4/core/compute-view'
-import { describe, it } from 'vitest'
-import { createTestServices } from '../../test'
+import { describe } from 'vitest'
+import { test as it } from '../../test'
 
 // https://github.com/likec4/likec4/issues/3197
 describe('Issue 3197 - empty string in "with" should hide title and technology', () => {
-  it('should hide relationship title and technology', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('should hide relationship title and technology', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     await validate(`
       specification {
         element actor
@@ -41,8 +41,8 @@ describe('Issue 3197 - empty string in "with" should hide title and technology',
     })
   })
 
-  it('should hide element title', async ({ expect }) => {
-    const { validate, buildModel } = createTestServices()
+  it('should hide element title', async ({ expect, t }) => {
+    const { validate, buildModel } = t
     await validate(`
       specification {
         element actor

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import type { Readable, Writable } from 'node:stream'
+import type { HttpAuthOptions } from './server/auth'
 import { resolve } from 'node:path'
 import { configureLanguageServerLogger } from '@likec4/language-server'
 import { type LikeC4, fromWorkspace } from '@likec4/language-services/node'
@@ -12,6 +13,8 @@ import { StdioLikeC4MCPServer } from './server/StdioLikeC4MCPServer'
 import { StreamableLikeC4MCPServer } from './server/StreamableLikeC4MCPServer'
 import { logger } from './utils'
 
+export { httpAuthFromArgs, type HttpAuthOptions } from './server/auth'
+
 export interface FromWorkspaceOptions {
   /**
    * Path to workspace with LikeC4 sources
@@ -21,8 +24,14 @@ export interface FromWorkspaceOptions {
   /**
    * Whether to start MCP server
    * @default 'stdio' (use stdio transport), set to { port: number } to use streamable http transport
+   * (`allowedOrigins`: origins allowed to call it from a browser, any by default)
+   * (`auth`: OAuth access token required on `/mcp`, none by default)
    */
-  mcp?: 'stdio' | { port: number }
+  mcp?: 'stdio' | {
+    port: number
+    allowedOrigins?: ReadonlyArray<string> | undefined
+    auth?: HttpAuthOptions | undefined
+  }
   /**
    * Whether to configure the logger. Set this to false if you want to configure the logger yourself before calling `fromWorkspace`.
    * @default true
@@ -54,6 +63,13 @@ export interface FromWorkspaceOptions {
    * @default false
    */
   throwIfInvalid?: boolean
+
+  /**
+   * Do not register the tools and prompts that write to the workspace (`apply-semantic-layout`),
+   * e.g. when the server is shared over http.
+   * @default false
+   */
+  readOnly?: boolean
 }
 
 /**
@@ -76,6 +92,7 @@ export async function initLikeC4MCP(
       watch: true,
       throwIfInvalid: false,
       configureLogger: true,
+      readOnly: false,
     } satisfies FromWorkspaceOptions,
   )
 
@@ -110,8 +127,12 @@ export async function initLikeC4MCP(
   const services = setLanguageServicesCtx(likec4.languageServices)
 
   let server = opts.mcp === 'stdio'
-    ? new StdioLikeC4MCPServer(services, opts.stdio)
-    : new StreamableLikeC4MCPServer(services, opts.mcp.port)
+    ? new StdioLikeC4MCPServer(services, { ...opts.stdio, readOnly: opts.readOnly })
+    : new StreamableLikeC4MCPServer(services, opts.mcp.port, {
+      allowedOrigins: opts.mcp.allowedOrigins,
+      auth: opts.mcp.auth,
+      readOnly: opts.readOnly,
+    })
 
   return {
     server,

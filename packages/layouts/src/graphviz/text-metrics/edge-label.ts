@@ -62,12 +62,13 @@ function computeEdgeLabelBox(label: string | null, technology: string | null): E
   if (!label && !technology) {
     return null
   }
-  const { technology: techStyle, gap, paddingBlock, paddingInline } = EdgeLabelMetrics
+  const { technology: techStyle, gap, paddingBlock, paddingInline, maxTextWidth } = EdgeLabelMetrics
   const wrapped = label ? wrapEdgeLabel(label) : { lines: [], width: 0, height: 0 }
   let width = wrapped.width
   let height = wrapped.height
   if (technology) {
-    width = Math.max(width, measureLine(`[ ${technology} ]`, techStyle.fontSize))
+    // technology is a single line, truncated to maxTextWidth
+    width = Math.max(width, Math.min(measureLine(`[ ${technology} ]`, techStyle.fontSize), maxTextWidth))
     height += (wrapped.lines.length > 0 ? gap : 0) + techStyle.fontSize * techStyle.lineHeight
   }
   return {

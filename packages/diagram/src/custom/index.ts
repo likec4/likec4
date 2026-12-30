@@ -75,3 +75,26 @@ export type {
   CustomComponents,
   Customizables,
 } from '../customization/customization-types'
+
+export { BaseXYFlow } from '../base/BaseXYFlow'
+
+// The SPA and diagram are bundled separately. These must share BaseXYFlow's store context.
+export {
+  ReactFlowProvider,
+  useReactFlow,
+  useStore as useReactFlowStore,
+  useStoreApi as useReactFlowStoreApi,
+  ViewportPortal,
+} from '@xyflow/react'
+
+export { ZIndexes } from '../base/const'
+
+export { memoEdge } from '../base-primitives/memoEdge'
+
+export { edgeEndFromNode } from '../utils/edge-endpoints'
+
+export { layoutedEdgePath } from '../utils/edge-path'
+
+export { bezierPath } from '../utils/xyflow'
+
+export { RootContainer } from '../components/RootContainer'

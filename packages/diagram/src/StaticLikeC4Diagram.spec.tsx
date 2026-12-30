@@ -41,10 +41,10 @@ const sequenceView = {
   edges: [],
   bounds: { x: 0, y: 0, width: 320, height: 180 },
   variant: 'sequence',
+  flow: [],
   sequenceLayout: {
     actors: [{ id: actor.id, x: 40, y: 40, width: 320, height: 180, ports: [] }],
     compounds: [],
-    parallelAreas: [],
     subflows: [],
     steps: [],
     bounds: { x: 0, y: 0, width: 400, height: 900 },

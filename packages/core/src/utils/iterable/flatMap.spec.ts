@@ -9,6 +9,13 @@ describe('iflatMap', () => {
     expect(result).toEqual([1, 2, 2, 4, 3, 6])
   })
 
+  it('skips undefined values when mapper returns undefined', () => {
+    const input = [1, 2, 3]
+    const mapper = (n: number) => n === 3 ? undefined : [n, n * 2]
+    const result = [...iflatMap(input, mapper)]
+    expect(result).toEqual([1, 2, 2, 4])
+  })
+
   it('maps and flattens in composition style', () => {
     const input = ['a', 'b']
     const mapper = (s: string) => [`${s}1`, `${s}2`]

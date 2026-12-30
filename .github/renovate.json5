@@ -22,6 +22,14 @@
   ],
   packageRules: [
     {
+      // Keep support of the editors based on older VS Code (Antigravity, Trae)
+      enabled: false,
+      matchPackageNames: [
+        'vscode',
+        '@types/vscode',
+      ],
+    },
+    {
       matchCategories: [
         'ci',
       ],

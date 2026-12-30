@@ -1,6 +1,6 @@
 # Arquitetura como Código
 
-[English](./README.md) | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md)
+[English](./README.md) | [简体中文](./README.zh-CN.md) | [繁體中文](./README.zh-TW.md) | [日本語](./README.ja.md)
 
 Visualize, colabore e evolua sua arquitetura de software com diagramas dinâmicos e sempre atualizados, gerados a partir do seu código.
 
@@ -52,8 +52,6 @@ Resultado:
 
 Repositório de template — [likec4/template](https://github.com/likec4/template)\
 Disponível em — [https://template.likec4.dev](https://template.likec4.dev/view/index)
-
-[![Abrir no StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
 
 Confira o [Tutorial](https://likec4.dev/pt-br/tutorial/) para ter uma visão geral rápida do LikeC4.
 

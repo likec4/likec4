@@ -15,7 +15,6 @@ export {
   GraphElementNode,
   NodeDrifts,
   SequenceActorNode,
-  SequenceParallelArea,
   SequenceSubflowArea,
   Toolbar,
   ViewGroupNode,

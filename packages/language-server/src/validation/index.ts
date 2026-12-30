@@ -29,6 +29,7 @@ import {
 } from './dynamic-view'
 import { checkElement } from './element'
 import { checkElementRef } from './element-ref'
+import { extendElementChecks, extendRelationSingleValueChecks } from './extend-single-values'
 import { checkImportsFromPoject } from './imports'
 import { markdownRefsChecks } from './markdown-refs'
 import {
@@ -170,7 +171,8 @@ export function registerValidationChecks(services: LikeC4Services) {
     DeploymentNode: deploymentNodeChecks(services),
     DeploymentRelation: deploymentRelationChecks(services),
     ExtendDeployment: extendDeploymentChecks(services),
-    ExtendRelation: extendRelationChecks(services),
+    ExtendElement: extendElementChecks(services),
+    ExtendRelation: [extendRelationChecks(services), extendRelationSingleValueChecks(services)],
     FqnRefExpr: checkFqnRefExpr(services),
     RelationExpr: checkRelationExpr(services),
     OpacityProperty: opacityPropertyRuleChecks(services),

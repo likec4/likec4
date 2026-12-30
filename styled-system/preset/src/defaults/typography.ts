@@ -20,6 +20,9 @@ export const EdgeLabelMetrics = {
      */
     maxLines: 5,
   },
+  /**
+   * Technology is a single line, not wider than `maxTextWidth` (longer is truncated with ellipsis)
+   */
   technology: {
     fontSize: 11,
     lineHeight: 1,
@@ -35,7 +38,8 @@ export const EdgeLabelMetrics = {
    */
   actionButtonSize: 28,
   /**
-   * Layouts wrap labels to lines not wider than this (without paddings)
+   * Layouts wrap labels to lines not wider than this (without paddings),
+   * technology is truncated to this width
    */
   maxTextWidth: 220,
 } as const

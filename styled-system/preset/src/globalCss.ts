@@ -47,10 +47,8 @@ export const globalCss = defineGlobalStyles({
     width: 'auto',
     height: 'auto',
     display: {
-      _reduceGraphicsOnPan: 'none',
       _smallZoom: 'none',
     },
-    willChange: 'transform',
     zIndex: '{zIndex.diagram.edge.label}',
   },
   // Constrain edge label width in the relationship-details overlay,
@@ -66,6 +64,16 @@ export const globalCss = defineGlobalStyles({
     WebkitBoxOrient: 'vertical!',
     WebkitLineClamp: '1!',
     overflow: 'hidden!',
+  },
+
+  // Canvas vignette is opt-in: the host app marks any ancestor of the diagram with `data-likec4-vignette`.
+  // Embedded diagrams (shadow root) and transparent backgrounds never get it.
+  ':where([data-likec4-vignette]) .likec4-root .react-flow__background': {
+    backgroundImage: '{gradients.canvas.vignette}',
+  },
+  // solid canvas renders no background layer: the flow itself carries the vignette
+  ':where([data-likec4-vignette]) .likec4-root .react-flow:not(.bg-transparent):not(:has(.react-flow__background))': {
+    backgroundImage: '{gradients.canvas.vignette}',
   },
 
   '.likec4-root': {
@@ -116,12 +124,25 @@ export const globalCss = defineGlobalStyles({
         background: 'transparent !important',
         '--xy-background-color': 'transparent !important',
         '--xy-background-pattern-color': 'transparent !important',
+        '& .react-flow__background': {
+          backgroundImage: 'none',
+        },
       },
       '& .react-flow__pane': {
         userSelect: 'none',
       },
-      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .react-flow__viewport-portal)': {
-        display: 'contents',
+      '& :is(.react-flow__nodes, .react-flow__edges, .react-flow__edgelabel-renderer, .likec4-edge-label-layer, .react-flow__viewport-portal)':
+        {
+          display: 'contents',
+        },
+      // Without its own layer all visible elements are painted again on every frame of pan and zoom.
+      // It is faster only when there are many of them, so not when the diagram is zoomed in.
+      // Do not add `will-change` to elements inside: each would get a layer too.
+      '&:is([data-likec4-large-graph][data-likec4-zoom-small]) .react-flow__viewport': {
+        willChange: 'transform',
+        _print: {
+          willChange: 'auto',
+        },
       },
       '& .react-flow__node.draggable:has(.likec4-compound-node)': {
         cursor: 'default',
@@ -229,7 +250,7 @@ export const globalCss = defineGlobalStyles({
         transitionTimingFunction: 'cubic-bezier(0.50, 0, 0.2, 1)',
         transitionDuration: '400ms',
       },
-      '& :where(.react-flow__edgelabel-renderer) > *': {
+      '& :where(.likec4-edge-label-layer) > *': {
         mixBlendMode: {
           base: 'luminosity',
           _light: 'hard-light',

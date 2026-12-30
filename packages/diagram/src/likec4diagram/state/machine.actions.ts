@@ -747,12 +747,12 @@ export const assignToggledFeatures = () =>
 
 // SendTo actions that don't depend on others
 export const closeSearch = () =>
-  machine.sendTo(
-    typedSystem.searchActor,
-    {
-      type: 'close',
-    },
-  )
+  machine.enqueueActions(({ enqueue, system }) => {
+    const searchActor = typedSystem(system).searchActorRef
+    if (searchActor) {
+      enqueue.sendTo(searchActor, { type: 'close' })
+    }
+  })
 
 export const closeAllOverlays = () =>
   machine.sendTo(

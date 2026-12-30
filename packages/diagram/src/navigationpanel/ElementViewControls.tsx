@@ -25,7 +25,7 @@ const ElementViewModeSwitcher = forwardRef<HTMLDivElement, {
       }}
       classNames={{
         label: css({
-          fontSize: 'xxs',
+          fontSize: 'xs',
         }),
       }}
       data={[

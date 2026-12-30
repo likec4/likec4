@@ -1,9 +1,9 @@
 import type { DiagramEdge } from '@likec4/core/types'
+import type { HTMLAttributes, PropsWithChildren } from 'react'
 import type { UndefinedOnPartialDeep } from 'type-fest'
 import type { BaseEdgePropsWithData } from '../../base/types'
 import { cx } from '@likec4/styles/css'
 import { edgeLabel } from '@likec4/styles/recipes'
-import { type HTMLAttributes, type PropsWithChildren } from 'react'
 import { isTruthy } from 'remeda'
 
 type Data = UndefinedOnPartialDeep<
@@ -15,7 +15,7 @@ type Data = UndefinedOnPartialDeep<
 >
 type EdgeLabelProps = PropsWithChildren<
   HTMLAttributes<HTMLDivElement> & {
-    edgeProps: BaseEdgePropsWithData<Data>
+    edgeProps: Pick<BaseEdgePropsWithData<Data>, 'id' | 'data' | 'selectable'>
     isSequenceStep?: boolean
     stepNum?: number
     pointerEvents?: 'all' | 'none'
@@ -68,7 +68,7 @@ export function EdgeLabel({
             </div>
           )}
           {isTruthy(technology) && (
-            <div className={'likec4-edge-label__technology'}>
+            <div className={'likec4-edge-label__technology'} title={technology}>
               {'[ ' + technology + ' ]'}
             </div>
           )}

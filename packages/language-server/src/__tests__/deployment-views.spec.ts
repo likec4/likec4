@@ -1,5 +1,5 @@
-import { type TestContext, describe, it } from 'vitest'
-import { createTestServices } from '../test/testServices'
+import { type TestContext, describe } from 'vitest'
+import { type TestServices, test as it } from '../test'
 
 const model = `
   specification {
@@ -77,9 +77,9 @@ const model = `
     }
   }
 `
-async function mkTestServices({ expect }: TestContext) {
+async function mkTestServices({ expect, t }: Pick<TestContext, 'expect'> & { t: TestServices }) {
   expect.hasAssertions()
-  const { validate } = createTestServices()
+  const { validate } = t
   await validate(model, 'model.c4')
 
   const validateView = (view: string) =>
@@ -126,8 +126,8 @@ async function mkTestServices({ expect }: TestContext) {
 }
 
 describe('Deployment views:', () => {
-  it('supports styled, unnamed and nested groups with deployment predicates', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('supports styled, unnamed and nested groups with deployment predicates', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
     await valid(`
       group 'Production' {
         color amber
@@ -143,8 +143,8 @@ describe('Deployment views:', () => {
     `)
   })
 
-  it('rejects logical element includes inside deployment groups', async ctx => {
-    const { invalid } = await mkTestServices(ctx)
+  it('rejects logical element includes inside deployment groups', async ({ expect, t }) => {
+    const { invalid } = await mkTestServices({ expect, t })
     await invalid(`
       group 'Logical' {
         group {
@@ -154,14 +154,14 @@ describe('Deployment views:', () => {
     `)
   })
 
-  it('rejects styles and global predicate references inside deployment groups', async ctx => {
-    const { invalid } = await mkTestServices(ctx)
+  it('rejects styles and global predicate references inside deployment groups', async ({ expect, t }) => {
+    const { invalid } = await mkTestServices({ expect, t })
     await invalid(`group { style prod { color amber } }`)
     await invalid(`group { global predicate shared }`)
   })
 
-  it('valid views', async ctx => {
-    const { view } = await mkTestServices(ctx)
+  it('valid views', async ({ expect, t }) => {
+    const { view } = await mkTestServices({ expect, t })
     await view.valid(`
       deployment view index {
       }
@@ -182,8 +182,8 @@ describe('Deployment views:', () => {
     `)
   })
 
-  it('invalid views', async ctx => {
-    const { view } = await mkTestServices(ctx)
+  it('invalid views', async ({ expect, t }) => {
+    const { view } = await mkTestServices({ expect, t })
     await view.valid(`
       deployment view index {
       }
@@ -203,8 +203,8 @@ describe('Deployment views:', () => {
     `)
   })
 
-  it('valid relation rules', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid relation rules', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
 
     await valid(`
       include * -> *
@@ -219,8 +219,8 @@ describe('Deployment views:', () => {
     `)
   })
 
-  it('valid element rules', async ctx => {
-    const { valid } = await mkTestServices(ctx)
+  it('valid element rules', async ({ expect, t }) => {
+    const { valid } = await mkTestServices({ expect, t })
 
     await valid(`
       include *

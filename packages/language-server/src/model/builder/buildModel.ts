@@ -50,7 +50,7 @@ import { logger } from '../../logger'
 import { relationFingerprint } from '../relationFingerprint'
 import { buildDiffs } from './buildDiffs'
 import { createDescriptionFileResolver } from './descriptionFileResolver'
-import { MergedExtends } from './MergedExtends'
+import { applySingleValues, firstSingleValues, MergedExtends } from './MergedExtends'
 import { MergedSpecification } from './MergedSpecification'
 
 export type BuildModelData = {
@@ -100,6 +100,8 @@ export function buildModelData(
     }
   }
 
+  const parsedElements = new Map(docs.flatMap(d => d.c4Elements).map(el => [el.id, el]))
+
   const elements = pipe(
     docs,
     flatMap(d => {
@@ -117,13 +119,15 @@ export function buildModelData(
           logger.debug`No parent found for ${el.id}`
           return acc
         }
-        acc[el.id] = elementExtends.applyExtended(el)
+        acc[el.id] = elementExtends.applyExtended(el, parsedElements.get(el.id))
         scanMetadataKeys(acc[el.id])
         return acc
       },
       {} as c4.ParsedLikeC4ModelData['elements'],
     ),
   )
+
+  const parsedRelations = new Map(docs.flatMap(d => d.c4Relations).map(r => [r.id, r]))
 
   const relations = pipe(
     docs,
@@ -145,8 +149,9 @@ export function buildModelData(
       return true
     }),
     map(rel => {
-      // Apply relation extends by matching source, target, kind, title, and directionality.
-      const matchKey = relationFingerprint(rel)
+      // Match the parsed relation: the converted one may carry a title from its kind
+      const parsed = parsedRelations.get(rel.id)
+      const matchKey = relationFingerprint(parsed ?? rel)
 
       // Find all extends that match this relation
       const relExtends = relationExtends.filter(ext => ext.id === matchKey)
@@ -156,6 +161,8 @@ export function buildModelData(
 
       // Mark these extends as matched
       relExtends.forEach(ext => matchedExtendIds.add(ext.astPath))
+
+      const extended = parsed ? applySingleValues(rel, parsed, firstSingleValues(relExtends)) : rel
 
       // Merge all extends for this relation
       const tags = rel.tags ? [...rel.tags] : []
@@ -198,7 +205,7 @@ export function buildModelData(
       const uniqueLinks = links
 
       return {
-        ...rel,
+        ...extended,
         ...(hasAtLeast(uniqueTags, 1) && { tags: uniqueTags }),
         ...(hasAtLeast(uniqueLinks, 1) && { links: uniqueLinks }),
         ...(!isEmpty(metadata) && { metadata }),

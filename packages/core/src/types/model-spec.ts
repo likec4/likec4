@@ -34,6 +34,10 @@ export interface ElementSpecification {
   technology?: string
   notation?: string
   links?: NonEmptyArray<Link>
+  /**
+   * Inherited by the elements of this kind, an element overrides it key by key
+   */
+  metadata?: Record<string, string | string[]>
   style: Readonly<{
     shape?: ElementShape
     icon?: Icon

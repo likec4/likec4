@@ -48,7 +48,7 @@ export function ifilter(
     return
   }
 
-  if (!arg2) {
+  if (arg2 === undefined) {
     return _filter
   }
   return _filter(arg1 as Iterable<unknown>)

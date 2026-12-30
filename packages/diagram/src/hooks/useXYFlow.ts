@@ -58,7 +58,11 @@ export function useCurrentZoomAtLeast(minZoom: number): boolean {
   return useStore(useCallback(state => state.transform[2] >= minZoom, [minZoom]))
 }
 
-const selectZoom = (state: ReactFlowState) => state.transform[2] < 0.2
+/**
+ * Texts are not readable
+ */
+export const isZoomTooSmall = (zoom: number) => zoom < 0.2
+const selectZoom = (state: ReactFlowState) => isZoomTooSmall(state.transform[2])
 export function useIsZoomTooSmall(): boolean {
   return useStore(selectZoom)
 }

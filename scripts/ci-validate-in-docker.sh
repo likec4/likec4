@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run CI-like validation (typecheck + e2e typecheck) in a Linux container.
 # Usage: from repo root on Windows: .\scripts\ci-validate-in-docker.ps1
-#        or with Docker: docker run --rm -v "$(pwd):/workspace" -w /workspace node:22-bookworm bash /workspace/scripts/ci-validate-in-docker.sh
+#        or with Docker: docker run --rm -v "$(pwd):/workspace" -w /workspace node:24-bookworm bash /workspace/scripts/ci-validate-in-docker.sh
 
 set -e
 export CI=true

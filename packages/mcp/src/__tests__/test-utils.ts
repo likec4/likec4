@@ -49,6 +49,8 @@ export interface MCPTestPairOptions {
   docs?: Record<string, string>
   /** When true, the helper does not assert validation errors are empty. */
   allowValidationErrors?: boolean
+  /** Passed to `createMCPServer`. */
+  readOnly?: boolean
 }
 
 /**
@@ -93,7 +95,7 @@ export async function createMCPTestPair(
   }
 
   setLanguageServicesCtx(services.likec4.LanguageServices)
-  const server = createMCPServer(services.likec4.LanguageServices)
+  const server = createMCPServer(services.likec4.LanguageServices, { readOnly: opts.readOnly })
 
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair()
   const client = new Client({ name: 'test', version: '0.0.0' }, { capabilities: {} })

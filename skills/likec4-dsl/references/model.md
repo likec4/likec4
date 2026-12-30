@@ -8,7 +8,7 @@ The `model` block defines the logical architecture: elements (systems, container
 - Relationships cannot exist directly between parent and child — move them outside the parent element.
 - `this` and `it` are aliases for the current element inside a nested relationship.
 - Cross-file references require the full FQN (e.g. `cloud.backend.api`); short names are file-scoped.
-- `extend FQN { }` adds tags, metadata, and links to an existing element without redefining it.
+- `extend FQN { }` adds tags, metadata, and links to an existing element without redefining it. It can also set `description`, `summary` and `technology`, only when the element does not define them (otherwise it is a validation error).
 
 ## Syntax
 
@@ -49,7 +49,7 @@ model {
   // Extend existing element (by FQN, from any file)
   extend FQN {
     TAGS                                    // additional tags to apply
-    PROPERTIES                              // only `metadata` and `link` are allowed
+    PROPERTIES                              // `metadata`, `link`; `description`, `summary`, `technology` only if the element has none
     NESTED_ELEMENTS | RELATIONSHIPS         // additional children or edges
   }
 

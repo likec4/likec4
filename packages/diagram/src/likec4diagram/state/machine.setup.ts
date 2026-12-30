@@ -32,7 +32,6 @@ import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
 import {
-  hasProp,
   isDynamicView,
   nonexhaustive,
 } from '@likec4/core'
@@ -55,7 +54,7 @@ import { searchActorLogic } from '../../search/searchActor'
 import { defineActors } from '../../utils/defineActors'
 import { type HotKeyEvent, hotkeyActorLogic } from './hotkeyActor'
 import { type MediaPrintEvent, mediaPrintActorLogic } from './mediaPrintActor'
-import { DiagramToggledFeaturesPersistence } from './persistence'
+import { DiagramToggledFeaturesPersistence, WalkthroughPanelWidthPersistence } from './persistence'
 
 /**
  * Display variant for element views: plain boxes-and-lines diagram, or a compact graph
@@ -180,6 +179,11 @@ export interface Context extends Input {
     activeFlow: StepPath | null
     outlinePanelWidth: number
   }
+  /**
+   * Outline panel width the user resized to, persisted in localStorage.
+   * `null` if never resized, the default width is used then.
+   */
+  walkthroughPanelWidth: number | null
   collapsedSequenceFlows: {
     [flowId: StepPath]: boolean
   }
@@ -228,6 +232,7 @@ export function Context({ input }: { input: Input }): Context {
     ) ?? 'diagram',
     elementViewVariant: 'diagram',
     activeWalkthrough: null,
+    walkthroughPanelWidth: WalkthroughPanelWidthPersistence.read(),
     collapsedSequenceFlows: {},
     minZoom: input.minZoom ?? MinZoom,
     maxZoom: input.maxZoom ?? MaxZoom,
@@ -307,6 +312,7 @@ export type Events =
   | { type: 'walkthrough.step'; direction: 'next' | 'prev'; stepId?: never }
   | { type: 'walkthrough.step'; stepId: StepPath; direction?: never }
   | { type: 'walkthrough.end' }
+  | { type: 'walkthrough.resizePanel'; width: number }
   | { type: 'compare.start' }
   | { type: 'compare.end' }
   | { type: 'sequence.flow.collapse'; flowId: StepPath }
@@ -395,15 +401,17 @@ export const canCompareLayouts = (context: Context): boolean =>
   && !!context.view.drifts
   && context.view.drifts.length > 0
 
-export function isActiveSequenceWalkthrough(
+/**
+ * Returns true if a dynamic view walkthrough is running (in any variant).
+ * The step outline then covers the left side of the canvas.
+ */
+export function isActiveWalkthrough(
   context: Context,
 ): context is Context & {
-  view: LayoutedDynamicView & { flow: NonNullable<LayoutedDynamicView['flow']> }
-  dynamicViewVariant: 'sequence'
+  view: LayoutedDynamicView
   activeWalkthrough: NonNullable<Context['activeWalkthrough']>
 } {
-  return isDynamicView(context.view) && context.dynamicViewVariant === 'sequence' && !!context.activeWalkthrough &&
-    hasProp(context.view, 'flow')
+  return isDynamicView(context.view) && !!context.activeWalkthrough
 }
 
 export const targetState = {

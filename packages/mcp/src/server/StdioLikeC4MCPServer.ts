@@ -18,6 +18,8 @@ export interface LikeC4MCPServer {
 export interface StdioLikeC4MCPServerOptions {
   stdin?: Readable
   stdout?: Writable
+  /** Do not register the tools and prompts that write to the workspace */
+  readOnly?: boolean | undefined
 }
 
 export class StdioLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposable {
@@ -54,7 +56,7 @@ export class StdioLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposable {
       return
     }
     logger.info('Starting MCP stdio server')
-    this._mcp = createMCPServer(this.services)
+    this._mcp = createMCPServer(this.services, { readOnly: this.options.readOnly })
     setMcpServerCtx(this._mcp)
     this.transport = new StdioServerTransport(this.options.stdin, this.options.stdout)
     try {

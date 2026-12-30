@@ -14,8 +14,7 @@ const labelStyle = css.raw({
 })
 
 const withBorder = css.raw({
-  borderWidth: 'strong',
-  borderStyle: 'solid',
+  border: 'strong',
   borderColor: 'colorPalette.border',
 })
 

@@ -1,6 +1,6 @@
 # Specification (LikeC4 DSL)
 
-The `specification` block defines all named vocabularies for the project: element kinds, deployment node kinds, relationship kinds, tags, and custom color tokens. Every kind used in `model` or `deployment` blocks must be declared here first.
+The `specification` block defines all named vocabularies for the project: element kinds, deployment node kinds, relationship kinds, tags, and custom color tokens. Every kind used in `model` or `deployment` blocks must be declared here first. Tags are the exception: an undeclared `#tag` is declared by its first use and added to the specification.
 
 **Key rules:**
 
@@ -23,12 +23,13 @@ specification {
     technology "default tech for this kind"
     description "default description for this kind"
     notation "legend title for this kind"
+    metadata { key "value" } // inherited by elements of this kind, an element overrides it key by key
     style { ... }          // see references/style-tokens-colors.md
   }
 
   // Define deployment node kind for use in deployment block
   deploymentNode IDENTIFIER {
-    // same properties and styles as element kind
+    // same properties and styles as element kind, except metadata
   }
 
   // Define relationship kind with default properties and styles
@@ -71,9 +72,9 @@ specification {
 
 ## Common Mistakes
 
-| Mistake                          | Fix                                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------------------- |
-| Using a kind not defined here    | Define `element KIND { }` or `deploymentNode KIND { }` in specification first                 |
-| Duplicate tag or kind identifier | Each identifier must be unique within its type category                                       |
-| `#tag` in specification argument | Tags are defined without `#`; they are used with `#` elsewhere: `tag critical` → `#critical`  |
-| Raw hex color in style           | Define a named color token first: `color my-blue #003366`, then use `color my-blue` in styles |
+| Mistake                          | Fix                                                                                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Using a kind not defined here    | Define `element KIND { }` or `deploymentNode KIND { }` in specification first                                                                                    |
+| Duplicate tag or kind identifier | Each identifier must be unique within its type category                                                                                                          |
+| `#tag` in specification argument | Tags are defined without `#`; they are used with `#` elsewhere: `tag critical` → `#critical`. An undeclared `#tag` used elsewhere is declared inline by that use |
+| Raw hex color in style           | Define a named color token first: `color my-blue #003366`, then use `color my-blue` in styles                                                                    |

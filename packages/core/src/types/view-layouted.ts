@@ -130,10 +130,8 @@ export interface LayoutedDynamicView<A extends AnyAux = AnyAux> extends BaseLayo
   /**
    * Represents the complete flow structure for dynamic views, as a sequence of steps.
    * Can include nested flows, branches, loops, and conditional statements.
-   *
-   * (this can be undefined if read from manual snapshot)
    */
-  readonly flow?: DynamicViewFlowSteps
+  readonly flow: DynamicViewFlowSteps
 
   /**
    * Sequence layout of this dynamic view
@@ -175,17 +173,6 @@ export namespace LayoutedDynamicView {
     }
 
     /**
-     * @deprecated Use SubflowArea instead
-     */
-    export interface ParallelArea {
-      readonly parallelPrefix: string
-      readonly x: number
-      readonly y: number
-      readonly width: number
-      readonly height: number
-    }
-
-    /**
      * Represents an area around some flow control block
      * (the rest my be read from `view.flow`)
      */
@@ -215,10 +202,6 @@ export namespace LayoutedDynamicView {
        */
       readonly steps: ReadonlyArray<Step>
       readonly compounds: ReadonlyArray<Compound>
-      /**
-       * @deprecated Use subflows instead
-       */
-      readonly parallelAreas: ReadonlyArray<ParallelArea>
       readonly subflows: ReadonlyArray<SubflowArea>
       readonly bounds: BBox
     }

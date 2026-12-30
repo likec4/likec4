@@ -7,11 +7,11 @@ import {
   toValue,
   useDisposable,
 } from 'reactive-vscode'
-import { first, once } from 'remeda'
+import { first } from 'remeda'
 import * as vscode from 'vscode'
 import {
   type LanguageClientOptions,
-  type ServerOptions,
+  type NodeModule,
   CancellationStrategy,
   LanguageClient as NodeLanguageClient,
   State,
@@ -20,9 +20,12 @@ import {
 import { config } from '../config'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
 import { isLikeC4Source } from '../utils.ts'
+import { describeChecked, MINIMUM_NODE_MAJOR, PREFERRED_NODE_MAJOR } from './resolveNodeRuntime.ts'
+import { useNodeRuntime } from './useNodeRuntime.ts'
 
 const useLanguageClient = defineService(() => {
   const { output } = useExtensionLogger()
+  const { resolveNodeRuntime } = useNodeRuntime()
 
   const serverModule = vscode.Uri.joinPath(
     extensionContext.value!.extensionUri,
@@ -31,26 +34,21 @@ const useLanguageClient = defineService(() => {
     'language-server.mjs',
   )
 
-  // Computed once — changes require extension host restart (prompted by the watcher below)
-  const nodeRuntime = config.node.path || 'node'
-
   // If the extension is launched in debug mode then the debug server options are used
   // Otherwise the run options are used
-  let serverOptions: ServerOptions = {
+  // Runtime is resolved on start
+  const serverOptions: { run: NodeModule; debug: NodeModule } = {
     run: {
       module: serverModule.fsPath,
       transport: TransportKind.ipc,
-      runtime: nodeRuntime,
       options: {
         execArgv: ['--enable-source-maps'],
       },
     },
     debug: {
       module: serverModule.fsPath,
-      runtime: nodeRuntime,
       transport: TransportKind.ipc,
       options: {
-        detached: false,
         env: {
           NODE_ENV: 'development',
         },
@@ -86,24 +84,60 @@ const useLanguageClient = defineService(() => {
     },
   }
 
-  const client = new NodeLanguageClient('likec4', 'LikeC4 Language Server', serverOptions, clientOptions)
+  let isNodeSuggested = false
 
-  const suggestChangeNode = once(() => {
+  function suggestChangeNode(reason: string): void {
+    if (isNodeSuggested) {
+      return
+    }
+    isNodeSuggested = true
     const message =
-      'Language server failed to start. This may be caused by an incompatible Node.js version. Please make sure you have Node.js 22.22 or later installed and configured in the extension settings.'
+      `LikeC4 language server failed to start. ${reason} Install Node.js ${PREFERRED_NODE_MAJOR} or newer, or set the path to it in the extension settings.`
     output.error(message)
     output.show(true)
     vscode.window
       .showErrorMessage(
         message,
+        'Download Node.js',
         'Configure Node',
       )
       .then(selection => {
-        if (selection === 'Configure Node') {
-          vscode.commands.executeCommand('workbench.action.openSettings', 'likec4.node.path')
+        switch (selection) {
+          case 'Download Node.js':
+            return vscode.env.openExternal(vscode.Uri.parse('https://nodejs.org/en/download'))
+          case 'Configure Node':
+            return vscode.commands.executeCommand('workbench.action.openSettings', 'likec4.node.path')
+          default:
+            return undefined
         }
       })
-  })
+  }
+
+  class LikeC4LanguageClient extends NodeLanguageClient {
+    override async start(): Promise<void> {
+      const { runtime, checked } = await resolveNodeRuntime()
+      if (!runtime) {
+        const reason = `Node.js ${MINIMUM_NODE_MAJOR} or newer is required (${describeChecked(checked)}).`
+        suggestChangeNode(reason)
+        throw new Error(reason)
+      }
+      for (const options of [serverOptions.run, serverOptions.debug]) {
+        options.runtime = runtime.command
+        options.options = {
+          ...options.options,
+          env: { ...options.options?.env, ...runtime.env },
+        }
+      }
+      await super.start()
+    }
+  }
+
+  const client: NodeLanguageClient = new LikeC4LanguageClient(
+    'likec4',
+    'LikeC4 Language Server',
+    serverOptions,
+    clientOptions,
+  )
 
   let hasReachedRunning = false
 
@@ -121,7 +155,7 @@ const useLanguageClient = defineService(() => {
       }
       // If the server never reached Running, suggest checking Node.js version
       if (newState === State.Stopped && !hasReachedRunning) {
-        suggestChangeNode()
+        suggestChangeNode('This may be caused by an incompatible Node.js version.')
         onDidChangeState.dispose()
       }
     }),

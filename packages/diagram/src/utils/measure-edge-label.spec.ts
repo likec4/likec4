@@ -42,6 +42,12 @@ describe('measureEdgeLabel', () => {
     expect(measureEdgeLabel({ label: many }).label!.split('\n')).toHaveLength(EdgeLabelMetrics.label.maxLines)
   })
 
+  it('truncates long technology to maxTextWidth', () => {
+    const technology = 'dwframework::dwBaseDrainerTemplate<dwObjectArray_t>::CGFNodeChannelPacketFingerprint_v2'
+    const measured = measureEdgeLabel({ label: 'short', technology })
+    expect(measured.width).toBe(EdgeLabelMetrics.maxTextWidth + 2 * EdgeLabelMetrics.paddingInline)
+  })
+
   it('technology only', () => {
     const measured = measureEdgeLabel({ label: null, technology: 'HTTPS' })
     expect(measured.label).toBeNull()

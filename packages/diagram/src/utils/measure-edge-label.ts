@@ -152,7 +152,12 @@ export function measureEdgeLabel({
   if (withActionButton) {
     rows.push(actionButtonSize)
   }
-  const width = Math.max(wrapped.width, techWidth, withActionButton ? actionButtonSize : 0)
+  // technology is a single line, truncated to maxTextWidth (see edgeLabel recipe)
+  const width = Math.max(
+    wrapped.width,
+    Math.min(techWidth, EdgeLabelMetrics.maxTextWidth),
+    withActionButton ? actionButtonSize : 0,
+  )
   const height = rows.reduce((sum, h) => sum + h, 0) + Math.max(0, rows.length - 1) * gap
   return {
     label: wrapped.lines.length > 0 ? wrapped.lines.join('\n') : null,
