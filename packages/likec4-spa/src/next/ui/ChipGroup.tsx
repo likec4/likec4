@@ -21,7 +21,7 @@ const preventFocus = (e: MouseEvent) => e.preventDefault()
 
 /**
  * A group of values to pick, in a row with other groups ({@link ChipGroupBar}): its label, then its chips.
- * A chip picks its value, and drops it again.
+ * A chip picks its value, and drops it again: a picked one has a cross in place of its count.
  * - The picked ones are pinned after the label: they do not scroll with the row, and stay while the group is collapsed.
  * - The row has as many of the others as the caller gives, and scrolls where they do not fit, fading at its end.
  * - A button opens the list of all the values, the picked ones checked.
@@ -73,7 +73,13 @@ export function ChipGroup(
   const chip = (item: GroupChip) => (
     <Chip key={item.key} type="button" aria-pressed={item.pressed} {...noFocus} onClick={() => onToggle(item.key)}>
       <span>{item.label}</span>
-      {item.count !== undefined && <ChipCount>{item.count}</ChipCount>}
+      {item.pressed
+        ? (
+          <ChipCross>
+            <IconX size={12} stroke={2} aria-hidden="true" />
+          </ChipCross>
+        )
+        : item.count !== undefined && <ChipCount>{item.count}</ChipCount>}
     </Chip>
   )
   return (
@@ -277,6 +283,18 @@ const ChipCount = styled('span', {
   base: {
     flex: 'none',
     textStyle: 'count',
+  },
+})
+
+/** The whole chip drops its value, the cross only says so */
+const ChipCross = styled('span', {
+  base: {
+    flex: 'none',
+    display: 'inline-flex',
+    // the room of the cross, as of a digit
+    marginInlineEnd: '[-3px]',
+    color: 'text.dimmed',
+    'button:hover > &': { color: 'text' },
   },
 })
 
