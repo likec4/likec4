@@ -80,11 +80,13 @@ export { stringHash } from './string-hash'
 
 export {
   escapeInlineMarkdown,
+  extractHeading,
   extractRefs,
   type MarkdownRef,
   markdownRefText,
   type MarkdownRefTitleResolver,
   markdownToHtml,
+  type MarkdownToHtmlOptions,
   markdownToText,
   resolveMarkdownRefs,
   type ResolveMarkdownRefsOptions,

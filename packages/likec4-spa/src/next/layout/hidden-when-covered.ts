@@ -10,3 +10,10 @@ export const hiddenWhenCovered = {
     transitionDelay: '0',
   },
 } as const
+
+/**
+ * A tool of the diagram while a doc is in place of it: as {@link hiddenWhenCovered}
+ */
+export const hiddenUnderDoc = {
+  '[data-doc] > &': hiddenWhenCovered['[data-covered] > &'],
+} as const

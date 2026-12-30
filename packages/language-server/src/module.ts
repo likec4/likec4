@@ -18,6 +18,7 @@ import { type GraphvizPort, QueueGraphvizLayoter } from '@likec4/layouts'
 import { loggable } from '@likec4/log'
 import { DocumentState, inject, WorkspaceCache } from 'langium'
 import { createDefaultModule, createDefaultSharedModule } from 'langium/lsp'
+import { LikeC4Docs } from './docs'
 import { LikeC4DocumentationProvider } from './documentation'
 import { NoFileSystem, NoLikeC4ManualLayouts, NoopFileSystemProvider } from './filesystem/noop'
 import { LikeC4Formatter } from './formatting/LikeC4Formatter'
@@ -169,6 +170,7 @@ export interface LikeC4AddedServices {
   Rpc: Rpc
   likec4: {
     DescriptionFiles: LikeC4DescriptionFiles
+    Docs: LikeC4Docs
     LanguageServices: LikeC4LanguageServices
     Views: LikeC4Views
     Graphviz: GraphvizPort
@@ -234,6 +236,7 @@ export function createLikeC4Module(
     Rpc: bind(Rpc),
     likec4: {
       DescriptionFiles: bind(LikeC4DescriptionFiles),
+      Docs: bind(LikeC4Docs),
       LanguageServices: bind(DefaultLikeC4LanguageServices),
       Graphviz: (services: LikeC4Services) => context.graphviz(services),
       Layouter: (services: LikeC4Services) => {

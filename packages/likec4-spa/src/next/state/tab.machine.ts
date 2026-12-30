@@ -1,6 +1,7 @@
 import type { ActorRefFrom, SnapshotFrom } from 'xstate'
 import { machine } from './tab.machine.setup'
 import { diagram } from './tab.machine.state.diagram'
+import { doc } from './tab.machine.state.doc'
 import { inspector } from './tab.machine.state.inspector'
 import { leftDock } from './tab.machine.state.leftDock'
 import { relationships } from './tab.machine.state.relationships'
@@ -9,7 +10,7 @@ import { expandedSubject, InspectViewSubject } from './tab.state'
 /**
  * An open view, a child of the shell, with the diagram the shell created for it. Stopping it stops the diagram.
  *
- * Four regions:
+ * Five regions:
  * - `diagram`: hears the diagram (`diagramLink`);
  * - `leftDock`: whether the left dock is open and what it shows, the views, the steps of a walkthrough,
  *   the drifts of a comparison of layouts, or the changes of the model diff selected. A walkthrough (a comparison)
@@ -23,6 +24,7 @@ import { expandedSubject, InspectViewSubject } from './tab.state'
  *   the browser: closing them shows it again). The diagram asks for them, the tab runs them (their actors are
  *   children of the tab) and does what they ask of the diagram. The inspector is hidden while either is open.
  *   Another view, or project, closes both.
+ * - `doc`: the doc over the view, as the URL has it.
  */
 export const tabMachine = machine.createMachine({
   context: ({ input }) => ({
@@ -48,6 +50,7 @@ export const tabMachine = machine.createMachine({
     relationshipDetails: input.relationshipDetails ?? null,
     reveal: null,
     expandedElement: input.expandedElement ?? null,
+    doc: input.doc ?? null,
   }),
   type: 'parallel',
   states: {
@@ -55,6 +58,7 @@ export const tabMachine = machine.createMachine({
     relationships,
     inspector,
     leftDock,
+    doc,
   },
 })
 

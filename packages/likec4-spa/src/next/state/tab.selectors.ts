@@ -6,6 +6,7 @@ import { viewTitle } from '@likec4/core/model'
 import {
   type ExpandedElement,
   type InspectorSubject,
+  type OpenDoc,
   type RelationshipDetailsState,
   type RelationshipsBrowserState,
   type SavedTab,
@@ -139,6 +140,7 @@ export function selectSavedTab(snapshot: TabSnapshot): SavedTab {
     relationships: selectRelationshipsBrowserState(snapshot),
     relationshipDetails: selectRelationshipDetailsState(snapshot),
     expandedElement: snapshot.context.expandedElement,
+    doc: snapshot.context.doc,
   }
 }
 
@@ -199,6 +201,20 @@ function selectRelationshipsBrowserState(snapshot: TabSnapshot): RelationshipsBr
  */
 export function selectExpandedElement(snapshot: TabSnapshot): ExpandedElement | null {
   return snapshot.context.expandedElement
+}
+
+/**
+ * The doc open in the tab, also under the expanded inspector
+ */
+export function selectOpenDoc(snapshot: TabSnapshot): OpenDoc | null {
+  return snapshot.context.doc
+}
+
+/**
+ * The doc in sight, in place of the diagram: not under the expanded inspector or the relationships
+ */
+export function selectShownDoc(snapshot: TabSnapshot): OpenDoc | null {
+  return snapshot.matches({ inspector: 'expanded' }) || selectIsCovered(snapshot) ? null : snapshot.context.doc
 }
 
 /**

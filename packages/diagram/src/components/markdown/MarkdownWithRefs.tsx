@@ -1,5 +1,6 @@
-import type { RichTextNonEmpty, RichTextOrEmpty } from '@likec4/core/types'
+import type { RichTextOrEmpty } from '@likec4/core/types'
 import type { MarkdownProps } from '../../base-primitives/Markdown'
+import { isRichText } from '@likec4/core/types'
 import { css, cx } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
 import { button } from '@likec4/styles/recipes'
@@ -58,7 +59,10 @@ const refsStyles = css({
 })
 
 type MarkdownWithRefsProps = Omit<MarkdownProps, 'value'> & {
-  value: RichTextOrEmpty
+  /**
+   * Markdown, or HTML that `markdownToHtml` made of it earlier
+   */
+  value: RichTextOrEmpty | { html: string }
   /**
    * What links to elements and views do, instead of the diagram's (element details, navigation);
    * a `null` action renders its refs as plain text. Keep the object stable (memoized).
@@ -71,17 +75,20 @@ type MarkdownWithRefsProps = Omit<MarkdownProps, 'value'> & {
  * a ref is shown with the icon of what it links to, and opens it on a click
  */
 export const MarkdownWithRefs = memo<MarkdownWithRefsProps>(({ value, refActions, ...props }) => {
-  if (value.isEmpty || !value.isMarkdown) {
+  if (isRichText(value) && (value.isEmpty || !value.isMarkdown)) {
     return <Markdown {...props} value={value} />
   }
-  return <GuardedMarkdown {...props} refActions={refActions} value={value} />
+  return <GuardedMarkdown {...props} refActions={refActions} html={value.html} />
 }, ({ value: prevValue, ...prev }, { value: nextValue, ...next }) => {
-  return prevValue.equals(nextValue) && shallowEqual(prev, next)
+  const sameValue = isRichText(prevValue)
+    ? prevValue.equals(nextValue)
+    : !isRichText(nextValue) && prevValue.html === nextValue.html
+  return sameValue && shallowEqual(prev, next)
 })
 MarkdownWithRefs.displayName = 'MarkdownWithRefs'
 
 function GuardedMarkdown(
-  { value, refActions, ...props }: Omit<MarkdownWithRefsProps, 'value'> & { value: RichTextNonEmpty },
+  { html, refActions, ...props }: Omit<MarkdownWithRefsProps, 'value'> & { html: string },
 ) {
   const model = useOptionalLikeC4Model()
   const features = useEnabledFeatures()
@@ -93,10 +100,9 @@ function GuardedMarkdown(
     [model, canOpenElement, canOpenView],
   )
 
-  const originalHtml = value.html
   const resolvedValue = useMemo(
-    () => ({ html: resolveMarkdownRefs(originalHtml, resolver) }),
-    [originalHtml, resolver],
+    () => ({ html: resolveMarkdownRefs(html, resolver) }),
+    [html, resolver],
   )
 
   const hasRefs = resolvedValue.html.includes('data-likec4-ref')

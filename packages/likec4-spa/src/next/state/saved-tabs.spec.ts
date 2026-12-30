@@ -25,6 +25,7 @@ const tab = (id: string): SavedTab => ({
   relationships: null,
   relationshipDetails: null,
   expandedElement: null,
+  doc: null,
 })
 const ids = (tabs: ReadonlyArray<SavedTab>) => tabs.map(t => t.id)
 

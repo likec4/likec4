@@ -103,10 +103,11 @@ export interface DockState {
 }
 
 /**
- * What the left dock lists of the project: its views, or the tree of its elements.
+ * What the left dock lists of the project: its views, the tree of its elements, or its docs
+ * (the views if it has none).
  * A walkthrough, a comparison of layouts and a model diff take the dock for their own (see `selectLeftDockMode`).
  */
-export type LeftDockSection = 'views' | 'elements'
+export type LeftDockSection = 'views' | 'elements' | 'docs'
 
 /**
  * How the inspector is shown. The tab owns it (the states of its `inspector` region), the layout follows:
@@ -145,7 +146,7 @@ export type DockEvent =
    */
   | { type: 'dock.resizeLeft'; width: number }
   /**
-   * The left dock lists the views, or the elements
+   * The left dock lists the views, the elements, or the docs
    */
   | { type: 'dock.showLeftSection'; section: LeftDockSection }
   /**
@@ -314,7 +315,7 @@ const StoredDockSchema = z.object({
       width: z.number().default(defaultLeft.width),
       walkthroughWidth: z.number().default(defaultLeft.walkthroughWidth),
       walkthroughSteps: z.enum(['all', 'current']).default(defaultLeft.walkthroughSteps),
-      section: z.enum(['views', 'elements']).default(defaultLeft.section),
+      section: z.enum(['views', 'elements', 'docs']).default(defaultLeft.section),
     }).default(defaultLeft),
     right: z.object({
       mode: z.enum(['closed', 'peek', 'pinned']).optional(),

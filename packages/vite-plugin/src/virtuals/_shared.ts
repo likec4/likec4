@@ -169,7 +169,10 @@ export function generateCombinedProjects(
   moduleId: string,
   fnName: string,
   exportFormat?: WebappExportFormat,
-): VirtualModule {
+): Omit<VirtualModule, 'load'> & {
+  /** Needs the projects only */
+  load(opts: { projects: NonEmptyArray<ProjectData> }): Promise<Rolldown.SourceDescription>
+} {
   return {
     name: moduleId,
     hmr: true,

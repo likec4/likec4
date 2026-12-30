@@ -38,6 +38,16 @@ _Avoid_: Container (a kind of element in C4), boundary
 The line between two nodes of a view. One edge can stand for several relationships; in a dynamic view an edge is a step.
 _Avoid_: Relationship, when only the view changed
 
+### Docs
+
+**Doc**:
+A markdown file that belongs to a project and can link to its elements and views. Its id is the path in the project.
+_Avoid_: Document (in the language server and the API that is a LikeC4 source file)
+
+**Mention**:
+A link from a doc to an element or a view, seen from their side: "mentioned in docs".
+_Avoid_: Backlink
+
 ### Layout
 
 **Auto layout**:

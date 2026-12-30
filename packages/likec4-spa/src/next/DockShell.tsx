@@ -1,7 +1,7 @@
-import type { Fqn } from '@likec4/core/types'
+import type { DocId } from '@likec4/core/types'
 import type { LoadedViewContext } from '../hooks'
 import type { DeploymentAnswer } from './state/tab.machine.setup'
-import type { ElementSubject } from './state/tab.state'
+import type { ElementSubject, OpenDoc } from './state/tab.state'
 import { type LayoutedView, type ProjectId, nameFromFqn } from '@likec4/core'
 import {
   createHotkeyActorLogic,
@@ -11,10 +11,11 @@ import {
   useLikeC4Model,
 } from '@likec4/diagram'
 import { styled } from '@likec4/styles/jsx'
+import { useStore } from '@nanostores/react'
 import { useRafEffect } from '@react-hookz/web'
 import { useSelector } from '@xstate/react'
 import { deepEqual } from 'fast-equals'
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
 import { useLikeC4ProjectContext } from '../context/safeCtx'
@@ -33,13 +34,15 @@ import { type TabActorRef, tabMachine } from './state/tab.machine'
 /**
  * The docking shell on the view of the URL, loaded
  */
-export function DockShell({ viewctx, tabId, expanded }: {
+export function DockShell({ viewctx, tabId, expanded, docId }: {
   viewctx: LoadedViewContext
   tabId: string
   /** What the URL has the inspector of the tab expanded on */
   expanded: ElementSubject | null
+  /** The doc the URL has over the view */
+  docId: DocId | null
 }) {
-  const shell = useShell(viewctx, tabId, expanded)
+  const shell = useShell(viewctx, tabId, expanded, useOpenDoc(docId))
 
   const tabActor = useSelector(
     shell,
@@ -118,6 +121,15 @@ function useSaveTabs() {
 }
 
 /**
+ * The doc with its title, which changes with the doc. One that is not in the project: by its file name
+ */
+function useOpenDoc(id: DocId | null): OpenDoc | null {
+  const { docs } = useStore(useLikeC4ProjectContext().$docs)
+  const title = id && (docs.find(d => d.id === id)?.title ?? id.slice(id.lastIndexOf('/') + 1))
+  return useMemo(() => id && title ? { id, title } : null, [id, title])
+}
+
+/**
  * Creates the shell actor for the lifetime of the component.
  *
  * Not `useActorRef`: on unmount (StrictMode included) it stops the actor and rehydrates it
@@ -190,6 +202,7 @@ function useShell(
   { view, projectId, isComparing, diffId, $likec4model, dynamicViewVariant = 'sequence' }: LoadedViewContext,
   tabId: string,
   expanded: ElementSubject | null,
+  doc: OpenDoc | null,
 ): ShellActorRef {
   const editor = useEditorActorLogic()
   const features = shellFeatures()
@@ -269,6 +282,7 @@ function useShell(
       diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
       dynamicViewVariant,
       expandedElement: expanded ? { ...expanded, title: titleOf(expanded) } : null,
+      doc,
     })
   })
 
@@ -276,7 +290,7 @@ function useShell(
   // then the URL follows the diagram (see `DynamicViewVariantInUrl`), not the other way round
   useEffect(() => {
     sendUrlChanged(tabId, projectId, view)
-  }, [tabId, projectId, view, diffId, isComparing, expanded])
+  }, [tabId, projectId, view, diffId, isComparing, expanded, doc])
 
   // Keeps the docks for the next visit, as they change
   useEffect(() => {

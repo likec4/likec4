@@ -118,14 +118,24 @@ export const inspector = machine.createStateConfig({
         }),
       }),
     },
-    // an element picked out of a view (the tree of the elements): on the view of the tab
-    'element.show': {
-      actions: raise(({ context, event }) => ({
-        type: 'element.reveal' as const,
-        fqn: event.fqn,
-        viewId: context.view.id as ViewId,
-      })),
-    },
+    // an element picked out of a view (the tree of the elements): on the view of the tab,
+    // or beside the doc that is over the view
+    'element.show': [
+      {
+        guard: ({ context }) => context.doc !== null,
+        actions: raise(({ event }) => ({
+          type: 'diagram.openElementDetails' as const,
+          subject: { type: 'element' as const, fqn: event.fqn },
+        })),
+      },
+      {
+        actions: raise(({ context, event }) => ({
+          type: 'element.reveal' as const,
+          fqn: event.fqn,
+          viewId: context.view.id as ViewId,
+        })),
+      },
+    ],
     'element.reveal': {
       actions: revealElement(),
     },

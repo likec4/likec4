@@ -27,6 +27,7 @@ import {
   type ElementSubject,
   type ExpandedElement,
   type InspectorSubject,
+  type OpenDoc,
   type RelationshipDetailsState,
   type RelationshipsBrowserState,
   InspectViewSubject,
@@ -177,6 +178,10 @@ export interface TabInput {
    * The element the inspector starts expanded on
    */
   readonly expandedElement?: ExpandedElement | null | undefined
+  /**
+   * The doc to open with, over the view
+   */
+  readonly doc?: OpenDoc | null | undefined
 }
 
 export interface TabContext {
@@ -255,6 +260,11 @@ export interface TabContext {
    * (see `ExpandedSearch`), the tab keeps it to come back to
    */
   readonly expandedElement: ExpandedElement | null
+  /**
+   * The doc over the view, in place of the diagram; the inspector may be expanded over it.
+   * As {@link expandedElement}, the URL opens and closes it, the tab keeps it to come back to
+   */
+  readonly doc: OpenDoc | null
 }
 
 export type TabEvents =
@@ -268,6 +278,14 @@ export type TabEvents =
    * or collapses it (`null`)
    */
   | { type: 'expandedElement.changed'; element: ExpandedElement | null }
+  /**
+   * The URL opens a doc over the view, another one (or its title changed), or closes it (`null`)
+   */
+  | { type: 'doc.changed'; doc: OpenDoc | null }
+  /**
+   * Closes the doc: the tab asks for its URL without it, and follows it (links open a doc, see `docSearch`)
+   */
+  | { type: 'doc.close' }
   /**
    * The area the diagram fits into changed (the docks around it)
    */
@@ -379,7 +397,7 @@ export type TabEvents =
   | { type: 'element.reveal'; fqn: Fqn; viewId: ViewId }
   /**
    * The user picked an element out of a view (the tree of the elements): the tab shows it where it shows
-   * elements now. Expanded, the inspector goes to it; else it is revealed on the view of the tab
+   * elements now. Expanded, the inspector goes to it; over a doc it shows in the inspector beside it; else it is revealed on the view of the tab
    */
   | { type: 'element.show'; fqn: Fqn }
   /**

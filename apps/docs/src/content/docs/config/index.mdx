@@ -232,6 +232,42 @@ You can exclude files by adding an `exclude` array to the config file.
 If no exclude pattern is provided, LikeC4 uses `["**/node_modules/**"]` as default.  
 The exclude pattern is the same as the one used by [picomatch](https://github.com/micromatch/picomatch).  
 
+## Docs
+
+Markdown files of the project can link to its elements and views.  
+Add `docs` to the config to index them. An empty object takes all `.md` files in the `docs` folder of the project:
+
+```json
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "project-name",
+  "docs": {}
+}
+```
+
+Use `include` to take other files.  
+Patterns are relative to the project folder and use the [picomatch](https://github.com/micromatch/picomatch) syntax:
+
+```json
+{
+  "docs": {
+    "include": ["README.md", "adr/**/*.md"]
+  }
+}
+```
+
+- Only files with the `.md` extension are taken.
+- Files outside of the project folder can't be included.
+- `exclude` patterns of the project apply to docs too. Docs in the folder of a nested project belong to that project.
+
+The title of a doc is `title` from its YAML front matter, otherwise its first heading, otherwise the file name.  
+Links use the same syntax as [Markdown in the model](/dsl/markdown-links/): `[[cloud.api]]`, `[[view:index]]`.  
+A relative link to another doc, `[ADR](./adr/0001.md)`, opens that doc. Relative images are shown if the file is in the project folder. Relative links to other files become plain text.
+
+The [Vite plugin](/tooling/vite-plugin/) provides the docs, their links and the docs that mention an element or a view
+as the `likec4:docs` and `likec4:docs-content` modules.  
+A generated website, and any other that imports `likec4:docs-content`, contains the full texts of the docs, and their images.
+
 ## Infer technology from icon
 
 By default, LikeC4 automatically derives a human-readable `technology` label from bundled icon names (`aws:`, `azure:`, `gcp:`, `tech:`) when technology is not explicitly set on the element or its kind.

@@ -195,6 +195,10 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   the pointer. They follow the order of the page, and leave out what the element has not. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
+- **Doc** — a markdown file in place of the diagram, between the docks. The background is plain, `surface.canvas`: the dots
+  and the vignette are only of the diagram. The docks beside it lie flat, on the same fill, with no border and no shadow;
+  an inspector that floats over the text stays a panel. The path is a `caption` above the text, a column of 68ch, 16px,
+  headings of 26 (the title), 22, 20 and 18px. The way back to the view is after the tabs, as for the expanded inspector.
 - **Steps of a walkthrough** — the left dock shows all steps, or only the card of the current one: then the dock is
   as tall as the card, and the diagram is seen under it. An `outline` button in its first row leads to the other one
   and says so, `Only this step` or `All steps`; the choice is kept for all tabs. A single card names the next step

@@ -19,6 +19,8 @@ export { useStore } from '@nanostores/react'
 
 export { deepEqual, shallowEqual }
 
+export { withDocImages } from './docs/doc-images'
+
 export type { LayoutedLikeC4ModelData, LayoutedView }
 
 export type { RelationshipBrowserScope, WebappExportFormat }

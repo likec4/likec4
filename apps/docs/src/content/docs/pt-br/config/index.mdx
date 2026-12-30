@@ -232,6 +232,42 @@ Você pode excluir arquivos adicionando um array `exclude` ao arquivo de configu
 Se nenhum padrão de exclusão for informado, o LikeC4 usa `["**/node_modules/**"]` como padrão.  
 O padrão de exclusão é o mesmo usado pelo [picomatch](https://github.com/micromatch/picomatch).  
 
+## Documentos
+
+Arquivos Markdown do projeto podem ter links para seus elementos e visões.  
+Adicione `docs` à configuração para indexá-los. Um objeto vazio usa todos os arquivos `.md` da pasta `docs` do projeto:
+
+```json
+{
+  "$schema": "https://likec4.dev/schemas/config.json",
+  "name": "project-name",
+  "docs": {}
+}
+```
+
+Use `include` para escolher outros arquivos.  
+Os padrões são relativos à pasta do projeto e usam a sintaxe do [picomatch](https://github.com/micromatch/picomatch):
+
+```json
+{
+  "docs": {
+    "include": ["README.md", "adr/**/*.md"]
+  }
+}
+```
+
+- Somente arquivos com a extensão `.md` são usados.
+- Arquivos fora da pasta do projeto não podem ser incluídos.
+- Os padrões `exclude` do projeto também se aplicam aos documentos. Documentos na pasta de um projeto aninhado pertencem a esse projeto.
+
+O título de um documento é o `title` do front matter YAML, senão o primeiro título do texto, senão o nome do arquivo.  
+Os links usam a mesma sintaxe do [Markdown no modelo](/dsl/markdown-links/): `[[cloud.api]]`, `[[view:index]]`.  
+Um link relativo para outro documento, `[ADR](./adr/0001.md)`, abre esse documento. Imagens relativas são exibidas se o arquivo estiver na pasta do projeto. Links relativos para outros arquivos viram texto simples.
+
+O [plugin Vite](/pt-br/tooling/vite-plugin/) fornece os documentos, seus links e os documentos que mencionam um elemento ou uma visão
+nos módulos `likec4:docs` e `likec4:docs-content`.  
+Um site gerado, e qualquer outro que importa `likec4:docs-content`, contém os textos completos dos documentos e as suas imagens.
+
 ## Inferir tecnologia a partir do ícone
 
 Por padrão, o LikeC4 deriva automaticamente um rótulo `technology` legível a partir dos nomes dos ícones incluídos (`aws:`, `azure:`, `gcp:`, `tech:`) quando a tecnologia não é definida explicitamente no elemento ou em seu tipo.

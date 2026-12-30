@@ -1,4 +1,4 @@
-import type { DeploymentFqn, Fqn, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, DocId, Fqn, ViewId } from '@likec4/core/types'
 import { createLikeC4Editor, LikeC4EditorProvider } from '@likec4/diagram'
 import { createFileRoute, stripSearchParams } from '@tanstack/react-router'
 import { isAIAvailable, isRpcAvailable, likec4rpc } from 'likec4:rpc'
@@ -44,6 +44,10 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId')({
     element: z.string().min(1).transform(v => v as Fqn).optional().catch(undefined),
     instance: z.string().min(1).transform(v => v as DeploymentFqn).optional().catch(undefined),
     deploymentNode: z.string().min(1).transform(v => v as DeploymentFqn).optional().catch(undefined),
+    /**
+     * The doc over the view of the tab, by its path in the project
+     */
+    doc: z.string().min(1).transform(v => v as DocId).optional().catch(undefined),
   }),
   search: {
     middlewares: [
@@ -78,6 +82,7 @@ function LoadedView() {
   const element = Route.useSearch({ select: s => s.element, structuralSharing: false })
   const instance = Route.useSearch({ select: s => s.instance, structuralSharing: false })
   const deploymentNode = Route.useSearch({ select: s => s.deploymentNode, structuralSharing: false })
+  const doc = Route.useSearch({ select: s => s.doc, structuralSharing: false })
   const expanded = useMemo(
     () => expandedFromSearch({ element, instance, deploymentNode }),
     [element, instance, deploymentNode],
@@ -88,7 +93,7 @@ function LoadedView() {
   }
   return (
     <Suspense>
-      <DockShell viewctx={viewctx} tabId={tabId} expanded={expanded} />
+      <DockShell viewctx={viewctx} tabId={tabId} expanded={expanded} docId={doc ?? null} />
     </Suspense>
   )
 }

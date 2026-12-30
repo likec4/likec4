@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { LayoutType, ProjectId, ViewId } from '@likec4/core/types'
+import type { LayoutType, ProjectDocs, ProjectId, ViewId } from '@likec4/core/types'
 import type { ProjectDiffs } from 'likec4:diffs'
 import type { ReadableAtom } from 'nanostores'
 import { DefaultMap, DefaultWeakMap, nonNullable } from '@likec4/core'
@@ -74,10 +74,12 @@ export function createProjectAtoms(
   projectId: ProjectId,
   $model: ReadableAtom<LikeC4Model.Layouted>,
   $diffs: ReadableAtom<ProjectDiffs>,
+  $docs: ReadableAtom<ProjectDocs>,
 ) {
   return {
     ...projectAtomsCache.get(projectId),
     $model,
+    $docs,
     $styles: viewAtomsCache.get($model).$styles,
     ...createProjectDiffsState($diffs),
     /**

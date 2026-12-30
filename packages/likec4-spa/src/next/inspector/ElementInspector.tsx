@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { DeploymentFqn, Fqn } from '@likec4/core/types'
+import type { DeploymentFqn, DocSummary, Fqn } from '@likec4/core/types'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { isWebUrl } from '@likec4/diagram/custom'
@@ -18,11 +18,12 @@ import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { useShellActions } from '../state/useShellActions'
 import { InlineButton, RecipeButton } from '../ui/buttons'
 import { StickyHead } from '../ui/dock'
+import { DocLink } from '../ui/DocLink'
 import { RowButton, RowLink, RowList, RowMeta, RowText } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
 import { DeployedTo } from './DeployedTo'
 import { EditableContent, EditTabs } from './EditTabs'
-import { type ViewOfElement, useEditableNode, useViewsOfElement } from './hooks'
+import { type ViewOfElement, useDocsOfElement, useEditableNode, useViewsOfElement } from './hooks'
 import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
@@ -49,6 +50,7 @@ export function ElementInspector({ fqn, expanded = false }: {
   const show = useShowElement()
   const look = useElementLook()
   const views = useViewsOfElement(fqn, model)
+  const docs = useDocsOfElement(fqn)
   const editableNode = useEditableNode(fqn)
   const element = model.findElement(fqn)
   if (!element) {
@@ -58,7 +60,7 @@ export function ElementInspector({ fqn, expanded = false }: {
   // not on the page: there the diagram is not in sight
   const editable = expanded ? null : editableNode
   // with one section there is nothing to switch
-  const sections = expanded ? sectionsOf(element, views.length) : []
+  const sections = expanded ? sectionsOf(element, views.length, docs.length) : []
   const hasTabs = sections.length > 1
   const technologies = element.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
 
@@ -91,6 +93,8 @@ export function ElementInspector({ fqn, expanded = false }: {
 
         <SectionViews fqn={fqn} views={views} />
 
+        <SectionDocs docs={docs} />
+
         <SectionDeployedTo element={element} />
 
         {/* the longest list comes last, as in the inspector of an instance */}
@@ -104,12 +108,13 @@ export function ElementInspector({ fqn, expanded = false }: {
  * The tabs of the expanded inspector: the sections the element has, in the order of the page.
  * The overview is the facts, the description, the links and the metadata: what the element is by itself
  */
-function sectionsOf(element: LikeC4Model.Element, views: number): InspectorSection[] {
+function sectionsOf(element: LikeC4Model.Element, views: number, docs: number): InspectorSection[] {
   return [
     { id: 'overview', label: 'Overview' },
     ...[
       { id: 'nested', label: 'Nested elements', count: [...element.children()].length },
       { id: 'views', label: 'Views', count: views },
+      { id: 'docs', label: 'Docs', count: docs },
       { id: 'deployments', label: 'Deployments', count: [...element.deployments()].length },
       {
         id: 'relationships',
@@ -384,6 +389,20 @@ export function SectionViews({ fqn, views }: { fqn: Fqn; views: ReadonlyArray<Vi
             {v.isOwn && <RowMeta>of this element</RowMeta>}
           </RowLink>
         ))}
+      </RowList>
+    </TitledSection>
+  )
+}
+
+/** The docs that mention the element */
+function SectionDocs({ docs }: { docs: ReadonlyArray<DocSummary> }) {
+  if (docs.length === 0) {
+    return null
+  }
+  return (
+    <TitledSection id="docs" divided title="Mentioned in docs" count={docs.length}>
+      <RowList>
+        {docs.map(doc => <DocLink key={doc.id} doc={doc} />)}
       </RowList>
     </TitledSection>
   )

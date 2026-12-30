@@ -8,6 +8,7 @@
 import { createFileRoute, notFound, redirect, stripSearchParams } from '@tanstack/react-router'
 import { tryNext } from 'likec4:app-config'
 import { loadDiffs } from 'likec4:diffs'
+import { loadDocs } from 'likec4:docs'
 import { loadProjectIcons } from 'likec4:icons'
 import { loadModel } from 'likec4:model'
 import { z } from 'zod'
@@ -38,9 +39,10 @@ export const Route = createFileRoute('/single-index')({
   },
   loader: async ({ context }) => {
     const projectId = context.projectId
-    const [data, { $diffs }, IconRenderer] = await Promise.all([
+    const [data, { $diffs }, { $docs }, IconRenderer] = await Promise.all([
       loadModel(projectId),
       loadDiffs(projectId),
+      loadDocs(projectId),
       loadProjectIcons(projectId),
     ])
     const modelData = data.$likec4data.value
@@ -50,6 +52,7 @@ export const Route = createFileRoute('/single-index')({
     return {
       $model: data.$likec4model,
       $diffs,
+      $docs,
       IconRenderer,
       projectId,
     }

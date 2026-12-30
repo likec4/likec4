@@ -1,4 +1,4 @@
-import type { DiagramView, DiffId, Fqn, ProjectId } from '@likec4/core/types'
+import type { DiagramView, DiffId, DocId, Fqn, ProjectId } from '@likec4/core/types'
 import type { ExpandedElement, SavedTab } from './tab.state'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
@@ -501,6 +501,7 @@ describe('shellMachine', () => {
         relationships: null,
         relationshipDetails: null,
         expandedElement: ui,
+        doc: null,
       }
       const s = createExpandable([dormant])
       s.urlWith(backend)
@@ -515,6 +516,21 @@ describe('shellMachine', () => {
         expanded: { type: 'element', fqn: 'cloud.ui' },
       })
     })
+  })
+
+  it('keeps the doc of the URL in its tab: another tab has none, and the URL has it again with the tab', () => {
+    const { shell, tab, navigateTo } = createShell()
+    const doc = { id: 'docs/adr.md' as DocId, title: 'Decision' }
+    const docOf = (id: string) => tab(id).getSnapshot().context.doc
+    shell.send({ type: 'url.changed', tabId: 'main', projectId: projectA, view, doc })
+    shell.send({ type: 'url.changed', tabId: 't2', projectId: projectA, view: otherView })
+
+    expect(docOf('main')).toEqual(doc)
+    expect(docOf('t2')).toBeNull()
+    expect(selectSavedTabs(shell.getSnapshot()).map(t => t.doc)).toEqual([doc, null])
+
+    shell.send({ type: 'navigateTo', tab: 'main' })
+    expect(navigateTo).toHaveBeenLastCalledWith(expect.objectContaining({ tabId: 'main', doc: doc.id }))
   })
 
   describe('saved tabs', () => {
@@ -538,6 +554,7 @@ describe('shellMachine', () => {
       relationships: null,
       relationshipDetails: null,
       expandedElement: null,
+      doc: null,
     })
 
     it('starts with them dormant, and saves them as they were', () => {
@@ -620,6 +637,7 @@ describe('shellMachine', () => {
         relationships: null,
         relationshipDetails: null,
         expandedElement: null,
+        doc: null,
       }, saved('t2', 'other')])
     })
 

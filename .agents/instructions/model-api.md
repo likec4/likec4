@@ -56,6 +56,8 @@ Treat round trips such as `fromWorkspace → toDSL → fromSource` as one-way ge
 
 - Do not edit files in `packages/language-server/src/generated`.
 - After changing `packages/language-server/src/like-c4.langium`, always run `pnpm generate`.
+- Docs of a project (`src/docs/LikeC4Docs.ts`, `docs` of the project config) are not Langium documents and have no build phases.
+  A changed doc fires `onDocsUpdate`, not `onModelParsed`; links are resolved against the model on every request, so the consumer listens to both.
 - After grammar changes, update TextMate grammars in:
   - `packages/vscode/likec4.tmLanguage.json`
   - `apps/playground/likec4.tmLanguage.json`

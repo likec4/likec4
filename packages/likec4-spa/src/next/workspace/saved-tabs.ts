@@ -1,4 +1,4 @@
-import type { ProjectId, ViewId } from '@likec4/core/types'
+import type { DocId, ProjectId, ViewId } from '@likec4/core/types'
 import type { ElementSubject, SavedTab } from '../state/tab.state'
 import { useStore } from '@nanostores/react'
 import { useNavigate } from '@tanstack/react-router'
@@ -27,14 +27,16 @@ export function useOpenInShell(): (
     tabId?: string | undefined
     /** What the inspector of the tab is expanded on */
     expanded?: ElementSubject | undefined
+    /** The doc of the tab, over its view */
+    doc?: DocId | undefined
   },
 ) => void {
   const navigate = useNavigate()
-  return useCallback(({ projectId, viewId, tabId, expanded }) => {
+  return useCallback(({ projectId, viewId, tabId, expanded, doc }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       params: { projectId, viewId },
-      search: { tab: tabId ?? newTabId(), ...expandedSearch(expanded) },
+      search: { tab: tabId ?? newTabId(), ...expandedSearch(expanded), doc },
     })
   }, [navigate])
 }

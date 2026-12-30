@@ -1,8 +1,9 @@
-import type { ProjectId } from '@likec4/core/types'
+import type { ProjectDocs, ProjectId } from '@likec4/core/types'
 import { Button, Container, Stack, Title } from '@mantine/core'
 import { createFileRoute, Link, notFound, Outlet } from '@tanstack/react-router'
 import { pageTitle } from 'likec4:app-config'
 import { loadDiffs } from 'likec4:diffs'
+import { loadDocs } from 'likec4:docs'
 import { loadProjectIcons } from 'likec4:icons'
 import { loadModel } from 'likec4:model'
 import { atom } from 'nanostores'
@@ -27,7 +28,7 @@ export const Route = createFileRoute('/project/$projectId')({
   },
   loader: async ({ context }) => {
     const projectId = context.projectId
-    const [$likec4model, $diffs, IconRenderer] = await Promise.all([
+    const [$likec4model, $diffs, $docs, IconRenderer] = await Promise.all([
       loadModel(projectId).then(prop('$likec4model')).catch((error) => {
         console.error(`Failed to load model for project ${projectId}`, error)
         throw notFound()
@@ -37,6 +38,10 @@ export const Route = createFileRoute('/project/$projectId')({
         // Return empty diffs and views to avoid breaking the UI
         return atom({ diffs: [], views: {} })
       }),
+      loadDocs(projectId).then(prop('$docs')).catch((error) => {
+        console.error(`Failed to load docs for project ${projectId}`, error)
+        return atom<ProjectDocs>({ docs: [], mentions: { elements: {}, views: {} } })
+      }),
       loadProjectIcons(projectId).catch((error) => {
         console.error(`Failed to load icons for project ${projectId}`, error)
         return null
@@ -45,6 +50,7 @@ export const Route = createFileRoute('/project/$projectId')({
     return {
       $model: $likec4model,
       $diffs,
+      $docs,
       IconRenderer,
       projectId,
     }

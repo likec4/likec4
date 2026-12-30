@@ -2,6 +2,7 @@ import type {
   DeploymentFqn,
   DiagramView,
   DiffId,
+  DocId,
   Fqn,
   NodeId,
   ProjectId,
@@ -9,6 +10,7 @@ import type {
   StepPath,
   ViewId,
 } from '@likec4/core/types'
+import type { NavigateToParams } from './shell.machine'
 import type { DeploymentAnswer, TabDiff } from './tab.machine.setup'
 import type { DiagramTabState, ElementSubject } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
@@ -37,6 +39,7 @@ import {
   selectRelationshipDetails,
   selectRelationshipsBrowser,
   selectSavedTab,
+  selectShownDoc,
   selectTabDiagram,
 } from './tab.selectors'
 
@@ -841,6 +844,72 @@ describe('tabMachine', () => {
       })
       tab.send({ type: 'inspector.dblclick' })
       expect(asked).toHaveBeenLastCalledWith(undefined)
+    })
+
+    describe('with a doc over the view', () => {
+      const adr = { id: 'docs/adr.md' as DocId, title: 'Decision' }
+      const openDoc = (...args: Parameters<typeof createTab>) => {
+        const created = createTab(...args)
+        const asked = vi.fn<(params: NavigateToParams) => void>()
+        created.tab.on('navigateTo', event => asked(event.params))
+        created.tab.send({ type: 'view.changed', view: { id: 'index', nodes: [] } as unknown as DiagramView })
+        created.tab.send({ type: 'doc.changed', doc: adr })
+        const shownDoc = () => selectShownDoc(created.tab.getSnapshot())
+        return { ...created, asked, shownDoc }
+      }
+
+      it('shows the doc of the URL, and asks for the URL without it to close', () => {
+        const { tab, asked, shownDoc } = openDoc(false)
+        expect(shownDoc()).toEqual(adr)
+
+        tab.send({ type: 'doc.close' })
+        expect(asked).toHaveBeenCalledTimes(1)
+        expect(asked.mock.lastCall?.[0]).not.toHaveProperty('doc')
+        // it follows the URL, and does not close by itself
+        expect(shownDoc()).toEqual(adr)
+        tab.send({ type: 'doc.changed', doc: null })
+        expect(shownDoc()).toBeNull()
+      })
+
+      it('shows an element beside the doc, which stays', () => {
+        const { tab, asked, inspectorMode } = openDoc(false)
+        tab.send({ type: 'element.show', fqn: 'cloud.backend' as Fqn })
+        expect(inspectorMode()).toBe('peek')
+        expect(inspector(tab).subject).toEqual(element('cloud.backend'))
+        expect(asked).not.toHaveBeenCalled()
+      })
+
+      it('goes for an element revealed on the view and for a walkthrough: they are on the diagram', () => {
+        const { tab, diagram, asked } = openDoc(false)
+        const viewId = tab.getSnapshot().context.view.id as ViewId
+        tab.send({ type: 'element.reveal', fqn: 'cloud.backend' as Fqn, viewId })
+        expect(asked).toHaveBeenCalledTimes(1)
+        startWalkthrough(diagram)
+        expect(asked).toHaveBeenCalledTimes(2)
+        for (const [params] of asked.mock.calls) {
+          expect(params).not.toHaveProperty('doc')
+        }
+      })
+
+      it('is under the expanded inspector, which collapses to it', () => {
+        const { tab, asked, shownDoc } = openDoc(false)
+        const backend = { type: 'element', fqn: 'cloud.backend' as Fqn } as const
+        tab.send({ type: 'inspector.expand', subject: backend })
+        expect(asked).toHaveBeenLastCalledWith(expect.objectContaining({ expanded: backend, doc: adr.id }))
+        tab.send({ type: 'expandedElement.changed', element: { ...backend, title: 'Backend' } })
+        expect(shownDoc()).toBeNull()
+
+        tab.send({ type: 'inspector.collapse' })
+        expect(asked.mock.lastCall?.[0]).toMatchObject({ doc: adr.id })
+        expect(asked.mock.lastCall?.[0]).not.toHaveProperty('expanded')
+
+        // revealed on the view under both: one URL, without either
+        asked.mockClear()
+        const viewId = tab.getSnapshot().context.view.id as ViewId
+        tab.send({ type: 'element.reveal', fqn: backend.fqn, viewId })
+        expect(asked).toHaveBeenCalledTimes(1)
+        expect(asked.mock.lastCall?.[0]).not.toHaveProperty('doc')
+      })
     })
 
     it('knows how it was shown last, while it is closed too: it goes away from there', () => {

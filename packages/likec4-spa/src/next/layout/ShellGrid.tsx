@@ -1,5 +1,5 @@
 import { styled } from '@likec4/styles/jsx'
-import { hiddenWhenCovered } from './hidden-when-covered'
+import { hiddenUnderDoc, hiddenWhenCovered } from './hidden-when-covered'
 
 /**
  * Layout of the shell: a transparent grid over the diagram.
@@ -62,6 +62,13 @@ export const SideDock = styled('aside', {
     _motionReduce: {
       transitionDelay: '0!',
     },
+    // Beside a doc the docks lie flat on its page: no fill of their own (the parts that take the fill
+    // of the panel, as the sticky head, follow it), no border. Not the inspector that floats over the text
+    '&:is([data-doc] > *):not([data-mode=peek])': {
+      '--colors-surface-default': '{colors.surface.canvas}',
+      borderColor: 'transparent',
+      boxShadow: 'none',
+    },
   },
   variants: {
     /** Only as tall as what it shows (one step of a walkthrough): the diagram is seen under it */
@@ -110,5 +117,6 @@ export const Center = styled('div', {
     transitionDuration: '[150ms]',
     transitionDelay: '[100ms]',
     ...hiddenWhenCovered,
+    ...hiddenUnderDoc,
   },
 })

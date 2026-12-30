@@ -179,7 +179,53 @@ declare module 'likec4:diffs' {
   }>
 }
 
+declare module 'likec4:docs' {
+  import type { ProjectDocs } from 'likec4/core/types'
+  import type { ReadableAtom } from 'likec4/vite-plugin/internal'
+
+  export type { ProjectDocs }
+
+  /**
+   * Markdown docs of the project, with their links to the model. Without the texts, see `likec4:docs-content`
+   */
+  export function loadDocs(projectId: string): Promise<{
+    $docs: ReadableAtom<ProjectDocs>
+  }>
+}
+declare module 'likec4:docs-content' {
+  import type { RenderedDoc } from 'likec4/core/types'
+  import type { ReadableAtom } from 'likec4/vite-plugin/internal'
+
+  export type { RenderedDoc }
+
+  /**
+   * Loads the docs of the project as HTML, each doc on its own.
+   * `$doc` is `null` if the project has no doc with this id
+   */
+  export function loadDocsContent(projectId: string): Promise<{
+    loadDoc(id: string): Promise<{
+      $doc: ReadableAtom<RenderedDoc | null>
+    }>
+  }>
+}
+
 // Per project
+
+declare module 'likec4:docs/*' {
+  import type { ProjectDocs } from 'likec4/core/types'
+  import type { ReadableAtom } from 'likec4/vite-plugin/internal'
+
+  export const $docs: ReadableAtom<ProjectDocs>
+}
+
+declare module 'likec4:docs-content/*' {
+  import type { RenderedDoc } from 'likec4/core/types'
+  import type { ReadableAtom } from 'likec4/vite-plugin/internal'
+
+  export function loadDoc(id: string): Promise<{
+    $doc: ReadableAtom<RenderedDoc | null>
+  }>
+}
 
 declare module 'likec4:diffs/*' {
   import type { ProjectDiffs } from 'likec4:diffs'

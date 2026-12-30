@@ -20,6 +20,8 @@ import { resolve } from 'pathe'
 import { funnel, isBoolean, map } from 'remeda'
 import { detectAI } from './ai/detect-ai'
 import { resolveAppOptions } from './app-options'
+import { batchProjects } from './batch-projects'
+import { docsPlugin } from './docs/plugin'
 import { iconBundlePlugin } from './icon-bundle-plugin'
 import { logger } from './logger'
 import { enableOpenProjectInEditor } from './openProjectInEditor'
@@ -181,6 +183,17 @@ export function LikeC4VitePlugin({
     )
   }
 
+  const projectById = (id: ProjectId) => likec4.project(instance?.ensureProjectId(id) ?? id)
+
+  /**
+   * Only projects with documents, or the fallback default project if the workspace is empty
+   * (modules like `likec4:app-config` must still load)
+   */
+  const allProjects = () =>
+    instance
+      ? map(instance.projects(), id => likec4.project(id))
+      : likec4.projects()
+
   /**
    * Generates code of the virtual module by its resolved id
    */
@@ -197,9 +210,7 @@ export function LikeC4VitePlugin({
       if (!module) {
         return null
       }
-      return await module.load(
-        moduleopts({ project: likec4.project(instance?.ensureProjectId(projectId) ?? projectId) }),
-      )
+      return await module.load(moduleopts({ project: projectById(projectId) }))
     }
 
     // Global virtual modules
@@ -207,12 +218,7 @@ export function LikeC4VitePlugin({
     if (!module) {
       return null
     }
-    // Only projects with documents, or the fallback default project if the workspace is empty
-    // (modules like `likec4:app-config` must still load)
-    const projects = instance
-      ? map(instance.projects(), id => likec4.project(id))
-      : likec4.projects()
-    return await module.load(moduleopts({ projects }))
+    return await module.load(moduleopts({ projects: allProjects() }))
   }
 
   /**
@@ -469,7 +475,7 @@ export function LikeC4VitePlugin({
               modelEpoch++
             }),
             likec4.builder.onModelParsed(
-              onModelParsedBatched(reloadModels),
+              batchProjects(reloadModels),
             ),
           )
         }
@@ -494,6 +500,13 @@ export function LikeC4VitePlugin({
       workspace: pluginOpts.workspace ?? pluginOpts.likec4?.workspace ?? pluginOpts.languageServices?.workspacePath,
     }),
     mainPlugin,
+    docsPlugin({
+      environments: environments ? [environments].flat() : undefined,
+      likec4: () => likec4,
+      project: projectById,
+      projects: allProjects,
+      hasErrors: () => firstValidationError(instance ?? likec4) !== null,
+    }),
   ]
 }
 
@@ -509,28 +522,6 @@ function onProjectsUpdateBatched(
     {
       minGapMs: 300,
       triggerAt: 'both',
-    },
-  ).call
-}
-
-function onModelParsedBatched(
-  callback: (projects: ReadonlySet<ProjectId>) => Promise<void>,
-): (project: ProjectId) => void {
-  return funnel(
-    (accumulator: Set<ProjectId>) => {
-      callback(accumulator).catch((error) => {
-        logger.error(loggable(error))
-      })
-    },
-    {
-      reducer: (accumulator, project: ProjectId) => {
-        accumulator ??= new Set<ProjectId>()
-        accumulator.add(project)
-        return accumulator
-      },
-      triggerAt: 'end',
-      minQuietPeriodMs: 50,
-      maxBurstDurationMs: 300,
     },
   ).call
 }

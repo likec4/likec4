@@ -1,4 +1,4 @@
-import type { EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DocId, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import { describe, expect, it } from 'vitest'
 import { type SharedTab, SharedTabCodec } from './shared-tab'
 
@@ -13,6 +13,7 @@ const shared: SharedTab = {
   leftOpen: true,
   inspector: { type: 'element', fqn: customer },
   expandedElement: { type: 'element', fqn: customer, title: 'Customer' },
+  doc: { id: 'docs/adr/0001 (draft).md' as DocId, title: 'Решение ~1' },
   relationships: { subject: customer, scope: 'view' },
   relationshipDetails: { edgeId: '1abc' as EdgeId },
   inspectorStartsAs: 'peek',

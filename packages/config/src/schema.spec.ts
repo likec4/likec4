@@ -90,6 +90,25 @@ describe('ProjectConfig schema', () => {
       })
     })
 
+    describe('docs field', () => {
+      it('should take the docs folder by default', ({ expect }) => {
+        expect(validateConfig({ name: 'test', docs: {} }).docs).toEqual({ include: ['docs/**/*.md'] })
+        expect(validateConfig({ name: 'test' }).docs).toBeUndefined()
+      })
+
+      it('should accept patterns inside the project', ({ expect }) => {
+        const include = ['README.md', './adr/*.md', '**/!(draft).md']
+        expect(validateConfig({ name: 'test', docs: { include } }).docs).toEqual({ include })
+      })
+
+      it.for(['', '/docs/*.md', 'C:\\docs\\*.md', 'https://a.b/c.md', '../docs/*.md', 'a/../../b.md', '!a.md'])(
+        'should reject pattern "%s"',
+        (pattern, { expect }) => {
+          expect(() => validateConfig({ name: 'test', docs: { include: [pattern] } })).toThrow('Docs pattern')
+        },
+      )
+    })
+
     describe('styles field', () => {
       it('should accept already validated config with customCss as string', ({ expect }) => {
         const validated = validateConfig({ name: 'test', styles: { customCss: 'x.css' } })

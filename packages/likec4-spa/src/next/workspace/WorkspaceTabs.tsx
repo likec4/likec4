@@ -22,6 +22,7 @@ export function WorkspaceTabs() {
             title={tab.title}
             view={{ id: tab.viewId, _type: tab.viewType }}
             element={tab.expandedElement}
+            doc={tab.doc}
             selected={false}
             closable={false}
             onActivate={() =>
@@ -30,6 +31,7 @@ export function WorkspaceTabs() {
                 viewId: tab.viewId,
                 tabId: tab.id,
                 expanded: tab.expandedElement ? expandedSubject(tab.expandedElement) : undefined,
+                doc: tab.doc?.id,
               })}
           />
         ))}

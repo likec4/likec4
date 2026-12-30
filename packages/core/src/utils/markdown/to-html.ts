@@ -1,4 +1,4 @@
-import type { Element } from 'hast'
+import type { Element, Nodes as HastNodes } from 'hast'
 import type { State } from 'mdast-util-to-hast'
 import type { MarkdownRefTitleResolver } from './types'
 import defu from 'defu'
@@ -47,7 +47,52 @@ const likec4RefAttributes: NonNullable<SanitizeSchema['attributes']>[string] = [
   'dataLikec4RefLabel',
 ]
 
-function parser(resolve?: MarkdownRefTitleResolver) {
+export interface MarkdownToHtmlOptions {
+  /**
+   * Resolves `href` of links and `src` of images.
+   * Return another URL, `null` if there is none (a link becomes plain text, an image shows its `alt`), or `{ doc }` for a link to a doc of the project:
+   * the anchor has `data-likec4-doc` then, and no `href`.
+   *
+   * Called after the HTML is sanitized: what it returns is trusted. Not called for refs (`[[fqn]]`).
+   */
+  resolveUrl?: (url: string, kind: 'link' | 'image') => string | null | { doc: string }
+}
+
+/**
+ * Rehype plugin for {@link MarkdownToHtmlOptions.resolveUrl}
+ */
+function rehypeResolveUrls(resolveUrl: NonNullable<MarkdownToHtmlOptions['resolveUrl']>) {
+  const visit = (node: HastNodes): void => {
+    if (node.type === 'element' && (node.tagName === 'a' || node.tagName === 'img')) {
+      const isImage = node.tagName === 'img'
+      const attribute = isImage ? 'src' : 'href'
+      const { [attribute]: url, ...properties } = node.properties
+      if (typeof url === 'string') {
+        const resolved = resolveUrl(url, isImage ? 'image' : 'link')
+        switch (true) {
+          case resolved === null:
+            node.properties = properties
+            if (!isImage) {
+              // must not look like a link
+              node.tagName = 'span'
+            }
+            break
+          case typeof resolved === 'string':
+            node.properties[attribute] = resolved
+            break
+          default:
+            node.properties = { dataLikec4Doc: encodeURIComponent(resolved.doc), ...properties }
+        }
+      }
+    }
+    if ('children' in node) {
+      node.children.forEach(visit)
+    }
+  }
+  return visit
+}
+
+function parser(resolve?: MarkdownRefTitleResolver, { resolveUrl }: MarkdownToHtmlOptions = {}) {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -56,7 +101,7 @@ function parser(resolve?: MarkdownRefTitleResolver) {
   if (resolve) {
     processor.use(remarkResolveLikeC4Refs, resolve)
   }
-  return processor
+  const sanitized = processor
     .use(remarkRehype, {
       allowDangerousHtml: true,
       handlers: {
@@ -95,6 +140,10 @@ function parser(resolve?: MarkdownRefTitleResolver) {
         defaultSchema,
       ),
     )
+  if (resolveUrl) {
+    sanitized.use(rehypeResolveUrls, resolveUrl)
+  }
+  return sanitized
     .use(rehypeStringify, {
       allowDangerousHtml: true,
     })
@@ -106,6 +155,10 @@ function parser(resolve?: MarkdownRefTitleResolver) {
  * @param markdown - The markdown to convert.
  * @param resolve - Optional resolver of ref titles (e.g. from the model), used for the anchor text.
  */
-export function markdownToHtml(markdown: string, resolve?: MarkdownRefTitleResolver): string {
-  return ('' + parser(resolve).processSync(markdown)).trim()
+export function markdownToHtml(
+  markdown: string,
+  resolve?: MarkdownRefTitleResolver,
+  options?: MarkdownToHtmlOptions,
+): string {
+  return ('' + parser(resolve, options).processSync(markdown)).trim()
 }

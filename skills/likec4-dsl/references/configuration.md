@@ -120,6 +120,20 @@ Shortcuts for image directory paths. Default alias `@` points to `./images`.
 }
 ```
 
+### `docs`
+
+Markdown files of the project, indexed with their `[[element]]` and `[[view:id]]` links. Without `docs` no files are indexed.
+
+```json
+{
+  "docs": {
+    "include": ["docs/**/*.md", "adr/*.md"]
+  }
+}
+```
+
+`include` patterns are relative to the config file location and can't leave its folder; use `exclude` of the project instead of negated patterns. Default for an empty object: `["docs/**/*.md"]`.
+
 ### `manualLayouts`
 
 Configure where manual layout data is stored.

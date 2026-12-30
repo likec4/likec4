@@ -2,6 +2,7 @@ import type { EnvironmentModuleNode, ViteDevServer } from 'vite'
 import { createHash } from 'node:crypto'
 import { loggable } from '@likec4/log'
 import { logger } from './logger'
+import { parseModuleId } from './virtuals/_shared'
 
 /**
  * Key of the plugin data in the `meta` of a module
@@ -42,6 +43,22 @@ function importingModules(server: Pick<ViteDevServer, 'environments'>, id: strin
     const md = environment.moduleGraph.getModuleById(id)
     return md && md.importers.size > 0 ? [{ environment, md }] : []
   })
+}
+
+/**
+ * Resolved ids of the project modules with this name (`likec4:<name>/...`) that some environment has loaded.
+ * A module that is only the target of a dynamic import is in the graph too, but was never served
+ */
+export function loadedModuleIds(server: Pick<ViteDevServer, 'environments'>, name: string): string[] {
+  const ids = new Set<string>()
+  for (const environment of Object.values(server.environments)) {
+    for (const [id, md] of environment.moduleGraph.idToModuleMap) {
+      if (parseModuleId(id)?.name === name && servedCodeHash(md) !== undefined) {
+        ids.add(id)
+      }
+    }
+  }
+  return [...ids]
 }
 
 /**

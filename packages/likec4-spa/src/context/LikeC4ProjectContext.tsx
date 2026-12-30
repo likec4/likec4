@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { DiffId, ProjectId } from '@likec4/core/types'
+import type { DiffId, ProjectDocs, ProjectId } from '@likec4/core/types'
 import type { ProjectDiffs } from 'likec4:diffs'
 import type { ElementIconRenderer } from 'likec4:icons'
 import type { ReadableAtom } from 'nanostores'
@@ -12,22 +12,24 @@ import { createProjectAtoms } from './atoms'
 import { LikeC4ProjectCtx, useLikeC4ProjectContext } from './safeCtx'
 
 /**
- * Provides the project the user is in: its model and diffs as atoms, and its icons.
+ * Provides the project the user is in: its model, diffs and docs as atoms, and its icons.
  * Components subscribe only to what they show; the diagrams get the model from `LikeC4ModelContext`.
  * Icons are loaded by the route loader (`loadProjectIcons`), so they render without suspending.
  */
 export function LikeC4ProjectContext(
-  { projectId, $model, $diffs, IconRenderer, children }: PropsWithChildren<{
+  { projectId, $model, $diffs, $docs, IconRenderer, children }: PropsWithChildren<{
     projectId: ProjectId
     $model: ReadableAtom<LikeC4Model.Layouted>
     $diffs: ReadableAtom<ProjectDiffs>
+    $docs: ReadableAtom<ProjectDocs>
     IconRenderer: ElementIconRenderer | null
   }>,
 ) {
-  const value = useMemo(() => createProjectAtoms(projectId, $model, $diffs), [
+  const value = useMemo(() => createProjectAtoms(projectId, $model, $diffs, $docs), [
     projectId,
     $model,
     $diffs,
+    $docs,
   ])
   return (
     <LikeC4ProjectCtx value={value}>

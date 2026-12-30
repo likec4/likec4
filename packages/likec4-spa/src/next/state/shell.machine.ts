@@ -1,6 +1,6 @@
-import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { DiagramView, DocId, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import type { DockedInspectorMode, TabDiff, TabInput } from './tab.machine.setup'
-import type { ElementSubject, ExpandedElement, SavedTab } from './tab.state'
+import type { ElementSubject, ExpandedElement, OpenDoc, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
@@ -108,6 +108,10 @@ export type ShellEvents =
      * What the URL has the inspector of the tab expanded on (see `ExpandedSearch`)
      */
     expandedElement?: ExpandedElement | null | undefined
+    /**
+     * The doc the URL has over the view
+     */
+    doc?: OpenDoc | null | undefined
   }
   | { type: 'tab.close'; tabId: string }
   /**
@@ -178,6 +182,10 @@ export type NavigateToParams = {
    * What the inspector of the tab is expanded on: without it the inspector collapses
    */
   expanded?: ElementSubject | undefined
+  /**
+   * The doc over the view: without it the view is shown
+   */
+  doc?: DocId | undefined
 }
 
 /**
@@ -366,6 +374,7 @@ const showUrlTab = () =>
     assertEvent(event, 'url.changed')
     const { tabId, projectId, view, diff } = event
     const expandedElement = event.expandedElement ?? null
+    const doc = event.doc ?? null
     const slot = findTab(context, tabId)
     // A diagram is a root actor of its own system (see `TabContext.diagram`): created here, owned by the tab
     const createDiagram = (dynamicViewVariant = event.dynamicViewVariant) =>
@@ -385,6 +394,7 @@ const showUrlTab = () =>
         diff,
         diagram,
         expandedElement,
+        doc,
         leftOpen: leftOpenOfNewTab(context),
         inspectorStartsAs: inspectorOfTab(context, true),
       }
@@ -422,6 +432,7 @@ const showUrlTab = () =>
                   diagram,
                   // as the URL has it: it wakes the tab up
                   expandedElement,
+                  doc,
                   leftOpen: saved.leftOpen,
                   restore,
                   ...sameView && {
@@ -444,9 +455,11 @@ const showUrlTab = () =>
       const diagram = createDiagram()
       enqueue.sendTo(slot.actor, { type: 'project.changed', projectId, view, diff, diagram })
       enqueue.sendTo(slot.actor, { type: 'expandedElement.changed', element: expandedElement })
+      enqueue.sendTo(slot.actor, { type: 'doc.changed', doc })
     } else {
       enqueue.sendTo(slot.actor, { type: 'view.changed', view, diff })
       enqueue.sendTo(slot.actor, { type: 'expandedElement.changed', element: expandedElement })
+      enqueue.sendTo(slot.actor, { type: 'doc.changed', doc })
     }
     if (context.activeTabId !== tabId || context.openedTabId !== null) {
       enqueue.assign({ activeTabId: tabId, openedTabId: null })
@@ -499,7 +512,7 @@ const closeTab = () =>
 
 const navigateToParams = (tab: ShellTab): NavigateToParams => {
   if (tab.actor) {
-    const { id, diagram, expandedElement } = tab.actor.getSnapshot().context
+    const { id, diagram, expandedElement, doc } = tab.actor.getSnapshot().context
     // the URL of a dynamic view says how the tab draws it (see `DynamicViewVariantInUrl`)
     const { dynamicViewVariant, view, projectId } = diagram.getSnapshot().context
     return {
@@ -508,6 +521,7 @@ const navigateToParams = (tab: ShellTab): NavigateToParams => {
       viewId: view.id,
       ...view._type === 'dynamic' && { dynamicViewVariant },
       ...expandedElement && { expanded: expandedSubject(expandedElement) },
+      ...doc && { doc: doc.id },
     }
   }
   return {
@@ -515,6 +529,7 @@ const navigateToParams = (tab: ShellTab): NavigateToParams => {
     projectId: tab.dormant.projectId,
     viewId: tab.dormant.viewId,
     ...tab.dormant.expandedElement && { expanded: expandedSubject(tab.dormant.expandedElement) },
+    ...tab.dormant.doc && { doc: tab.dormant.doc.id },
   }
 }
 
@@ -599,7 +614,7 @@ const navigateNewTab = () =>
  *
  * The URL tells which tab to show, and where it is (project and view): the shell follows it with `url.changed`,
  * creating the tab if needed, so the tabs come back from the URL. A tab moved to another project gets a new diagram.
- * The element the inspector is expanded on comes from the URL too: a tab keeps it, and its URL has it again
+ * The element the inspector is expanded on and the open doc come from the URL too: a tab keeps them, and its URL has them again
  * when the tab is shown.
  * Saved tabs come back dormant, and wake up when shown.
  * Stopping the shell stops the tabs, and the diagrams with them.

@@ -10,6 +10,7 @@ This package is the data and RPC bridge between `@likec4/spa` and other consumer
 - `src/plugin.ts` is the plugin factory. It wires `resolveId`, `load`, and `configureServer`, and registers the virtual-module list. New virtual modules must be added to its registration arrays.
 - `src/internal.ts` is exported through the `./internal` subpath and consumed by generated virtual-module code and by `packages/likec4` static-site build. It re-exports nanostores helpers, `createRpc`, and `createHooksForModel`. Treat this as a stable contract because generated code in the wild depends on it.
 - `src/virtuals/` contains the virtual module loaders. Keep each file focused on its own related `likec4:*` ids and use `_shared.ts` helpers; do not import one loader from another.
+- `src/docs/` is a Vite plugin of its own for the docs (`likec4:docs`, `likec4:docs-content`, `likec4:doc`), returned together with the main one. It takes the language services from the main plugin, only in `load` and `configureServer`: Vite runs `configResolved` of all plugins at once, so they may not be there yet.
 - `src/rpc/` contains server-side birpc setup. `protocol.ts` is the typed contract, `rpc.ts` wires `enablePluginRPC` over `server.hot`, and `src/rpc/functions/` contains handlers such as `updateView.ts` and `calcAdhocView.ts`.
 - `src/modules.d.ts` contains ambient TypeScript declarations for every `likec4:*` id. It is required for IDE/type-check and published through the `./modules` subpath.
 
@@ -27,3 +28,4 @@ This package is the data and RPC bridge between `@likec4/spa` and other consumer
 - The runtime language service instance comes from `@likec4/language-services/node` (`fromWorkspace`) or through the `languageServices` plugin option.
 - RPC is dev-only. Generated code in `virtuals/rpc.ts` guards on `import.meta.hot`, and handlers are registered in `configureServer` only.
 - Do not assume RPC is available in production builds; in build mode virtual modules are inlined as static JSON.
+- Markdown of docs becomes HTML here (`src/docs/render-doc.ts`), with `markdownToHtml` of core. Do not resolve `[[refs]]` in it: they stay anchors that the app resolves against its current model, otherwise a model change leaves stale titles in the HTML.

@@ -31,6 +31,7 @@ export const Route = createFileRoute('/project/$projectId/next/$viewId_/share')(
         dynamic: tab.diagram.dynamicViewVariant,
         diff,
         ...expandedSearch(tab.expandedElement),
+        doc: tab.doc?.id,
       },
       replace: true,
     })

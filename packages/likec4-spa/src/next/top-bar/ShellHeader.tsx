@@ -7,7 +7,7 @@ import { ShareButton } from '../controls/ShareButton'
 import { StartWalkthrough } from '../controls/StartWalkthrough'
 import { hiddenWhenCovered } from '../layout/hidden-when-covered'
 import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from '../state/ctx'
-import { selectInspector, selectIsComparing, selectIsWalkthrough } from '../state/tab.selectors'
+import { selectInspector, selectIsComparing, selectIsWalkthrough, selectShownDoc } from '../state/tab.selectors'
 import { useShellActions } from '../state/useShellActions'
 import { ViewTabs } from '../tabs/ViewTabs'
 import { IconButton, TextButton } from '../ui/buttons'
@@ -52,6 +52,7 @@ const selectTabState = selectTabSnapshot(s => ({
   isComparing: selectIsComparing(s),
   isDynamicView: s.context.view._type === 'dynamic',
   isInspectingView: selectInspector(s).subject.type === 'view',
+  isDocShown: selectShownDoc(s) !== null,
 }))
 
 const selectDockPanelState = selectDockShell(d => ({
@@ -68,9 +69,11 @@ export function ShellHeader() {
   const trigger = useShellActions()
   const tab = useTab()
   // a walkthrough (a comparison of layouts) turns the tab bar into its controls
-  const { isWalkthrough, isComparing, isDynamicView, isInspectingView } = useTabSelector(selectTabState)
-  // the inspector of the view has the tools of the view: the top bar leaves them out meanwhile
-  const inspectingView = isInspectingView && rightOpened
+  const { isWalkthrough, isComparing, isDynamicView, isInspectingView, isDocShown } = useTabSelector(selectTabState)
+  // over a doc the diagram is not in sight: its tools go
+  const showDiagramTools = !isDocShown
+  // the inspector of the view has the tools of a dynamic view: the top bar leaves them out meanwhile
+  const showDynamicViewTools = showDiagramTools && isDynamicView && !(isInspectingView && rightOpened)
 
   return (
     <TopBar>
@@ -92,15 +95,19 @@ export function ShellHeader() {
         : <ViewTabs />}
 
       <TopBarStack>
-        {!inspectingView && isDynamicView && (
+        {showDynamicViewTools && (
           <>
             <StartWalkthrough placement="toolbar" />
             <ViewVariantMenu />
           </>
         )}
         <DiffMenu />
-        <LayoutDriftButton />
-        <EditToggle />
+        {showDiagramTools && (
+          <>
+            <LayoutDriftButton />
+            <EditToggle />
+          </>
+        )}
         <IconButton
           aria-label="Search"
           aria-keyshortcuts="Meta+K"
@@ -114,16 +121,18 @@ export function ShellHeader() {
           <ColorSchemeToggle />
         </styled.div>
         <ShareButton />
-        <ExportMenu
-          position="bottom-end"
-          target={
-            // narrow: the icon only, the label stays for assistive technology
-            <TextButton css={{ mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}>
-              <IconDownload size={16} stroke={1.5} />
-              <styled.span mdDown={{ srOnly: true }}>Export</styled.span>
-            </TextButton>
-          }
-        />
+        {showDiagramTools && (
+          <ExportMenu
+            position="bottom-end"
+            target={
+              // narrow: the icon only, the label stays for assistive technology
+              <TextButton css={{ mdDown: { paddingInline: '0', aspectRatio: '1', justifyContent: 'center' } }}>
+                <IconDownload size={16} stroke={1.5} />
+                <styled.span mdDown={{ srOnly: true }}>Export</styled.span>
+              </TextButton>
+            }
+          />
+        )}
         <IconButton
           aria-label={rightOpened ? 'Hide inspector' : 'Show inspector'}
           {...rightOpened && { 'aria-pressed': 'true' }}

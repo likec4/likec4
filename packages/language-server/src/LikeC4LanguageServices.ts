@@ -1,6 +1,7 @@
 import type { LikeC4ProjectConfig } from '@likec4/config'
 import type { CancellationToken } from 'vscode-jsonrpc'
 import type { Diagnostic, FormattingOptions, Range } from 'vscode-languageserver-types'
+import type { LikeC4Docs } from './docs'
 import type { LikeC4ModelBuilder } from './model'
 import type { LikeC4ModelChanges } from './model-change/ModelChanges'
 import type { LikeC4ModelDiffs, LikeC4RemovalImpact } from './model-diff'
@@ -65,6 +66,10 @@ export interface LikeC4LanguageServices {
    * Safe delete dry run: what removing an element takes with it
    */
   readonly removalImpact: LikeC4RemovalImpact
+  /**
+   * Markdown docs of the projects, with their links to the model
+   */
+  readonly docs: LikeC4Docs
 
   /**
    * Returns all projects with relevant documents
@@ -235,6 +240,10 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
 
   get removalImpact(): LikeC4RemovalImpact {
     return this.services.likec4.RemovalImpact
+  }
+
+  get docs(): LikeC4Docs {
+    return this.services.likec4.Docs
   }
 
   get workspaceUri(): URI {
@@ -535,6 +544,7 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
       this.services.likec4.ModelBuilder.dispose()
       this.services.likec4.Views.dispose()
       this.services.likec4.DescriptionFiles.dispose()
+      this.services.likec4.Docs.dispose()
       this.services.likec4.LastSeen.dispose()
       this.services.Rpc.dispose()
       this.services.shared.workspace.ManualLayouts.dispose()

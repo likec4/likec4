@@ -114,6 +114,7 @@ describe('projectTab', () => {
     relationships: null,
     relationshipDetails: null,
     expandedElement: null,
+    doc: null,
   })
 
   it('prefers the tab on the index view', () => {

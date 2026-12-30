@@ -1,4 +1,4 @@
-import type { DeploymentFqn, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, DocId, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import type { ElementSubject } from './tab.state'
 import { useCallbackRef } from '@likec4/diagram'
 import { useNavigate } from '@tanstack/react-router'
@@ -19,6 +19,10 @@ export type NavigateToTabParams = {
    * What the inspector of the tab is expanded on
    */
   expanded?: ElementSubject | undefined
+  /**
+   * The doc the tab shows over its view
+   */
+  doc?: DocId | undefined
   /**
    * The URL changes in place: the history of the browser gets no new entry
    */
@@ -48,11 +52,25 @@ export function expandedSearch(expanded: ElementSubject | null | undefined): Req
 }
 
 /**
- * Search of a link to a view: what the inspector is expanded on is of the view left, the rest stays.
- * Not `search` alone on the link: its `href` (a new window, a copied link) would show the expanded inspector again.
+ * What the URL has over the view of a tab: a doc, and the inspector expanded over both
  */
-export function viewSearch<S extends object>(prev: S): S & Required<ExpandedSearch> {
-  return { ...prev, ...expandedSearch(null) }
+export interface OverViewSearch extends ExpandedSearch {
+  doc?: DocId | undefined
+}
+
+/**
+ * Search of a link to a view: what the inspector is expanded on and the doc are over the view left, the rest stays.
+ * Not `search` alone on the link: its `href` (a new window, a copied link) would show them again.
+ */
+export function viewSearch<S extends object>(prev: S): S & Required<OverViewSearch> {
+  return { ...prev, ...expandedSearch(null), doc: undefined }
+}
+
+/**
+ * Search of a link to a doc: over the view of the tab, in place of the expanded inspector or another doc
+ */
+export function docSearch(doc: DocId) {
+  return <S extends object>(prev: S): S & Required<OverViewSearch> => ({ ...viewSearch(prev), doc })
 }
 
 /** What the search parameters have the inspector expanded on, `null` if none */
@@ -75,7 +93,7 @@ export function expandedFromSearch({ element, instance, deploymentNode }: Expand
  */
 export function useNavigateToTab(): (params: NavigateToTabParams) => void {
   const navigate = useNavigate()
-  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, expanded, replace = false }) => {
+  return useCallbackRef(({ tabId, projectId, viewId, dynamicViewVariant, expanded, doc, replace = false }) => {
     void navigate({
       to: '/project/$projectId/next/$viewId/',
       replace,
@@ -87,7 +105,23 @@ export function useNavigateToTab(): (params: NavigateToTabParams) => void {
         dynamic: dynamicViewVariant,
         // the inspector of the tab left was expanded, not of this one
         ...expandedSearch(expanded),
+        doc,
       }),
+      viewTransition: false,
+      resetScroll: false,
+    })
+  })
+}
+
+/**
+ * Moves the URL to a doc, over the view of the same tab
+ */
+export function useNavigateToDoc(): (doc: DocId) => void {
+  const navigate = useNavigate({ from: '/project/$projectId/next/$viewId' })
+  return useCallbackRef((doc: DocId) => {
+    void navigate({
+      to: './',
+      search: docSearch(doc),
       viewTransition: false,
       resetScroll: false,
     })
@@ -104,7 +138,7 @@ export function useNavigateToView(): (viewId: ViewId) => void {
       from: '/project/$projectId',
       to: './next/$viewId/',
       params: { viewId },
-      // the inspector was expanded over the view left
+      // the inspector was expanded over the view left, or a doc was open
       search: viewSearch,
       viewTransition: false,
       // The shell is no scrolling page: nothing to reset

@@ -2,6 +2,7 @@ import type { ElementShape } from '@likec4/core/styles'
 import type {
   ComputedNodeStyle,
   DeploymentFqn,
+  DocSummary,
   Fqn,
   NodeId,
   ThemeColor,
@@ -164,4 +165,16 @@ export function useViewsOfElement(fqn: Fqn, model: LikeC4Model.Layouted): ViewOf
     }
     return sortBy([...views.values()], v => (v.isOwn ? 0 : 1))
   }, [model, diffViews, mode, fqn])
+}
+
+/**
+ * The docs of the project that mention the element, by path
+ */
+export function useDocsOfElement(fqn: Fqn): ReadonlyArray<DocSummary> {
+  const { docs, mentions } = useStore(useLikeC4ProjectContext().$docs)
+  return useMemo(() => {
+    // an element may be named as a property of `Object.prototype`
+    const ids = Object.hasOwn(mentions.elements, fqn) ? mentions.elements[fqn] : undefined
+    return ids ? docs.filter(d => ids.includes(d.id)) : []
+  }, [docs, mentions, fqn])
 }

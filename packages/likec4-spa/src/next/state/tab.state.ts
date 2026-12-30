@@ -1,4 +1,4 @@
-import type { DeploymentFqn, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, DocId, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -105,6 +105,13 @@ export function expandedSubject({ title: _, ...subject }: ExpandedElement): Elem
   return subject
 }
 
+export const OpenDocSchema = z.object({ id: id<DocId>(), title })
+
+/**
+ * The doc a tab shows over its view, in place of the diagram, with its title: the tab is titled with it
+ */
+export type OpenDoc = z.infer<typeof OpenDocSchema>
+
 /**
  * The version of {@link SavedTabSchema}, in the storage and in the shared links. Links live long: raise it when
  * a tab saved before cannot be read any more. A new part that is optional or has a default needs no new version
@@ -145,6 +152,10 @@ export const SavedTabSchema = z.object({
     value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
     ExpandedElementSchema.nullable(),
   ).default(null),
+  /**
+   * The doc over the view, if open
+   */
+  doc: OpenDocSchema.nullable().default(null),
   /**
    * How the inspector starts, in place of how the user keeps it. Only the tab of a shared link has it, until it is shown
    */

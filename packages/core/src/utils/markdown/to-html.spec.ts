@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { markdownToHtml } from './to-html'
+import { type MarkdownToHtmlOptions, markdownToHtml } from './to-html'
 
 /** Strip HTML tags; loop until stable (CodeQL: js/incomplete-multi-character-sanitization). */
 function stripHtmlTags(html: string): string {
@@ -404,5 +404,34 @@ code block
       With a second line.</p>
       </div>"
     `)
+  })
+})
+
+describe('markdownToHtml, resolveUrl', () => {
+  const render = (md: string, resolveUrl: NonNullable<MarkdownToHtmlOptions['resolveUrl']>) =>
+    markdownToHtml(md, undefined, { resolveUrl })
+
+  it('replaces the URLs of links and images', () => {
+    expect(render('[a](x) ![b](y)', (url, kind) => `${kind}:${url}`)).toBe(
+      '<p><a href="link:x">a</a> <img src="image:y" alt="b"></p>',
+    )
+  })
+
+  it('leaves no link if there is no URL', () => {
+    expect(render('[a](x) ![b](y)', () => null)).toBe('<p><span>a</span> <img alt="b"></p>')
+  })
+
+  it('marks a link to a doc, its id cannot break the attribute', () => {
+    expect(render('[a](x)', () => ({ doc: 'a "b".md' }))).toBe('<p><a data-likec4-doc="a%20%22b%22.md">a</a></p>')
+  })
+
+  it('does not take the mark from the markdown, nor asks for a dangerous URL', () => {
+    const urls: string[] = []
+    const html = render('<a data-likec4-doc="x">a</a> [b](javascript:alert(1)) [[cloud]]', url => {
+      urls.push(url)
+      return url
+    })
+    expect(html).not.toContain('data-likec4-doc')
+    expect(urls).toEqual([])
   })
 })

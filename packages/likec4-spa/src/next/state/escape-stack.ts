@@ -11,7 +11,7 @@ export type EscapeHandler = (event: KeyboardEvent) => boolean | void
  * whenever its handlers were added: the diagram adds its own again each time its canvas comes back
  * (another tab is shown), and must not get over an inspector that was open all along
  */
-const LEVELS = ['diagram', 'inspector', 'relationships', 'overlay'] as const
+const LEVELS = ['diagram', 'doc', 'inspector', 'relationships', 'overlay'] as const
 
 export type EscapeLevel = typeof LEVELS[number]
 
@@ -36,6 +36,7 @@ export interface EscapeStack {
 export function createEscapeStack(target: Pick<EventTarget, 'addEventListener' | 'removeEventListener'>): EscapeStack {
   const levels: Record<EscapeLevel, Array<{ handler: EscapeHandler }>> = {
     diagram: [],
+    doc: [],
     inspector: [],
     relationships: [],
     overlay: [],

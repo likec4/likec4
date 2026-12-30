@@ -3,7 +3,7 @@ import { ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled, UnstyledButton } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
-import { IconBox, IconChevronDown, IconX } from '@tabler/icons-react'
+import { IconBox, IconChevronDown, IconFileText, IconX } from '@tabler/icons-react'
 import { TabGroup } from './TabGroup'
 
 /*
@@ -22,18 +22,21 @@ export type TabButtonProps = {
 
 /**
  * A tab and its close button, titled with the view of the tab without its folders
- * (a dormant tab: the view as it was saved, it may be gone since), or with the element its inspector is expanded on.
+ * (a dormant tab: the view as it was saved, it may be gone since), or with what is over it: the element its inspector is expanded on,
+ * or its open doc.
  * The close button takes the place of the view icon while the tab is hovered (or the button is focused).
  */
 export function TabButton(
-  { title, view, element, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
+  { title, view, element, doc, selected, browserOpen, closable, onActivate, onClose }: TabButtonProps & {
     title: string
     view: { id: string; _type: 'element' | 'deployment' | 'dynamic' }
     /** The inspector of the tab is expanded on an element, over the view */
     element?: { title: string } | null | undefined
+    /** The doc of the tab, over the view and under the expanded inspector */
+    doc?: { title: string } | null | undefined
   },
 ) {
-  const label = element ? element.title : viewTitle(title)
+  const label = element?.title ?? doc?.title ?? viewTitle(title)
   return (
     <TabGroup data-selected={selected || undefined} data-closable={closable || undefined}>
       <UnstyledButton
@@ -58,6 +61,8 @@ export function TabButton(
       >
         {element
           ? <IconBox size={15} stroke={1.5} className={tabIconClass} />
+          : doc
+          ? <IconFileText size={15} stroke={1.5} className={tabIconClass} />
           : <ViewIcon view={view} colored size={15} className={tabIconClass} />}
         <span>{label}</span>
         {selected && browserOpen !== undefined && <IconChevronDown size={13} stroke={1.5} className={noShrinkClass} />}

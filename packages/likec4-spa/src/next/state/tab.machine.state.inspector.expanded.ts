@@ -59,11 +59,15 @@ export const expanded = machine.createStateConfig({
           tabUrl(context, event.type === 'element.show' ? { type: 'element', fqn: event.fqn } : null),
       },
     },
-    // shown on the view under the inspector: it collapses (for another view the URL has no element anyway)
+    // shown on the view under the inspector: it collapses, and a doc between them closes
+    // (for another view the URL has neither anyway)
     'element.reveal': [
       {
         guard: ({ context, event }) => context.view.id === event.viewId,
-        actions: [revealElement(), collapse()],
+        actions: [
+          revealElement(),
+          machine.emit(({ context }) => ({ type: 'navigateTo' as const, params: tabUrl(context, null, null) })),
+        ],
       },
       {
         actions: revealElement(),
