@@ -72,7 +72,6 @@ export function WalkthroughBar() {
         <styled.b fontWeight="medium" color="text">{stepNum}</styled.b> / {stepCount}
       </styled.span>
       <RecipeButton
-        type="button"
         variant="accent"
         size="sm"
         gap="1"
@@ -84,7 +83,6 @@ export function WalkthroughBar() {
         <IconChevronRight size={14} stroke={2} />
       </RecipeButton>
       <RecipeButton
-        type="button"
         size="sm"
         marginInlineStart="1"
         onClick={() => diagram.stopWalkthrough()}

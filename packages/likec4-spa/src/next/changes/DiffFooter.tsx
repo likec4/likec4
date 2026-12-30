@@ -18,11 +18,7 @@ export function DiffFooter() {
       borderTopStyle="solid"
       borderColor="border.subtle"
     >
-      <RecipeButton
-        type="button"
-        size="sm"
-        onClick={() => selectDiff(null)}
-      >
+      <RecipeButton size="sm" onClick={() => selectDiff(null)}>
         <IconPlayerStopFilled size={11} />
         Stop comparing
       </RecipeButton>

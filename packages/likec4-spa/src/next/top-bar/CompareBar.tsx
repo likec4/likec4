@@ -56,7 +56,6 @@ export function CompareBar() {
         <Menu position="bottom-end" width={260}>
           <MenuTarget>
             <RecipeButton
-              type="button"
               size="sm"
               gap="1"
               marginInlineStart="1"
@@ -99,7 +98,6 @@ export function CompareBar() {
         </Menu>
       )}
       <RecipeButton
-        type="button"
         size="sm"
         marginInlineStart="1"
         onClick={() => ops.toggleCompare('off')}

@@ -26,7 +26,6 @@ export function LayoutDriftButton() {
     <HoverCard width={320} position="bottom-end" openDelay={600} closeDelay={200} offset={4}>
       <HoverCardTarget>
         <IconButton
-          type="button"
           layerStyle="surface.warning"
           css={{
             // narrow: no room for it beside the tab, the inspector of the view has the warning

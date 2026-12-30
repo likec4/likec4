@@ -3,7 +3,11 @@ import { unstyledButton } from '@likec4/styles/patterns'
 import { button, inlineButton } from '@likec4/styles/recipes'
 
 /** A button of the `button` recipe */
-export const RecipeButton = styled('button', button)
+export const RecipeButton = styled('button', button, {
+  defaultProps: {
+    type: 'button',
+  },
+})
 
 /** A name or a value in the text that acts, of the `inlineButton` recipe. With `as="a"`, a link */
 export const InlineButton = styled('button', inlineButton)
@@ -23,23 +27,11 @@ export const IconButton = styled('button', {
       transform: 'translateY(1px)',
     },
   }),
+}, {
+  defaultProps: {
+    type: 'button',
+  },
 })
-
-//   return (
-//     <UnstyledButton
-//       type="button"
-//       layerStyle="button.default"
-//       display="inline-flex"
-//       alignItems="center"
-//       justifyContent="center"
-//       flex="none"
-//       width="[28px]"
-//       height="[28px]"
-//       borderRadius="sm"
-//       {...props}
-//     />
-//   )
-// }
 
 /**
  * Button of the top bar with an icon and a label.

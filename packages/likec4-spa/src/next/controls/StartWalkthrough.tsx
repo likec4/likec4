@@ -28,7 +28,6 @@ export function StartWalkthrough({ placement }: { placement: 'inspector' | 'tool
   const inspector = placement === 'inspector'
   return (
     <RecipeButton
-      type="button"
       variant={inspector ? 'accent' : 'light'}
       size={inspector ? 'md' : 'sm'}
       flex="none"

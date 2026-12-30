@@ -106,7 +106,6 @@ function ZoomPanel() {
         <IconPlus size={16} />
       </IconButton>
       <IconButton
-        type="button"
         aria-label="Fit diagram"
         title="Fit diagram"
         // the diagram fits itself: it knows what the docks take

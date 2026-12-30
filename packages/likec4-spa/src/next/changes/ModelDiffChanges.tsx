@@ -112,7 +112,6 @@ function ChangesOfView({ diff }: { diff: DiffSummary }) {
         </styled.p>
         {diff.views.length > 0 && (
           <RecipeButton
-            type="button"
             variant="outline"
             size="sm"
             onClick={() => tab.send({ type: 'leftDock.showViews' })}

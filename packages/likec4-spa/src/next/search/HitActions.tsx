@@ -58,7 +58,6 @@ export function HitActions({ ref, actions, onLeave, onMove }: {
       {actions.map((action, i) => (
         <RecipeButton
           key={action.label}
-          type="button"
           variant={i === 0 ? 'accent' : 'outline'}
           size="md"
           tabIndex={-1}

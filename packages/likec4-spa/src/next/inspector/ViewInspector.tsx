@@ -167,7 +167,6 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
           </styled.p>
           {canCompare && (
             <RecipeButton
-              type="button"
               variant="outline"
               size="sm"
               marginTop="1.5"

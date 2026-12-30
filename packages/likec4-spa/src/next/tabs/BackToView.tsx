@@ -24,13 +24,12 @@ export function BackToView() {
     <>
       <Separator aria-hidden marginInline="1" />
       <RecipeButton
-        type="button"
         variant="outline"
         size="sm"
         flex="none"
-        maxWidth="[240px]"
         title={`Back to ${viewTitle}`}
         onClick={() => tab.send({ type: 'inspector.collapse' })}
+        style={{ maxWidth: 240 }}
       >
         <IconChevronLeft size={14} stroke={1.75} aria-hidden />
         <styled.span truncate>Back to {viewTitle}</styled.span>
