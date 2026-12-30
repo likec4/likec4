@@ -105,7 +105,8 @@ Quando uma condição sobre um elemento é verificada, aplicam-se as seguintes r
 - para instâncias de deployment, os metadados definidos no modelo de deployment substituem os metadados do elemento do modelo;
 - para endpoints de relacionamentos, `source.metadata.*` e `target.metadata.*` seguem as mesmas regras de metadados das instâncias implantadas;
 - para nós de deployment, são usados os metadados definidos no modelo de deployment;
-- tags não são herdadas de nós ou elementos pais.
+- tags não são herdadas de nós ou elementos pais;
+- quando um endpoint de um relacionamento não está na visão, o relacionamento é desenhado até o nó de deployment ou a instância que o contém. As condições sobre `source` e `target` também verificam esse nó de deployment ou essa instância.
 
 ```likec4
 specification {
@@ -158,7 +159,7 @@ views {
     include prod.eu.frontend -> prod.eu.backend
       where source.tag is #gamma // includes relation "rel1"
     include prod.eu -> prod.db
-      where source.tag is #beta // includes relation "rel3"
+      where source.tag is #beta // includes relations "rel2" and "rel3", "rel2" is drawn to eu
     include prod.eu -> prod.db
       where source.tag is #sigma // does not include any relations
     include prod.eu.* -> prod.db

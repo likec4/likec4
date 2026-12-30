@@ -1,5 +1,5 @@
-import type { AnyAux, ComputedNode, DeploymentViewRule } from '../../types'
-import type { ExpandableConnection, ExpandableRelation } from '../utils/relationExpressionToPredicates'
+import type { AnyAux, ComputedEdge, DeploymentViewRule } from '../../types'
+import type { ExpandableConnection, ExpandableRelation, FilterableEdge } from '../utils/relationExpressionToPredicates'
 import { findLast, map } from 'remeda'
 import { type DeploymentConnectionModel, type LikeC4DeploymentModel, LikeC4Model } from '../../model'
 import {
@@ -12,6 +12,7 @@ import {
   isViewRuleGroup,
   isViewRulePredicate,
   RelationExpr,
+  whereOperatorAsPredicate,
 } from '../../types'
 import { createApplyCustomElementProperties } from '../utils/applyCustomElementProperties'
 import { applyCustomRelationProperties } from '../utils/applyCustomRelationProperties'
@@ -22,7 +23,7 @@ import { topologicalSort } from '../utils/topological-sort'
 import { calcViewLayoutHash } from '../utils/view-hash'
 import { withResolvedRouting } from '../utils/view-routing'
 import { Memory } from './memory'
-import { predicateToPatch } from './predicates'
+import { matchRelation, predicateToPatch } from './predicates'
 import { StageFinal } from './stages/stage-final'
 import {
   applyDeploymentNavigateTo,
@@ -40,6 +41,36 @@ import {
 const deploymentRelationExprToPredicate = createRelationExpressionToPredicates(
   deploymentExpressionToPredicate as any,
 )
+
+/**
+ * Predicate for a custom relation expression (`with { ... }`) over computed edges.
+ * `where` conditions are checked against the relationships behind the edge,
+ * the same way the include and exclude predicates check them.
+ */
+function deploymentCustomRelationPredicate<A extends AnyAux>(model: LikeC4Model<A>) {
+  return (expr: RelationExpr.OrWhere<A>) => {
+    if (!RelationExpr.isWhere(expr)) {
+      return deploymentRelationExprToPredicate(expr)
+    }
+    const predicate = deploymentRelationExprToPredicate(expr.where.expr)
+    const where = whereOperatorAsPredicate(expr.where.condition)
+    return (edge: FilterableEdge<A>, { relations }: ComputedEdge<A>) => {
+      if (!predicate(edge)) {
+        return false
+      }
+      const source = edge.source.deploymentRef ? model.deployment.findElement(edge.source.deploymentRef) : null
+      const target = edge.target.deploymentRef ? model.deployment.findElement(edge.target.deploymentRef) : null
+      if (!source || !target) {
+        return false
+      }
+      const matches = matchRelation({ source, target }, where)
+      return relations.some(id => {
+        const relation = model.findRelationship(id)
+        return relation != null && matches(relation)
+      })
+    }
+  }
+}
 
 function buildExpandPredicate<A extends AnyAux>(
   model: LikeC4Model<any>,
@@ -230,13 +261,6 @@ export function computeDeploymentView<M extends AnyAux>(
     ),
   )
 
-  // Computed instances retain kind 'instance' for rendering; relation filters use
-  // the logical element kind, just like the deployment include predicates.
-  const resolveEndpointKind = (node: ComputedNode<M>): ComputedNode<M> => {
-    const element = node.deploymentRef ? likec4model.deployment.findElement(node.deploymentRef) : null
-    return element?.isInstance() ? { ...node, kind: element.element.kind } : node
-  }
-
   const autoLayoutRule = findLast(rules, isViewRuleAutoLayout)
 
   const elementNotations = buildElementNotations(nodes)
@@ -257,14 +281,7 @@ export function computeDeploymentView<M extends AnyAux>(
       nodes,
       sorted.edges,
       likec4model,
-      expr => {
-        const predicate = deploymentRelationExprToPredicate(expr)
-        return edge => predicate({
-          ...edge,
-          source: resolveEndpointKind(edge.source),
-          target: resolveEndpointKind(edge.target),
-        })
-      },
+      deploymentCustomRelationPredicate(likec4model),
     ),
     nodes: map(nodes, n => {
       if (n.icon === 'none') {

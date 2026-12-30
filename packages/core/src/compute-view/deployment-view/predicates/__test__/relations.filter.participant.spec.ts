@@ -105,4 +105,57 @@ describe('RelationPredicate', () => {
       })
     })
   })
+
+  describe('relationship drawn to a deployment node', () => {
+    // Only the deployment nodes are in the view, so cloud.ui -> cloud.backend.api is drawn as a.b -> a.c
+    const t = TestHelper.from(
+      builder.deployment((_, deploymentModel) =>
+        deploymentModel(
+          _.node('a'),
+          _.node('a.b', { tags: ['alpha'] }).with(_.instanceOf('cloud.ui')),
+          _.node('a.c').with(_.instanceOf('api', 'cloud.backend.api')),
+        )
+      ),
+    )
+
+    it('should include relation when the deployment node matches', () => {
+      t.expectComputedView($include('a.b -> a.c', { where: 'source.tag is #alpha' })).toHave({
+        nodes: ['a.b', 'a.c'],
+        edges: ['a.b -> a.c'],
+      })
+    })
+
+    it('should exclude relation when the deployment node matches', () => {
+      t.expectComputedView(
+        $include('a.b'),
+        $include('a.c'),
+        $exclude('* -> *', { where: 'source.tag is #alpha' }),
+      ).toHave({
+        nodes: ['a.b', 'a.c'],
+        edges: [],
+      })
+    })
+
+    it('should exclude relation when the relationship endpoint matches', () => {
+      t.expectComputedView(
+        $include('a.b'),
+        $include('a.c'),
+        $exclude('* -> *', { where: 'source.tag is #next' }),
+      ).toHave({
+        nodes: ['a.b', 'a.c'],
+        edges: [],
+      })
+    })
+
+    it('should keep relation when neither matches', () => {
+      t.expectComputedView(
+        $include('a.b'),
+        $include('a.c'),
+        $exclude('* -> *', { where: 'target.tag is #alpha' }),
+      ).toHave({
+        nodes: ['a.b', 'a.c'],
+        edges: ['a.b -> a.c'],
+      })
+    })
+  })
 })

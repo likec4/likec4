@@ -172,9 +172,10 @@ export function applyPredicate<M extends AnyAux>(
       .filter(x => x.nonEmpty())
   }
 
+  const matches = matchRelation(c, where)
   return c.update({
-    model: new Set([...c.relations.model.values()].filter(r => where(toFilterableRelation(c)(r)))),
-    deployment: new Set([...c.relations.deployment.values()].filter(r => where(toFilterableRelation(c)(r)))),
+    model: new Set([...c.relations.model.values()].filter(matches)),
+    deployment: new Set([...c.relations.deployment.values()].filter(matches)),
   })
 }
 
@@ -291,14 +292,55 @@ function toFilterable<M extends AnyAux>(
   nonexhaustive(relationEndpoint)
 }
 
-function toFilterableRelation<M extends AnyAux>(c: DeploymentConnectionModel<M>) {
-  return (relation: RelationshipModel<M> | DeploymentRelationModel<M>) => ({
-    tags: relation.tags,
-    kind: relation.kind,
-    metadata: relation.metadata,
-    source: toFilterable(relation.source, c.source),
-    target: toFilterable(relation.target, c.target),
-  })
+/**
+ * Whether the relationship endpoint is not in the view itself, so its relationship is drawn
+ * to the deployment node or deployed instance that contains it.
+ */
+function isDrawnToAncestor<M extends AnyAux>(
+  relationEndpoint: ElementModel<M> | DeploymentRelationEndpoint<M>,
+  connectionEndpoint: DeploymentElementModel<M>,
+): boolean {
+  switch (true) {
+    case isElementModel<M>(relationEndpoint):
+      return !(isDeployedInstance(connectionEndpoint) && connectionEndpoint.element.id === relationEndpoint.id)
+    case isNestedElementOfDeployedInstanceModel(relationEndpoint):
+      return true
+    default:
+      return relationEndpoint.id !== connectionEndpoint.id
+  }
+}
+
+/**
+ * Creates a predicate that checks `where` on a relationship of the connection.
+ * The condition matches the endpoints of the relationship, or the deployment nodes and
+ * deployed instances the relationship is drawn to when its endpoints are not in the view.
+ */
+export function matchRelation<M extends AnyAux>(
+  c: Pick<DeploymentConnectionModel<M>, 'source' | 'target'>,
+  where: OperatorPredicate<M>,
+) {
+  return (relation: RelationshipModel<M> | DeploymentRelationModel<M>): boolean => {
+    const filterable = {
+      tags: relation.tags,
+      kind: relation.kind,
+      metadata: relation.metadata,
+      source: toFilterable(relation.source, c.source),
+      target: toFilterable(relation.target, c.target),
+    }
+    if (where(filterable)) {
+      return true
+    }
+    const sourceDrawnToAncestor = isDrawnToAncestor(relation.source, c.source)
+    const targetDrawnToAncestor = isDrawnToAncestor(relation.target, c.target)
+    if (!sourceDrawnToAncestor && !targetDrawnToAncestor) {
+      return false
+    }
+    return where({
+      ...filterable,
+      source: sourceDrawnToAncestor ? toFilterable(c.source, c.source) : filterable.source,
+      target: targetDrawnToAncestor ? toFilterable(c.target, c.target) : filterable.target,
+    })
+  }
 }
 
 export function resolveAscendingSiblings(element: DeploymentElementModel): Set<DeploymentElementModel> {
