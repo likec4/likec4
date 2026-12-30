@@ -16,6 +16,10 @@ export class LikeC4NameProvider extends DefaultNameProvider {
   }
 
   override getName(node: AstNode): string | undefined {
+    if (ast.isTagRef(node)) {
+      // An inline tag declaration: the reference text (with `#`) is the name of the tag
+      return node.tag.$refText
+    }
     if (isNamed(node)) {
       return node.name
     }
@@ -29,6 +33,9 @@ export class LikeC4NameProvider extends DefaultNameProvider {
   }
 
   override getNameNode(node: AstNode): CstNode | undefined {
+    if (ast.isTagRef(node)) {
+      return node.tag.$refNode
+    }
     if (isNamed(node)) {
       return super.getNameNode(node)
     }

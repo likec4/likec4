@@ -8,6 +8,7 @@ import {
   parseAstSizeValue,
   parseAstSizingValue,
   parseMarkdownAsString,
+  tagNameOfTagRef,
   toColor,
 } from '../../ast'
 import { projectIdFrom } from '../../utils'
@@ -256,11 +257,11 @@ export function ExpressionV2Parser<TBase extends Base>(B: TBase) {
         }
       }
       if (ast.isElementTagExpression(astNode)) {
-        invariant(astNode.tag.tag.ref, `Tag ${astNode.$cstNode?.text} is not resolved`)
-        let elementTag = astNode.tag.tag.ref.name
+        const elementTag = tagNameOfTagRef(astNode.tag)
+        invariant(elementTag, `Tag ${astNode.$cstNode?.text} is not resolved`)
 
         return {
-          elementTag: elementTag as c4.Tag,
+          elementTag,
           isEqual: astNode.isEqual,
         }
       }
