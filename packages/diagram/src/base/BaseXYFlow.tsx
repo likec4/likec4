@@ -96,6 +96,11 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
     /**
+     * Headers of compounds follow the viewport, if it can be panned
+     * @default false
+     */
+    stickyHeaders?: boolean
+    /**
      * Space at the top of the viewport, where headers of compounds do not stick, in pixels
      */
     stickyHeadersTop?: number
@@ -137,6 +142,7 @@ export function BaseXYFlow<
     children,
     colorMode,
     fitViewPadding = 0,
+    stickyHeaders: enableStickyHeaders = false,
     stickyHeadersTop = 0,
     zoomOnDoubleClick = false,
     nodeClickDistance = 2,
@@ -332,7 +338,7 @@ export function BaseXYFlow<
       <EdgeLabelRenderer>
         <div ref={setEdgeLabelLayer} className="likec4-edge-label-layer" />
       </EdgeLabelRenderer>
-      {pannable && (
+      {enableStickyHeaders && pannable && (
         <ViewportPortal>
           <div ref={setStickyHeadersLayer} className="likec4-sticky-headers-layer" />
         </ViewportPortal>

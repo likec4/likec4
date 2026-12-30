@@ -143,6 +143,7 @@ const selector = ({ context }: RelationshipDetailsSnapshot) => ({
 
 const RelationshipDetailsInner = memo(() => {
   const browser = useRelationshipDetails()
+  const { enableStickyCompoundHeaders } = useEnabledFeatures()
   const {
     initialized,
     nodes,
@@ -167,6 +168,7 @@ const RelationshipDetailsInner = memo(() => {
         browser.send({ type: 'xyflow.applyEdgeChanges', changes })
       })}
       fitViewPadding={0.05}
+      stickyHeaders={enableStickyCompoundHeaders}
       stickyHeadersTop={TopPanelsHeight}
       onNodeClick={useCallbackRef((e, node) => {
         e.stopPropagation()

@@ -281,6 +281,15 @@ export interface LikeC4DiagramProperties<A extends Any = Unknown> {
   enableElementTags?: boolean | undefined
 
   /**
+   * Keep the title and buttons of a compound in the view, when the compound is partly out of it:
+   * they move to a header that follows the viewport.
+   * Applies to diagrams that can be panned, and to the relationship overlays opened from them.
+   *
+   * @default false
+   */
+  enableStickyCompoundHeaders?: boolean | undefined
+
+  /**
    * Display element notes, if they are present in the view
    *
    * @default true
@@ -451,6 +460,7 @@ export function useNormalizedDiagramProps(
     zoomable = true,
     background = 'dots',
     enableElementTags = false,
+    enableStickyCompoundHeaders = false,
     enableFocusMode = false,
     enableElementDetails = false,
     enableRelationshipDetails = false,
@@ -539,6 +549,7 @@ export function useNormalizedDiagramProps(
       enableVscode: !!onOpenSource,
       enableControls: controls,
       enableElementTags: enableElementTags && hasLikeC4Model,
+      enableStickyCompoundHeaders,
       enableCompareWithLatest,
       enableNotes,
     },

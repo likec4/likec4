@@ -116,6 +116,7 @@ const selectXYProps = selectDiagramSnapshot((snapshot) => {
     fitViewPadding: ctx.fitViewPadding,
     enableFitView: ctx.features.enableFitView,
     enableControls: ctx.features.enableControls,
+    enableStickyCompoundHeaders: ctx.features.enableStickyCompoundHeaders,
     ...(controlledViewport && {
       viewport: controlledViewport,
     }),
@@ -162,6 +163,7 @@ export function LikeC4DiagramXYFlow({
     nodesSelectable,
     viewRouting,
     enableControls,
+    enableStickyCompoundHeaders,
     ...props
   } = useDiagramSelector(selectXYProps)
   const isEditorLocked = useEditorActorStateHasTag('locked')
@@ -230,6 +232,7 @@ export function LikeC4DiagramXYFlow({
       className={cx(initialized ? 'initialized' : 'not-initialized')}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
+      stickyHeaders={enableStickyCompoundHeaders}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}

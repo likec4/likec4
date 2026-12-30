@@ -24,6 +24,10 @@ const FeatureNames = [
   'DynamicViewWalkthrough',
   'FitView',
   'CompareWithLatest',
+  /**
+   * Title and buttons of a compound follow the viewport while the compound is partly out of the view
+   */
+  'StickyCompoundHeaders',
   'Notes',
   /**
    * Running in VSCode
@@ -59,6 +63,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableRelationshipBrowser: false,
   enableRelationshipDetails: false,
   enableSearch: false,
+  enableStickyCompoundHeaders: false,
   enableNavigationButtons: false,
   enableFitView: false,
   enableVscode: false,
