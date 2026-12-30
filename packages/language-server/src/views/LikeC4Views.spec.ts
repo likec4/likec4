@@ -1,8 +1,8 @@
-import type { ViewId } from '@likec4/core'
+import type { ProjectId, ViewId } from '@likec4/core'
 import { deepEqual } from 'fast-equals'
 import { indexBy } from 'remeda'
 import { describe } from 'vitest'
-import { testFileScope as it } from '../test'
+import { createMultiProjectTestServices, testFileScope as it } from '../test'
 
 describe('LikeC4Views', () => {
   it('diagrams returns cached result', async ({ expect, t }) => {
@@ -110,5 +110,41 @@ describe('LikeC4Views', () => {
 
     const after = await t.services.likec4.Views.layoutView({ viewId: 'index' as ViewId })
     expect(after?.dot).toContain('likec4_rankBlocks=1')
+  })
+
+  it('viewsAsGraphvizOut returns the views of the project', async ({ expect }) => {
+    const source = (name: string) => `
+      specification {
+        element component
+      }
+      model {
+        component ${name}
+      }
+      views {
+        view index {
+          include *
+        }
+        view ${name}-view of ${name} {
+          include *
+        }
+      }
+    `
+    await using t = await createMultiProjectTestServices({
+      projectA: { model: source('alpha') },
+      projectB: { model: source('beta') },
+    })
+    await t.validateAll()
+
+    const views = t.services.likec4.Views
+    const a = await views.viewsAsGraphvizOut('projectA' as ProjectId)
+    const b = await views.viewsAsGraphvizOut('projectB' as ProjectId)
+
+    expect(a.map(v => v.id).sort()).toEqual(['alpha-view', 'index'])
+    expect(b.map(v => v.id).sort()).toEqual(['beta-view', 'index'])
+    // the same id in both, but not the same view
+    expect(a.find(v => v.id === 'index')?.dot).toContain('alpha')
+    expect(b.find(v => v.id === 'index')?.dot).toContain('beta')
+    // still cached
+    expect(await views.viewsAsGraphvizOut('projectA' as ProjectId)).toBe(a)
   })
 })
