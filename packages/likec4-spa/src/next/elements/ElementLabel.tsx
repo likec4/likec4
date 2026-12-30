@@ -16,7 +16,16 @@ export function ElementLabel({ dimmed, children, look, ...props }: HstackProps &
 }) {
   return (
     // the silhouettes have air of their own, so the gap is less than between other parts of a row
-    <HStack as="span" alignItems="flex-start" gap="1" minWidth="0" {...props}>
+    <HStack
+      as="span"
+      alignItems="flex-start"
+      gap="1"
+      minWidth="0"
+      // the baseline of the label is of its text, not of the shape: beside another text (the label of a fact)
+      // they are on one line
+      css={{ '& > :last-child': { alignSelf: 'baseline' } }}
+      {...props}
+    >
       <styled.span
         display="inline-flex"
         flex="none"

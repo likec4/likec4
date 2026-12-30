@@ -383,9 +383,10 @@ function NavigateTo({ view }: { view: LikeC4Model.View }) {
       {...props}
     >
       <ViewIcon view={view} colored size={16} />
-      <span>
+      {/* the baseline of the link is of its text, not of the icon: on the line of the label of the fact */}
+      <styled.span alignSelf="baseline">
         {view.titleOrId}
-      </span>
+      </styled.span>
     </InlineButton>
   )
 }
