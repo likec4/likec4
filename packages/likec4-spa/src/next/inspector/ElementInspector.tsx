@@ -2,6 +2,7 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { DeploymentFqn, Fqn } from '@likec4/core/types'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
+import { isWebUrl } from '@likec4/diagram/custom'
 import { HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
 import { Collapse } from '@mantine/core'
 import { type ReactNode, Fragment, useId, useState } from 'react'
@@ -506,7 +507,7 @@ function metadataValues(value: string | ReadonlyArray<string>): string[] {
   return list.map(v => v.trim()).filter(Boolean)
 }
 
-/** Metadata of the element: each value opens the search, filtered by it */
+/** Metadata of the element: each value opens the search, filtered by it; a web address is a link */
 export function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string | ReadonlyArray<string>]> }) {
   const { openSearch } = useShellActions()
   return (
@@ -517,17 +518,27 @@ export function Metadata({ metadata }: { metadata: ReadonlyArray<[string, string
           <Wrap as="dd" align="baseline" gap="0" textStyle="control">
             {metadataValues(value).map((v, i, all) => (
               <Fragment key={v}>
-                <InlineButton
-                  type="button"
-                  display="inline"
-                  textAlign="left"
-                  overflowWrap="anywhere"
-                  title={`Find everything with ${key} ${v}`}
-                  onClick={() => openSearch({ request: `${METADATA_SEARCH_PREFIX}${key}=${v}` })}
-                >
-                  {v}
-                </InlineButton>
-                {i < all.length - 1 && <styled.span aria-hidden="true" marginInlineEnd="1.5">,</styled.span>}
+                {isWebUrl(v)
+                  ? (
+                    <styled.span minWidth="0" maxWidth="100%" marginInlineEnd="1.5" marginBottom="1">
+                      <LinkButton link={{ url: v }} />
+                    </styled.span>
+                  )
+                  : (
+                    <>
+                      <InlineButton
+                        type="button"
+                        display="inline"
+                        textAlign="left"
+                        overflowWrap="anywhere"
+                        title={`Find everything with ${key} ${v}`}
+                        onClick={() => openSearch({ request: `${METADATA_SEARCH_PREFIX}${key}=${v}` })}
+                      >
+                        {v}
+                      </InlineButton>
+                      {i < all.length - 1 && <styled.span aria-hidden="true" marginInlineEnd="1.5">,</styled.span>}
+                    </>
+                  )}
               </Fragment>
             ))}
           </Wrap>

@@ -108,6 +108,8 @@ export { edgeEndFromNode } from '../utils/edge-endpoints'
 
 export { layoutedEdgePath } from '../utils/edge-path'
 
+export { isWebUrl } from '../utils/web-url'
+
 export { bezierPath } from '../utils/xyflow'
 
 export { RootContainer } from '../components/RootContainer'
