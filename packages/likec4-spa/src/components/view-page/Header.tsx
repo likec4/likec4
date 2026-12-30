@@ -15,6 +15,7 @@ import {
   useMatches,
   useRouteContext,
 } from '@tanstack/react-router'
+import { tryNext } from 'likec4:app-config'
 import { AnimatePresence } from 'motion/react'
 import { memo } from 'react'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
@@ -98,6 +99,8 @@ export const Header = memo(() => {
                 : (
                   <Link
                     to={'../'}
+                    // the tab of the shell the export was opened from
+                    {...(tryNext && { search: true })}
                     className={button({ size: 'md' })}>
                     Back to diagram
                   </Link>

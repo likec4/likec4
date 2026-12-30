@@ -106,20 +106,6 @@ export function ProjectPicker() {
         >
           Workspace
         </MenuItem>
-        <MenuItem
-          className={menuRowClass}
-          renderRoot={props => (
-            <Link
-              {...props as {}}
-              from="/project/$projectId/next/$viewId"
-              to="/project/$projectId/view/$viewId/"
-              search
-              reloadDocument
-            />
-          )}
-        >
-          Open this view in the classic page
-        </MenuItem>
       </ProjectsMenu>
     </HoverCardGroup>
   )

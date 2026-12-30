@@ -23,14 +23,15 @@ export const Route = createFileRoute('/projects')({
     ],
   },
   beforeLoad: async ({ context: { $projects } }) => {
-    if ($projects.get().length < 2) {
-      throw redirect({
-        to: '/single-index/',
-      })
-    }
+    // also for a single project: `/next` sends it to its index view
     if (tryNext) {
       throw redirect({
         to: '/next/',
+      })
+    }
+    if ($projects.get().length < 2) {
+      throw redirect({
+        to: '/single-index/',
       })
     }
   },
