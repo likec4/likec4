@@ -73,18 +73,35 @@ view apiApp of internetBankingSystem.apiApplication {
 They do not include anything: they apply to the relationships already in the view.
 
 ```likec4
-view index {
-  include *
+specification {
+  element system
+  relationship async
+  tag critical
+}
 
-  // relationships tagged #critical
-  style relationship.tag = #critical {
-    color red
-    line solid
-  }
+model {
+  shop = system 'Shop'
+  payments = system 'Payments'
+  mailer = system 'Mailer'
 
-  // relationships of kind async, and those without the #critical tag
-  style relationship.kind = async, relationship.tag != #critical {
-    line dotted
+  shop -> payments 'charges' #critical
+  shop -[async]-> mailer 'sends receipts'
+}
+
+views {
+  view index {
+    include *
+
+    // relationships tagged #critical
+    style relationship.tag = #critical {
+      color red
+      line solid
+    }
+
+    // relationships of kind async, and those without the #critical tag
+    style relationship.kind = async, relationship.tag != #critical {
+      line dotted
+    }
   }
 }
 ```

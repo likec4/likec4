@@ -462,6 +462,41 @@ describe('view', () => {
     `)
   })
 
+  it('should print braces for a relationship style without properties', () => {
+    const data = builder
+      .with(
+        // @ts-ignore
+        views(view('index', $rules($include('*')))),
+      )
+      .build()
+    const index = data.views['index']
+    if (!index || index._type !== 'element') {
+      throw new Error('Element view index not found')
+    }
+    const rules: ElementViewRule[] = [
+      ...index.rules,
+      { relationshipStyle: { where: { kind: { eq: 'uses' } } } },
+    ]
+    viExpect(materialize(viewsOp(), { index: { ...index, rules } })).toMatchInlineSnapshot(`
+      "views {
+        view index {
+          include *
+          style relationship.kind = uses {}
+        }
+      }"
+    `)
+  })
+
+  it('should accept only tag and kind conditions in relationship styles', () => {
+    const accepts = (where: unknown) =>
+      schemas.views.viewRuleRelationshipStyle.safeParse({ relationshipStyle: { where } }).success
+    viExpect(accepts({ tag: 'tag1' })).toBe(true)
+    viExpect(accepts({ or: [{ tag: { neq: 'tag2' } }, { kind: 'uses' }] })).toBe(true)
+    viExpect(accepts({ and: [{ tag: 'tag1' }, { kind: 'uses' }] })).toBe(false)
+    viExpect(accepts({ metadata: { key: 'env', value: 'prod' } })).toBe(false)
+    viExpect(accepts({ or: [] })).toBe(false)
+  })
+
   it('should print style rule notation', () => {
     expect(
       view(
