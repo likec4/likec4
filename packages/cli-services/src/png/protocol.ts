@@ -28,7 +28,8 @@ export type ExportSessionRequest = {
   format: ImageFormat
   /** JPEG quality from 1 to 100. Ignored for PNG. Defaults to 80 when omitted. */
   quality?: number | undefined
-  sequence: boolean
+  /** Layout of a dynamic view: sequence or diagram. Defaults to the `variant` of the view when omitted. */
+  sequence?: boolean | undefined
   notation: boolean
   notationPosition: NotationPosition
   notationText: NotationText
@@ -99,7 +100,7 @@ export function parseExportSessionRequest(line: string): ExportSessionRequest {
     theme: theme === 'dark' ? 'dark' : 'light',
     format: format === 'jpeg' ? 'jpeg' : 'png',
     ...(quality !== undefined ? { quality } : {}),
-    sequence: requiredBoolean(parsed['sequence'], 'sequence', id),
+    sequence: optionalBoolean(parsed['sequence'], 'sequence', id),
     notation: requiredBoolean(parsed['notation'], 'notation', id),
     notationPosition: isNotationPosition(notationPosition) ? notationPosition : DEFAULT_NOTATION_POSITION,
     notationText: isNotationText(notationText) ? notationText : DEFAULT_NOTATION_TEXT,
@@ -109,10 +110,11 @@ export function parseExportSessionRequest(line: string): ExportSessionRequest {
 
 /** Omitted flags default to false. A supplied value must be a boolean. */
 function requiredBoolean(value: unknown, name: string, id: string): boolean {
-  if (value === undefined) {
-    return false
-  }
-  if (typeof value !== 'boolean') {
+  return optionalBoolean(value, name, id) ?? false
+}
+
+function optionalBoolean(value: unknown, name: string, id: string): boolean | undefined {
+  if (value !== undefined && typeof value !== 'boolean') {
     throw new ExportSessionRequestError(id, `Export session request ${name} must be a boolean`)
   }
   return value

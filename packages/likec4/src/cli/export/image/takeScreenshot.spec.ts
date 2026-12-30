@@ -2,8 +2,9 @@
 //
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
+import type { DiagramView } from '@likec4/core'
 import { describe, expect, it } from 'vitest'
-import { createExportViewUrl } from './takeScreenshot'
+import { createExportViewUrl, dynamicVariantOf } from './takeScreenshot'
 
 function parseExportUrl(url: string): URL {
   return new URL(url, 'http://likec4.test/')
@@ -107,5 +108,24 @@ describe('createExportViewUrl', () => {
     expect(url.searchParams.get('format')).toBe('jpeg')
     expect(url.searchParams.get('notation')).toBe('true')
     expect(url.searchParams.get('description')).toBe('true')
+  })
+})
+
+describe('dynamicVariantOf', () => {
+  const sequenceView = { _type: 'dynamic', variant: 'sequence' } as DiagramView
+  const diagramView = { _type: 'dynamic', variant: 'diagram' } as DiagramView
+
+  it('uses the variant of the view by default', () => {
+    expect(dynamicVariantOf(sequenceView, undefined)).toBe('sequence')
+    expect(dynamicVariantOf(diagramView, undefined)).toBe('diagram')
+  })
+
+  it('prefers the --sequence flag', () => {
+    expect(dynamicVariantOf(diagramView, true)).toBe('sequence')
+    expect(dynamicVariantOf(sequenceView, false)).toBe('diagram')
+  })
+
+  it('ignores the flag for other views', () => {
+    expect(dynamicVariantOf({ _type: 'element' } as DiagramView, true)).toBeUndefined()
   })
 })

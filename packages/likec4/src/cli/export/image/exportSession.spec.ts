@@ -1,8 +1,8 @@
 import { writeFile } from 'node:fs/promises'
 import { PassThrough } from 'node:stream'
+import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type ExportSessionArgs, runExportSession } from './exportSession'
-import { ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 
 const startDev = vi.hoisted(() => vi.fn<(config: { hmr?: boolean }) => Promise<unknown>>())
 const initLikeC4 = vi.hoisted(() => vi.fn<(options: { watch?: boolean; project?: string }) => Promise<unknown>>())
@@ -78,9 +78,16 @@ describe('export png session', () => {
       syncDocumentsFromDisk,
       ensureProjectId: () => 'default',
       layoutedModel: async () => ({
-        findView: (id: string) => id === 'index'
-          ? { $layouted: { id: 'index', hasLayoutDrift: false } }
-          : null,
+        findView: (id: string) => {
+          switch (id) {
+            case 'index':
+              return { $layouted: { id, hasLayoutDrift: false } }
+            case 'login-flow':
+              return { $layouted: { id, _type: 'dynamic', variant: 'sequence', hasLayoutDrift: false } }
+            default:
+              return null
+          }
+        },
       }),
       dispose: async () => {},
     })
@@ -189,6 +196,21 @@ describe('export png session', () => {
     await done
   })
 
+  it('captures a dynamic view in its own variant unless the request sets one', async () => {
+    installRuntime()
+
+    await capture([
+      JSON.stringify({ id: '1', viewId: 'login-flow' }),
+      JSON.stringify({ id: '2', viewId: 'login-flow', sequence: false }),
+    ])
+
+    const tasks = captureView.mock.calls.map(([_page, task]) => task)
+    expect(tasks).toEqual([
+      expect.objectContaining({ dynamicVariant: 'sequence', url: expect.stringContaining('dynamic=sequence') }),
+      expect.objectContaining({ dynamicVariant: 'diagram', url: expect.stringContaining('dynamic=diagram') }),
+    ])
+  })
+
   it('keeps the request id when a later field is invalid', () => {
     let thrown: unknown
     try {
@@ -224,6 +246,11 @@ describe('export png session', () => {
       viewId: 'index',
       notation: 'true',
     }))).toThrow(/notation/)
+    expect(() => parseExportSessionRequest(JSON.stringify({
+      id: '6',
+      viewId: 'index',
+      sequence: 'true',
+    }))).toThrow(/sequence/)
   })
 
   it('exits when stdin closes and when it is idle', async () => {

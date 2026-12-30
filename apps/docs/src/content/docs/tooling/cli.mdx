@@ -242,7 +242,7 @@ You will be prompted with a command to install if it's not found.
 | `--dark`                     | Use dark theme, shortcut for `--theme=dark`                                                                      |
 | `--light`                    | Use light theme, shortcut for `--theme=light`                                                                    |
 | `--use-dot`, `--use-dot-bin` | Use local binaries of Graphviz ("dot") instead of bundled WASM; `false` by default, `true` when inside container |
-| `--seq, --sequence`          | Use sequence layout for dynamic views                                                                            |
+| `--seq, --sequence`          | Use sequence layout for all dynamic views, `--no-seq` for diagram<br/>If not specified, uses the [variant](/dsl/views/dynamic/#variants) of each view |
 | `--flat, --flatten`          | Flatten all images in outdir, ignoring source structure                                                          |
 | `--filter, -f`               | Include views with ids matching given patterns (repeatable)<br/>Multiple patterns are combined with OR           |
 | `--quality, -q`              | JPEG quality from 1 to 100 (default is 80); only used by `likec4 export jpg`                                     |
