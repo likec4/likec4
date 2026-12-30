@@ -11,14 +11,18 @@ import type {
   ViewId,
 } from '@likec4/core/types'
 import type { ProjectDiffs } from 'likec4:diffs'
+import type { SharedTab } from './shared-tab'
+import type { ElementSubject, SavedTab } from './tab.state'
 import { Builder } from '@likec4/core/builder'
 import { LikeC4Model } from '@likec4/core/model'
 import { _stage } from '@likec4/core/types'
-import { atom } from 'nanostores'
+import { atom, cleanStores } from 'nanostores'
 import { mapValues } from 'remeda'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { $sharedLinkIssue, keepKnown, prepareSharedTab, takeSharedTab } from './open-shared-tab'
-import { type SharedTab, decodeSharedTab } from './shared-tab'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createProjectAtoms, createViewAtoms } from '../../context/atoms'
+import { $isSharedLinkOutdated, keepKnown, openLinkedTab, saveSharedTab } from './open-shared-tab'
+import { $savedTabs } from './saved-tabs'
+import { SavedTabsStorage } from './tab.state'
 
 vi.mock('likec4:projects', async () => ({ $projects: (await import('nanostores')).atom([]) }))
 
@@ -47,93 +51,145 @@ const customer = 'customer' as Fqn & NodeId
 const gone = 'gone' as Fqn & NodeId & StepPath & EdgeId & DeploymentFqn
 const edge = view.edges[0]!.id
 
-const link = (parts: Partial<SharedTab>): SharedTab => ({ ...decodeSharedTab('(v~1)~')!, ...parts })
+const projectId = 'a' as ProjectId
+const viewId = 'index' as ViewId
+
+const plain: SharedTab = {
+  leftOpen: false,
+  inspector: { type: 'view' },
+  relationships: null,
+  relationshipDetails: null,
+  expandedElement: null,
+  link: { section: 'views', inspector: 'closed' },
+  diagram: {
+    viewport: { x: 0, y: 0, zoom: 1 },
+    viewportChangedManually: false,
+    dynamicViewVariant: 'sequence',
+    walkthroughStepId: null,
+    focusedNode: null,
+    collapsedFlows: [],
+  },
+}
+
+type Parts = Partial<Omit<SavedTab, 'diagram' | 'link'>> & {
+  diagram?: Partial<SavedTab['diagram']>
+  link?: Partial<SavedTab['link']>
+}
+
+/** The tab of a link, saved */
+const saved = ({ diagram, link, ...parts }: Parts): SavedTab => ({
+  ...plain,
+  id: 't',
+  projectId,
+  viewId,
+  title: 'index',
+  viewType: 'element',
+  ...parts,
+  diagram: { ...plain.diagram, ...diagram },
+  link: { ...plain.link, ...link },
+})
 
 describe('keepKnown', () => {
   it('keeps what the model has', () => {
-    const shared = link({
+    const tab = saved({
       inspector: { type: 'edge', id: edge },
-      expanded: { type: 'instance', fqn: 'prod.cloud' as DeploymentFqn },
-      focused: customer,
-      selectedNodes: [customer],
-      selectedEdges: [edge],
       relationships: { subject: customer, scope: 'global' },
       relationshipDetails: { source: customer, target: 'cloud' as Fqn },
+      diagram: { focusedNode: customer, replay: [{ type: 'xyflow.select', nodes: [customer], edges: [edge] }] },
     })
-    expect(keepKnown(shared, model, view)).toEqual(shared)
+    expect(keepKnown(tab, model, view)).toEqual(tab)
   })
 
   it('leaves out what the model does not have any more', () => {
-    const shared = link({
+    const tab = saved({
       inspector: { type: 'element', fqn: gone },
-      expanded: { type: 'deploymentNode', fqn: gone },
-      focused: gone,
-      walkthroughStep: gone,
-      selectedNodes: [gone, customer],
-      selectedEdges: [gone],
       relationships: { subject: gone, scope: 'global' },
       relationshipDetails: { source: customer, target: gone },
-      comparing: 'auto',
+      link: { comparing: 'auto' },
+      diagram: {
+        focusedNode: gone,
+        walkthroughStepId: gone,
+        replay: [{ type: 'compare.start' }, { type: 'xyflow.select', nodes: [gone, customer], edges: [gone] }],
+      },
     })
-    expect(keepKnown(shared, model, view)).toEqual(link({ selectedNodes: [customer] }))
+    expect(keepKnown(tab, model, view)).toEqual(
+      saved({ diagram: { replay: [{ type: 'xyflow.select', nodes: [customer], edges: [] }] } }),
+    )
   })
 })
 
-describe('prepareSharedTab', () => {
-  const projectId = 'a' as ProjectId
-  const prepare = (shared: SharedTab, viewId = 'index') =>
-    prepareSharedTab(shared, {
-      projectId,
-      viewId: viewId as ViewId,
-      $model: atom(model),
-      $diffs: atom<ProjectDiffs>({ diffs: [] } as unknown as ProjectDiffs),
+describe('saveSharedTab', () => {
+  beforeEach(() => {
+    const items = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => items.set(key, value),
     })
+  })
+  afterEach(() => {
+    cleanStores($savedTabs)
+    vi.unstubAllGlobals()
+  })
 
-  beforeEach(() => $sharedLinkIssue.set(null))
-
-  it('leaves the tab for the shell, once, and says where to show it', () => {
-    const url = prepare(link({
+  it('adds the tab to the saved ones, and nothing of it is lost in the storage', () => {
+    const shared: SharedTab = {
+      ...plain,
       leftOpen: true,
-      section: 'elements',
-      inspectorAs: 'peek',
-      expanded: { type: 'element', fqn: customer },
-      center: { x: 1, y: 2, zoom: 3 },
-      selectedNodes: [customer],
-    }))!
-    expect(url).toMatchObject({ diff: undefined, expanded: { type: 'element', fqn: customer } })
-
-    expect(takeSharedTab('another')).toBeNull()
-    expect(takeSharedTab(url.tab)).toMatchObject({
-      section: 'elements',
-      tab: {
-        id: url.tab,
-        projectId,
-        viewId: 'index',
-        leftOpen: true,
-        inspectorStartsAs: 'peek',
-        diagram: {
-          viewportChangedManually: true,
-          center: { x: 1, y: 2, zoom: 3 },
-          selected: { nodes: [customer], edges: [] },
-          comparing: false,
-        },
+      link: {
+        section: 'elements',
+        inspector: 'peek',
+        comparing: 'auto',
+        diff: { id: 'd' as DiffId, mode: 'to-be' },
       },
+      diagram: {
+        ...plain.diagram,
+        viewportChangedManually: true,
+        center: { x: 1, y: 2, zoom: 3 },
+        replay: [{ type: 'compare.start' }, { type: 'xyflow.select', nodes: [customer], edges: [] }],
+      },
+    }
+    saveSharedTab(plain, { id: 't1', projectId, viewId })
+    saveSharedTab(shared, { id: 't2', projectId, viewId })
+
+    expect($savedTabs.get().map(t => t.id)).toEqual(['t1', 't2'])
+    // as the shell reads it back after a reload
+    expect(SavedTabsStorage.read().at(1)).toMatchObject({ ...shared, id: 't2', projectId, viewId })
+  })
+})
+
+describe('openLinkedTab', () => {
+  const open = (parts: Parts, expanded: ElementSubject | null = null) => {
+    const $model = atom(model)
+    const project = createProjectAtoms(projectId, $model, atom<ProjectDiffs>({ diffs: [], views: {} }))
+    // selected in the project before the link opens
+    project.selectDiff('before' as DiffId)
+    return openLinkedTab({ tab: saved(parts), view, expanded, project, viewAtoms: createViewAtoms($model, viewId) })
+  }
+  const focused = (focusedNode: NodeId): Parts => ({ diagram: { focusedNode } })
+
+  it('has the tab as it is in the link, if the model has all of it', () => {
+    const expanded = { type: 'instance', fqn: 'prod.cloud' as DeploymentFqn } as const
+    expect(open(focused(customer), expanded)).toEqual({
+      tab: saved(focused(customer)),
+      view,
+      diff: null,
+      expanded,
     })
-    expect(takeSharedTab(url.tab)).toBeNull()
-    expect($sharedLinkIssue.get()).toBeNull()
+    expect($isSharedLinkOutdated.get()).toBe(false)
   })
 
   it('says that a part of the link is gone, until a link that is whole', () => {
-    prepare(link({ focused: gone }))
-    expect($sharedLinkIssue.get()).toBe('outdated')
-    prepare(link({ focused: customer }))
-    expect($sharedLinkIssue.get()).toBeNull()
+    expect(open(focused(gone)).tab).toEqual(saved({}))
+    expect($isSharedLinkOutdated.get()).toBe(true)
+    open(focused(customer))
+    expect($isSharedLinkOutdated.get()).toBe(false)
 
-    expect(prepare(link({ diff: { id: 'gone' as DiffId, mode: 'to-be' } }))).toMatchObject({ diff: undefined })
-    expect($sharedLinkIssue.get()).toBe('outdated')
-  })
+    expect(open({ link: { diff: { id: 'gone' as DiffId, mode: 'to-be' } } }).diff).toBeNull()
+    expect($isSharedLinkOutdated.get()).toBe(true)
+    open({})
+    expect($isSharedLinkOutdated.get()).toBe(false)
 
-  it('has nothing for a view that is not there', () => {
-    expect(prepare(link({}), 'gone')).toBeNull()
+    expect(open({}, { type: 'deploymentNode', fqn: gone }).expanded).toBeNull()
+    expect($isSharedLinkOutdated.get()).toBe(true)
   })
 })

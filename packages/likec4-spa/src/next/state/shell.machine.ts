@@ -1,6 +1,6 @@
 import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import type { DockedInspectorMode, TabDiff, TabInput } from './tab.machine.setup'
-import type { DormantTab, ElementSubject, ExpandedElement, SavedTab } from './tab.state'
+import type { ElementSubject, ExpandedElement, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
@@ -13,6 +13,7 @@ import { isString } from 'remeda'
 import { type ActorRefFrom, type SnapshotFrom, assertEvent, fromCallback, setup } from 'xstate'
 import { type DockEvent, type DockState, type TabLayout, reduceDock, selectFitPadding } from './dock'
 import { newTabId } from './navigation'
+import { type TabToShare, captureTabToShare } from './shared-tab'
 import { type TabActorRef, type TabSnapshot, tabMachine } from './tab.machine'
 import {
   selectInspectorMode,
@@ -62,12 +63,11 @@ export interface ShellInput {
 /**
  * A tab of the shell:
  * - live: its actor runs, with its diagram;
- * - dormant: only what was saved of it (or what a shared link has), until it is shown the first time
- *   (then it wakes up, live).
+ * - dormant: only what was saved of it, until it is shown the first time (then it wakes up, live).
  */
 export type ShellTab =
   | { readonly id: string; readonly actor: TabActorRef; readonly dormant: null }
-  | { readonly id: string; readonly actor: null; readonly dormant: DormantTab }
+  | { readonly id: string; readonly actor: null; readonly dormant: SavedTab }
 
 export interface ShellContext extends Omit<ShellInput, 'saved' | 'activeTabId'> {
   /**
@@ -111,9 +111,10 @@ export type ShellEvents =
     expandedElement?: ExpandedElement | null | undefined
   }
   /**
-   * A shared link opens a tab: it waits dormant, last in the tab bar, for the URL to show it
+   * A dormant tab for the URL to show: one saved while the shell runs (a shared link opened in it) comes last
+   * in the tab bar, one the shell has is replaced. A live tab stays as it is
    */
-  | { type: 'tab.add'; tab: DormantTab }
+  | { type: 'tab.put'; tab: SavedTab }
   | { type: 'tab.close'; tabId: string }
   /**
    * Navigate and change the URL
@@ -434,7 +435,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
-                  inspectorStartsAs: (sameView ? saved.inspectorStartsAs : undefined) ?? inspectorOfTab(context, false),
+                  inspectorStartsAs: (sameView ? saved.link?.inspector : undefined) ?? inspectorOfTab(context, false),
                 },
               }),
               dormant: null,
@@ -459,14 +460,16 @@ const showUrlTab = () =>
   })
 
 /**
- * Adds a dormant tab, unless there is one with its id
+ * Adds a dormant tab, or puts it in place of the dormant one with its id
  */
-const addTab = () =>
+const putTab = () =>
   machine.assign({
     tabs: ({ context, event }) => {
-      assertEvent(event, 'tab.add')
-      const { tab } = event
-      return findTab(context, tab.id) ? context.tabs : [...context.tabs, { id: tab.id, actor: null, dormant: tab }]
+      assertEvent(event, 'tab.put')
+      const put: ShellTab = { id: event.tab.id, actor: null, dormant: event.tab }
+      return findTab(context, put.id)
+        ? context.tabs.map(t => t.id === put.id && t.dormant ? put : t)
+        : [...context.tabs, put]
     },
   })
 
@@ -635,8 +638,8 @@ export const shellMachine = machine.createMachine({
     'dock.*': {
       actions: updateDock(),
     },
-    'tab.add': {
-      actions: addTab(),
+    'tab.put': {
+      actions: putTab(),
     },
     'navigateTo.newtab': {
       actions: navigateNewTab(),
@@ -706,4 +709,13 @@ export function selectActiveTab(snapshot: ShellSnapshot): TabActorRef | null {
  */
 export function selectSavedTabs(snapshot: Pick<ShellSnapshot, 'context'>): SavedTab[] {
   return snapshot.context.tabs.map(t => t.actor ? selectSavedTab(t.actor.getSnapshot()) : t.dormant)
+}
+
+/**
+ * The tab shown, as it is now, saved to share it (see `encodeSharedTab`). `null` while the shell is `idle`.
+ * The model diff is not of the shell but of the project: it is not in the link of the tab
+ */
+export function selectTabToShare(snapshot: ShellSnapshot): TabToShare | null {
+  const tab = selectActiveTab(snapshot)
+  return tab && captureTabToShare(tab.getSnapshot(), snapshot.context.dock)
 }

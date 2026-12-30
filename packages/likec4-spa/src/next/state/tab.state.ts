@@ -1,4 +1,4 @@
-import type { DeploymentFqn, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
+import type { DeploymentFqn, DiffId, EdgeId, Fqn, NodeId, ProjectId, StepPath, ViewId } from '@likec4/core/types'
 import type { DiagramActorRef } from '@likec4/diagram'
 import { entries } from 'remeda'
 import { z } from 'zod'
@@ -7,6 +7,17 @@ import { z } from 'zod'
  * A non-empty string, typed as the id it stands for
  */
 const id = <T extends string>() => z.custom<T>(v => typeof v === 'string' && v.length > 0)
+
+/**
+ * What a tab sends to its diagram again to bring it back, where the state below has no field for it.
+ * Only these: a stored tab must not send just anything. Something new that a tab is to come back with is one more here
+ */
+const ReplayedEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('compare.start') }),
+  z.object({ type: z.literal('xyflow.select'), nodes: z.array(id<NodeId>()), edges: z.array(id<EdgeId>()) }),
+])
+
+export type ReplayedEvent = z.infer<typeof ReplayedEventSchema>
 
 const DiagramTabStateSchema = z.object({
   /**
@@ -24,28 +35,21 @@ const DiagramTabStateSchema = z.object({
    * Collapsed flows of a sequence
    */
   collapsedFlows: z.array(id<StepPath>()),
+  /**
+   * The point of the view in the middle of the canvas, and the zoom: the viewport for a canvas of any size.
+   * It takes the place of `viewport`. Only the tab of a shared link has it, until it is shown
+   */
+  center: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional(),
+  /**
+   * Sent to the diagram in this order. Only the tab of a shared link has them, until it is shown
+   */
+  replay: z.array(ReplayedEventSchema).optional(),
 })
 
 /**
  * What the diagram of a tab shows besides its view, kept for when the tab is shown again
  */
 export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
-
-/**
- * What of the diagram a shared link has besides {@link DiagramTabState}: a reload does not bring it back
- */
-export interface LinkedDiagramState {
-  /**
-   * The point of the view in the middle of the canvas, and the zoom: the viewport the user left the diagram at,
-   * for a canvas of any size. It takes the place of `viewport`
-   */
-  readonly center?: ViewportCenter | undefined
-  readonly selected?: { readonly nodes: ReadonlyArray<NodeId>; readonly edges: ReadonlyArray<EdgeId> } | undefined
-  /**
-   * The diagram compares its manual layout with the latest auto layout
-   */
-  readonly comparing?: boolean | undefined
-}
 
 /**
  * A point of a view and the zoom it is shown with
@@ -55,11 +59,6 @@ export interface ViewportCenter {
   readonly y: number
   readonly zoom: number
 }
-
-/**
- * What a tab puts back on its diagram: as it was saved, or as a link has it
- */
-export type RestoredDiagramState = DiagramTabState & LinkedDiagramState
 
 export const InspectorSubjectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('view') }),
@@ -135,7 +134,13 @@ export function expandedSubject({ title: _, ...subject }: ExpandedElement): Elem
   return subject
 }
 
-const SavedTabSchema = z.object({
+/**
+ * The version of {@link SavedTabSchema}, in the storage and in the shared links. Links live long: raise it when
+ * a tab saved before cannot be read any more. A new part that is optional or has a default needs no new version
+ */
+export const SAVED_TAB_VERSION = 1
+
+export const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
   viewId: id<ViewId>(),
@@ -165,6 +170,19 @@ const SavedTabSchema = z.object({
    * The element the inspector is expanded on, if it is (tabs saved before it could have none)
    */
   expandedElement: ExpandedElementSchema.nullable().default(null),
+  /**
+   * Only the tab of a shared link has it, until it is shown: what the link has besides the tab itself.
+   * Such a tab was not checked against the model yet, the shell does it when it shows the tab (see `openLinkedTab`)
+   */
+  link: z.object({
+    /** The docks, in place of the ones the user keeps */
+    section: z.enum(['views', 'elements']),
+    inspector: z.enum(['closed', 'peek', 'pinned']),
+    /** The model diff to select in the project (none, if not given) */
+    diff: z.object({ id: id<DiffId>(), mode: z.enum(['as-is', 'changes', 'to-be']) }).optional(),
+    /** The layout the view is shown in, while its two layouts are compared */
+    comparing: z.enum(['manual', 'auto']).optional(),
+  }).optional(),
 })
 
 /**
@@ -172,19 +190,8 @@ const SavedTabSchema = z.object({
  */
 export type SavedTab = z.infer<typeof SavedTabSchema>
 
-/**
- * A tab the shell has not shown yet: a saved one, or one that a shared link opens
- */
-export interface DormantTab extends Omit<SavedTab, 'diagram'> {
-  readonly diagram: RestoredDiagramState
-  /**
-   * How its inspector starts. A saved tab does not say: then as the user keeps it
-   */
-  readonly inspectorStartsAs?: 'closed' | 'peek' | 'pinned' | undefined
-}
-
 const SavedTabsSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(SAVED_TAB_VERSION),
   tabs: z.array(SavedTabSchema),
 })
 
@@ -236,7 +243,7 @@ function viewportOfCenter(diagram: DiagramActorRef, { x, y, zoom }: ViewportCent
  * The variant is not here: the diagram is created with it.
  * The viewport goes first, so that a walkthrough or a focus started after it returns to it.
  */
-export function replayDiagramState(diagram: DiagramActorRef, state: RestoredDiagramState): void {
+export function replayDiagramState(diagram: DiagramActorRef, state: DiagramTabState): void {
   for (const flowId of state.collapsedFlows) {
     diagram.send({ type: 'sequence.flow.collapse', flowId })
   }
@@ -246,11 +253,8 @@ export function replayDiagramState(diagram: DiagramActorRef, state: RestoredDiag
     // the user's viewport: the diagram keeps it at once (a walkthrough returns to it), and no fit moves it away
     diagram.send({ type: 'xyflow.viewportMoved', viewport, manually: true })
   }
-  if (state.comparing) {
-    diagram.send({ type: 'compare.start' })
-  }
-  if (state.selected) {
-    diagram.send({ type: 'xyflow.select', nodes: [...state.selected.nodes], edges: [...state.selected.edges] })
+  for (const event of state.replay ?? []) {
+    diagram.send(event)
   }
   // `switch (true)` does not narrow these
   if (state.walkthroughStepId) {
@@ -281,7 +285,7 @@ export const SavedTabsStorage = {
   },
   write(tabs: ReadonlyArray<SavedTab>): void {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, tabs }))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: SAVED_TAB_VERSION, tabs }))
     } catch {
       // storage is full or not available: the tabs are not kept
     }

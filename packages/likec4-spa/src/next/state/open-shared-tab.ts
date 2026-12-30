@@ -1,176 +1,167 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { DiagramView, DiffId, Fqn, ProjectId, ViewId } from '@likec4/core/types'
-import type { ProjectDiffs } from 'likec4:diffs'
-import type { LeftDockSection } from './dock'
+import type { DiagramView, Fqn, ProjectId, ViewId } from '@likec4/core/types'
+import type { ViewAtoms } from '../../context/atoms'
+import type { LikeC4ProjectContextValue } from '../../context/safeCtx'
 import type { SharedTab } from './shared-tab'
-import type { DormantTab, ElementSubject, InspectorSubject } from './tab.state'
-import { viewTitle } from '@likec4/core/model'
-import { type ReadableAtom, atom } from 'nanostores'
-import { createProjectDiffsState } from '../../components/model-diff/state'
-import { createViewAtoms } from '../../context/atoms'
-import { newTabId } from './navigation'
-import { encodeSharedTab } from './shared-tab'
+import type { TabDiff } from './tab.machine.setup'
+import type { ElementSubject, InspectorSubject, ReplayedEvent, SavedTab } from './tab.state'
+import { deepEqual } from 'fast-equals'
+import { atom } from 'nanostores'
+import { omit } from 'remeda'
+import { $savedTabs, saveTabs } from './saved-tabs'
 import { InspectViewSubject } from './tab.state'
 
-/**
- * A tab of a shared link, on its way from the share route to the shell
+/*
+ * How a shared link opens:
+ * 1. The share route only adds its tab to the saved ones (`saveSharedTab`) and goes to it. It has no model.
+ * 2. The shell restores the tab as after a reload, and as it shows the tab, checks it against the model:
+ *    the link may be older (`openLinkedTab`).
  */
-export interface PendingSharedTab {
-  readonly tab: DormantTab
-  readonly section: LeftDockSection
+
+/**
+ * Whether the model does not have a part of the shared link opened last any more, for the shell to say
+ */
+export const $isSharedLinkOutdated = atom(false)
+
+/**
+ * Adds the tab of a link to the saved ones, for the shell to restore it when the URL shows it
+ */
+export function saveSharedTab(
+  shared: SharedTab,
+  { id, projectId, viewId }: { id: string; projectId: ProjectId; viewId: ViewId },
+): void {
+  const tab: SavedTab = {
+    ...shared,
+    id,
+    projectId,
+    viewId,
+    // a dormant tab shows these two, and this one is shown at once: then it has them of its view
+    title: viewId,
+    viewType: 'element',
+  }
+  saveTabs([...$savedTabs.get(), tab])
 }
 
-// In memory: the share route redirects to the shell in the same page
-const pending = new Map<string, PendingSharedTab>()
-
 /**
- * The tab of a shared link the shell is to open with this id, given once
+ * Whether the model still has a subject. An element only a model diff adds is in the view, not in the model
  */
-export function takeSharedTab(tabId: string): PendingSharedTab | null {
-  const shared = pending.get(tabId) ?? null
-  pending.delete(tabId)
-  return shared
+function hasSubject(subject: InspectorSubject, model: LikeC4Model.Layouted, view: DiagramView): boolean {
+  switch (subject.type) {
+    case 'view':
+      return true
+    case 'edge':
+      return view.edges.some(e => e.id === subject.id)
+    case 'element':
+      return model.findElement(subject.fqn) !== null || view.nodes.some(n => n.modelRef === subject.fqn)
+    case 'instance':
+    case 'deploymentNode':
+      return model.deployment.findElement(subject.fqn) !== null
+        || view.nodes.some(n => n.deploymentRef === subject.fqn)
+  }
 }
 
 /**
- * What went wrong with the shared link opened last, for the shell to say:
- * - `unreadable`: it is cut or of a later version, only its view is shown;
- * - `outdated`: the model does not have a part of it any more.
+ * What of the tab of a link the model still has, the rest is left out. A tab that is whole comes back equal
  */
-export type SharedLinkIssue = 'unreadable' | 'outdated'
-
-export const $sharedLinkIssue = atom<SharedLinkIssue | null>(null)
-
-/**
- * What of a link the model still has. The rest is left out: the link may be older than the model
- */
-export function keepKnown(shared: SharedTab, model: LikeC4Model.Layouted, view: DiagramView): SharedTab {
+export function keepKnown(tab: SavedTab, model: LikeC4Model.Layouted, view: DiagramView): SavedTab {
   const nodes = new Set<string>(view.nodes.map(n => n.id))
   // in a dynamic view an edge is a step
   const edges = new Set<string>(view.edges.map(e => e.id))
-  // an element only a model diff adds is in the view, not in the model
-  const hasElement = (fqn: Fqn) => model.findElement(fqn) !== null || view.nodes.some(n => n.modelRef === fqn)
-  const hasSubject = (subject: InspectorSubject): boolean => {
-    switch (subject.type) {
-      case 'view':
-        return true
-      case 'edge':
-        return edges.has(subject.id)
-      case 'element':
-        return hasElement(subject.fqn)
-      case 'instance':
-      case 'deploymentNode':
-        return model.deployment.findElement(subject.fqn) !== null
-          || view.nodes.some(n => n.deploymentRef === subject.fqn)
-    }
-  }
-  const { inspector, expanded, focused, walkthroughStep, relationships, relationshipDetails: details } = shared
+  const hasElement = (fqn: Fqn) => hasSubject({ type: 'element', fqn }, model, view)
+  // there is nothing to compare without drifts
+  const canCompare = (view.drifts?.length ?? 0) > 0
+
+  const { diagram, link, relationships, relationshipDetails: details } = tab
+  const { focusedNode, walkthroughStepId } = diagram
   const hasDetails = details && (
     'edgeId' in details ? edges.has(details.edgeId) : hasElement(details.source) && hasElement(details.target)
   )
+  const replay = diagram.replay?.flatMap((event): ReplayedEvent[] => {
+    switch (event.type) {
+      case 'compare.start':
+        return canCompare ? [event] : []
+      case 'xyflow.select': {
+        const known = {
+          ...event,
+          nodes: event.nodes.filter(id => nodes.has(id)),
+          edges: event.edges.filter(id => edges.has(id)),
+        }
+        return known.nodes.length + known.edges.length > 0 ? [known] : []
+      }
+    }
+  })
   return {
-    ...shared,
-    inspector: hasSubject(inspector) ? inspector : InspectViewSubject,
-    expanded: expanded && hasSubject(expanded) ? expanded : undefined,
-    focused: focused && nodes.has(focused) ? focused : undefined,
-    walkthroughStep: walkthroughStep && edges.has(walkthroughStep) ? walkthroughStep : undefined,
-    selectedNodes: shared.selectedNodes.filter(id => nodes.has(id)),
-    selectedEdges: shared.selectedEdges.filter(id => edges.has(id)),
-    relationships: relationships && hasElement(relationships.subject) ? relationships : undefined,
-    relationshipDetails: hasDetails ? details : undefined,
-    // there is nothing to compare without drifts
-    comparing: view.drifts && view.drifts.length > 0 ? shared.comparing : undefined,
-  }
-}
-
-/**
- * The tab of a link, as the shell keeps a tab it has not shown yet
- */
-export function sharedToDormant(
-  shared: SharedTab,
-  { id, projectId, view }: { id: string; projectId: ProjectId; view: DiagramView },
-): DormantTab {
-  const { selectedNodes, selectedEdges } = shared
-  return {
-    id,
-    projectId,
-    viewId: view.id,
-    title: viewTitle(view),
-    viewType: view._type,
-    leftOpen: shared.leftOpen,
-    inspectorStartsAs: shared.inspectorAs,
-    inspector: shared.inspector,
-    relationships: shared.relationships ?? null,
-    relationshipDetails: shared.relationshipDetails ?? null,
-    // the URL expands the inspector (see `ExpandedSearch`)
-    expandedElement: null,
+    ...tab,
+    inspector: hasSubject(tab.inspector, model, view) ? tab.inspector : InspectViewSubject,
+    relationships: relationships && hasElement(relationships.subject) ? relationships : null,
+    relationshipDetails: hasDetails ? details : null,
+    link: link && !canCompare ? omit(link, ['comparing']) : link,
     diagram: {
-      // `center` takes its place
-      viewport: { x: 0, y: 0, zoom: 1 },
-      viewportChangedManually: shared.center !== undefined,
-      center: shared.center,
-      dynamicViewVariant: shared.dynamic,
-      walkthroughStepId: shared.walkthroughStep ?? null,
-      focusedNode: shared.focused ?? null,
-      collapsedFlows: shared.collapsedFlows,
-      selected: selectedNodes.length + selectedEdges.length > 0
-        ? { nodes: selectedNodes, edges: selectedEdges }
-        : undefined,
-      comparing: shared.comparing !== undefined,
+      ...diagram,
+      focusedNode: focusedNode && nodes.has(focusedNode) ? focusedNode : null,
+      walkthroughStepId: walkthroughStepId && edges.has(walkthroughStepId) ? walkthroughStepId : null,
+      ...replay && { replay },
     },
   }
 }
 
 /**
- * Where the shell shows the tab of a link: what its URL has besides the project and the view
+ * What the shell shows the tab of a link with
  */
-export interface SharedTabUrl {
-  readonly tab: string
-  readonly dynamic: SharedTab['dynamic']
-  readonly diff: DiffId | undefined
-  readonly expanded: ElementSubject | undefined
+export interface OpenedLinkedTab {
+  readonly tab: SavedTab
+  /** The view, with the model diff and in the layout of the link */
+  readonly view: DiagramView
+  readonly diff: TabDiff | null
+  readonly expanded: ElementSubject | null
 }
 
 /**
- * Prepares the tab of a link for the shell, before the shell starts: selects the model diff and the layout
- * the tab is shown in, and leaves the tab for {@link takeSharedTab}.
+ * Gets the tab of a link ready as the shell shows it the first time: selects the model diff and the layout it is
+ * shown in, leaves out of it what the model does not have any more, and says so (see {@link $isSharedLinkOutdated}).
  *
- * @returns the URL to go to, `null` if there is no such view
+ * @param expanded what the URL has the inspector expanded on
  */
-export function prepareSharedTab(link: SharedTab, { projectId, viewId, $model, $diffs }: {
-  projectId: ProjectId
-  viewId: ViewId
-  $model: ReadableAtom<LikeC4Model.Layouted>
-  $diffs: ReadableAtom<ProjectDiffs>
-}): SharedTabUrl | null {
-  const diffs = createProjectDiffsState($diffs)
-  const diff = link.diff && $diffs.get().diffs.some(d => d.id === link.diff?.id) ? link.diff : undefined
-  diffs.selectDiff(diff?.id ?? null)
-  if (diff) {
-    diffs.selectCompareMode(diff.mode)
-  }
-
-  const viewAtoms = createViewAtoms($model, viewId)
+export function openLinkedTab(
+  { tab, view: shownView, expanded, project, viewAtoms }: {
+    tab: SavedTab
+    /** The view as it is shown now */
+    view: DiagramView
+    expanded: ElementSubject | null
+    project: Pick<
+      LikeC4ProjectContextValue,
+      '$model' | '$compareView' | '$diffState' | 'selectDiff' | 'selectCompareMode'
+    >
+    viewAtoms: Pick<ViewAtoms, 'viewId' | '$view' | 'setLayoutType'>
+  },
+): OpenedLinkedTab {
+  const diff = tab.link?.diff
   viewAtoms.setLayoutType('manual')
-  const compareView = diffs.$compareView(viewId).get()
-  const view = compareView ?? viewAtoms.$view.get()
-  if (!view) {
-    return null
+  // a view that is only in the model diff selected now stays with it
+  if (diff || viewAtoms.$view.get()) {
+    project.selectDiff(diff?.id ?? null)
   }
-  const shared = keepKnown(link, $model.get(), view)
-  const isWhole = link.diff === diff && encodeSharedTab(shared) === encodeSharedTab(link)
-  $sharedLinkIssue.set(isWhole ? null : 'outdated')
-  if (shared.comparing) {
-    viewAtoms.setLayoutType(shared.comparing)
+  if (diff) {
+    project.selectCompareMode(diff.mode)
+  }
+  const $compareView = project.$compareView(viewAtoms.viewId)
+  const currentView = () => $compareView.get() ?? viewAtoms.$view.get() ?? shownView
+
+  const model = project.$model.get()
+  const known = keepKnown(tab, model, currentView())
+  const knownExpanded = expanded && hasSubject(expanded, model, currentView()) ? expanded : null
+  if (known.link?.comparing) {
+    viewAtoms.setLayoutType(known.link.comparing)
   }
 
-  const id = newTabId()
-  pending.clear()
-  pending.set(id, { tab: sharedToDormant(shared, { id, projectId, view }), section: shared.section })
+  // `null` if the project has no such diff
+  const { diffId } = project.$diffState.get()
+  const isWhole = (!diff || diff.id === diffId) && knownExpanded === expanded && deepEqual(known, tab)
+  $isSharedLinkOutdated.set(!isWhole)
   return {
-    tab: id,
-    dynamic: shared.dynamic,
-    diff: diff?.id,
-    expanded: shared.expanded,
+    tab: known,
+    view: currentView(),
+    diff: diffId ? { id: diffId, isCompareView: $compareView.get() !== null } : null,
+    expanded: knownExpanded,
   }
 }

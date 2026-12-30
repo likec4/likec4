@@ -16,14 +16,14 @@ import { deepEqual } from 'fast-equals'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { createActor } from 'xstate'
 import { CompareModelProvider } from '../components/model-diff/CompareModelProvider'
-import { useLikeC4ProjectContext } from '../context/safeCtx'
+import { useLikeC4ProjectContext, useLikeC4ViewContext } from '../context/safeCtx'
 import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
 import { type DockState, DockStorage, selectStoredDock } from './state/dock'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
-import { takeSharedTab } from './state/open-shared-tab'
+import { openLinkedTab } from './state/open-shared-tab'
 import { pushRecentView } from './state/recent'
 import { $savedTabs, saveTabs } from './state/saved-tabs'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
@@ -191,6 +191,9 @@ function useShell(
   expanded: ElementSubject | null,
 ): ShellActorRef {
   const editor = useEditorActorLogic()
+  const project = useLikeC4ProjectContext()
+  const viewAtoms = useLikeC4ViewContext()
+  const navigate = useNavigateToTab()
   const features = shellFeatures()
 
   const shell = useShellActorRef(() => ({
@@ -213,7 +216,8 @@ function useShell(
       },
     })),
     dock: DockStorage.read(),
-    saved: $savedTabs.get(),
+    // without the tab of a link that was not shown (its view is gone): there is nothing to come back to
+    saved: $savedTabs.get().filter(t => !t.link || t.id === tabId),
     diagramInput: {
       features,
       zoomable: true,
@@ -261,22 +265,36 @@ function useShell(
   const keptDock = useRef<DockState | null>(null)
 
   const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
-    // the tab of a shared link: it waits for the URL that shows it (see `prepareSharedTab`)
-    const shared = takeSharedTab(tabId)
-    if (shared) {
-      keptDock.current ??= shell.getSnapshot().context.dock
-      shell.send({ type: 'tab.add', tab: shared.tab })
-      shell.send({ type: 'dock.showLeftSection', section: shared.section })
+    const { tabs, dock } = shell.getSnapshot().context
+    const tab = tabs.find(t => t.id === tabId)
+    // not of the shell: saved after it has started, by a shared link opened in the same page
+    const saved = tab ? tab.dormant : $savedTabs.get().find(t => t.id === tabId)
+    const linked = saved?.link && saved.projectId === projectId && saved.viewId === view.id
+      ? openLinkedTab({ tab: saved, view, expanded, project, viewAtoms })
+      : null
+    if (linked) {
+      keptDock.current ??= dock
+      shell.send({ type: 'tab.put', tab: linked.tab })
+      shell.send({ type: 'dock.showLeftSection', section: linked.tab.link?.section ?? 'views' })
+    }
+    const shown = linked ?? {
+      view,
+      diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
+      expanded,
     }
     shell.send({
       type: 'url.changed',
       tabId,
       projectId,
-      view,
-      diff: diffId ? { id: diffId, isCompareView: isComparing } : null,
+      view: shown.view,
+      diff: shown.diff,
       dynamicViewVariant,
-      expandedElement: expanded ? { ...expanded, title: titleOf(expanded) } : null,
+      expandedElement: shown.expanded ? { ...shown.expanded, title: titleOf(shown.expanded) } : null,
     })
+    // the model does not have what the link expands the inspector on: the URL goes without it
+    if (expanded && !shown.expanded) {
+      navigate({ tabId, projectId, viewId: view.id, dynamicViewVariant, replace: true })
+    }
   })
 
   // `dynamic` is not a dependency on purpose: it sets up a diagram as it is created,
