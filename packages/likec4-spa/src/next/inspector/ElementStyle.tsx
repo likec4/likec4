@@ -12,14 +12,15 @@ import { FactList } from '../ui/sections'
 
 /**
  * Copy of the node toolbar of the diagram (`custom/nodes/toolbar`), laid out for the inspector:
- * the style of an element in the view, while the diagram is edited.
+ * the style of a node in the view (of an element, or in a deployment view of what is deployed),
+ * while the diagram is edited.
  */
 
 type StyleChange = ViewChange.ChangeElementStyle['style']
 
 /**
  * Previews a color on the node while it is picked, and changes the style:
- * the node at once, the view through the editor (a style rule for the element)
+ * the node at once, the view through the editor (a style rule for what the node is of)
  */
 function useStyleHandlers(node: EditableNode) {
   const diagram = useDiagram()
@@ -46,7 +47,7 @@ function useStyleHandlers(node: EditableNode) {
     diagram.triggerChange({
       op: 'change-element-style',
       style,
-      targets: [node.fqn],
+      targets: [node.target],
     })
   })
 
@@ -83,7 +84,7 @@ const sizeProperties = [
 ] as const
 
 /**
- * The style of the element in the view: color, shape and sizes (not of a compound), border, opacity (of a compound)
+ * The style of the node in the view: color, shape and sizes (not of a compound), border, opacity (of a compound)
  */
 export function ElementStyle({ node }: { node: EditableNode }) {
   const { color, previewColor, change } = useStyleHandlers(node)

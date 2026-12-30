@@ -75,18 +75,20 @@ export function RightColumn() {
   const dismiss = useCallback(() => tab.send({ type: 'inspector.dismiss' }), [tab])
   const collapse = useCallback(() => tab.send({ type: 'inspector.collapse' }), [tab])
   const toggle = useCallback(() => tab.send({ type: 'inspector.toggle' }), [tab])
-  // A double click on the inspector itself, not on what has its own click (a link, a button, a field,
-  // the resize handle) and not in a menu it opened: the tab expands or collapses it
+  // A double click where the inspector of an element is free, on the sides of its content and below it:
+  // the tab expands or collapses it. Not on the content (there a double click selects a word),
+  // not on what has its own click (a button of the dock, the resize handle) and not in a menu it opened
   const onDoubleClick = (event: MouseEvent<HTMLElement>) => {
     const target = event.target
     if (
-      !(target instanceof Element)
+      !isElementSubject(subject)
+      || !(target instanceof Element)
       || !event.currentTarget.contains(target)
-      || target.closest(HAS_OWN_CLICK) !== null
+      || target.closest(NOT_FREE) !== null
     ) {
       return
     }
-    // the word the double click selected
+    // what the double click selected beside it
     window.getSelection()?.removeAllRanges()
     tab.send({ type: 'inspector.dblclick' })
   }
@@ -149,9 +151,11 @@ export function RightColumn() {
   )
 }
 
-/** What handles its own clicks: a double click there is not one on the inspector */
-const HAS_OWN_CLICK =
-  'a, button, input, textarea, select, label, summary, [contenteditable=true], [role=button], [role=separator], [role=slider], [role=tab]'
+/**
+ * Where a double click is not one on the inspector: its content (marked by `InspectorBody`),
+ * and what handles its own clicks
+ */
+const NOT_FREE = '[data-inspector-content], a, button, input, textarea, select, [role=button], [role=separator]'
 
 /**
  * Escape closes the inspector that floats: after what handles it first (the relationships browser,

@@ -18,6 +18,7 @@ import { InlineButton } from '../ui/buttons'
 import { DockBody } from '../ui/dock'
 import { Fact, FactList, FactText, Section, SectionTitle } from '../ui/sections'
 import { type Endpoint, endpointElement, isNodeDirectEndpoint } from './edge-endpoints'
+import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { ViewInspector } from './ViewInspector'
 
@@ -101,6 +102,7 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
                 relationship={r}
                 source={edge.source}
                 target={edge.target}
+                // Hide endpoints if there are only direct relationships (no nested)
                 hideEndpoints={nested.length === 0} />
             ))}
             {nested.map(r => (
@@ -188,7 +190,7 @@ function RelationshipItem({ relationship: r, source, target, hideEndpoints = fal
 
         <Fact label="technology">{r.technology && <FactText>{r.technology}</FactText>}</Fact>
 
-        <Fact label="kind">{r.kind && <FactText>{r.kind}</FactText>}</Fact>
+        <Fact label="kind">{r.kind && <KindValue kind={r.kind} />}</Fact>
 
         {r.navigateTo && (
           <Fact label="navigate">
@@ -357,6 +359,8 @@ function EndpointName({ endpoint, title, look }: { endpoint: Endpoint; title: st
 
 function NavigateTo({ view }: { view: LikeC4Model.View }) {
   const tab = useTab()
+  // Even though we still handle the click event,
+  // we create a link, so user can right-click to open in new tab
   const props = useLinkProps({
     from: '/project/$projectId',
     to: './next/$viewId/',
@@ -365,7 +369,7 @@ function NavigateTo({ view }: { view: LikeC4Model.View }) {
     },
     onClick: (e: MouseEvent) => {
       // with a modifier the browser follows the link
-      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
         return
       }
       e.preventDefault()

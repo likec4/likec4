@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn } from '@likec4/core/types'
 import { nameFromFqn } from '@likec4/core'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, METADATA_SEARCH_PREFIX, useDiagram, useLikeC4Model, ViewIcon } from '@likec4/diagram'
@@ -16,13 +16,15 @@ import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { useShellActions } from '../state/useShellActions'
 import { InlineButton, RecipeButton } from '../ui/buttons'
-import { DockBody, StickyHead } from '../ui/dock'
+import { StickyHead } from '../ui/dock'
 import { RowButton, RowLink, RowList, RowMeta, RowText } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
+import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
 import { ElementStyle } from './ElementStyle'
-import { useEditableNode, useViewsOfElement } from './hooks'
-import { InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
+import { type EditableNode, useEditableDeploymentNode, useEditableNode, useViewsOfElement } from './hooks'
+import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
+import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { Parents } from './Parents'
 
@@ -61,18 +63,20 @@ export function ElementInspector({ fqn, expanded = false }: {
         <InspectorHead
           mark={<ElementMark element={element} fill={look(element).fill} />}
           title={element.title}
-          caption={element.kind}
-          id={element.id}
+          // in a dock it is a path: the ancestors open in the inspector. Expanded, the parents above say it
+          identifier={expanded
+            ? <Identifier>{element.id}</Identifier>
+            : <FqnPath element={element} onShow={show} />}
           expanded={expanded}
         >
           <ExpandedActions element={element} />
         </InspectorHead>
-        {/* where the element is: the ancestors open in the inspector. Expanded, the parents above say it */}
-        {!expanded && <FqnPath element={element} onShow={show} marginTop="2" />}
       </StickyHead>
       <SectionOverview element={element} technologies={technologies} expanded={expanded} />
 
-      <SectionEditStyles fqn={fqn} />
+      <Hidden when={expanded}>
+        <SectionEditStyles fqn={fqn} />
+      </Hidden>
 
       {/* what the element is: its metadata; below the line, its place in the model */}
       <SectionMetadata element={element} />
@@ -100,7 +104,6 @@ function ExpandedActions({ element }: { element: LikeC4Model.Element }) {
   return (
     <HStack gap="2" flex="none">
       <RecipeButton
-        type="button"
         // a button in its frame, also where it is the only action (an element with no view of its own)
         variant="outline"
         // every relationship of the model, not only those of the view under the inspector
@@ -110,7 +113,6 @@ function ExpandedActions({ element }: { element: LikeC4Model.Element }) {
       </RecipeButton>
       {ownView && (
         <RecipeButton
-          type="button"
           variant="accent"
           // the URL of a view has no element: the inspector collapses, also over this very view
           onClick={() => tab.send({ type: 'diagram.navigateTo', viewId: ownView.id })}
@@ -145,7 +147,6 @@ export function CollapsibleSection(
   return (
     <div>
       <RecipeButton
-        type="button"
         variant="sunken"
         size="sm"
         aria-expanded={expanded}
@@ -162,8 +163,7 @@ export function CollapsibleSection(
 }
 
 /**
- * The facts of the element, its description and its links. The kind is in the caption of the head:
- * among the facts only on the expanded page, where they are a column of their own
+ * The facts of the element (its kind first), its description and its links
  */
 function SectionOverview({ element, technologies, expanded }: {
   element: LikeC4Model.Element
@@ -171,17 +171,14 @@ function SectionOverview({ element, technologies, expanded }: {
   expanded: boolean
 }) {
   const refActions = useInspectorRefActions()
-  const hasFacts = expanded || technologies.length > 0 || element.tags.length > 0
   return (
     <InspectorOverview
       aside={element.links.length > 0 && <SectionLinks element={element} />}
-      facts={hasFacts && (
+      facts={
         <FactList rowGap="2.5">
-          {expanded && (
-            <Fact label="kind">
-              <FactText>{element.kind}</FactText>
-            </Fact>
-          )}
+          <Fact label="kind">
+            <KindValue kind={element.kind} />
+          </Fact>
           {technologies.length > 0 && (
             <Fact label="technology">
               <FactText>{technologies.join(', ')}</FactText>
@@ -193,7 +190,7 @@ function SectionOverview({ element, technologies, expanded }: {
             </Fact>
           )}
         </FactList>
-      )}
+      }
     >
       {(element.hasSummary || element.description.nonEmpty) && (
         <InspectorDescription expanded={expanded}>
@@ -249,7 +246,6 @@ export function SectionRelationships({ element, wide, title = 'Relationships' }:
       count={incoming.length + outgoing.length}
       action={
         <RecipeButton
-          type="button"
           variant="outline"
           size="sm"
           aria-label="Browse relationships"
@@ -400,15 +396,25 @@ function SectionDeployedTo({ element }: { element: LikeC4Model.Element }) {
 
 /** While the diagram is edited, the style of the element in the view (the node toolbar of the diagram) */
 function SectionEditStyles({ fqn }: { fqn: Fqn }) {
-  const editableNode = useEditableNode(fqn)
+  return <SectionStyleOf node={useEditableNode(fqn)} />
+}
 
-  if (!editableNode) {
+/**
+ * While the diagram is edited, the style of the deployment node or the deployed instance in the view:
+ * in a deployment view a style rule takes what is deployed, not its element
+ */
+export function SectionEditDeploymentStyles({ fqn }: { fqn: DeploymentFqn }) {
+  return <SectionStyleOf node={useEditableDeploymentNode(fqn)} />
+}
+
+function SectionStyleOf({ node }: { node: EditableNode | null }) {
+  if (!node) {
     return null
   }
 
   return (
     <TitledSection title="Style in this view">
-      <ElementStyle key={editableNode.id} node={editableNode} />
+      <ElementStyle key={node.id} node={node} />
     </TitledSection>
   )
 }

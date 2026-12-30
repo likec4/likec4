@@ -1,5 +1,13 @@
 import type { ElementShape } from '@likec4/core/styles'
-import type { ComputedNodeStyle, Fqn, NodeId, ThemeColor, ViewId, ViewType } from '@likec4/core/types'
+import type {
+  ComputedNodeStyle,
+  DeploymentFqn,
+  Fqn,
+  NodeId,
+  ThemeColor,
+  ViewId,
+  ViewType,
+} from '@likec4/core/types'
 import { filterCompareView } from '@likec4/core/compute-view'
 import { type LikeC4Model, viewTitle } from '@likec4/core/model'
 import { selectDiagramSnapshot, selectEditToggle, useDiagramSelector } from '@likec4/diagram'
@@ -10,10 +18,16 @@ import { sortBy, values } from 'remeda'
 import { useModelDiffState } from '../../components/model-diff/state'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 
-/** A node of a model element, whose style can be changed */
+/**
+ * A node whose style can be changed: of a model element, or in a deployment view
+ * of a deployment node or a deployed instance
+ */
 export type EditableNode = {
   id: NodeId
-  fqn: Fqn
+  /** What a style rule of the view takes: the element, or in a deployment view what is deployed */
+  target: Fqn | DeploymentFqn
+  /** Which model the target is of: the two have their own identifiers, and one may read as the other */
+  of: 'model' | 'deployment'
   compound: boolean
   color: ThemeColor
   shape: ElementShape
@@ -21,8 +35,24 @@ export type EditableNode = {
   style: ComputedNodeStyle
 }
 
+/** How such a node looks now */
+function lookOf(data: {
+  color: string
+  shape: ElementShape
+  icon?: string | null
+  style?: ComputedNodeStyle
+}): Pick<EditableNode, 'color' | 'shape' | 'hasIcon' | 'style'> {
+  return {
+    // such a node has a color of the theme
+    color: data.color as ThemeColor,
+    shape: data.shape,
+    hasIcon: !!data.icon && data.icon !== 'none',
+    style: data.style ?? {},
+  }
+}
+
 /**
- * The nodes of the model elements, while the diagram is edited (none otherwise)
+ * The nodes whose style can be changed, while the diagram is edited (none otherwise)
  */
 const selectEditableNodes = selectDiagramSnapshot((snapshot): EditableNode[] => {
   const { available, disabled, editing } = selectEditToggle(snapshot)
@@ -40,13 +70,22 @@ const selectEditableNodes = selectDiagramSnapshot((snapshot): EditableNode[] => 
         }
         return [{
           id: data.id,
-          fqn: data.modelFqn,
+          target: data.modelFqn,
+          of: 'model',
           compound: node.type === 'compound-element',
-          // a node of a model element has a color of the theme
-          color: data.color as ThemeColor,
-          shape: data.shape,
-          hasIcon: !!data.icon && data.icon !== 'none',
-          style: data.style ?? {},
+          ...lookOf(data),
+        }]
+      }
+      // in a deployment view a style rule takes what is deployed, not its element
+      case 'deployment':
+      case 'compound-deployment': {
+        const { data } = node
+        return [{
+          id: data.id,
+          target: data.deploymentFqn,
+          of: 'deployment',
+          compound: node.type === 'compound-deployment',
+          ...lookOf(data),
         }]
       }
       default:
@@ -57,10 +96,18 @@ const selectEditableNodes = selectDiagramSnapshot((snapshot): EditableNode[] => 
 
 /**
  * The node of the element in the view, while the diagram is edited: null when it is not edited,
- * or the element is not a node of the view
+ * or the element is not a node of the view (in a deployment view the nodes are of what is deployed)
  */
 export function useEditableNode(fqn: Fqn): EditableNode | null {
-  return useDiagramSelector(selectEditableNodes).find(n => n.fqn === fqn) ?? null
+  return useDiagramSelector(selectEditableNodes).find(n => n.of === 'model' && n.target === fqn) ?? null
+}
+
+/**
+ * The node of the deployment node or the deployed instance in the view, while the diagram is edited:
+ * null when it is not edited, or it is not a node of the view
+ */
+export function useEditableDeploymentNode(fqn: DeploymentFqn): EditableNode | null {
+  return useDiagramSelector(selectEditableNodes).find(n => n.of === 'deployment' && n.target === fqn) ?? null
 }
 
 /** A view that shows the element of the inspector */

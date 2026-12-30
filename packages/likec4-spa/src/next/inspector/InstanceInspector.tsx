@@ -12,12 +12,20 @@ import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { InlineButton } from '../ui/buttons'
-import { DockBody, StickyHead } from '../ui/dock'
+import { StickyHead } from '../ui/dock'
 import { RowLink, RowList, RowText } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
+import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
-import { CollapsibleSection, Metadata, SectionRelationships, TitledSection } from './ElementInspector'
-import { InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
+import {
+  CollapsibleSection,
+  Metadata,
+  SectionEditDeploymentStyles,
+  SectionRelationships,
+  TitledSection,
+} from './ElementInspector'
+import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
+import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { Parents } from './Parents'
 
@@ -60,22 +68,9 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
         <InspectorHead
           mark={<ElementMark element={instance} fill={look.fill} />}
           title={instance.title}
-          caption={['instance', instance.kind].join(' · ')}
-          id={instance.id}
+          identifier={<Identifier>{instance.id}</Identifier>}
           expanded={expanded}
         />
-        {/* expanded, the caption of the head ends with it */}
-        {!expanded && (
-          <styled.div
-            aria-label="Identifier"
-            marginTop="2"
-            textStyle="caption"
-            fontFamily="mono"
-            overflowWrap="anywhere"
-          >
-            {instance.id}
-          </styled.div>
-        )}
       </StickyHead>
 
       <InspectorOverview
@@ -108,6 +103,10 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
                 </ElementLabel>
               </InlineButton>
             </Fact>
+            {/* of its element: an instance has no kind of its own */}
+            <Fact label="kind">
+              <KindValue kind={instance.kind} />
+            </Fact>
             <Fact label="deployed to">
               <DeployedTo of={instance} onShow={showNode} />
             </Fact>
@@ -127,6 +126,11 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
           <InstanceDescription instance={instance} expanded={expanded} />
         )}
       </InspectorOverview>
+
+      {/* as in the inspector of an element: not on its page, where the diagram is not in sight */}
+      <Hidden when={expanded}>
+        <SectionEditDeploymentStyles fqn={instance.id} />
+      </Hidden>
 
       <InstanceMetadata instance={instance} />
 

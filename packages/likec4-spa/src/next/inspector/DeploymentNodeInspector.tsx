@@ -2,7 +2,7 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { DeploymentFqn } from '@likec4/core/types'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, useLikeC4Model } from '@likec4/diagram'
-import { HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
+import { VStack, Wrap } from '@likec4/styles/jsx'
 import { entries } from 'remeda'
 import { type ElementLook, useInstanceLook } from '../elements/element-look'
 import { ElementRowLabel } from '../elements/ElementLabel'
@@ -10,13 +10,15 @@ import { ElementMark } from '../elements/ElementMark'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
-import { DockBody, StickyHead } from '../ui/dock'
+import { StickyHead } from '../ui/dock'
 import { RowButton, RowList } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
+import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
-import { CollapsibleSection, Metadata, TitledSection } from './ElementInspector'
-import { InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
+import { CollapsibleSection, Metadata, SectionEditDeploymentStyles, TitledSection } from './ElementInspector'
+import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { DeploymentViews } from './InstanceInspector'
+import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { Parents } from './Parents'
 
@@ -57,22 +59,9 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
         <InspectorHead
           mark={<ElementMark element={node} fill={look(node).fill} />}
           title={node.title}
-          caption={node.kind}
-          id={node.id}
+          identifier={<Identifier>{node.id}</Identifier>}
           expanded={expanded}
         />
-        {/* expanded, the caption of the head ends with it */}
-        {!expanded && (
-          <styled.div
-            aria-label="Identifier"
-            marginTop="2"
-            textStyle="caption"
-            fontFamily="mono"
-            overflowWrap="anywhere"
-          >
-            {node.id}
-          </styled.div>
-        )}
       </StickyHead>
 
       <InspectorOverview
@@ -83,14 +72,12 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
             </Wrap>
           </TitledSection>
         )}
-        // the kind is in the caption of the head: among the facts only on the expanded page, as of an element
-        facts={(expanded || parent || technologies.length > 0 || node.tags.length > 0) && (
+        // the kind first, as of an element
+        facts={
           <FactList rowGap="2.5">
-            {expanded && (
-              <Fact label="kind">
-                <FactText>{node.kind}</FactText>
-              </Fact>
-            )}
+            <Fact label="kind">
+              <KindValue kind={node.kind} />
+            </Fact>
             {parent && (
               <Fact label="in">
                 <DeployedTo of={node} onShow={showNode} />
@@ -107,7 +94,7 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
               </Fact>
             )}
           </FactList>
-        )}
+        }
       >
         {(node.hasSummary || node.description.nonEmpty) && (
           <InspectorDescription expanded={expanded}>
@@ -127,6 +114,11 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
           </InspectorDescription>
         )}
       </InspectorOverview>
+
+      {/* as in the inspector of an element: not on its page, where the diagram is not in sight */}
+      <Hidden when={expanded}>
+        <SectionEditDeploymentStyles fqn={node.id} />
+      </Hidden>
 
       {metadata.length > 0 && (
         <TitledSection title="Metadata" count={metadata.length}>
