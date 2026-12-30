@@ -23,7 +23,7 @@ export function ScopeTabs({ scope, counts, onChange }: {
           onClick={() => onChange(s)}
         >
           {SCOPE_LABELS[s]}
-          <styled.span color="text.dimmed" fontVariantNumeric="tabular-nums">{counts[s]}</styled.span>
+          <span data-scope-counts>{counts[s]}</span>
         </ScopeButton>
       ))}
     </Scopes>
@@ -34,7 +34,7 @@ const Scopes = styled('div', {
   base: {
     display: 'flex',
     flex: 'none',
-    padding: '0.5',
+    padding: '1',
     gap: '0.5',
     borderRadius: 'sm',
     backgroundColor: 'surface.sunken',
@@ -49,14 +49,27 @@ const ScopeButton = styled('button', {
     display: 'inline-flex',
     alignItems: 'center',
     gap: '1.5',
-    height: '[24px]',
+    height: '[22px]',
     paddingInline: '2',
     border: 'none',
-    borderRadius: 'xs',
+    borderRadius: '[calc(var(--radii-sm) - 1px)]',
     background: 'transparent',
     color: 'control.text',
     cursor: 'pointer',
-    _hover: { color: 'control.text.hover' },
-    '&[aria-selected=true]': { backgroundColor: 'surface.popover', color: 'text', boxShadow: 'xs' },
+    _hover: {
+      backgroundColor: 'surface.sunken.hover',
+      color: 'control.text.hover',
+    },
+    _selected: {
+      // !important to override hover
+      backgroundColor: 'surface.default!',
+      color: 'text',
+      boxShadow: 'xs',
+    },
+    '& [data-scope-counts]': {
+      fontSize: 'tiny',
+      color: 'text.dimmed',
+      fontVariantNumeric: 'tabular-nums',
+    },
   },
 })
