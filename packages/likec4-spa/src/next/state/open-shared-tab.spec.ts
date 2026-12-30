@@ -47,7 +47,7 @@ const customer = 'customer' as Fqn & NodeId
 const gone = 'gone' as Fqn & NodeId & StepPath & EdgeId & DeploymentFqn
 const edge = view.edges[0]!.id
 
-const link = (parts: Partial<SharedTab>): SharedTab => ({ ...decodeSharedTab(btoa('{"v":1}'))!, ...parts })
+const link = (parts: Partial<SharedTab>): SharedTab => ({ ...decodeSharedTab('(v~1)~')!, ...parts })
 
 describe('keepKnown', () => {
   it('keeps what the model has', () => {

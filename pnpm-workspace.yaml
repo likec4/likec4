@@ -199,6 +199,7 @@ catalogs:
     immer: ^11.2.13
     indent-string: ^6.0.0
     json5: ^2.2.3
+    jsurl2: ^2.2.0
     khroma: 2.1.0
     nanoid: 6.0.2
     natural-compare-lite: ^1.4.1

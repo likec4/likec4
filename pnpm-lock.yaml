@@ -569,6 +569,9 @@ catalogs:
     json5:
       specifier: ^2.2.3
       version: 2.2.3
+    jsurl2:
+      specifier: ^2.2.0
+      version: 2.2.0
     khroma:
       specifier: 2.1.0
       version: 2.1.0
@@ -2560,6 +2563,9 @@ importers:
       json5:
         specifier: catalog:utils
         version: 2.2.3
+      jsurl2:
+        specifier: catalog:utils
+        version: 2.2.0
       ky:
         specifier: ^1.14.3
         version: 1.14.3
@@ -8592,6 +8598,9 @@ packages:
 
   jsonschema@1.5.0:
     resolution: {integrity: sha512-K+A9hhqbn0f3pJX17Q/7H6yQfD/5OXgdrR5UE12gMXCiN9D5Xq2o5mddV2QEcX/bjla99ASsAAQUyMCCRWAEhw==}
+
+  jsurl2@2.2.0:
+    resolution: {integrity: sha512-jFwgc2G7eVMF6/uyxsF+7DbNEg7fj7SRWmJuVfu/SAOK0iIH9gOpLK9FL1jLvENCXS7kYsYcmFxRFQFyQEb7jg==}
 
   jwa@2.0.1:
     resolution: {integrity: sha512-hRF04fqJIP8Abbkq5NKGN0Bbr3JxlQ+qhZufXVr0DvujKy93ZCbXZMHDL4EOtodSbCWxOqR8MS1tXA5hwqCXDg==}
@@ -15968,6 +15977,8 @@ snapshots:
       graceful-fs: 4.2.11
 
   jsonschema@1.5.0: {}
+
+  jsurl2@2.2.0: {}
 
   jwa@2.0.1:
     dependencies:

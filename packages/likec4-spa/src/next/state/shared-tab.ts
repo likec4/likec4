@@ -3,6 +3,7 @@ import type { DeploymentFqn, DiffId, EdgeId, Fqn, NodeId, StepPath } from '@like
 import type { DockState } from './dock'
 import type { TabSnapshot } from './tab.machine'
 import { deepEqual } from 'fast-equals'
+import { stringify, tryParse } from 'jsurl2'
 import { pickBy } from 'remeda'
 import { z } from 'zod'
 import { selectInspectorPinned, selectIsComparing, selectSavedTab } from './tab.selectors'
@@ -127,27 +128,25 @@ export function captureSharedTab({ tab, dock, diff }: {
 }
 
 /**
- * The tab as text for the URL: base64url of its JSON, without the parts that have their usual values
+ * The tab as text for the URL: JSURL2, without the parts that have their usual values. It is readable and short,
+ * and what finds links in a text takes it whole: its brackets are balanced, so do not use the `short` option,
+ * which leaves the last ones out.
+ *
+ * Put it in a URL as it is: `URLSearchParams`, and the router with it, would escape its brackets and tildes.
  */
 export function encodeSharedTab(shared: SharedTab): string {
-  const parts = pickBy(shared, (value, key) => key === 'v' || !deepEqual(value, defaults[key]))
-  const bytes = new TextEncoder().encode(JSON.stringify(parts))
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '')
+  return stringify(pickBy(shared, (value, key) => key === 'v' || !deepEqual(value, defaults[key])))
 }
 
 /**
  * The tab of a link, `null` if it cannot be read (cut, or of a later version)
  */
 export function decodeSharedTab(text: string): SharedTab | null {
-  try {
-    const binary = atob(text.replaceAll('-', '+').replaceAll('_', '/'))
-    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0))
-    const parsed = SharedTabSchema.safeParse(JSON.parse(new TextDecoder().decode(bytes)))
-    return parsed.success ? parsed.data : null
-  } catch {
+  // A cut text would be read up to the cut: some of the tab would be lost without a word.
+  // Inside of a string the brackets are escaped
+  if (text.split('(').length !== text.split(')').length) {
     return null
   }
+  const parsed = SharedTabSchema.safeParse(tryParse<unknown>(text, null))
+  return parsed.success ? parsed.data : null
 }

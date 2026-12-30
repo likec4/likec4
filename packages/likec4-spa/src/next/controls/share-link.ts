@@ -24,8 +24,9 @@ export function useShareLink(): () => string {
     const { publicHref } = router.buildLocation({
       to: '/project/$projectId/next/$viewId/share/',
       params: { projectId, viewId: view.id },
-      search: { state: encodeSharedTab(shared) },
     })
-    return new URL(useHashHistory ? `#${publicHref}` : publicHref, window.location.href).href
+    // not by the router: it would escape the text, which is safe in a URL as it is
+    const href = `${publicHref}?state=${encodeSharedTab(shared)}`
+    return new URL(useHashHistory ? `#${href}` : href, window.location.href).href
   })
 }

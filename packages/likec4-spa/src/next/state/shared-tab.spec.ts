@@ -16,7 +16,8 @@ const plain: SharedTab = {
   collapsedFlows: [],
 }
 
-const encodeJson = (value: unknown) => btoa(JSON.stringify(value))
+/** The text as the share route gets it from a link */
+const throughUrl = (text: string) => new URL(`https://likec4.dev/share/?state=${text}`).searchParams.get('state')!
 
 describe('shared tab in a link', () => {
   it('is read as it was written', () => {
@@ -42,22 +43,51 @@ describe('shared tab in a link', () => {
   })
 
   it('leaves out what has its usual value', () => {
-    expect(encodeSharedTab(plain)).toBe(encodeJson({ v: 1 }).replaceAll('=', ''))
-    expect(decodeSharedTab(encodeSharedTab(plain))).toEqual(plain)
+    expect(encodeSharedTab(plain)).toBe('(v~1)~')
+    expect(decodeSharedTab('(v~1)~')).toEqual(plain)
   })
 
-  it('keeps any text, and only characters safe in a URL', () => {
-    const shared: SharedTab = { ...plain, selectedNodes: ['облако.клиент-ü>>>???' as NodeId] }
-    const text = encodeSharedTab(shared)
-    expect(text).toMatch(/^[\w-]+$/)
-    expect(decodeSharedTab(text)).toEqual(shared)
+  it('is readable in a URL', () => {
+    const text = encodeSharedTab({
+      ...plain,
+      inspector: { type: 'element', fqn: customer },
+      center: { x: -10, y: 20, zoom: 0.5 },
+      selectedNodes: ['customer' as NodeId],
+    })
+    expect(text).toBe(
+      '(v~1~inspector~(type~element~fqn~cloud.customer)selectedNodes~!customer~~center~(x~-10~y~20~zoom~0.5))~',
+    )
+    expect(new URL(`https://likec4.dev/share/?state=${text}`).href).toContain(text)
+  })
+
+  it('keeps any text on its way through a URL', () => {
+    const shared: SharedTab = {
+      ...plain,
+      selectedNodes: ['облако.клиент-ü', '1_a-b.c~d', '(x)*+%20&=#?!\'"<> /', 'true'].map(id => id as NodeId),
+    }
+    expect(decodeSharedTab(throughUrl(encodeSharedTab(shared)))).toEqual(shared)
+  })
+
+  it('is read without its last tilde, which a text editor or a messenger may leave out of the link', () => {
+    const shared: SharedTab = { ...plain, relationshipDetails: { edgeId: '1abc' as EdgeId } }
+    expect(decodeSharedTab(encodeSharedTab(shared).slice(0, -1))).toEqual(shared)
+  })
+
+  it('is not read when it is cut, wherever', () => {
+    const text = encodeSharedTab({
+      ...plain,
+      inspector: { type: 'element', fqn: customer },
+      selectedNodes: ['customer' as NodeId],
+    })
+    for (let length = 0; length < text.length - 1; length++) {
+      expect(decodeSharedTab(text.slice(0, length))).toBeNull()
+    }
   })
 
   it.each([
-    ['cut', encodeSharedTab({ ...plain, leftOpen: true }).slice(0, -5)],
-    ['not base64', '%%%'],
-    ['of a later version', encodeJson({ v: 2 })],
-    ['with a value it does not know', encodeJson({ v: 1, inspectorAs: 'sideways' })],
+    ['not JSURL2', '%%%'],
+    ['of a later version', '(v~2)~'],
+    ['with a value it does not know', '(v~1~inspectorAs~sideways)~'],
   ])('is not read when it is %s', (_, text) => {
     expect(decodeSharedTab(text)).toBeNull()
   })
