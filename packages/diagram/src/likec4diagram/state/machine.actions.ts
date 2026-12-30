@@ -28,12 +28,12 @@ import {
   nonexhaustive,
   nonNullable,
 } from '@likec4/core'
-import { BBox } from '@likec4/core/geometry'
+import { BBox, distanceBetween } from '@likec4/core/geometry'
 import { getViewFolderPath } from '@likec4/core/model'
 import { isString } from '@likec4/core/utils'
 import { type NodeChange, type Rect, getNodeDimensions, nodeToRect } from '@xyflow/system'
 import { produce } from 'immer'
-import { hasAtLeast, mapToObj, omit } from 'remeda'
+import { hasAtLeast, isDeepEqual, mapToObj, omit } from 'remeda'
 import {
   type ActorSystem,
   assertEvent,
@@ -50,7 +50,13 @@ import {
   resetEdgeControlPoints,
 } from './assign'
 import { type DistributionMode, getDistributer } from './distributors'
-import { cancelFitDiagram, raiseFitDiagram, setViewport, setViewportCenter } from './machine.actions.layout'
+import {
+  cancelFitDiagram,
+  raiseFitDiagram,
+  setViewport,
+  setViewportCenter,
+  viewportToFitBounds,
+} from './machine.actions.layout'
 import { type Context, type Events, type ResizeMode, machine } from './machine.setup'
 import {
   findDiagramEdge,
@@ -119,7 +125,7 @@ export const exitComparingLayouts = () =>
     })
   })
 
-export const onEdgeDoubleClick = () =>
+export const onEdgeDoubleClickResetControlPoints = () =>
   machine.assign(({ context, event }) => {
     assertEvent(event, 'xyflow.edgeDoubleClick')
     if (!event.edge.data.controlPoints) {
@@ -343,6 +349,11 @@ export const emitPaneClick = () =>
     type: 'paneClick',
   }))
 
+export const emitPaneDblClick = () =>
+  machine.emit(() => ({
+    type: 'paneDblClick',
+  }))
+
 export const emitOpenSource = (params?: OpenSourceParams) =>
   machine.emit(({ event }) => {
     if (params) {
@@ -378,7 +389,7 @@ export const emitInitialized = () =>
 export const emitNodeClick = () =>
   machine.enqueueActions(({ context, event, enqueue }) => {
     assertEvent(event, 'xyflow.nodeClick')
-    const node = findDiagramNode(context, event.node.id)
+    const node = findDiagramNode(context, event.node.data.id)
     if (!node) {
       return
     }
@@ -399,7 +410,7 @@ export const emitNavigateTo = (params?: { viewId: ViewId }) =>
 export const emitEdgeClick = () =>
   machine.emit(({ context, event }) => {
     assertEvent(event, 'xyflow.edgeClick')
-    const edge = nonNullable(findDiagramEdge(context, event.edge.id), `Edge ${event.edge.id} not found in diagram`)
+    const edge = nonNullable(findDiagramEdge(context, event.edge.data.id), `Edge ${event.edge.id} not found in diagram`)
     return {
       type: 'edgeClick',
       edge,
@@ -534,7 +545,7 @@ export const layoutResize = (params?: { mode: ResizeMode }) =>
       assertEvent(event, 'layout.resize')
       mode = event.mode
     }
-    const xystore = nonNullable(context.xystore, 'xystore is not initialized')
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToResize = sortBySelectionOrder(selectedNodesWithoutDescendants(xystore), context.nodeSelectionOrder)
 
@@ -560,7 +571,7 @@ export const layoutAlign = (params?: { mode: AlignmentMode }) =>
       assertEvent(event, 'layout.align')
       mode = event.mode
     }
-    const xystore = nonNullable(context.xystore, 'xystore is not initialized')
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToAlign = selectedNodesWithoutDescendants(xystore)
 
@@ -595,7 +606,7 @@ export const layoutDistribute = (params?: { mode: DistributionMode }) =>
       assertEvent(event, 'layout.distribute')
       mode = event.mode
     }
-    const xystore = nonNullable(context.xystore, 'xystore is not initialized')
+    const xystore = context.xystore
     const { nodeLookup } = xystore.getState()
     const nodesToDistribute = selectedNodesWithoutDescendants(xystore)
 
@@ -658,7 +669,7 @@ export const notationsHighlight = () =>
       targetKinds.includes(node.kind)
 
     const xynodes = context.xynodes.map((n) => {
-      const node = findDiagramNode(context, n.id)
+      const node = findDiagramNode(context, n.data.id)
       const highlighted = node && shouldHighlight(node)
       return Base.setDimmed(n, highlighted ? false : 'immediate')
     })
@@ -695,14 +706,25 @@ export const highlightNodeOrEdge = () =>
           console.warn(`Node with id ${nodeId} not found for highlighting`)
           return {}
         }
+        // With everything inside of it, if it is a compound
+        const highlighted = new Set<string>([nodeId])
+        let size = 0
+        while (size !== highlighted.size) {
+          size = highlighted.size
+          for (const n of context.xynodes) {
+            if (n.parentId && highlighted.has(n.parentId)) {
+              highlighted.add(n.id)
+            }
+          }
+        }
         return {
-          xynodes: context.xynodes.map(n => {
-            return Base.setDimmed(n, n.id === nodeId ? false : true)
-          }),
-          xyedges: context.xyedges.map(Base.setData({
-            dimmed: true,
-            active: false,
-          })),
+          xynodes: context.xynodes.map(n => Base.setDimmed(n, !highlighted.has(n.id))),
+          xyedges: context.xyedges.map(e =>
+            Base.setData(e, {
+              dimmed: !highlighted.has(e.source) || !highlighted.has(e.target),
+              active: false,
+            })
+          ),
         }
       }
       case 'highlight.edge': {
@@ -743,6 +765,12 @@ export const assignToggledFeatures = () =>
         [feature]: nextValue,
       },
     }
+  })
+
+export const persistToggledFeatures = () =>
+  machine.enqueueActions(({ enqueue }) => {
+    // Call action from machine to trigger persist effect
+    enqueue({ type: 'persistToggledFeatures' })
   })
 
 // SendTo actions that don't depend on others
@@ -803,9 +831,6 @@ export const startEditing = (subject: 'node' | 'edge' = 'node') =>
   )
 
 export const sendSynced = () => {
-  if (import.meta.env.DEV) {
-    console.log('sendSynced')
-  }
   return machine.sendTo(
     typedSystem.editorActor,
     {
@@ -831,7 +856,7 @@ export const cancelEditing = () =>
   )
 
 export const openNodeDetails = () =>
-  machine.enqueueActions(({ context, event, enqueue }) => {
+  machine.enqueueActions(({ context, event, enqueue, check }) => {
     let initiatedFrom = null as null | {
       node: NodeId
       clientRect: Rect
@@ -883,6 +908,16 @@ export const openNodeDetails = () =>
       }
     }
 
+    enqueue.emit({
+      type: 'openElementDetails',
+      subject,
+      viewId: context.view.id,
+    })
+    // a host that shows the details itself overrides the guard
+    if (!check({ type: 'elementDetails: in overlay', params: { subject } })) {
+      return
+    }
+
     const internalNode = fromNodeId ? context.xystore.getState().nodeLookup.get(fromNodeId) : null
     if (fromNodeId && internalNode) {
       const nodeRect = nodeToRect(internalNode)
@@ -908,6 +943,22 @@ export const openNodeDetails = () =>
         ...(initiatedFrom && { initiatedFrom }),
       },
     )
+  })
+
+/**
+ * Asks for the search: the host hears it, and the diagram opens its own if enabled
+ */
+export const openSearch = () =>
+  machine.enqueueActions(({ context, event, enqueue, check }) => {
+    assertEvent(event, 'open.search')
+    enqueue.emit({
+      type: 'openSearch',
+      search: event.search ?? '',
+      viewId: context.view.id,
+    })
+    if (check('enabled: Search')) {
+      enqueue.sendTo(typedSystem.searchActor, { type: 'open', search: event.search })
+    }
   })
 
 export const openOverlay = () =>
@@ -936,13 +987,24 @@ export const openOverlay = () =>
           console.warn('RelationshipBrowser feature is disabled')
           return
         }
+        const scope = event.scope ?? context.relationshipBrowserScope
+        enqueue.emit({
+          type: 'openRelationshipsBrowser',
+          fqn: event.fqn,
+          scope,
+          viewId: context.view.id,
+        })
+        // a host that shows the browser itself overrides the guard
+        if (!check('relationshipsBrowser: in overlay')) {
+          return
+        }
         enqueue.sendTo(
           typedSystem.overlaysActor,
           {
             type: 'open.relationshipsBrowser',
             subject: event.fqn,
             viewId: context.view.id,
-            scope: event.scope ?? context.relationshipBrowserScope,
+            scope,
             closeable: true,
             enableChangeScope: true,
             enableSelectSubject: true,
@@ -953,6 +1015,15 @@ export const openOverlay = () =>
       case 'open.relationshipDetails': {
         if (!context.features.enableRelationshipDetails) {
           console.warn('RelationshipDetails feature is disabled')
+          return
+        }
+        enqueue.emit({
+          type: 'openRelationshipDetails',
+          params: event.params,
+          viewId: context.view.id,
+        })
+        // a host that shows the details itself overrides the guard
+        if (!check('relationshipDetails: in overlay')) {
           return
         }
         enqueue.sendTo(
@@ -1137,11 +1208,6 @@ export const startAutoUnfocusTimer = () =>
 
 export const cancelAutoUnfocusTimer = () => machine.cancel('autoUnfocusTimer')
 
-export const raiseFocusNode = ({ delay, ...params }: { nodeId: NodeId; autoUnfocus?: boolean; delay: number }) =>
-  machine.raise({ type: 'focus.node', ...params }, { id: 'focusNode', delay })
-
-export const cancelFocusNode = () => machine.cancel('focusNode')
-
 export const handleNavigate = () =>
   machine.enqueueActions(({ enqueue, context, event }) => {
     assertEvent(event, ['navigate.to', 'navigate.back', 'navigate.forward'])
@@ -1239,10 +1305,158 @@ export function hasUnsyncedLocalEdits(system: ActorSystem<any>): boolean {
 }
 
 /**
+ * Bounds of the node on the canvas (positions of nested nodes are relative to their parents)
+ */
+function xynodeBounds(xynodes: ReadonlyArray<Types.Node>, nodeId: string): BBox | null {
+  const node = xynodes.find(n => n.id === nodeId)
+  if (!node) {
+    return null
+  }
+  const { width, height } = getNodeDimensions(node)
+  let x = 0
+  let y = 0
+  let current: Types.Node | undefined = node
+  while (current) {
+    x += current.position.x
+    y += current.position.y
+    const parentId: string | undefined = current.parentId
+    current = parentId ? xynodes.find(n => n.id === parentId) : undefined
+  }
+  return { x, y, width, height }
+}
+
+type NodeInPlace = {
+  nodeId: NodeId
+  /** Its bounds on the canvas in the previous layout */
+  bounds: BBox
+  /** Whether the center was on the screen in the previous layout */
+  onScreen: boolean
+}
+
+/**
+ * Comparing layouts: the node to keep in place when the layout changes, one that both layouts have:
+ * 1. the last selected node, or an end of the selected edge (one on the screen first, then the source)
+ * 2. if the next layout has none of them: what is around on the screen, the nearest sibling or the closest ancestor
+ */
+function nodeToKeepInPlace(context: Context, nextView: DiagramView): NodeInPlace | null {
+  const selectedNode = context.nodeSelectionOrder.at(-1)
+  const selectedEdge = context.xyedges.find(e => e.selected)
+  const selected = selectedNode
+    ? [selectedNode]
+    : selectedEdge
+    ? [selectedEdge.source, selectedEdge.target]
+    : []
+  if (!hasAtLeast(selected, 1)) {
+    return null
+  }
+
+  const { transform: [x, y, zoom], width, height } = context.xystore.getState()
+  const nextIds = new Set<string>(nextView.nodes.map(n => n.id))
+  const inBothLayouts = (nodeId: NodeId): NodeInPlace | null => {
+    const bounds = nextIds.has(nodeId) ? xynodeBounds(context.xynodes, nodeId) : null
+    if (!bounds) {
+      return null
+    }
+    const center = BBox.center(bounds)
+    const screenX = center.x * zoom + x
+    const screenY = center.y * zoom + y
+    return {
+      nodeId,
+      bounds,
+      onScreen: screenX >= 0 && screenX <= width && screenY >= 0 && screenY <= height,
+    }
+  }
+
+  const nodes = context.view.nodes
+  const found = nodes.filter(n => selected.includes(n.id))
+    .sort((a, b) => selected.indexOf(a.id) - selected.indexOf(b.id))
+    .flatMap(n => inBothLayouts(n.id) ?? [])
+  if (hasAtLeast(found, 1)) {
+    return found.find(n => n.onScreen) ?? found[0]
+  }
+
+  const missing = nodes.find(n => n.id === selected[0])
+  const missingBounds = missing && xynodeBounds(context.xynodes, missing.id)
+  if (!missing || !missingBounds) {
+    return null
+  }
+  const missingCenter = BBox.center(missingBounds)
+  const distance = ({ bounds }: NodeInPlace) => distanceBetween(BBox.center(bounds), missingCenter)
+  const [sibling] = nodes
+    .filter(n => n.parent === missing.parent)
+    .flatMap(n => inBothLayouts(n.id) ?? [])
+    .filter(n => n.onScreen)
+    .sort((a, b) => distance(a) - distance(b))
+  if (sibling) {
+    return sibling
+  }
+  let parentId = missing.parent
+  while (parentId) {
+    const ancestor = inBothLayouts(parentId)
+    if (ancestor) {
+      return ancestor.onScreen ? ancestor : null
+    }
+    parentId = nodes.find(n => n.id === parentId)?.parent ?? null
+  }
+  return null
+}
+
+/**
+ * Comparing layouts: moves the viewport, so the node stays where it was on the screen before the layout changed,
+ * at the same zoom.
+ *
+ * The selected node is fitted in the canvas instead (as when it is picked in the list of drifts), if:
+ * - the viewport was fitted to it, its size may differ in the next layout
+ * - it no longer fits in the canvas at the same zoom
+ * - it was off the screen (the layout is switched while the viewport is on its way to the node)
+ *
+ * Keeps the node selected: a leaf that became a compound is another xyflow node, it lost its selection.
+ *
+ * @param params.wasSelected - whether the node was selected in the previous layout
+ */
+const keepNodeInPlace = ({ nodeId, bounds: before, onScreen, wasSelected }: NodeInPlace & { wasSelected: boolean }) =>
+  machine.enqueueActions(({ context, enqueue }) => {
+    const after = xynodeBounds(context.xynodes, nodeId)
+    if (!after) {
+      return
+    }
+    const { transform: [x, y, zoom], width, height } = context.xystore.getState()
+    const wasFitted = () => {
+      const fitted = viewportToFitBounds(context, before)
+      return Math.abs(fitted.x - x) <= 1 && Math.abs(fitted.y - y) <= 1 && Math.abs(fitted.zoom - zoom) < 0.001
+    }
+    const isTooBig = (bounds: BBox) => bounds.width * zoom > width || bounds.height * zoom > height
+    const outgrewCanvas = isTooBig(after) && !isTooBig(before)
+
+    enqueue(cancelFitDiagram())
+    if (wasSelected && (!onScreen || outgrewCanvas || wasFitted())) {
+      enqueue(setViewport({ viewport: viewportToFitBounds(context, after), duration: 0 }))
+    } else {
+      const from = BBox.center(before)
+      const to = BBox.center(after)
+      enqueue(setViewport({
+        viewport: {
+          x: (onScreen ? from.x * zoom + x : width / 2) - to.x * zoom,
+          y: (onScreen ? from.y * zoom + y : height / 2) - to.y * zoom,
+          zoom,
+        },
+        duration: 0,
+      }))
+    }
+    if (wasSelected && !context.nodeSelectionOrder.includes(nodeId)) {
+      enqueue.assign({
+        xynodes: context.xynodes.map(n => n.id === nodeId ? { ...n, selected: true } : n),
+        nodeSelectionOrder: [...context.nodeSelectionOrder, nodeId],
+      })
+    }
+  })
+
+/**
  * Updates the current view in place.
  *
  * @param params.restoreLayoutViewport - when layout type changes (comparing layouts),
- * restore the viewport remembered for the next layout type, or recenter
+ * keep the selected node (an end of the selected edge, or what is around it) in place, if the next layout has it,
+ * else restore the viewport remembered for the next layout type, or recenter
  */
 export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
   machine.enqueueActions(
@@ -1278,6 +1492,11 @@ export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
 
       const restoreLayoutViewport = params?.restoreLayoutViewport === true
       if (restoreLayoutViewport && context.view._layout !== nextView._layout) {
+        const keep = nodeToKeepInPlace(context, nextView)
+        if (keep) {
+          enqueue(keepNodeInPlace({ ...keep, wasSelected: context.nodeSelectionOrder.includes(keep.nodeId) }))
+          return
+        }
         if (nextView._layout === 'auto' && context.viewportOnAutoLayout) {
           enqueue(
             setViewport({
@@ -1299,7 +1518,13 @@ export const updateView = (params?: { restoreLayoutViewport?: boolean }) =>
         }
       }
 
-      let recenter = !context.viewportChangedManually && !context.focusedNode && !context.activeWalkthrough
+      // The same area (another mode of a compare view, a change of a style) has nothing to fit anew:
+      // the diagram may be brought to a node, and stays there
+      const isSameArea = context.view._layout === nextView._layout
+        && isDeepEqual(context.view.bounds, nextView.bounds)
+
+      let recenter = !isSameArea
+        && !context.viewportChangedManually && !context.focusedNode && !context.activeWalkthrough
 
       // Check if comparing layouts is enabled and layout changed
       recenter = recenter || (

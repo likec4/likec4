@@ -1,5 +1,5 @@
 import type { LikeC4Model } from '@likec4/core/model'
-import type { Fqn, IconUrl, RichTextOrEmpty, ViewId, ViewType } from '@likec4/core/types'
+import type { Color, Fqn, IconUrl, RichTextOrEmpty, ViewId, ViewType } from '@likec4/core/types'
 
 /**
  * Ref anchor, as rendered by `markdownToHtml` from `@likec4/core`:
@@ -27,21 +27,74 @@ export type MarkdownRefAnchor = {
 export type MarkdownRefPreview = {
   title: string
   /**
-   * Secondary line: element kind and technology, or view type
+   * What it is: element kind, or view type ("dynamic view")
    */
-  meta: string
+  label: string
+  /**
+   * Shown beside the label: technology of an element
+   */
+  badge: string | null
   /**
    * Element summary (or description), view description
    */
   body: RichTextOrEmpty
+  /**
+   * Facts under the body: tags, metadata, the folder of a view
+   */
+  facts: ReadonlyArray<MarkdownRefFact>
+}
+
+/**
+ * Content of the hover card of a resolved element ref
+ */
+export type MarkdownElementRefPreview = {
+  title: string
+  /**
+   * The view of the element, if any (to open it from the preview)
+   */
+  defaultView: ViewId | null
+  kind: string
+  /**
+   * Shown after the kind, comma-separated technologies
+   */
+  technology: string | null
+  summary: RichTextOrEmpty
+  tags: ReadonlyArray<string>
+}
+
+/**
+ * A labelled fact of the preview: plain text, or chips (tags, several metadata values)
+ */
+export type MarkdownRefFact = {
+  label: string
+  value: string | ReadonlyArray<string>
+  /**
+   * Chips are tags (`#tag`)
+   */
+  tags?: boolean
 }
 
 export type ResolvedMarkdownRef =
   /**
    * Target exists and can be opened (element details or navigation)
    */
-  | { state: 'link'; kind: 'element'; fqn: Fqn; icon: IconUrl | null; text: string; preview: MarkdownRefPreview }
-  | { state: 'link'; kind: 'view'; viewId: ViewId; viewType: ViewType; text: string; preview: MarkdownRefPreview }
+  | {
+    state: 'link'
+    kind: 'element'
+    fqn: Fqn
+    icon: IconUrl | null
+    color: Color
+    text: string
+    preview: MarkdownElementRefPreview
+  }
+  | {
+    state: 'link'
+    kind: 'view'
+    viewId: ViewId
+    viewType: ViewType
+    text: string
+    preview: MarkdownRefPreview
+  }
   /**
    * Target exists, but opening it is not available (canvas, disabled feature, or no model)
    */
@@ -91,12 +144,16 @@ export function createMarkdownRefResolver(
           kind: 'element',
           fqn: element.id,
           icon: element.icon,
+          color: element.color,
           text,
           preview: {
             title: element.title,
-            meta: element.technology ? `${element.id} · ${element.technology}` : element.id,
-            body: element.summary,
-          },
+            defaultView: element.defaultView?.id ?? null,
+            kind: element.kind,
+            technology: element.technology,
+            summary: element.summary,
+            tags: element.tags,
+          } satisfies MarkdownElementRefPreview,
         }
       }
       case ref.kind === 'view': {
@@ -111,6 +168,7 @@ export function createMarkdownRefResolver(
         if (!options.views) {
           return { state: 'text', text }
         }
+        const folder = view.folder.isRoot ? null : view.folder.path.split('/').join(' / ')
         return {
           state: 'link',
           kind: 'view',
@@ -119,8 +177,13 @@ export function createMarkdownRefResolver(
           text,
           preview: {
             title: text,
-            meta: `${view._type} view`,
+            label: `${view._type} view`,
+            badge: null,
             body: view.description,
+            facts: [
+              ...(folder ? [{ label: 'Folder', value: folder }] : []),
+              ...(view.tags.length > 0 ? [{ label: 'Tags', value: view.tags, tags: true }] : []),
+            ],
           },
         }
       }

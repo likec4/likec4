@@ -16,20 +16,25 @@ export function endpointFqn(endpoint: LikeC4Model.AnyRelation['source']): string
 }
 
 /**
- * Full name of a relationship endpoint, and a short one that starts from the diagram node it is drawn on.
+ * The endpoint's full id and title, falling back to the path from the diagram node.
  */
-export function getEndpointId(
+export function getEndpoint(
   r: LikeC4Model.AnyRelation,
   endpoint: 'source' | 'target',
   diagramNode: Pick<DiagramNode, 'id' | 'modelRef'>,
-): { full: string; short: string } {
+): { id: string; label: string } {
+  const element = r[endpoint]
+  const id = endpointFqn(element)
+  const title = element.title?.trim()
+  if (title) {
+    return { id, label: title }
+  }
+
   const diagramNodeId = r.isDeploymentRelation()
     // Relation defined in deployment model. Use id of the deployment node as is.
     ? diagramNode.id
     // Relation defined in model. Get id of the model element
     : diagramNode.modelRef || ''
 
-  const full = endpointFqn(r[endpoint])
-  const short = nameFromFqn(diagramNodeId) + full.slice(diagramNodeId.length)
-  return { full, short }
+  return { id, label: nameFromFqn(diagramNodeId) + id.slice(diagramNodeId.length) }
 }

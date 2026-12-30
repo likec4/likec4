@@ -29,12 +29,14 @@ import chroma from 'chroma-js'
 import { defu } from 'defu'
 import { pick } from 'remeda'
 import { ensureSizes, flattenMarkdownOrString } from '../types'
-import { LRUMap, memoizeProp, objectHash } from '../utils'
+import { DefaultMap, LRUMap, memoizeProp, objectHash } from '../utils'
 import { computeColorValues } from './compute-color-values'
 import { computeCompoundColorValues } from './compute-compound-colors'
 import { styleDefaults } from './defaults'
 import { type FittedNodeContent, fitNodeContent } from './fitNodeContent'
 import { defaultTheme } from './theme'
+
+const DefaultGroupTag = Symbol.for('defaultGroup')
 
 export const defaultStyle: LikeC4StylesConfig = {
   theme: defaultTheme,
@@ -145,7 +147,7 @@ export class LikeC4Styles {
     if (!this.isThemeColor(color)) {
       throw new Error(`Default group color not found in theme: ${color}`)
     }
-    return memoizeProp(this, 'defaultGroup', () => ({
+    return memoizeProp(this, DefaultGroupTag, () => ({
       ...this.elementColors,
       ...this.theme.colors[color].elements,
     }))
@@ -184,8 +186,7 @@ export class LikeC4Styles {
    * @default textSize From the defaults
    */
   fontSize(textSize?: TextSize): number {
-    textSize ??= this.defaults.text ?? this.defaults.size
-    return this.theme.textSizes[textSize]
+    return this.theme.textSizes[textSize ?? this.defaults.text ?? this.defaults.size]
   }
 
   /**
@@ -195,8 +196,7 @@ export class LikeC4Styles {
    * @default paddingSize From the defaults
    */
   padding(paddingSize?: SpacingSize): number {
-    paddingSize ??= this.defaults.padding ?? this.defaults.size
-    return this.theme.spacing[paddingSize]
+    return this.theme.spacing[paddingSize ?? this.defaults.padding ?? this.defaults.size]
   }
 
   /**
@@ -206,8 +206,7 @@ export class LikeC4Styles {
    * @default iconSize From the defaults
    */
   iconSize(iconSize?: IconSize): number {
-    iconSize ??= this.defaults.size
-    return this.theme.iconSizes[iconSize]
+    return this.theme.iconSizes[iconSize ?? this.defaults.size]
   }
 
   isThemeColor(color: string): color is ThemeColor {
@@ -249,16 +248,16 @@ export class LikeC4Styles {
     }>
   }> {
     const sizes = pick(
-      ensureSizes(nodestyles, this.defaults.size),
+      ensureSizes(nodestyles, this.defaults),
       ['size', 'textSize', 'padding', 'iconSize'],
     )
     return {
       sizes,
       values: {
         sizes: this.theme.sizes[sizes.size],
-        padding: this.padding(sizes.padding),
-        textSize: this.fontSize(sizes.textSize),
-        iconSize: this.iconSize(sizes.iconSize),
+        padding: this.theme.spacing[sizes.padding],
+        textSize: this.theme.textSizes[sizes.textSize],
+        iconSize: this.theme.iconSizes[sizes.iconSize],
       } as const,
     } as const
   }
@@ -307,6 +306,7 @@ export class LikeC4Styles {
     })
   }
 
+  private computedColors = new DefaultMap((color: ColorLiteral) => computeColorValues(color))
   /**
    * Compute ThemeColorValues from a given color
    * @param color - HEX, RGB, RGBA, etc.
@@ -318,7 +318,7 @@ export class LikeC4Styles {
     if (!chroma.valid(color)) {
       throw new Error(`Invalid color value: "${color}" (not a theme color and not a valid CSS color)`)
     }
-    return computeColorValues(color as ColorLiteral)
+    return this.computedColors.get(color as ColorLiteral)
   }
 
   equals(other: LikeC4Styles): boolean {

@@ -10,7 +10,7 @@ export const gradients = defineSemanticTokens.gradients({
         'Drawn under the background pattern and nodes, fixed to the viewport (does not pan). ' +
         'Opt-in: only inside an element with `data-likec4-vignette` (set by the host app)',
       value: {
-        base: 'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 60%, rgba(0,0,0,0.06))',
+        base: 'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 60%, rgba(0,0,0,0.1))',
         _dark: 'radial-gradient(ellipse 80% 70% at 50% 45%, transparent 55%, rgba(0,0,0,0.45))',
       },
     },

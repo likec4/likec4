@@ -31,10 +31,7 @@ import type { DetailsSubject } from '../../overlays/element-details/subject'
 import type { Types } from '../types'
 import type { AlignmentMode } from './aligners'
 import type { DistributionMode } from './distributors'
-import {
-  isDynamicView,
-  nonexhaustive,
-} from '@likec4/core'
+import { isDynamicView } from '@likec4/core'
 import { BBox } from '@likec4/core/geometry'
 import { isTruthy, mapValues } from 'remeda'
 import {
@@ -52,6 +49,7 @@ import { navigationPanelActorLogic } from '../../navigationpanel/actor'
 import { overlaysActorLogic } from '../../overlays/overlaysActor'
 import { searchActorLogic } from '../../search/searchActor'
 import { defineActors } from '../../utils/defineActors'
+import { convertToXYFlow } from '../convert-to-xyflow'
 import { type HotKeyEvent, hotkeyActorLogic } from './hotkeyActor'
 import { type MediaPrintEvent, mediaPrintActorLogic } from './mediaPrintActor'
 import { DiagramToggledFeaturesPersistence, WalkthroughPanelWidthPersistence } from './persistence'
@@ -97,7 +95,6 @@ export interface Input {
    * @default 'default'
    */
   projectId?: ProjectId | undefined
-  xystore: XYStoreApi
   zoomable: boolean
   pannable: boolean
   fitView?: boolean | undefined
@@ -111,6 +108,7 @@ export interface Input {
   dynamicViewVariant?: DynamicViewDisplayVariant | undefined
   relationshipBrowserScope?: RelationshipBrowserScope | undefined
   features?: EnabledFeatures
+  toggledFeatures?: ToggledFeatures
 }
 
 export type ToggledFeatures = {
@@ -169,7 +167,14 @@ export interface Context extends Input {
     // in screen coordinates
     nodeRectScreen?: Rect | null
   }
-  xyflow: XYFlowInstance | null
+
+  /**
+   * Set by `canvas.attach`. The machine enters `ready` only with a canvas (checked on entry),
+   * so inside `ready` and its children both are always set and live. Before the first attach
+   * they hold `notInitialized`; in `detached` they keep the last canvas, which must not be used.
+   */
+  xystore: XYStoreApi
+  xyflow: XYFlowInstance
 
   // If Dynamic View
   dynamicViewVariant: DynamicViewDisplayVariant
@@ -193,23 +198,46 @@ export interface Context extends Input {
   maxZoom: number
 }
 
+/**
+ * Placeholder for `xyflow` and `xystore` before `canvas.attach` and after `destroy`.
+ * Typed as never, so the context stays non-null for the code inside `ready`.
+ */
+export const notInitialized: never = null as never
+
+/**
+ * The context of a new diagram: its nodes and edges are those of its view already,
+ * it waits only for its canvas (`canvas.attach`)
+ */
 export function Context({ input }: { input: Input }): Context {
+  const dynamicViewVariant = input.dynamicViewVariant ?? (
+    input.view._type === 'dynamic' ? input.view.variant : 'diagram'
+  ) ?? 'diagram'
+  const where = input.where ?? null
+  const { xynodes, xyedges } = convertToXYFlow({
+    view: input.view,
+    currentViewId: input.view.id,
+    dynamicViewVariant,
+    elementViewVariant: 'diagram',
+    where,
+    collapsedSequenceFlows: {},
+  })
   return {
     ...input,
+    where,
     projectId: input.projectId ?? 'default' as ProjectId,
     fitView: input.fitView ?? true,
     relationshipBrowserScope: input.relationshipBrowserScope ?? 'view',
-    xynodes: [],
-    xyedges: [],
+    xynodes,
+    xyedges,
     features: {
       ...DefaultFeatures,
       ...input.features,
     },
-    toggledFeatures: DiagramToggledFeaturesPersistence.read() ?? {
+    toggledFeatures: input.toggledFeatures ?? DiagramToggledFeaturesPersistence.read() ?? {
       enableReadOnly: true,
     },
     initialized: {
-      xydata: false,
+      xydata: true,
       xyflow: false,
     },
     viewportChangedManually: false,
@@ -227,10 +255,9 @@ export function Context({ input }: { input: Input }): Context {
       history: [],
     },
     viewport: { x: 0, y: 0, zoom: 1 },
-    xyflow: null,
-    dynamicViewVariant: input.dynamicViewVariant ?? (
-      input.view._type === 'dynamic' ? input.view.variant : 'diagram'
-    ) ?? 'diagram',
+    xyflow: notInitialized,
+    xystore: notInitialized,
+    dynamicViewVariant,
     elementViewVariant: 'diagram',
     activeWalkthrough: null,
     walkthroughPanelWidth: WalkthroughPanelWidthPersistence.read(),
@@ -243,7 +270,8 @@ export function Context({ input }: { input: Input }): Context {
 export type Events =
   | HotKeyEvent
   | MediaPrintEvent
-  | { type: 'xyflow.init'; instance: XYFlowInstance }
+  | { type: 'canvas.attach'; instance: XYFlowInstance; xystore: XYStoreApi }
+  | { type: 'canvas.detach' }
   | { type: 'xyflow.applyChanges'; edges?: EdgeChange<Types.Edge>[]; nodes?: NodeChange<Types.Node>[] }
   | { type: 'xyflow.viewportMoved'; viewport: Viewport; manually: boolean }
   | { type: 'xyflow.nodeClick'; node: Types.Node }
@@ -306,11 +334,22 @@ export type Events =
   | { type: 'layout.resize'; mode: ResizeMode }
   | { type: 'layout.resetEdgeControlPoints' }
   | { type: 'layout.resetManualLayout' }
-  | { type: 'focus.node'; nodeId: NodeId; autoUnfocus?: boolean }
+  | {
+    type: 'focus.node'
+    nodeId: NodeId
+    autoUnfocus?: boolean
+    /** Where to return after, when the camera is still on its way there (by default, where it is now) */
+    returnTo?: Viewport
+  }
   | { type: 'focus.autoUnfocus' }
   | { type: 'switch.dynamicViewVariant'; variant: DynamicViewDisplayVariant }
   | { type: 'switch.elementViewVariant'; variant: ElementViewDisplayVariant }
-  | { type: 'walkthrough.start'; stepId?: StepPath | undefined }
+  | {
+    type: 'walkthrough.start'
+    stepId?: StepPath | undefined
+    /** As of `focus.node` */
+    returnTo?: Viewport
+  }
   | { type: 'walkthrough.step'; direction: 'next' | 'prev'; stepId?: never }
   | { type: 'walkthrough.step'; stepId: StepPath; direction?: never }
   | { type: 'walkthrough.end' }
@@ -338,6 +377,7 @@ export type EmittedEvents =
   | { type: 'navigateTo'; viewId: ViewId; projectId: ProjectId }
   | { type: 'openSource'; params: OpenSourceParams }
   | { type: 'paneClick' }
+  | { type: 'paneDblClick' }
   | { type: 'nodeClick'; node: DiagramNode; xynode: Types.Node }
   | { type: 'edgeClick'; edge: DiagramEdge; xyedge: Types.Edge }
   | { type: 'edgeMouseEnter'; edge: Types.Edge; event: MouseEvent }
@@ -345,7 +385,70 @@ export type EmittedEvents =
   | { type: 'walkthroughStarted'; edge: Types.Edge }
   | { type: 'walkthroughStep'; edge: Types.Edge; stepId: StepPath }
   | { type: 'walkthroughStopped' }
+  /**
+   * The diagram started to compare its manual layout with the latest auto layout
+   * (not again when it comes back to comparing after a canvas detach)
+   */
+  | { type: 'comparingStarted' }
+  /**
+   * The diagram stopped comparing layouts (not when it leaves comparing for a canvas detach)
+   */
+  | { type: 'comparingStopped' }
   | { type: 'onLayoutTypeChange'; layoutType: LayoutType }
+  /**
+   * The relationships browser is asked for. It opens in the overlay as well, unless the host shows it
+   * (see {@link OverridableGuards})
+   */
+  | { type: 'openRelationshipsBrowser'; fqn: Fqn; scope: RelationshipBrowserScope; viewId: ViewId }
+  /**
+   * The details of the relationships of an edge, or between two elements, are asked for.
+   * They open in the overlay as well, unless the host shows them (see {@link OverridableGuards})
+   */
+  | {
+    type: 'openRelationshipDetails'
+    params: { edgeId: EdgeId } | { source: Fqn; target: Fqn }
+    viewId: ViewId
+  }
+  /**
+   * The details of an element (or a deployment node) are asked for. They open in the overlay as well,
+   * unless the host shows them (see {@link OverridableGuards})
+   */
+  | { type: 'openElementDetails'; subject: DetailsSubject; viewId: ViewId }
+  /**
+   * The search is asked for, with what to search (a tag `#name`, `kind:name`, `meta:key=value` or text).
+   * Emitted whether the search of the diagram is enabled or not: a host with its own search opens it.
+   */
+  | { type: 'openSearch'; search: string; viewId: ViewId }
+
+/**
+ * Guards a host may override with `provide`, on the logic it creates its diagram actors with
+ */
+export type OverridableGuards =
+  /**
+   * Whether the relationships browser opens in the overlay of the diagram (the default).
+   * The diagram emits `openRelationshipsBrowser` either way: returning `false`, the host shows it.
+   */
+  | { type: 'relationshipsBrowser: in overlay'; params: unknown }
+  /**
+   * Whether the relationship details open in the overlay of the diagram (the default).
+   * The diagram emits `openRelationshipDetails` either way: returning `false`, the host shows them.
+   */
+  | { type: 'relationshipDetails: in overlay'; params: unknown }
+  /**
+   * Whether the details of `subject` open in the overlay of the diagram (the default).
+   * The diagram emits `openElementDetails` either way: returning `false`, the host shows them.
+   */
+  | { type: 'elementDetails: in overlay'; params: ElementDetailsGuardParams }
+
+export type OverridableActions = {
+  type: 'persistToggledFeatures'
+  params: unknown
+}
+
+/**
+ * Params of the guard `elementDetails: in overlay`: what the details are of
+ */
+export type ElementDetailsGuardParams = { subject: DetailsSubject }
 
 export type ActionArg = { context: Context; event: Events }
 
@@ -380,6 +483,7 @@ export const isComparingLayouts = (snapshot: Pick<DiagramSnapshotLike, 'hasTag'>
  */
 const isReadOnlyContext = (context: Context, isComparing: boolean): boolean =>
   context.features.enableReadOnly
+  || !context.features.enableEditor
   || (context.toggledFeatures.enableReadOnly ?? false)
   // Active walkthrough forces readonly
   || isTruthy(context.activeWalkthrough)
@@ -392,6 +496,26 @@ const isReadOnlyContext = (context: Context, isComparing: boolean): boolean =>
 export const deriveToggledFeatures = (snapshot: DiagramSnapshotLike): Required<ToggledFeatures> => ({
   enableReadOnly: isReadOnlyContext(snapshot.context, isComparingLayouts(snapshot)),
 })
+
+/**
+ * The edit toggle of the diagram (lock / unlock), for the navigation panel or a host with its own controls:
+ * - `available`: there is an editor, and no walkthrough runs
+ * - `disabled`: editing makes no sense now (comparing with the auto layout, the graph of an element view)
+ * - `editing`: the toggle is on (not read-only)
+ */
+export const selectEditToggle = (snapshot: DiagramSnapshotLike): {
+  available: boolean
+  disabled: boolean
+  editing: boolean
+} => {
+  const ctx = snapshot.context
+  return {
+    available: ctx.features.enableEditor && !ctx.features.enableReadOnly && !isTruthy(ctx.activeWalkthrough),
+    disabled: (isComparingLayouts(snapshot) && ctx.view._layout === 'auto')
+      || (ctx.view._type === 'element' && ctx.elementViewVariant === 'graph'),
+    editing: !(ctx.toggledFeatures.enableReadOnly ?? false),
+  }
+}
 
 /**
  * Returns true if comparing layouts is possible:
@@ -423,7 +547,20 @@ export const targetState = {
   printing: '#printing',
   comparing: '#comparing',
   navigating: '#navigating',
+  detached: '#detached',
+  /**
+   * Deep history of `ready`: where the canvas left it
+   */
+  readyHistory: '#readyHistory',
 }
+
+/**
+ * Whether a state is being left because the canvas detaches (`canvas.detach`).
+ * The machine then waits in `detached` and comes back to where it was through {@link targetState.readyHistory},
+ * so exit actions that end a session (walkthrough, focus, comparing) skip their teardown for it,
+ * and only release what needs the canvas or the document (hotkeys, fit timers).
+ */
+export const isCanvasDetach = (event: { type: string }): boolean => event.type === 'canvas.detach'
 
 type GuardArgs = { context: Context; event: Events }
 
@@ -476,6 +613,14 @@ export const machine = setup({
     emitted: {} as EmittedEvents,
   },
   actors,
+  actions: {
+    /**
+     * Keeps the user's toggles (not the forced ones, like read-only while comparing with the auto layout)
+     */
+    persistToggledFeatures: ({ context }) => {
+      DiagramToggledFeaturesPersistence.write(context.toggledFeatures)
+    },
+  },
   guards: {
     'isReady': ({ context }) => context.initialized.xydata && context.initialized.xyflow,
     'enabled: Editor': ({ context }) => context.features.enableEditor,
@@ -488,6 +633,7 @@ export const machine = setup({
     'enabled: RelationshipDetails': ({ context }) => context.features.enableRelationshipDetails,
     'enabled: Search': ({ context }) => context.features.enableSearch,
     'enabled: ElementDetails': ({ context }) => context.features.enableElementDetails,
+    'enabled: ExperimentalViewTransitions': ({ context }) => context.features.enableExperimentalViewTransitions,
     'enabled: OpenSource': ({ context }) => context.features.enableVscode,
     'enabled: DynamicViewWalkthrough': ({ context }) => context.features.enableDynamicViewWalkthrough,
     'enabled: NavigationPanel': ({ context }) => context.features.enableControls, // TODO rename legacy
@@ -495,6 +641,9 @@ export const machine = setup({
       assertEvent(event, 'focus.node')
       return event.autoUnfocus === true
     },
+    'relationshipsBrowser: in overlay': () => true,
+    'relationshipDetails: in overlay': () => true,
+    'elementDetails: in overlay': () => true,
     'enabled: Overlays': ({ context }) =>
       context.features.enableElementDetails ||
       context.features.enableRelationshipBrowser ||
@@ -570,8 +719,8 @@ export interface BaseDiagramMachineLogic<
     Events,
     Actors & Omit<ActorLogicMap, keyof Actors>,
     ChildrenActor,
-    never,
-    never,
+    OverridableActions,
+    OverridableGuards,
     never,
     State,
     never,

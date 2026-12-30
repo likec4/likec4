@@ -1182,8 +1182,13 @@ ArrowProperty:
 RelationshipStyleProperty:
   ColorProperty | LineProperty | ArrowProperty;
 
+// A tag reference may resolve to a tag declared in specification, or declare the tag inline:
+// the first use of an undeclared tag acts as its declaration (see LikeC4NameProvider,
+// LikeC4ScopeComputation and LikeC4ScopeProvider). Only the `#name` form is exported for inline tags.
+type TagLike = Tag | TagRef;
+
 TagRef:
-  tag=[Tag:HashId]
+  tag=[TagLike:HashId]
 ;
 
 RelationKindDotRef:

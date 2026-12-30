@@ -44,6 +44,11 @@ export const { status, mark } = defineSemanticTokens.colors({
           value: '#b45f06',
           dark: yellow[7],
         }),
+        hover: value({
+          description: 'Hover state of `status.warning.filled`: darker, so the text keeps its contrast',
+          value: `color-mix(in oklab, #b45f06 88%, ${black})`,
+          dark: yellow[8],
+        }),
         text: value({
           description: 'Text and icons on `status.warning.filled`: white in light mode, near-black in dark mode',
           value: white,

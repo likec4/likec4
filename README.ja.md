@@ -4,7 +4,7 @@
 
 コードから生成され、常に最新に保たれるライブ図を使って、ソフトウェアアーキテクチャを可視化し、共同作業し、進化させます。
 
-[ドキュメント](https://likec4.dev/) - [プレイグラウンド](https://playground.likec4.dev/) - [デモ](https://template.likec4.dev/view/index)
+[ドキュメント](https://likec4.dev/) - [プレイグラウンド](https://playground.likec4.dev/) - [デモ](https://template.likec4.dev/)
 
 <a href="https://www.npmjs.com/package/likec4" target="_blank"> ![NPM バージョン](https://img.shields.io/npm/v/likec4) </a>
 <a href="https://www.npmjs.com/package/likec4" target="_blank">![NPM ダウンロード数](https://img.shields.io/npm/dm/likec4)</a>
@@ -42,7 +42,7 @@ npx likec4 start
 </div>
 
 テンプレートリポジトリ — [likec4/template](https://github.com/likec4/template)\
-デプロイ先 — [https://template.likec4.dev](https://template.likec4.dev/view/index)
+デプロイ先 — [https://template.likec4.dev](https://template.likec4.dev/)
 
 [チュートリアル](https://likec4.dev/tutorial/)で LikeC4 の概要をすばやく確認できます。
 

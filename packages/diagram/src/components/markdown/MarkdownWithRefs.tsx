@@ -1,31 +1,38 @@
 import type { RichTextNonEmpty, RichTextOrEmpty } from '@likec4/core/types'
 import type { MarkdownProps } from '../../base-primitives/Markdown'
 import { css, cx } from '@likec4/styles/css'
-import { Box, Txt } from '@likec4/styles/jsx'
+import { styled } from '@likec4/styles/jsx'
+import { button } from '@likec4/styles/recipes'
 import { token } from '@likec4/styles/tokens'
-import { Button, Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
+import { Popover, PopoverDropdown, usePopoverContext } from '@mantine/core'
+import { IconArrowRight } from '@tabler/icons-react'
 import { useAtom } from '@xstate/store-react'
 import { deepEqual, shallowEqual } from 'fast-equals'
 import {
   type FocusEvent,
   type KeyboardEvent,
   type MouseEvent,
+  type ReactNode,
   type SyntheticEvent,
+  Fragment,
   memo,
   useEffect,
   useLayoutEffect,
   useMemo,
 } from 'react'
+import { hasAtLeast } from 'remeda'
 import { Markdown } from '../../base-primitives/Markdown'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { IconRenderer } from '../../context/IconRenderer'
 import { useOptionalLikeC4Model } from '../../context/LikeC4ModelContext'
 import { useRootContainerRef } from '../../context/RootContainerContext'
 import { useCallbackRef } from '../../hooks'
-import { useDiagramMarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
+import { type MarkdownRefActions, useDiagramMarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
 import { ViewIcon } from '../ViewIcon'
 import {
+  type MarkdownRefPreview,
   type MarkdownRefResolver,
+  type ResolvedMarkdownRef,
   createMarkdownRefResolver,
   resolveMarkdownRefs,
 } from './markdown-refs'
@@ -50,23 +57,36 @@ const refsStyles = css({
   },
 })
 
-export const MarkdownWithRefs = memo<Omit<MarkdownProps, 'value'> & { value: RichTextOrEmpty }>((props) => {
-  const value = props.value
+type MarkdownWithRefsProps = Omit<MarkdownProps, 'value'> & {
+  value: RichTextOrEmpty
+  /**
+   * What links to elements and views do, instead of the diagram's (element details, navigation);
+   * a `null` action renders its refs as plain text. Keep the object stable (memoized).
+   */
+  refActions?: MarkdownRefActions | undefined
+}
+
+/**
+ * Markdown with links to elements and views (`[[fqn]]`, `[[view:id]]`), resolved against the model:
+ * a ref is shown with the icon of what it links to, and opens it on a click
+ */
+export const MarkdownWithRefs = memo<MarkdownWithRefsProps>(({ value, refActions, ...props }) => {
   if (value.isEmpty || !value.isMarkdown) {
-    return <Markdown {...props} />
+    return <Markdown {...props} value={value} />
   }
-  return <GuardedMarkdown {...props} value={value} />
+  return <GuardedMarkdown {...props} refActions={refActions} value={value} />
 }, ({ value: prevValue, ...prev }, { value: nextValue, ...next }) => {
   return prevValue.equals(nextValue) && shallowEqual(prev, next)
 })
 MarkdownWithRefs.displayName = 'MarkdownWithRefs'
 
-function GuardedMarkdown({ value, ...props }: Omit<MarkdownProps, 'value'> & { value: RichTextNonEmpty }) {
+function GuardedMarkdown(
+  { value, refActions, ...props }: Omit<MarkdownWithRefsProps, 'value'> & { value: RichTextNonEmpty },
+) {
   const model = useOptionalLikeC4Model()
-  const {
-    enableElementDetails: canOpenElement,
-    enableNavigateTo: canOpenView,
-  } = useEnabledFeatures()
+  const features = useEnabledFeatures()
+  const canOpenElement = refActions ? refActions.openElement !== null : features.enableElementDetails
+  const canOpenView = refActions ? refActions.openView !== null : features.enableNavigateTo
 
   const resolver = useMemo(
     () => createMarkdownRefResolver(model, { elements: canOpenElement, views: canOpenView }),
@@ -84,18 +104,20 @@ function GuardedMarkdown({ value, ...props }: Omit<MarkdownProps, 'value'> & { v
   if (!hasRefs) {
     return <Markdown {...props} value={resolvedValue} />
   }
-  return <MarkdownWithExistingRefs {...props} value={resolvedValue} resolver={resolver} />
+  return <MarkdownWithExistingRefs {...props} value={resolvedValue} resolver={resolver} refActions={refActions} />
 }
 
 function MarkdownWithExistingRefs(
-  { className, resolver, onClick, onKeyDown, onMouseOver, onMouseOut, onFocus, onBlur, ...props }:
+  { className, resolver, refActions, onClick, onKeyDown, onMouseOver, onMouseOut, onFocus, onBlur, ...props }:
     & Omit<MarkdownProps, 'value'>
     & {
       value: { html: string }
       resolver: MarkdownRefResolver
+      refActions: MarkdownRefActions | undefined
     },
 ) {
-  const actions = useDiagramMarkdownRefActions()
+  const diagramActions = useDiagramMarkdownRefActions()
+  const actions = refActions ?? diagramActions
 
   // Element refs are links when element details are enabled, view refs when navigation is enabled
   const interactivity = useMarkdownRefsInteractivity(actions, resolver)
@@ -192,6 +214,7 @@ function MarkdownRefPopover({ interactivity }: { interactivity: Interactivity })
       onClose={() => close()}
       position="bottom-start"
       offset={6}
+      width={320}
       shadow="md"
       // Above dropdowns and panels that host Markdown (e.g. relationship popover)
       zIndex={token.var('zIndex.tooltip')}
@@ -220,7 +243,6 @@ function MarkdownRefPopover({ interactivity }: { interactivity: Interactivity })
     </Popover>
   )
 }
-// }
 
 /**
  * Anchors the popover to an element that is not a React child (refs are rendered from HTML)
@@ -234,24 +256,33 @@ function PopoverAnchor({ element }: { element: HTMLElement }) {
 }
 
 const previewStyles = css({
-  maxWidth: '[320px]',
-  paddingX: '3',
-  paddingY: '2',
+  maxWidth: '[calc(100vw - 32px)]',
+  padding: '0',
+  overflow: 'hidden',
 })
 
-const previewHeaderStyles = css({
+const previewSectionStyles = css({
+  paddingInline: '3.5',
+  paddingBlock: '2',
+})
+
+/**
+ * The head of the card, as the inspector shows an element: its mark, the title, and what it is below
+ */
+const previewHeadStyles = css({
   display: 'flex',
-  alignItems: 'flex-start',
-  gap: '2',
+  alignItems: 'center',
+  gap: '3',
 })
 
-const previewIconStyles = css({
-  flex: '[0 0 20px]',
-  boxSize: '[20px]',
-  marginTop: '[1px]',
+/** The mark: the icon of an element, a square of its color with the first letter of its title, or the icon of a view */
+const previewMarkStyles = css({
+  flex: 'none',
+  boxSize: '[32px]',
   display: 'flex',
   alignItems: 'center',
   justifyContent: 'center',
+  borderRadius: 'sm',
   '& :where(svg, img)': {
     width: '100%',
     height: 'auto',
@@ -263,13 +294,91 @@ const previewIconStyles = css({
   },
 })
 
+/** The icon of an element is drawn at 28px, as in the inspector */
+const previewMarkIconStyles = css({
+  padding: '[2px]',
+})
+
+/** Palette variables are set by `data-likec4-color` */
+const previewMarkLetterStyles = css({
+  fontWeight: 'semibold',
+  background: '[var(--likec4-palette-fill)]',
+  color: '[var(--likec4-palette-hiContrast)]',
+})
+
+const previewMarkViewStyles = css({
+  padding: '[7px]',
+  color: 'likec4.view',
+  background: '[color-mix(in oklab, currentColor 18%, transparent)]',
+})
+
+const previewTitleStyles = css({
+  margin: '0',
+  textStyle: 'sectionTitle',
+  overflowWrap: 'anywhere',
+})
+
+const previewCaptionStyles = css({
+  textStyle: 'caption',
+  color: 'text.dimmed',
+  overflowWrap: 'anywhere',
+})
+
 const previewBodyStyles = css({
-  marginTop: '1.5',
-  lineClamp: 4,
+  marginTop: '3',
+  color: 'text.dimmed',
+  lineClamp: 3,
   '& :where(p:last-child)': {
     marginBottom: '0',
   },
 })
+
+const previewFactsStyles = css({
+  display: 'grid',
+  gridTemplateColumns: '[minmax(64px, auto) minmax(0, 1fr)]',
+  alignItems: 'baseline',
+  columnGap: '2',
+  rowGap: '1',
+  margin: '0',
+  '& dt': {
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    truncate: true,
+  },
+  '& dd': {
+    margin: '0',
+    minWidth: '0',
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '1',
+    textStyle: 'caption',
+    color: 'text',
+    overflowWrap: 'anywhere',
+  },
+})
+
+const previewChipStyles = css({
+  fontFamily: 'mono',
+  paddingInline: '1.5',
+  borderRadius: 'sm',
+  border: 'subtle',
+  background: 'surface.sunken',
+  maxWidth: '100%',
+  truncate: true,
+})
+
+const previewFooterStyles = css({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+  gap: '2',
+  borderTop: 'subtle',
+  paddingBlock: '2.5',
+})
+
+type LinkRef = Extract<ResolvedMarkdownRef, { state: 'link' }>
+type ElementRef = Extract<LinkRef, { kind: 'element' }>
+type ViewRef = Extract<LinkRef, { kind: 'view' }>
 
 /**
  * Content of the preview card of a ref (exported for tests)
@@ -280,37 +389,156 @@ export function MarkdownRefPreviewCard({ interactivity }: { interactivity: Inter
     return null
   }
   if (resolved.state === 'missing') {
-    return <p className={css({ textStyle: 'caption', margin: '0' })}>{resolved.message}</p>
+    return (
+      <p className={cx(previewSectionStyles, css({ textStyle: 'caption', margin: '0' }))}>
+        {resolved.message}
+      </p>
+    )
   }
-  const { title, meta, body } = resolved.preview
-  const icon = resolved.kind === 'element'
-    ? <IconRenderer element={{ id: resolved.fqn, title, icon: resolved.icon }} className={previewIconStyles} />
+  return resolved.kind === 'element'
+    ? <ElementRefPreview resolved={resolved} interactivity={interactivity} />
+    : <ViewRefPreview resolved={resolved} interactivity={interactivity} />
+}
+
+const Button = styled('button', button, {
+  defaultProps: {
+    type: 'button',
+    size: 'sm',
+  },
+})
+
+/**
+ * The preview of an element: what it is, its tags, and buttons to its view and its details
+ */
+function ElementRefPreview({ resolved, interactivity }: { resolved: ElementRef; interactivity: Interactivity }) {
+  const { title, kind, technology, summary, tags } = resolved.preview
+  // the technologies, one by one, as the inspector lists them
+  const technologies = technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
+  const caption = [kind, ...technologies].join(' · ')
+  const defaultView = interactivity.canOpenView() ? resolved.preview.defaultView : null
+  const mark = resolved.icon
+    ? (
+      <div className={cx(previewMarkStyles, previewMarkIconStyles)}>
+        <IconRenderer element={{ id: resolved.fqn, title, icon: resolved.icon }} />
+      </div>
+    )
     : (
-      <div className={previewIconStyles}>
-        <ViewIcon type={resolved.viewType} size={16} />
+      <div
+        className={cx(previewMarkStyles, previewMarkLetterStyles)}
+        aria-hidden="true">
+        {title.trim().charAt(0).toUpperCase()}
       </div>
     )
 
   return (
     <>
-      <div className={previewHeaderStyles}>
-        {icon}
-        <Box minW="0">
-          <p className={css({ textStyle: 'control', fontWeight: 'medium', lineHeight: '[1.3]', margin: '0' })}>
-            {title}
-          </p>
-          <Txt textStyle="caption" mt={'1'}>{meta}</Txt>
-        </Box>
+      <div className={previewSectionStyles} data-likec4-color={resolved.color}>
+        <div className={previewHeadStyles}>
+          {mark}
+          <div className={css({ minWidth: '0' })}>
+            <p className={previewTitleStyles}>{title}</p>
+            {caption && <div className={previewCaptionStyles}>{caption}</div>}
+          </div>
+        </div>
+        {summary.nonEmpty && <Markdown value={summary} fontSize="sm" textScale={0.9} className={previewBodyStyles} />}
       </div>
-      {body.nonEmpty && <Markdown value={body} fontSize="sm" textScale={0.8} className={previewBodyStyles} />}
-      <Button
-        size="compact-xs"
-        variant="default"
-        mt="xs"
-        onClick={() => interactivity.openRef(resolved)}
-      >
-        {resolved.kind === 'element' ? 'Open details' : 'Open view'}
-      </Button>
+      {hasAtLeast(tags, 1) && (
+        <dl className={cx(previewSectionStyles, previewFactsStyles)}>
+          <dt title="Tags">Tags</dt>
+          <dd>
+            {tags.map(tag => <span key={tag} className={previewChipStyles}>#{tag}</span>)}
+          </dd>
+        </dl>
+      )}
+
+      <div className={cx(previewSectionStyles, previewFooterStyles)}>
+        {defaultView && (
+          <Button
+            variant="outline"
+            title="Open the view of this element"
+            onClick={() => interactivity.openView(defaultView)}
+          >
+            <ViewIcon colored type="element" size={13} />
+            Diagram
+          </Button>
+        )}
+        <Button
+          variant="accent"
+          onClick={() => interactivity.openRef(resolved)}
+        >
+          Open details
+          <IconArrowRight size={13} stroke={2} />
+        </Button>
+      </div>
+    </>
+  )
+}
+
+/**
+ * The preview of a view: its type, its facts, and a button to open it
+ */
+function ViewRefPreview({ resolved, interactivity }: { resolved: ViewRef; interactivity: Interactivity }) {
+  return (
+    <PreviewLayout
+      preview={resolved.preview}
+      mark={
+        <div className={cx(previewMarkStyles, previewMarkViewStyles)}>
+          <ViewIcon type={resolved.viewType} colored size={18} />
+        </div>
+      }
+      caption={resolved.preview.label}
+      actions={
+        <Button
+          variant="accent"
+          onClick={() => interactivity.openRef(resolved)}
+        >
+          Open view
+          <IconArrowRight size={13} stroke={2} />
+        </Button>
+      }
+    />
+  )
+}
+
+/**
+ * The card both previews share: the head, the description, the facts and the buttons
+ */
+function PreviewLayout({ preview, mark, caption, actions }: {
+  preview: MarkdownRefPreview
+  mark: ReactNode
+  caption: string
+  actions: ReactNode
+}) {
+  const { title, body, facts } = preview
+  return (
+    <>
+      <div className={previewSectionStyles}>
+        <div className={previewHeadStyles}>
+          {mark}
+          <div className={css({ minWidth: '0' })}>
+            <p className={previewTitleStyles}>{title}</p>
+            {caption && <div className={previewCaptionStyles}>{caption}</div>}
+          </div>
+        </div>
+        {body.nonEmpty && <Markdown value={body} fontSize="sm" textScale={0.9} className={previewBodyStyles} />}
+      </div>
+      {facts.length > 0 && (
+        <dl className={cx(previewSectionStyles, previewFactsStyles)}>
+          {facts.map(fact => (
+            <Fragment key={fact.label}>
+              <dt title={fact.label}>{fact.label}</dt>
+              <dd>
+                {typeof fact.value === 'string'
+                  ? fact.value
+                  : fact.value.map(v => <span key={v} className={previewChipStyles}>{fact.tags ? `#${v}` : v}</span>)}
+              </dd>
+            </Fragment>
+          ))}
+        </dl>
+      )}
+      <div className={cx(previewSectionStyles, previewFooterStyles)}>
+        {actions}
+      </div>
     </>
   )
 }

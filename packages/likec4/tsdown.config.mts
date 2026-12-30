@@ -33,7 +33,14 @@ export default defineConfig([
       onlyBundle: false,
       neverBundle: [
         /^likec4\/core/,
+        /^likec4\/react/,
       ],
+      dts: {
+        neverBundle: [
+          /^likec4\/react/,
+          /^@likec4\/language(.*)?$/,
+        ],
+      },
     },
     plugins: [aliasCore()],
   },
@@ -135,6 +142,14 @@ export default defineConfig([
           const updated = content.replaceAll('@likec4/core', 'likec4/core')
           fs.writeFileSync(file, updated)
         }
+
+        logger.info('\n----- Shipping panda ------\n')
+        await emptyDir('./styles')
+        await $({
+          preferLocal: true,
+          stdio: 'inherit',
+          cwd: process.cwd(),
+        })`pnpm pandacss codegen`
 
         logger.info('\n----- Copy artifacts ------\n')
 

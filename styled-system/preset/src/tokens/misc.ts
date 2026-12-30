@@ -16,7 +16,7 @@ export const borders = defineTokens.borders({
   subtle: { value: '{borderWidths.default} solid {colors.border.subtle}' },
   default: { value: '{borderWidths.default} solid {colors.border.default}' },
   strong: { value: '{borderWidths.strong} solid {colors.border.strong}' },
-  outline: { value: '{borderWidths.strong} solid {colors.border.outline}' },
+  outline: { value: '{borderWidths.strong} solid {colors.border.focus}' },
   panel: { value: '{borderWidths.default} solid {colors.border.subtle}' },
 })
 
@@ -24,6 +24,7 @@ export const zIndex = defineTokens.zIndex({
   '-1': { value: -1 },
   '0': { value: 0, deprecated: 'Use zIndex.base instead' },
   base: { value: 0 },
+  '1': { value: 1 },
   sticky: { value: 100, description: 'sticky headers, nav rail' },
   /// Floating windows should be below dropdowns and panels but above sticky
   floating: { value: 150, description: 'floating windows' },
@@ -80,6 +81,7 @@ export const cursor = defineTokens.cursor({
   grabbing: { value: 'grabbing', description: 'active drag' },
   move: { value: 'move' },
   'zoom-out': { value: 'zoom-out' },
+  'ew-resize': { value: 'ew-resize' },
 })
 
 export const blurs = defineTokens.blurs({

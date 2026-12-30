@@ -5,13 +5,13 @@ import type { ProjectsMapTypes, ProjectsMapXYFlowInstance } from './types'
 import { type ViewPadding, MinZoom, useCallbackRef } from '@likec4/diagram'
 import {
   FramerMotionConfig,
+  getViewportForBounds,
   LikeC4Styles,
   ReactFlowProvider,
   RootContainer,
   useReactFlow,
   useReactFlowStoreApi,
 } from '@likec4/diagram/custom'
-import { getViewportForBounds } from '@xyflow/react'
 import { LayoutGroup } from 'motion/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { defaultMapExports } from './exports'

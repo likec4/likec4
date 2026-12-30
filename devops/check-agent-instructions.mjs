@@ -82,14 +82,18 @@ const referenceDirectory = '.agents/instructions'
 const referenceSections = new Map([
   ['project-map.md', ['## Project Structure & Module Organization']],
   ['model-api.md', ['## Public API entry files', '## Package-specific instructions']],
-  ['webapp.md', ['## App ↔ Language Server Architecture', '## Package-specific instructions']],
+  ['webapp.md', ['## App ↔ Language Server Architecture', '## Rules of the packages']],
+  ['diagram.md', ['## Layers', '## Public API and app contract']],
+  ['spa.md', ['## Layers', '## Docking shell (`src/next/`)']],
+  ['vite-plugin.md', ['## Layers', '## Boundaries']],
+  ['packaging.md', ['## Rules', '## Bundled core', '## Bundled styles']],
   ['sequence.md', ['## Package-specific instructions', '### packages/diagram/src/likec4diagram/xyflow-sequence']],
   ['docs.md', ['## Documentation structure', '## Verify against the code']],
 ])
 const referencePath = name => `${referenceDirectory}/${name}`
 
 const sequenceClaudePath = 'packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md'
-const sequenceClaudeImports = ['sequence.md', 'webapp.md'].map(name => {
+const sequenceClaudeImports = ['sequence.md', 'diagram.md'].map(name => {
   const target = referencePath(name)
   return `@${path.posix.relative(path.posix.dirname(sequenceClaudePath), target)}`
 })
@@ -110,7 +114,7 @@ if (requireTrackedFile(sequenceClaudePath)) {
     imports.length !== sequenceClaudeImports.length ||
     imports.some((line, index) => line !== sequenceClaudeImports[index])
   ) {
-    fail(`${sequenceClaudePath} must import only the sequence and webapp references`)
+    fail(`${sequenceClaudePath} must import only the sequence and diagram references`)
   }
   for (const importLine of imports) {
     if (!importLine.startsWith('@')) {

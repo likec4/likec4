@@ -1,5 +1,7 @@
 import type { LayoutedProjectsView } from '@likec4/core/compute-view'
+import type { ViewId } from '@likec4/core/types'
 import type { VirtualModule } from './_shared'
+import { _stage, _type } from '@likec4/core/types'
 import JSON5 from 'json5'
 import { logGenerating } from '../logger'
 import { type ProjectsOverviewExports, buildProjectsOverviewExports } from './projectsOverviewExports'
@@ -27,7 +29,8 @@ if (import.meta.hot) {
       $exports.set(newdata)
     }
     const update = md.$viewdata?.get()
-    if (update) {
+    // No nodes: a single project is left, reload to leave the workspace pages
+    if (update?.nodes.length) {
       import.meta.hot.data.$update(update)
       import.meta.hot.data.$updateExports(md.$exports.get())
     } else {
@@ -37,17 +40,36 @@ if (import.meta.hot) {
 }
 `
 
-const noProjects = () => `
-import { atom } from 'likec4/vite-plugin/internal'
-export let $viewdata = atom(null)
-export let $exports = atom(null)
+/**
+ * Overview of a workspace with a single project: there is nothing to show,
+ * but whoever reads it gets an empty list of projects, not `null`
+ */
+const emptyView: LayoutedProjectsView = {
+  [_type]: 'projects',
+  [_stage]: 'layouted',
+  id: 'projects-view' as ViewId,
+  title: null,
+  description: null,
+  nodes: [],
+  edges: [],
+  bounds: { x: 0, y: 0, width: 0, height: 0 },
+}
+
+/**
+ * Does not accept hot updates, so Vite reloads the page when the workspace gets an overview
+ */
+const noOverview = () => `
+import { atom, useStore } from 'likec4/vite-plugin/internal'
+
+export let $viewdata = atom(${JSON5.stringify(emptyView)})
+export let $exports = atom(${JSON5.stringify({ formats: [] } satisfies ProjectsOverviewExports)})
 
 export function useLikeC4ProjectsOverview() {
-  throw new Error('No projects overview available for this workspace: single project mode is enabled')
+  return useStore($viewdata)
 }
 
 export function useLikeC4ProjectsOverviewExports() {
-  throw new Error('No projects overview available for this workspace: single project mode is enabled')
+  return useStore($exports)
 }
 `
 
@@ -56,7 +78,7 @@ export const projectsOverviewModule = {
   hmr: true,
   async load({ projects, likec4, projectsOverview }) {
     if (projects.length < 2) {
-      return noProjects()
+      return noOverview()
     }
     logGenerating('projects-overview')
     const [view, dot] = await Promise.all([

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1080 626" width="1080" height="626">
+<style>
+  text { font: 12px sans-serif; fill: #222 }
+  .bounds { fill: #fff; stroke: #bbb; stroke-dasharray: 2 4 }
+  .compound { fill: #8883; stroke: #888 }
+  .subflow { fill: #a4d1; stroke: #a4d }
+  .subflow-title { fill: #a4d }
+  .lifeline { stroke: #999; stroke-dasharray: 4 4 }
+  .actor { fill: #cde; stroke: #468 }
+  .port { fill: #468 }
+  .label { fill: #ffec; stroke: #cc8 }
+  .step { fill: none; stroke: #222; marker-end: url(#arrow) }
+</style>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0 L8 4 L0 8 z"/></marker></defs>
+<rect x="0" y="0" width="1040" height="586" class="bounds"/>
+<path d="M 100 100 V 586" class="lifeline"/>
+<rect x="0" y="0" width="200" height="100" class="actor"/>
+<text x="100" y="50" text-anchor="middle">customer</text>
+<path d="M 380 100 V 586" class="lifeline"/>
+<rect x="280" y="0" width="200" height="100" class="actor"/>
+<text x="380" y="50" text-anchor="middle">shop.api</text>
+<path d="M 660 100 V 586" class="lifeline"/>
+<rect x="560" y="0" width="200" height="100" class="actor"/>
+<text x="660" y="50" text-anchor="middle">shop.db</text>
+<path d="M 940 100 V 586" class="lifeline"/>
+<rect x="840" y="0" width="200" height="100" class="actor"/>
+<text x="940" y="50" text-anchor="middle">bank.payments</text>
+<rect x="290" y="230" width="690" height="240" class="subflow"/>
+<text x="296" y="244" class="subflow-title">par</text>
+<rect x="97" y="150" width="6" height="40" class="port"/>
+<rect x="377" y="158" width="6" height="24" class="port"/>
+<rect x="377" y="280" width="6" height="40" class="port"/>
+<rect x="657" y="288" width="6" height="24" class="port"/>
+<rect x="377" y="380" width="6" height="40" class="port"/>
+<rect x="937" y="388" width="6" height="24" class="port"/>
+<rect x="377" y="490" width="6" height="40" class="port"/>
+<rect x="97" y="498" width="6" height="24" class="port"/>
+<path d="M 100 170 L 380 170" class="step"/>
+<rect x="112" y="176" width="58" height="26" class="label"/>
+<text x="116" y="190">1 orders</text>
+<path d="M 380 300 L 660 300" class="step"/>
+<rect x="392" y="306" width="51" height="26" class="label"/>
+<text x="396" y="320">2 saves</text>
+<path d="M 380 400 L 940 400" class="step"/>
+<rect x="392" y="406" width="65" height="26" class="label"/>
+<text x="396" y="420">3 charges</text>
+<path d="M 380 510 L 100 510" class="step"/>
+<rect x="112" y="516" width="72" height="26" class="label"/>
+<text x="116" y="530">4 confirms</text>
+</svg>

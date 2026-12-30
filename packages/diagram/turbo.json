@@ -8,6 +8,7 @@
       "dependsOn": [
         "sources",
         "@likec4/core#build",
+        "@likec4/layouts#build",
         "@likec4/styles#sources"
       ],
       "outputs": [

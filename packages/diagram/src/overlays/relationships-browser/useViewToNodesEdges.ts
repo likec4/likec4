@@ -6,14 +6,14 @@ import {
   nonNullable,
   Queue,
 } from '@likec4/core'
-import { useDeepCompareMemo } from '@react-hookz/web'
 import { hasAtLeast } from 'remeda'
 import { ZIndexes } from '../../base/const'
 import { LayoutRelationshipsViewResult } from './layout'
+import { portHandles } from './ports'
 
 // const nodeZIndex = (node: DiagramNode) => node.level - (node.children.length > 0 ? 1 : 0)
 export function viewToNodesEdge(
-  view: Pick<LayoutRelationshipsViewResult, 'nodes' | 'edges'>,
+  view: Pick<LayoutRelationshipsViewResult, 'nodes' | 'edges' | 'isLarge'>,
 ): {
   xynodes: RelationshipsBrowserTypes.AnyNode[]
   xyedges: RelationshipsBrowserTypes.Edge[]
@@ -59,17 +59,24 @@ export function viewToNodesEdge(
     }
 
     const id = node.id
+    const size = view.isLarge
+      // Same as measured by the browser
+      ? { width: Math.round(node.width), height: Math.round(node.height) }
+      : { width: node.width, height: node.height }
 
     const base = {
       id,
       position,
       zIndex: isCompound ? ZIndexes.Compound : ZIndexes.Element,
-      style: {
-        width: node.width,
-        height: node.height,
-      },
-      initialWidth: node.width,
-      initialHeight: node.height,
+      style: size,
+      initialWidth: size.width,
+      initialHeight: size.height,
+      // Precompute geometry for static edges. React Flow still measures mounted nodes.
+      ...(view.isLarge && {
+        ...size,
+        measured: size,
+        handles: portHandles(isCompound ? 'compound' : 'element', size, node.ports),
+      }),
       ...(parent && {
         parentId: parent.id,
       }),
@@ -115,6 +122,7 @@ export function viewToNodesEdge(
               ports: node.ports,
               existsInCurrentView: node.existsInCurrentView,
               fqn,
+              dimmed: false,
               ...navigateTo,
             },
           },
@@ -143,6 +151,7 @@ export function viewToNodesEdge(
               style: node.style,
               existsInCurrentView: node.existsInCurrentView,
               tags: node.tags,
+              dimmed: false,
               ...navigateTo,
             },
           },
@@ -194,13 +203,4 @@ export function viewToNodesEdge(
     xynodes,
     xyedges,
   }
-}
-
-export function useViewToNodesEdges({ edges, nodes }: LayoutRelationshipsViewResult) {
-  return useDeepCompareMemo(() => {
-    return viewToNodesEdge({
-      nodes,
-      edges,
-    })
-  }, [nodes, edges])
 }

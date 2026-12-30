@@ -50,7 +50,7 @@ import { roundDpr } from '../../utils'
 import { findDiagramEdge, findDiagramNode } from '../state/utils'
 import { RelationshipPopoverActorLogic } from './actor'
 import { Endpoint, RelationshipTitle } from './components'
-import { endpointFqn, getEndpointId } from './endpoints'
+import { endpointFqn, getEndpoint } from './endpoints'
 
 const selector = selectDiagramContext(c => {
   let selected: EdgeId | null = null
@@ -228,7 +228,7 @@ const RelationshipPopoverInternal = ({
   onMouseLeave,
 }: RelationshipPopoverInternalProps) => {
   const ref = useRef<HTMLDivElement>(null)
-  const { enableNavigateTo, enableVscode, enableSearch } = useEnabledFeatures()
+  const { enableNavigateTo, enableVscode } = useEnabledFeatures()
 
   const containerRef = useRootContainerRef()
 
@@ -321,7 +321,7 @@ const RelationshipPopoverInternal = ({
             diagram.openSource({ relation: relationship.id })
           } :
           undefined}
-        onTagClick={enableSearch ? tag => diagram.openSearch(`#${tag}`) : undefined}
+        onTagClick={tag => diagram.openSearch(`#${tag}`)}
       />
     </Fragment>
   )
@@ -427,8 +427,8 @@ const Relationship = forwardRef<
   onOpenSource,
   onTagClick,
 }, ref) => {
-  const sourceId = getEndpointId(r, 'source', sourceNode)
-  const targetId = getEndpointId(r, 'target', targetNode)
+  const source = getEndpoint(r, 'source', sourceNode)
+  const target = getEndpoint(r, 'target', targetNode)
   const links = r.links
   const tags = r.tags
   const infoIconRef = useRef<HTMLDivElement>(null)
@@ -484,15 +484,15 @@ const Relationship = forwardRef<
     >
       <HStack gap={'0.5'}>
         <TooltipGroup openDelay={200}>
-          <Tooltip label={sourceId.full} offset={2} position="top-start">
+          <Tooltip label={source.id} offset={2} position="top-start">
             <Endpoint likec4color={sourceNode.color}>
-              {sourceId.short}
+              {source.label}
             </Endpoint>
           </Tooltip>
           <IconArrowRight stroke={2.5} size={'11px'} opacity={0.65} />
-          <Tooltip label={targetId.full} offset={2} position="top-start">
+          <Tooltip label={target.id} offset={2} position="top-start">
             <Endpoint likec4color={targetNode.color}>
-              {targetId.short}
+              {target.label}
             </Endpoint>
           </Tooltip>
           {onNavigateTo && (

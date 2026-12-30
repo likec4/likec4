@@ -19,6 +19,7 @@ import {
   assignElementViewVariant,
   cancelFitDiagram,
   emitOnLayoutTypeChange,
+  raiseFitDiagram,
   raiseUpdateView,
   stopEditorActor,
   triggerChange,
@@ -29,7 +30,9 @@ import {
 import {
   Context as DiagramContext,
   machine,
+  notInitialized,
 } from './machine.setup'
+import { detached } from './machine.state.detached'
 import { initializing, isReady } from './machine.state.initializing'
 import { navigating } from './machine.state.navigating'
 import { ready } from './machine.state.ready'
@@ -41,6 +44,7 @@ const _diagramMachine = machine.createMachine({
     initializing,
     isReady,
     ready,
+    detached,
     navigating,
     final: {
       type: 'final',
@@ -61,6 +65,13 @@ const _diagramMachine = machine.createMachine({
           viewportChangedManually: false,
         }),
         raiseUpdateView(),
+        // The variants fit differently, and the update of the same view only centers it
+        machine.enqueueActions(({ context, enqueue }) => {
+          if (context.features.enableFitSequenceByWidth && !context.activeWalkthrough && !context.focusedNode) {
+            enqueue(cancelFitDiagram())
+            enqueue(raiseFitDiagram())
+          }
+        }),
       ],
     },
     'switch.elementViewVariant': {
@@ -107,9 +118,8 @@ const _diagramMachine = machine.createMachine({
       }),
     },
     'xyflow.viewportMoved': {
-      actions: assign(({ event, context }) => ({
-        viewportChangedManually: context.viewportChangedManually || event.manually,
-        viewport: { ...event.viewport },
+      actions: assign(({ event }) => ({
+        viewport: event.viewport,
       })),
     },
     'destroy': {
@@ -122,8 +132,8 @@ const _diagramMachine = machine.createMachine({
         stopChild('search'),
         stopChild('mediaPrint'),
         assign({
-          xyflow: null,
-          xystore: null as any,
+          xyflow: notInitialized,
+          xystore: notInitialized,
           xyedges: [],
           xynodes: [],
           initialized: {

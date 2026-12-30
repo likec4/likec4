@@ -5,6 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { ReactNode } from 'react'
 import type { SnapshotFrom } from 'xstate'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { RelationshipsBrowserActorRef } from './actor'
@@ -15,17 +16,25 @@ import { IconAlertTriangle, IconCheck, IconChevronLeft, IconChevronRight, IconLi
 import { Panel, ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
 import { AnimatePresence, LayoutGroup, m } from 'motion/react'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
+import { useNodesInArea } from '../../base/useNodesInArea'
+import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
+import { useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { CompoundNode, ElementNode, EmptyNode, RelationshipEdge } from './custom'
+import { emphasizedEdges } from './emphasized-edges'
 import {
   RelationshipsBrowserActorContext,
   useRelationshipsBrowser,
   useRelationshipsBrowserState,
 } from './hooks'
 import { useRelationshipsView } from './layout'
+import { NodeDetailContext } from './NodeDetailContext'
+import { buildRelationshipUrl } from './relationship-url'
 import { SelectElement } from './SelectElement'
+import { StaticEdges } from './StaticEdges'
 
 const nodeTypes: RelationshipsBrowserTypes.NodeRenderers = {
   element: ElementNode,
@@ -38,9 +47,19 @@ const edgeTypes = {
 }
 export type RelationshipsBrowserProps = {
   actorRef: RelationshipsBrowserActorRef
+  /**
+   * `transparent` to show it over what is behind (a host drawing it over its diagram)
+   * @default 'dots'
+   */
+  background?: 'transparent' | 'dots' | undefined
+  /**
+   * Shown beside the close button, in place of the button that copies the link:
+   * for a host whose URL does not open the browser
+   */
+  actions?: ReactNode | undefined
 }
 
-export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
+export function RelationshipsBrowser({ actorRef, background = 'dots', actions }: RelationshipsBrowserProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -62,7 +81,7 @@ export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipsBrowserXYFlow />
+            <RelationshipsBrowserXYFlow background={background} actions={actions} />
           </AnimatePresence>
         </LayoutGroup>
       </ReactFlowProvider>
@@ -70,83 +89,111 @@ export function RelationshipsBrowser({ actorRef }: RelationshipsBrowserProps) {
   )
 }
 
+/**
+ * How many nodes of a large graph may appear per frame
+ */
+const NODES_BATCH = {
+  static: 12,
+  title: 40,
+}
+
 const selector = (state: SnapshotFrom<RelationshipsBrowserActorRef>) => ({
   isActive: state.hasTag('active'),
+  isLarge: state.context.layouted?.isLarge ?? false,
   nodes: state.context.xynodes,
   edges: state.context.xyedges,
 })
 const selectorEq = (a: ReturnType<typeof selector>, b: ReturnType<typeof selector>) =>
   a.isActive === b.isActive &&
+  a.isLarge === b.isLarge &&
   shallowEqual(a.nodes, b.nodes) &&
   shallowEqual(a.edges, b.edges)
 
-const RelationshipsBrowserXYFlow = memo(() => {
+const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
+  background: 'transparent' | 'dots'
+  actions: ReactNode | undefined
+}) => {
   const browser = useRelationshipsBrowser()
+  const { enableStickyCompoundHeaders } = useEnabledFeatures()
   const {
     isActive,
-    nodes,
-    edges,
+    isLarge,
+    nodes: allNodes,
+    edges: allEdges,
   } = useRelationshipsBrowserState(
     selector,
     selectorEq,
   )
+  const isZoomTooSmall = useIsZoomTooSmall()
+  const largeGraphDetail = isZoomTooSmall ? 'title' : 'static'
+  const area = useAreaAroundViewport({ enabled: isLarge })
+  const nodes = useNodesInArea(allNodes, area, NODES_BATCH[largeGraphDetail])
+  const edges = useMemo(() => isLarge ? emphasizedEdges(allEdges) : allEdges, [isLarge, allEdges])
 
   return (
-    <BaseXYFlow<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
-      id={browser.rootElementId}
-      nodes={nodes}
-      edges={edges}
-      className={cx(
-        isActive ? 'initialized' : 'not-initialized',
-        'relationships-browser',
-      )}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      fitView={false}
-      onNodeClick={useCallbackRef((_e, node) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.nodeClick', node })
-      })}
-      onEdgeClick={useCallbackRef((_e, edge) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.edgeClick', edge })
-      })}
-      onPaneClick={useCallbackRef((_e) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.paneClick' })
-      })}
-      onDoubleClick={useCallbackRef((_e) => {
-        browser.send({ type: 'xyflow.paneDblClick' })
-      })}
-      onViewportResize={useCallbackRef(() => {
-        browser.send({ type: 'xyflow.resized' })
-      })}
-      onNodesChange={useCallbackRef((changes) => {
-        browser.send({ type: 'xyflow.applyNodeChanges', changes })
-      })}
-      onEdgesChange={useCallbackRef((changes) => {
-        browser.send({ type: 'xyflow.applyEdgeChanges', changes })
-      })}
-      onEdgeMouseEnter={useCallbackRef((_event, edge) => {
-        if (!edge.data.hovered) {
-          browser.send({ type: 'xyflow.edgeMouseEnter', edge })
-        }
-      })}
-      onEdgeMouseLeave={useCallbackRef((_event, edge) => {
-        if (edge.data.hovered) {
-          browser.send({ type: 'xyflow.edgeMouseLeave', edge })
-        }
-      })}
-      onSelectionChange={useCallbackRef((params) => {
-        browser.send({ type: 'xyflow.selectionChange', ...params })
-      })}
-      nodesDraggable={false}
-      nodesSelectable
-      pannable
-      zoomable
-    >
-      <RelationshipsBrowserInner />
-    </BaseXYFlow>
+    <NodeDetailContext.Provider value={isLarge ? largeGraphDetail : 'full'}>
+      <BaseXYFlow<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
+        id={browser.rootElementId}
+        nodes={nodes}
+        edges={edges}
+        className={cx(
+          isActive ? 'initialized' : 'not-initialized',
+          'relationships-browser',
+        )}
+        {...isLarge && {
+          ['data-likec4-large-graph']: true,
+        }}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView={false}
+        stickyHeaders={enableStickyCompoundHeaders}
+        onNodeClick={useCallbackRef((_e, node) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.nodeClick', node })
+        })}
+        onEdgeClick={useCallbackRef((_e, edge) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.edgeClick', edge })
+        })}
+        onPaneClick={useCallbackRef((_e) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.paneClick' })
+        })}
+        onDoubleClick={useCallbackRef((_e) => {
+          browser.send({ type: 'xyflow.paneDblClick' })
+        })}
+        onViewportResize={useCallbackRef(() => {
+          browser.send({ type: 'xyflow.resized' })
+        })}
+        onNodesChange={useCallbackRef((changes) => {
+          browser.send({ type: 'xyflow.applyNodeChanges', changes })
+        })}
+        onEdgesChange={useCallbackRef((changes) => {
+          browser.send({ type: 'xyflow.applyEdgeChanges', changes })
+        })}
+        onEdgeMouseEnter={useCallbackRef((_event, edge) => {
+          if (!edge.data.hovered) {
+            browser.send({ type: 'xyflow.edgeMouseEnter', edge })
+          }
+        })}
+        onEdgeMouseLeave={useCallbackRef((_event, edge) => {
+          if (edge.data.hovered) {
+            browser.send({ type: 'xyflow.edgeMouseLeave', edge })
+          }
+        })}
+        onSelectionChange={useCallbackRef((params) => {
+          browser.send({ type: 'xyflow.selectionChange', ...params })
+        })}
+        nodesDraggable={false}
+        nodesSelectable
+        pannable
+        zoomable
+        background={background}
+      >
+        {isLarge && <StaticEdges />}
+        <RelationshipsBrowserInner actions={actions} />
+      </BaseXYFlow>
+    </NodeDetailContext.Provider>
   )
 })
 
@@ -157,7 +204,7 @@ const selector2 = (state: SnapshotFrom<RelationshipsBrowserActorRef>) => ({
   closeable: state.context.closeable,
 })
 
-const RelationshipsBrowserInner = memo(() => {
+const RelationshipsBrowserInner = memo(({ actions }: { actions: ReactNode | undefined }) => {
   const browser = useRelationshipsBrowser()
   const {
     subjectId,
@@ -208,7 +255,7 @@ const RelationshipsBrowserInner = memo(() => {
       {closeable && (
         <Panel position="top-right">
           <Group gap={4} wrap={'nowrap'}>
-            <CopyLinkButton subjectId={subjectId} scope={scope} />
+            {actions ?? <CopyLinkButton subjectId={subjectId} scope={scope} />}
             <ActionIcon
               variant="default"
               onClick={(e) => {
@@ -306,31 +353,6 @@ const Tooltip = MantineTooltip.withProps({
   offset: 4,
   withinPortal: false,
 })
-
-/**
- * Builds a shareable URL with the relationships parameter.
- * Handles both browser history routing and hash-based routing.
- * Preserves base paths when app is hosted under a sub-path.
- */
-export function buildRelationshipUrl(subjectId: string, scope: 'global' | 'view'): string {
-  const currentUrl = new URL(window.location.href)
-
-  // Hash-based routing: /#/view/name or /base/path/index.html#/view/name
-  if (currentUrl.hash.startsWith('#/')) {
-    const hashUrl = new URL(currentUrl.hash.substring(1), currentUrl.origin)
-    hashUrl.searchParams.set('relationships', subjectId)
-    hashUrl.searchParams.set('relationshipsScope', scope)
-
-    const cleanPath = hashUrl.pathname.replace(/\/$/, '')
-
-    return `${currentUrl.origin}${currentUrl.pathname}${currentUrl.search}#${cleanPath}${hashUrl.search}`
-  }
-
-  // Standard browser history routing
-  currentUrl.searchParams.set('relationships', subjectId)
-  currentUrl.searchParams.set('relationshipsScope', scope)
-  return currentUrl.href
-}
 
 /**
  * Button that copies a direct link to the current relationship view.

@@ -15,6 +15,8 @@ import {
 import { useEnabledFeatures } from '../../../context/DiagramFeatures'
 import { useCallbackRef } from '../../../hooks'
 import { useDiagram } from '../../../hooks/useDiagram'
+import { useNodeDetail } from '../NodeDetailContext'
+import { portTop } from '../ports'
 import { ElementActions } from './ElementActions'
 
 function ElementTags(props: ElementTagsProps) {
@@ -48,8 +50,19 @@ const ElementDetailsButtonWithHandler = (
 
 export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'>) {
   const { enableElementTags } = useEnabledFeatures()
+  const detail = useNodeDetail()
+  if (detail === 'title') {
+    return (
+      <ElementNodeContainer key={props.id} nodeProps={props}>
+        <ElementShape {...props} />
+        <ElementData data={{ ...props.data, technology: null, description: null }} />
+        <ElementPorts {...props} />
+      </ElementNodeContainer>
+    )
+  }
+  const isStatic = detail === 'static'
   return (
-    <ElementNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <ElementNodeContainer nodeProps={props}>
       <ElementShape {...props} />
       <ElementData {...props} />
       {enableElementTags && <ElementTags {...props} />}
@@ -62,8 +75,9 @@ export function ElementNode(props: RelationshipsBrowserTypes.NodeProps<'element'
 
 export function CompoundNode(props: RelationshipsBrowserTypes.NodeProps<'compound'>) {
   const diagram = useDiagram()
+  const isStatic = useNodeDetail() !== 'full'
   return (
-    <CompoundNodeContainer key={props.id} layoutId={props.id} nodeProps={props}>
+    <CompoundNodeContainer nodeProps={props}>
       <CompoundTitle {...props} />
       <CompoundDetailsButton
         {...props}
@@ -84,7 +98,7 @@ type ElementPortsProps = BaseNodePropsWithData<
   >
 >
 
-export const ElementPorts = ({ data: { ports, height: h } }: ElementPortsProps) => {
+export const ElementPorts = ({ data: { ports, height: layoutHeight }, height = layoutHeight }: ElementPortsProps) => {
   return (
     <>
       {ports.in.map((id, i) => (
@@ -95,7 +109,7 @@ export const ElementPorts = ({ data: { ports, height: h } }: ElementPortsProps) 
           position={Position.Left}
           style={{
             visibility: 'hidden',
-            top: `${15 + (i + 1) * ((h - 30) / (ports.in.length + 1))}px`,
+            top: `${portTop('element', height, i, ports.in.length)}px`,
           }} />
       ))}
       {ports.out.map((id, i) => (
@@ -106,7 +120,7 @@ export const ElementPorts = ({ data: { ports, height: h } }: ElementPortsProps) 
           position={Position.Right}
           style={{
             visibility: 'hidden',
-            top: `${15 + (i + 1) * ((h - 30) / (ports.out.length + 1))}px`,
+            top: `${portTop('element', height, i, ports.out.length)}px`,
           }} />
       ))}
     </>
@@ -119,9 +133,9 @@ type CompoundPortsProps = BaseNodePropsWithData<
   >
 >
 
-export const CompoundPorts = ({ data }: CompoundPortsProps) => (
+export const CompoundPorts = ({ data: { ports }, height = 0 }: CompoundPortsProps) => (
   <>
-    {data.ports.in.map((id, i) => (
+    {ports.in.map((id, i) => (
       <Handle
         key={id}
         id={id}
@@ -129,10 +143,10 @@ export const CompoundPorts = ({ data }: CompoundPortsProps) => (
         position={Position.Left}
         style={{
           visibility: 'hidden',
-          top: `${20 * (i + 1)}px`,
+          top: `${portTop('compound', height, i, ports.in.length)}px`,
         }} />
     ))}
-    {data.ports.out.map((id, i) => (
+    {ports.out.map((id, i) => (
       <Handle
         key={id}
         id={id}
@@ -140,7 +154,7 @@ export const CompoundPorts = ({ data }: CompoundPortsProps) => (
         position={Position.Right}
         style={{
           visibility: 'hidden',
-          top: `${20 * (i + 1)}px`,
+          top: `${portTop('compound', height, i, ports.out.length)}px`,
         }} />
     ))}
   </>

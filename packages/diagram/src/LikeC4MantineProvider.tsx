@@ -129,13 +129,6 @@ const likec4Theme = createTheme({
     Title: Title.extend({
       classNames: (_theme, props) => mantineTitle({ order: `${props.order ?? 1}` }),
     }),
-    // Modal: Modal.extend({
-    //   classNames: {
-    //     body: css({
-    //       layerStyle: 'likec4',
-    //     }),
-    //   },
-    // }),
     Input: Input.extend({
       classNames: (_theme, props) => mantineInput({ variant: inputVariant(props.variant) }),
     }),
@@ -168,11 +161,14 @@ const likec4Theme = createTheme({
         },
       }),
     }),
+    // Menu, HoverCard and Combobox are built on Popover, and get these defaults too
     Popover: Popover.extend({
       defaultProps: {
         withArrow: false,
         radius: 'sm',
         shadow: 'lg',
+        // React Flow stops `mousedown` on the canvas: caught on the way down, it still closes the dropdown
+        clickOutsideCapture: true,
       },
       classNames: mantinePopover(),
     }),

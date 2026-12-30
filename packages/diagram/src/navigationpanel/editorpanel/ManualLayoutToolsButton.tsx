@@ -3,7 +3,6 @@ import { css } from '@likec4/styles/css'
 import { Box } from '@likec4/styles/jsx'
 import { hstack } from '@likec4/styles/patterns'
 import {
-  type TooltipProps,
   Popover,
   PopoverDropdown,
   PopoverTarget,
@@ -28,6 +27,7 @@ import { useDiagram } from '../../hooks/useDiagram'
 import { useMantinePortalProps } from '../../hooks/useMantinePortalProps'
 import { PanelActionIcon } from '../_common'
 import { Tooltip } from './_common'
+import { manualLayoutTooltipProps } from './manual-layout-tooltip'
 
 const Action = ({
   label,
@@ -54,10 +54,6 @@ const Action = ({
     </PanelActionIcon>
   </Tooltip>
 )
-
-export function manualLayoutTooltipProps(isPopoverOpen: boolean): Pick<TooltipProps, 'opened'> {
-  return isPopoverOpen ? { opened: false } : {}
-}
 
 export const ManualLayoutToolsButton = memo(() => {
   const diagram = useDiagram()

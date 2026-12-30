@@ -501,6 +501,133 @@ export function parseAstSizingValue({ value }: { value: ast.SizingValue }): c4.S
   }
 }
 
+/**
+ * Name of a tag (without the `#` prefix) as used in the model, for a tag reference.
+ *
+ * The reference resolves either to a `tag` declared in specification, or to another
+ * tag reference: the first use of an undeclared tag declares it inline, so the
+ * reference text itself carries the name. Falls back to the reference text when
+ * the reference is not resolved (yet).
+ */
+export function tagNameOfTagRef(tagRef: ast.TagRef): c4.Tag | undefined {
+  const ref = tagRef.tag.ref
+  if (ref && ast.isTag(ref)) {
+    return ref.name as c4.Tag
+  }
+  const text = ref && ast.isTagRef(ref) ? ref.tag.$refText : tagRef.tag.$refText
+  return text?.startsWith('#') && text.length > 1 ? text.slice(1) as c4.Tag : undefined
+}
+
+function* streamTagsNode(tags: ast.Tags | undefined): Generator<ast.TagRef> {
+  if (!tags) {
+    return
+  }
+  const chunks: ast.TagRef[][] = []
+  let iter: ast.Tags | undefined = tags
+  while (iter) {
+    if (iter.values.length > 0) {
+      chunks.push(iter.values)
+    }
+    iter = iter.prev
+  }
+  for (let i = chunks.length - 1; i >= 0; i--) {
+    yield* chunks[i]!
+  }
+}
+
+/**
+ * Semantically traverses the document AST and yields every inline tag reference
+ * attached to declarations (specification kinds, model elements/relations,
+ * deployment nodes/instances/relations, views, and diff additions), skipping
+ * expressions (`where`, `element.tag`, etc.).
+ */
+export function* streamInlineTags(doc: ast.LikeC4Grammar): Generator<ast.TagRef> {
+  for (const spec of doc.specifications) {
+    for (const el of spec.elements) {
+      yield* streamTagsNode(el.tags)
+    }
+    for (const dn of spec.deploymentNodes) {
+      yield* streamTagsNode(dn.tags)
+    }
+    for (const rel of spec.relationships) {
+      yield* streamTagsNode(rel.tags)
+    }
+  }
+
+  const modelStack: ast.ModelElement[] = []
+  for (const model of doc.models) {
+    for (let i = model.elements.length - 1; i >= 0; i--) {
+      modelStack.push(model.elements[i]!)
+    }
+  }
+  for (const diff of doc.diffs) {
+    for (const add of diff.adds) {
+      for (let i = add.elements.length - 1; i >= 0; i--) {
+        modelStack.push(add.elements[i]!)
+      }
+    }
+  }
+  while (modelStack.length > 0) {
+    const el = modelStack.pop()!
+    if (ast.isRelation(el)) {
+      yield* streamTagsNode(el.tags)
+      yield* streamTagsNode(el.body?.tags)
+      continue
+    }
+    if (ast.isExtendRelation(el)) {
+      yield* streamTagsNode(el.body?.tags)
+      continue
+    }
+    yield* streamTagsNode(el.body?.tags)
+    const children = el.body?.elements
+    if (children && children.length > 0) {
+      for (let i = children.length - 1; i >= 0; i--) {
+        modelStack.push(children[i]!)
+      }
+    }
+  }
+
+  const deploymentStack: (
+    | ast.DeploymentNode
+    | ast.DeployedInstance
+    | ast.DeploymentRelation
+    | ast.ExtendDeployment
+  )[] = []
+  for (const deployment of doc.deployments) {
+    for (let i = deployment.elements.length - 1; i >= 0; i--) {
+      deploymentStack.push(deployment.elements[i]!)
+    }
+  }
+  while (deploymentStack.length > 0) {
+    const el = deploymentStack.pop()!
+    if (ast.isDeploymentRelation(el)) {
+      yield* streamTagsNode(el.tags)
+      yield* streamTagsNode(el.body?.tags)
+      continue
+    }
+    yield* streamTagsNode(el.body?.tags)
+    const children = el.body?.elements
+    if (children && children.length > 0) {
+      for (let i = children.length - 1; i >= 0; i--) {
+        deploymentStack.push(children[i]!)
+      }
+    }
+  }
+
+  for (const viewBlock of doc.views) {
+    for (const view of viewBlock.views) {
+      yield* streamTagsNode(view.body?.tags)
+    }
+  }
+  for (const diff of doc.diffs) {
+    for (const viewBlock of diff.viewBlocks) {
+      for (const view of viewBlock.views) {
+        yield* streamTagsNode(view.body?.tags)
+      }
+    }
+  }
+}
+
 export function toRelationshipStyle(props: ast.RelationshipStyleProperty[] | undefined, isValid: IsValidFn) {
   const result = {} as {
     color?: c4.Color

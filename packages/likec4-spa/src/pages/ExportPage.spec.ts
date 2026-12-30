@@ -24,6 +24,7 @@ const testState = vi.hoisted(() => ({
 
 vi.mock('@likec4/diagram', () => ({
   LikeC4Diagram: () => React.createElement('div', { 'data-testid': 'diagram' }),
+  LikeC4ModelProvider: ({ children }: React.PropsWithChildren) => React.createElement(React.Fragment, null, children),
   pickViewBounds: () => testState.diagram.bounds,
   useLikeC4Styles: () => ({
     colors: () => ({

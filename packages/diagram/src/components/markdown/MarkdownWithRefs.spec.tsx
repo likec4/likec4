@@ -152,13 +152,14 @@ describe('MarkdownRefPreviewCard', () => {
     expect(render(<InactivePreviewCard />)).not.toContain('Open')
   })
 
-  it('shows element icon, title, id and technology, description and open button', () => {
+  it('shows element icon, kind, technology, title, description and open button', () => {
     const html = renderCard({ kind: 'element', target: 'cloud', namespace: null, hasLabel: false })
     expect(html).toContain('<img src="https://example.com/cloud.svg" alt="Cloud"/>')
     expect(html).toContain('>Cloud</p>')
-    expect(html).toContain('>cloud · AWS</')
+    // kind and technology under the title, as the inspector shows them
+    expect(html).toMatch(/>[a-z]+ · AWS<\/div>/)
     expect(html).toContain('Runs on <strong>AWS</strong>')
-    expect(html).toMatch(/<button [^>]*type="button"[^>]*>.*Open details<\/span>/)
+    expect(html).toMatch(/<button type="button" [^>]*>Open details<svg/)
   })
 
   it('renders refs inside the preview as non-interactive text', () => {
@@ -173,8 +174,8 @@ describe('MarkdownRefPreviewCard', () => {
     const html = renderCard({ kind: 'view', target: 'index', namespace: 'view', hasLabel: false })
     expect(html).toContain('tabler-icon-zoom-scan')
     expect(html).toContain('>Landscape</p>')
-    expect(html).toContain('>element view</')
-    expect(html).toContain('Open view</span>')
+    expect(html).toContain('>element view</div>')
+    expect(html).toMatch(/<button type="button" [^>]*>Open view<svg/)
   })
 
   it('shows one line for missing refs', () => {

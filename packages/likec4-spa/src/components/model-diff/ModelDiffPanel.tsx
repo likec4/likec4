@@ -4,9 +4,10 @@ import { token } from '@likec4/styles/tokens'
 import { Box, Group, Paper, SegmentedControl, Select, Stack, Text } from '@mantine/core'
 import { useStore } from '@nanostores/react'
 import { useNavigate, useSearch } from '@tanstack/react-router'
-import { memo, useEffect } from 'react'
+import { shallowEqual } from 'fast-equals'
+import { computed } from 'nanostores'
+import { memo, useEffect, useMemo } from 'react'
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
-import { useModelDiffState } from './state'
 
 const NoDiff = '__as-is__'
 
@@ -44,8 +45,8 @@ export function useSelectOwnerDiff(owners: ReadonlyArray<DiffId>) {
     from: '__root__',
     select: (search) => search.diff ?? null,
   })
-  const { selectDiff } = useLikeC4ProjectContext()
-  const { diffId } = useModelDiffState()
+  const { selectDiff, $diffState } = useLikeC4ProjectContext()
+  const { diffId } = useStore($diffState)
   const owner = owners.length === 1 ? owners[0] : undefined
   useEffect(() => {
     if (!owner || diffParam || diffId) {
@@ -74,15 +75,29 @@ export const ModelDiffPanel = memo(({ viewId }: { viewId: ViewId }) => {
 ModelDiffPanel.displayName = 'ModelDiffPanel'
 
 function ModelDiffPanelContent({ viewId }: { viewId: ViewId }) {
-  const { selectDiff, selectCompareMode, $diffs, $diffViews, $viewmodel } = useLikeC4ProjectContext()
+  const { selectDiff, selectCompareMode, $diffs, $diffViews, $viewmodel, $diffState } = useLikeC4ProjectContext()
+
+  const $vm = $viewmodel(viewId)
+
+  const $checks = useMemo(() =>
+  {
+    const computedValue = computed(
+      [$diffViews, $vm],
+      (diffViews, vm) => ({
+        existsInDiff: !!diffViews?.[viewId],
+        existsInModel: !!vm,
+      }),
+    )
+    computedValue.eq = shallowEqual
+    return computedValue
+  }, [viewId, $diffViews, $vm])
+
   const diffs = useStore($diffs)
-  const diffViews = useStore($diffViews)
-  const viewModel = useStore($viewmodel(viewId))
-  const { diffId, mode } = useModelDiffState()
+  const { existsInDiff, existsInModel } = useStore($checks)
+  const { diffId, mode } = useStore($diffState)
   const navigate = useNavigate()
 
-  const existsInDiff = !!diffViews?.[viewId]
-  const existsOnlyInDiff = existsInDiff && !viewModel
+  const existsOnlyInDiff = existsInDiff && !existsInModel
 
   const chooseDiff = (next: string | null) => {
     selectDiff(next ? DiffId(next) : null)

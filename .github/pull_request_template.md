@@ -10,3 +10,4 @@
 - [ ] I've added [changesets](https://changesets-docs.vercel.app/) (you can use `/changeset-generator` SKILL).
 - [ ] My change requires documentation updates.
 - [ ] I've updated the documentation accordingly (or will do in follow-up PR).
+- [ ] If my change makes something in `AGENTS.md` or `.agents/instructions/` untrue, I've corrected it.

@@ -108,7 +108,7 @@ export const elementNodeData = defineRecipe({
             // 'drop-shadow(0 0 3px rgb(0 0 0 / 12%))',
             // 'drop-shadow(1px 1px 16px rgb(0 0 0 / 3%))',
           ].join('\n'),
-          _reduceGraphicsOnPan: 'none!',
+          _reduceGraphics: 'none!',
         },
       },
       '& img': {
@@ -281,7 +281,7 @@ export const elementNodeData = defineRecipe({
         icon: {
           mixBlendMode: {
             base: 'hard-light',
-            _reduceGraphicsOnPan: 'normal',
+            _reduceGraphics: 'normal',
           },
         },
       }),
