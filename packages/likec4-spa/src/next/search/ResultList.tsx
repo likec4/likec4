@@ -1,11 +1,12 @@
 import { useLikeC4Styles, ViewIcon } from '@likec4/diagram'
 import { css } from '@likec4/styles/css'
 import { styled } from '@likec4/styles/jsx'
-import { Kbd, ScrollArea } from '@mantine/core'
+import { ScrollArea } from '@mantine/core'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useState } from 'react'
 import { ShapeMark } from '../elements/ShapeMark'
+import { Key } from '../ui/keys'
 import { type ListRow, deploymentCaption, GROUP_HITS, hitDomId, SCOPE_LABELS } from './list-rows'
 import { type SearchGroup, type SearchHit, splitMatch } from './model-search'
 
@@ -172,10 +173,10 @@ function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
       <styled.span display="inline-flex" flex="none" width="[16px]" justifyContent="center" color="text.dimmed">
         <IconArrowRight size={16} stroke={1.5} aria-hidden="true" />
       </styled.span>
-      <styled.span flex="1" minWidth="0" textStyle="control" color="text.dimmed" truncate>
+      <styled.span flex="1" minWidth="0" textStyle="control" fontWeight="medium" color="text.dimmed" truncate>
         Show all {group.total} {GROUP_HITS[group.scope]}
       </styled.span>
-      {selected && <Kbd size="xs">↵</Kbd>}
+      {selected && <Key sign="enter" aria-hidden />}
     </Row>
   )
 }
@@ -256,7 +257,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
           <styled.span gridColumn="2" textStyle="caption" color="text.dimmed" truncate>{caption}</styled.span>
         )}
       </styled.span>
-      {selected && <Kbd size="xs">↵</Kbd>}
+      {selected && <Key sign="enter" aria-hidden />}
     </Row>
   )
 }

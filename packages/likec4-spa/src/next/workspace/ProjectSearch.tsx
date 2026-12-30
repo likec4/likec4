@@ -1,6 +1,7 @@
 import type { KeyboardEvent } from 'react'
-import { styled } from '@likec4/styles/jsx'
+import { HStack, styled } from '@likec4/styles/jsx'
 import { useWorkspaceSearchActions } from '../../components/workspace-search/store'
+import { Key } from '../ui/keys'
 
 /**
  * Filters the projects as you type; Enter searches elements and views of all projects (as ⌘K)
@@ -43,7 +44,10 @@ export function ProjectSearch({ query, onQueryChange, shown, total }: {
         </span>
         <span>Enter searches elements and views</span>
         <styled.span flex="1" />
-        <Kbd>⌘K</Kbd>
+        <HStack gap="0.5">
+          <Key sign="command" />
+          <Key>K</Key>
+        </HStack>
         <span>anywhere</span>
       </SearchHint>
     </SearchBox>
@@ -90,16 +94,5 @@ const SearchHint = styled('div', {
     fontVariantNumeric: 'tabular-nums',
     // the count and the Enter hint: a dot between them
     '& > span:nth-child(2)::before': { content: '"·"', marginInlineEnd: '2' },
-  },
-})
-
-const Kbd = styled('kbd', {
-  base: {
-    fontFamily: 'mono',
-    fontSize: '[11px]',
-    paddingInline: '[5px]',
-    borderRadius: '[4px]',
-    border: 'subtle',
-    color: 'text.dimmed',
   },
 })
