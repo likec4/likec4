@@ -3,7 +3,7 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
-import type { ReactFlowState } from '@xyflow/react'
+import type { InternalNode, ReactFlowState } from '@xyflow/react'
 import type { XYDragParams } from '@xyflow/system'
 import type { HTMLAttributes, PropsWithChildren, Ref } from 'react'
 import type { StickyHeaders } from '../../base/StickyHeadersContext'
@@ -26,15 +26,40 @@ export function CompoundHeaderPart({ children }: PropsWithChildren) {
   return header ? createPortal(children, header) : children
 }
 
-type StickyHeaderState = StickyHeader & { draggable: boolean }
+type NodeLookups = Pick<ReactFlowState, 'nodeLookup' | 'parentLookup'>
+
+function countAncestors({ nodeLookup }: NodeLookups, id: string): number {
+  let count = 0
+  let parentId = nodeLookup.get(id)?.parentId
+  while (parentId) {
+    count++
+    parentId = nodeLookup.get(parentId)?.parentId
+  }
+  return count
+}
+
+const boxOf = (node: InternalNode) => ({ ...node.internals.positionAbsolute, ...getNodeDimensions(node) })
+
+function* nestedCompounds({ nodeLookup, parentLookup }: NodeLookups, id: string) {
+  for (const childId of parentLookup.get(id)?.keys() ?? []) {
+    // Nodes in `parentLookup` may have outdated positions
+    const child = parentLookup.has(childId) && nodeLookup.get(childId)
+    if (child) {
+      yield boxOf(child)
+    }
+  }
+}
+
+type StickyHeaderState = StickyHeader & { level: number; draggable: boolean }
 
 /**
  * @param isShown - whether the sticky header is rendered now
  */
-function useStickyHeader(id: string, isShown: boolean): StickyHeaderState | null {
+function useStickyHeader(id: string, top: number, isShown: boolean): StickyHeaderState | null {
   return useStore(
-    useCallback(({ nodeLookup, nodesDraggable, transform: [tx, ty, zoom], width, height }: ReactFlowState) => {
-      const node = nodeLookup.get(id)
+    useCallback((state: ReactFlowState) => {
+      const { nodesDraggable, transform: [tx, ty, zoom], width, height } = state
+      const node = state.nodeLookup.get(id)
       if (!node || width === 0 || height === 0 || isZoomTooSmall(zoom)) {
         return null
       }
@@ -42,13 +67,18 @@ function useStickyHeader(id: string, isShown: boolean): StickyHeaderState | null
       if (node.dragging && !isShown) {
         return null
       }
-      const compound = { ...node.internals.positionAbsolute, ...getNodeDimensions(node) }
+      const compound = boxOf(node)
       const header = stickyHeader(
         compound,
         { x: -tx / zoom, y: -ty / zoom, width: width / zoom, height: height / zoom },
-      ) ?? (node.dragging ? { x: compound.x, y: compound.y, width: compound.width } : null)
-      return header && { ...header, draggable: node.draggable ?? nodesDraggable }
-    }, [id, isShown]),
+        (top - ty) / zoom,
+        zoom,
+        nestedCompounds(state, id),
+      ) ?? (node.dragging
+        ? { x: compound.x, y: compound.y, width: compound.width, scale: 1, hiddenTop: 0, isOverContent: false }
+        : null)
+      return header && { ...header, level: countAncestors(state, id), draggable: node.draggable ?? nodesDraggable }
+    }, [id, top, isShown]),
     shallowEqual,
   )
 }
@@ -98,10 +128,8 @@ const stickyHeaderCss = cva({
     position: 'absolute',
     top: '0',
     left: '0',
+    transformOrigin: 'top left',
     borderBottomWidth: '0',
-    borderColor: 'transparent',
-    background: 'transparent',
-    boxShadow: 'none',
     '& .likec4-compound-title': {
       overflow: 'hidden',
       textOverflow: 'ellipsis',
@@ -113,6 +141,26 @@ const stickyHeaderCss = cva({
     },
   },
   variants: {
+    isOverContent: {
+      true: {
+        // Elements under the header must not react to the cursor
+        pointerEvents: 'all',
+        '--_header-bg':
+          'color-mix(in oklab, var(--likec4-palette-fill) var(--_compound-transparency), var(--colors-diagram-background))',
+        background: '[var(--_header-bg)]',
+        backgroundClip: 'padding-box',
+        borderColor: 'transparent',
+        borderTopColor: '[var(--_header-bg)]',
+        borderTopStyle: 'solid',
+        borderRadius: '0',
+        boxShadow: '[0 6px 6px -4px rgb(0 0 0 / 35%)]',
+      },
+      false: {
+        background: 'transparent',
+        borderColor: 'transparent',
+        boxShadow: 'none',
+      },
+    },
     selectable: {
       true: {
         '& .action-btn': {
@@ -144,7 +192,7 @@ type CompoundStickyHeaderProps = HTMLAttributes<HTMLDivElement> & {
 }
 
 /**
- * Follows the viewport sideways while a side of the compound is out of the view.
+ * Follows the viewport while the header of the compound is out of the view.
  *
  * Rendered above the elements: the compound itself is below them.
  */
@@ -152,12 +200,12 @@ export function CompoundStickyHeader({
   element,
   nodeId,
   selectable,
-  headers: { layer, nodeClickDistance },
+  headers: { layer, top, nodeClickDistance },
   className,
   style,
   ...rest
 }: CompoundStickyHeaderProps) {
-  const header = useStickyHeader(nodeId, element !== null)
+  const header = useStickyHeader(nodeId, top, element !== null)
   const draggable = header?.draggable ?? false
   useDragByHeader(nodeId, element, { draggable, selectable, nodeClickDistance })
   if (!header) {
@@ -166,13 +214,16 @@ export function CompoundStickyHeader({
   return createPortal(
     <div
       {...rest}
-      className={cx(className, stickyHeaderCss({ selectable, draggable }))}
+      className={cx(className, stickyHeaderCss({ isOverContent: header.isOverContent, selectable, draggable }))}
       style={{
         ...style,
-        zIndex: ZIndexes.Max,
-        width: header.width,
+        // Headers of nested compounds are above
+        zIndex: Math.min(ZIndexes.EdgeLabel + 1 + header.level, ZIndexes.Max),
+        width: header.width / header.scale,
         height: HEADER_HEIGHT,
-        transform: `translate(${header.x}px, ${header.y}px)`,
+        transform: `translate(${header.x}px, ${header.y}px) scale(${header.scale})`,
+        // Keeps the shadow at the bottom
+        ...header.hiddenTop > 0 && { clipPath: `inset(${header.hiddenTop / header.scale}px 0 -12px)` },
       }}
     />,
     layer,

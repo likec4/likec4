@@ -4,7 +4,7 @@ import type { BaseNode, BaseNodeProps } from '../base/types'
 import { Builder } from '@likec4/core/builder'
 import { scalar } from '@likec4/core/types'
 import { MantineProvider } from '@mantine/core'
-import { ReactFlowProvider } from '@xyflow/react'
+import { type Node, ReactFlowProvider } from '@xyflow/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
@@ -152,7 +152,7 @@ describe('sticky headers of compounds', () => {
     })
   })
 
-  describe('of a compound that starts to the left of the view', () => {
+  describe('of a compound that is partly out of the view', () => {
     const data = { id: system.id, title: 'System', color: system.color, depth: 1, style: {} }
     const node = {
       id: 'system',
@@ -168,9 +168,13 @@ describe('sticky headers of compounds', () => {
       data,
     } as unknown as BaseNodeProps<BaseNode<RequiredData>>
 
-    const render = (stickyHeaders: StickyHeaders | null) =>
+    const render = (stickyHeaders: StickyHeaders | null, position = node.position, nested: Node[] = []) =>
       renderToStaticMarkup(
-        <ReactFlowProvider initialNodes={[node]} initialEdges={[]} initialWidth={800} initialHeight={600}>
+        <ReactFlowProvider
+          initialNodes={[{ ...node, position }, ...nested]}
+          initialEdges={[]}
+          initialWidth={800}
+          initialHeight={600}>
           <StickyHeadersContext.Provider value={stickyHeaders}>
             <CompoundNodeContainer nodeProps={nodeProps}>
               <CompoundTitle data={data} />
@@ -186,9 +190,25 @@ describe('sticky headers of compounds', () => {
     })
 
     it('stick to the left of the view in the layer', () => {
-      const html = render({ layer: {} as HTMLElement, nodeClickDistance: 2 })
+      const html = render({ layer: {} as HTMLElement, top: 0, nodeClickDistance: 2 })
       expect(html).toContain('data-testid="portal"')
       expect(html).toContain('translate(0px, 20px)')
+    })
+
+    it('stick below the panels, when the top is out of the view', () => {
+      const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -100 })
+      expect(html).toContain('data-testid="portal"')
+      expect(html).toContain('translate(10px, 50px)')
+    })
+
+    it('are pushed out by the header of a nested compound', () => {
+      const nested = { ...node, id: 'system.api', parentId: 'system', position: { x: 10, y: 300 } }
+      const leaf = { ...node, id: 'system.api.db', parentId: 'system.api', position: { x: 10, y: 50 } }
+      const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -280 }, [
+        nested,
+        leaf,
+      ])
+      expect(html).toContain('clip-path:inset(36px')
     })
   })
 })
