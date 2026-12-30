@@ -489,8 +489,8 @@ catalogs:
       specifier: 1.5.5
       version: 1.5.5
     react-error-boundary:
-      specifier: ^6.1.6
-      version: 6.1.6
+      specifier: ^6.1.7
+      version: 6.1.7
     react-resizable-panels:
       specifier: ^4.24.3
       version: 4.24.3
@@ -1055,7 +1055,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       react-resizable-panels:
         specifier: catalog:react
         version: 4.24.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -1522,7 +1522,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       react-resizable-panels:
         specifier: catalog:react
         version: 4.24.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2339,7 +2339,7 @@ importers:
         version: 9.3.1
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       react-resizable-panels:
         specifier: catalog:react
         version: 4.24.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2586,7 +2586,7 @@ importers:
         version: 8.5.33
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       react-resizable-panels:
         specifier: catalog:react
         version: 4.24.3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -3010,7 +3010,7 @@ importers:
         version: 17.0.0(postcss@8.5.33)
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       remeda:
         specifier: catalog:utils
         version: 2.62.4
@@ -3443,7 +3443,7 @@ importers:
         version: 19.3.1(react@19.3.1)
       react-error-boundary:
         specifier: catalog:react
-        version: 6.1.6(@types/react@19.3.3)(react@19.3.1)
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       remeda:
         specifier: catalog:utils
         version: 2.62.4
@@ -9577,8 +9577,8 @@ packages:
     peerDependencies:
       react: 19.3.1
 
-  react-error-boundary@6.1.6:
-    resolution: {integrity: sha512-CDXPnXDGyFIbkwaaJ6u+xgsRmJhSi6YdgUDW1vnyKHfXp1a9pfAlM+ZET2CDu80/A+8iRcmXN0NSY9BCCoWP5A==}
+  react-error-boundary@6.1.7:
+    resolution: {integrity: sha512-S/Z7kh0Sf728dN4+ZM7lUineLs8eaifIeYCqJBpRPqLfazWPLP97b+/Gi+hDiEuvvAiuxW9Blshh1BZQkLOKfA==}
     peerDependencies:
       '@types/react': 19.3.3
       react: 19.3.1
@@ -17185,7 +17185,7 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-error-boundary@6.1.6(@types/react@19.3.3)(react@19.3.1):
+  react-error-boundary@6.1.7(@types/react@19.3.3)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
