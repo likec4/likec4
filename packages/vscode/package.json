@@ -410,7 +410,7 @@
     "@rolldown/plugin-node-polyfills": "catalog:tsdown",
     "@types/node": "catalog:",
     "@types/vscode": "catalog:vscode",
-    "@types/which": "^3.0.4",
+    "@types/which": "^3.0.5",
     "@vscode/extension-telemetry": "^1.5.2",
     "fast-equals": "catalog:utils",
     "langium": "catalog:langium",

@@ -98,7 +98,7 @@
     "@likec4/tsconfig": "workspace:*",
     "@types/fontkit": "catalog:",
     "@types/node": "catalog:",
-    "@types/which": "^3.0.4",
+    "@types/which": "^3.0.5",
     "graphology": "catalog:",
     "graphology-types": "catalog:",
     "tsdown": "catalog:tsdown",
