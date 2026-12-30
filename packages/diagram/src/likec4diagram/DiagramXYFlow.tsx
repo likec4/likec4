@@ -20,7 +20,7 @@ import { shallowEqual } from 'fast-equals'
 import { useRef } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
-import { IS_SERVER, TopPanelsHeight } from '../base/const'
+import { IS_SERVER } from '../base/const'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -116,6 +116,7 @@ const selectXYProps = selectDiagramSnapshot((snapshot) => {
     fitViewPadding: ctx.fitViewPadding,
     enableFitView: ctx.features.enableFitView,
     enableControls: ctx.features.enableControls,
+    enableStickyCompoundHeaders: ctx.features.enableStickyCompoundHeaders,
     ...(controlledViewport && {
       viewport: controlledViewport,
     }),
@@ -162,6 +163,7 @@ export function LikeC4DiagramXYFlow({
     nodesSelectable,
     viewRouting,
     enableControls,
+    enableStickyCompoundHeaders,
     ...props
   } = useDiagramSelector(selectXYProps)
   const isEditorLocked = useEditorActorStateHasTag('locked')
@@ -230,6 +232,7 @@ export function LikeC4DiagramXYFlow({
       className={cx(initialized ? 'initialized' : 'not-initialized')}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
+      stickyHeaders={enableStickyCompoundHeaders}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}
@@ -239,7 +242,6 @@ export function LikeC4DiagramXYFlow({
       background={initialized ? background : 'transparent'}
       // Fitview is handled in onInit
       fitView={false}
-      stickyHeadersTop={enableControls ? TopPanelsHeight : 0}
       onNodeClick={useCallbackRef((e, node) => {
         if (e.isPropagationStopped()) {
           return
