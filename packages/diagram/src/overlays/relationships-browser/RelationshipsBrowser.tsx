@@ -16,18 +16,25 @@ import { IconAlertTriangle, IconCheck, IconChevronLeft, IconChevronRight, IconLi
 import { Panel, ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
 import { AnimatePresence, LayoutGroup, m } from 'motion/react'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
+import { TopPanelsHeight } from '../../base/const'
+import { useNodesInArea } from '../../base/useNodesInArea'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
+import { useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { CompoundNode, ElementNode, EmptyNode, RelationshipEdge } from './custom'
+import { emphasizedEdges } from './emphasized-edges'
 import {
   RelationshipsBrowserActorContext,
   useRelationshipsBrowser,
   useRelationshipsBrowserState,
 } from './hooks'
 import { useRelationshipsView } from './layout'
+import { NodeDetailContext } from './NodeDetailContext'
 import { buildRelationshipUrl } from './relationship-url'
 import { SelectElement } from './SelectElement'
+import { StaticEdges } from './StaticEdges'
 
 const nodeTypes: RelationshipsBrowserTypes.NodeRenderers = {
   element: ElementNode,
@@ -82,13 +89,23 @@ export function RelationshipsBrowser({ actorRef, background = 'dots', actions }:
   )
 }
 
+/**
+ * How many nodes of a large graph may appear per frame
+ */
+const NODES_BATCH = {
+  static: 12,
+  title: 40,
+}
+
 const selector = (state: SnapshotFrom<RelationshipsBrowserActorRef>) => ({
   isActive: state.hasTag('active'),
+  isLarge: state.context.layouted?.isLarge ?? false,
   nodes: state.context.xynodes,
   edges: state.context.xyedges,
 })
 const selectorEq = (a: ReturnType<typeof selector>, b: ReturnType<typeof selector>) =>
   a.isActive === b.isActive &&
+  a.isLarge === b.isLarge &&
   shallowEqual(a.nodes, b.nodes) &&
   shallowEqual(a.edges, b.edges)
 
@@ -99,70 +116,83 @@ const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
   const browser = useRelationshipsBrowser()
   const {
     isActive,
-    nodes,
-    edges,
+    isLarge,
+    nodes: allNodes,
+    edges: allEdges,
   } = useRelationshipsBrowserState(
     selector,
     selectorEq,
   )
+  const isZoomTooSmall = useIsZoomTooSmall()
+  const largeGraphDetail = isZoomTooSmall ? 'title' : 'static'
+  const area = useAreaAroundViewport({ enabled: isLarge })
+  const nodes = useNodesInArea(allNodes, area, NODES_BATCH[largeGraphDetail])
+  const edges = useMemo(() => isLarge ? emphasizedEdges(allEdges) : allEdges, [isLarge, allEdges])
 
   return (
-    <BaseXYFlow<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
-      id={browser.rootElementId}
-      nodes={nodes}
-      edges={edges}
-      className={cx(
-        isActive ? 'initialized' : 'not-initialized',
-        'relationships-browser',
-      )}
-      nodeTypes={nodeTypes}
-      edgeTypes={edgeTypes}
-      fitView={false}
-      onNodeClick={useCallbackRef((_e, node) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.nodeClick', node })
-      })}
-      onEdgeClick={useCallbackRef((_e, edge) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.edgeClick', edge })
-      })}
-      onPaneClick={useCallbackRef((_e) => {
-        _e.stopPropagation()
-        browser.send({ type: 'xyflow.paneClick' })
-      })}
-      onDoubleClick={useCallbackRef((_e) => {
-        browser.send({ type: 'xyflow.paneDblClick' })
-      })}
-      onViewportResize={useCallbackRef(() => {
-        browser.send({ type: 'xyflow.resized' })
-      })}
-      onNodesChange={useCallbackRef((changes) => {
-        browser.send({ type: 'xyflow.applyNodeChanges', changes })
-      })}
-      onEdgesChange={useCallbackRef((changes) => {
-        browser.send({ type: 'xyflow.applyEdgeChanges', changes })
-      })}
-      onEdgeMouseEnter={useCallbackRef((_event, edge) => {
-        if (!edge.data.hovered) {
-          browser.send({ type: 'xyflow.edgeMouseEnter', edge })
-        }
-      })}
-      onEdgeMouseLeave={useCallbackRef((_event, edge) => {
-        if (edge.data.hovered) {
-          browser.send({ type: 'xyflow.edgeMouseLeave', edge })
-        }
-      })}
-      onSelectionChange={useCallbackRef((params) => {
-        browser.send({ type: 'xyflow.selectionChange', ...params })
-      })}
-      nodesDraggable={false}
-      nodesSelectable
-      pannable
-      zoomable
-      background={background}
-    >
-      <RelationshipsBrowserInner actions={actions} />
-    </BaseXYFlow>
+    <NodeDetailContext.Provider value={isLarge ? largeGraphDetail : 'full'}>
+      <BaseXYFlow<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
+        id={browser.rootElementId}
+        nodes={nodes}
+        edges={edges}
+        className={cx(
+          isActive ? 'initialized' : 'not-initialized',
+          'relationships-browser',
+        )}
+        {...isLarge && {
+          ['data-likec4-large-graph']: true,
+        }}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        fitView={false}
+        stickyHeadersTop={TopPanelsHeight}
+        onNodeClick={useCallbackRef((_e, node) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.nodeClick', node })
+        })}
+        onEdgeClick={useCallbackRef((_e, edge) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.edgeClick', edge })
+        })}
+        onPaneClick={useCallbackRef((_e) => {
+          _e.stopPropagation()
+          browser.send({ type: 'xyflow.paneClick' })
+        })}
+        onDoubleClick={useCallbackRef((_e) => {
+          browser.send({ type: 'xyflow.paneDblClick' })
+        })}
+        onViewportResize={useCallbackRef(() => {
+          browser.send({ type: 'xyflow.resized' })
+        })}
+        onNodesChange={useCallbackRef((changes) => {
+          browser.send({ type: 'xyflow.applyNodeChanges', changes })
+        })}
+        onEdgesChange={useCallbackRef((changes) => {
+          browser.send({ type: 'xyflow.applyEdgeChanges', changes })
+        })}
+        onEdgeMouseEnter={useCallbackRef((_event, edge) => {
+          if (!edge.data.hovered) {
+            browser.send({ type: 'xyflow.edgeMouseEnter', edge })
+          }
+        })}
+        onEdgeMouseLeave={useCallbackRef((_event, edge) => {
+          if (edge.data.hovered) {
+            browser.send({ type: 'xyflow.edgeMouseLeave', edge })
+          }
+        })}
+        onSelectionChange={useCallbackRef((params) => {
+          browser.send({ type: 'xyflow.selectionChange', ...params })
+        })}
+        nodesDraggable={false}
+        nodesSelectable
+        pannable
+        zoomable
+        background={background}
+      >
+        {isLarge && <StaticEdges />}
+        <RelationshipsBrowserInner actions={actions} />
+      </BaseXYFlow>
+    </NodeDetailContext.Provider>
   )
 })
 

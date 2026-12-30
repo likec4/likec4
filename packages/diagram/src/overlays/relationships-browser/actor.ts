@@ -32,7 +32,7 @@ import { updateEdges } from '../../base/updateEdges'
 import { updateNodes } from '../../base/updateNodes'
 import { prefersReducedMotion } from '../../likec4diagram/state/navigation-dive'
 import { ViewPadding } from './const'
-import { copyNode, enter, glide, hasLeft, leave, moveBetweenViewports } from './subject-transition'
+import { copyNode, enter, finishRunning, glide, hasLeft, leave, moveBetweenViewports } from './subject-transition'
 import { viewToNodesEdge } from './useViewToNodesEdges'
 
 type XYFLowInstance = ReactFlowInstance<RelationshipsBrowserTypes.AnyNode, RelationshipsBrowserTypes.Edge>
@@ -86,6 +86,17 @@ export const layouter = fromPromise<{
     void xyflow.setViewport(nextviewport)
     parent.send({ type: 'update.xydata', ...data })
     return data
+  }
+
+  // Only nodes of a large graph have handles, others are measured
+  if (update.isLarge || currentNodes.some(n => n.handles)) {
+    // Too much to animate, and React Flow has only a part of the graph
+    await xyflow.setViewport(nextviewport)
+    if (domNode) {
+      // The transition it interrupts has left the canvas faded out
+      finishRunning(domNode)
+    }
+    return next
   }
 
   const nextSubjectNode =
@@ -286,19 +297,25 @@ const updateView = () =>
   })
 
 /**
- * The layouter replaces the nodes, on its way to the new layout
+ * The layouter replaces the nodes, on its way to the new layout.
+ * To and from a large graph there is no transition, and `StaticEdges` needs the nodes together with their layout
  */
 const updateLayouted = () =>
-  machine.assign(({ event }) => {
+  machine.assign(({ context, event }) => {
     assertEvent(event, 'update.view')
     return {
       layouted: event.layouted,
+      ...(event.layouted.isLarge || context.layouted?.isLarge) && viewToNodesEdge(event.layouted),
     }
   })
 
 const xyflowUpdateNodeInternals = () =>
   machine.createAction(({ context }) => {
     invariant(context.xystore, 'xystore is not initialized')
+    if (context.layouted?.isLarge) {
+      // Ports are known from the layout
+      return
+    }
     const { domNode, updateNodeInternals } = context.xystore.getState()
     const nodeIds = new Set(context.xyedges.flatMap((e) => [e.source, e.target]))
 
@@ -535,7 +552,8 @@ const _relationshipsBrowserLogic = machine.createMachine({
                           dimmed: false,
                         })
                       }
-                      return hasDimmed && !edge.selected ? Base.setDimmed(edge, 'immediate') : edge
+                      const other = Base.setHovered(edge, false)
+                      return hasDimmed && !edge.selected ? Base.setDimmed(other, 'immediate') : other
                     })
                   },
                 }),

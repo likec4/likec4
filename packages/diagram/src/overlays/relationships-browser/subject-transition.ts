@@ -78,12 +78,12 @@ const nodeElements = (domNode: HTMLElement) =>
   [...domNode.querySelectorAll<HTMLElement>('.react-flow__node')].map(el => ({ id: el.dataset['id'] ?? '', el }))
 
 /**
- * Hides the edges and their labels, at once. On their layers and by the visibility, that is inherited: XYFlow
+ * Hides the edges, their labels and the sticky headers (they are outside of the nodes), at once. On their layers and by the visibility, that is inherited: XYFlow
  * mounts the edges anew on the way, and the layers have no box (`display: contents`) for the opacity to work
  */
 const hideEdges = (domNode: HTMLElement, timing: KeyframeAnimationOptions): Animation[] =>
-  [...domNode.querySelectorAll('.react-flow__edges, .react-flow__edgelabel-renderer')].map(layer =>
-    layer.animate({ visibility: ['hidden', 'hidden'] }, timing)
+  [...domNode.querySelectorAll('.react-flow__edges, .likec4-edge-label-layer, .likec4-sticky-headers-layer')].map(
+    layer => layer.animate({ visibility: ['hidden', 'hidden'] }, timing),
   )
 
 /** Keeps the edges hidden for the `delay`, then fades them in */
@@ -91,7 +91,7 @@ function revealEdges(domNode: HTMLElement, delay: number): Animation[] {
   const hidden = hideEdges(domNode, { duration: delay })
   Promise.all(hidden.map(a => a.finished)).then(
     () => {
-      domNode.querySelectorAll('.react-flow__edges > *, .react-flow__edgelabel-renderer > *').forEach(el => {
+      domNode.querySelectorAll('.react-flow__edges > *, .likec4-edge-label-layer > *').forEach(el => {
         el.animate([{ opacity: 0, offset: 0 }], { duration: EDGES_FADE_IN, easing: 'ease-out' })
       })
     },
@@ -187,7 +187,10 @@ export function copyNode(domNode: HTMLElement, nodeId: string, place: Rect): HTM
   return copy
 }
 
-function finishRunning(domNode: HTMLElement) {
+/**
+ * Ends the transition at once, whatever it has hidden is visible again
+ */
+export function finishRunning(domNode: HTMLElement) {
   const run = running.get(domNode)
   running.delete(domNode)
   run?.animations.forEach(a => a.cancel())

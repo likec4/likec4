@@ -21,7 +21,7 @@ import { shallowEqual } from 'fast-equals'
 import { useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
-import { IS_SERVER } from '../base/const'
+import { IS_SERVER, TopPanelsHeight } from '../base/const'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -272,6 +272,7 @@ export function LikeC4DiagramXYFlow({
       // Fitview is handled in onInit
       fitView={false}
       {...defaultViewport && { defaultViewport }}
+      stickyHeadersTop={enableControls ? TopPanelsHeight : 0}
       onNodeClick={useCallbackRef((e, node) => {
         if (e.isPropagationStopped()) {
           return

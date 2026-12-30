@@ -2,7 +2,7 @@ import { scalar } from '@likec4/core'
 import { Builder } from '@likec4/core/builder'
 import { LikeC4Model } from '@likec4/core/model'
 import { describe, expect, it } from 'vitest'
-import { endpointFqn, getEndpointId } from './endpoints'
+import { endpointFqn, getEndpoint } from './endpoints'
 
 const parsed = Builder
   .specification({
@@ -11,10 +11,10 @@ const parsed = Builder
   })
   .model(({ system, component, rel }, _) =>
     _(
-      system('source'),
-      system('two').with(
+      system('source', 'Ordering'),
+      system('two', 'Inventory').with(
         component('params').with(
-          component('counter'),
+          component('counter', 'Stock counter'),
         ),
       ),
       rel('source', 'two'),
@@ -24,8 +24,8 @@ const parsed = Builder
     _(
       env('prod').with(
         vm('vm').with(
-          instanceOf('source'),
-          instanceOf('two1', 'two'),
+          instanceOf('source', 'source', { title: '   ' }),
+          instanceOf('two1', 'two', { title: 'Production inventory' }),
         ),
       ),
     )
@@ -65,20 +65,30 @@ describe('relationship popover endpoints', () => {
     expect(endpointFqn(toInstance.target)).toBe('prod.vm.two1')
   })
 
-  it('shortens an element inside an instance from the node it is drawn on', () => {
-    expect(getEndpointId(toInside, 'target', { id: 'prod.vm.two1' as scalar.NodeId })).toEqual({
-      full: 'prod.vm.two1.params.counter',
-      short: 'two1.params.counter',
+  it('uses the title of the nested element or the instance itself', () => {
+    const node = { id: scalar.NodeId('prod.vm.two1') }
+    expect(getEndpoint(toInside, 'target', node)).toEqual({
+      id: 'prod.vm.two1.params.counter',
+      label: 'Stock counter',
     })
-    expect(getEndpointId(toInside, 'target', { id: 'prod.vm' as scalar.NodeId })).toEqual({
-      full: 'prod.vm.two1.params.counter',
-      short: 'vm.two1.params.counter',
+    expect(getEndpoint(toInstance, 'target', node)).toEqual({
+      id: 'prod.vm.two1',
+      label: 'Production inventory',
     })
   })
 
-  it('shortens model relationships from the element of the node', () => {
+  it('falls back to the path from the diagram node for a blank title', () => {
+    expect(getEndpoint(toInside, 'source', { id: scalar.NodeId('prod.vm') })).toEqual({
+      id: 'prod.vm.source',
+      label: 'vm.source',
+    })
+  })
+
+  it('uses the titles of the model relationship endpoints', () => {
     const relation = [...model.relationships()][0]!
-    expect(getEndpointId(relation, 'target', { id: 'whatever' as scalar.NodeId, modelRef: scalar.Fqn('two') }))
-      .toEqual({ full: 'two', short: 'two' })
+    expect(getEndpoint(relation, 'source', { id: scalar.NodeId('source'), modelRef: scalar.Fqn('source') }))
+      .toEqual({ id: 'source', label: 'Ordering' })
+    expect(getEndpoint(relation, 'target', { id: scalar.NodeId('two'), modelRef: scalar.Fqn('two') }))
+      .toEqual({ id: 'two', label: 'Inventory' })
   })
 })

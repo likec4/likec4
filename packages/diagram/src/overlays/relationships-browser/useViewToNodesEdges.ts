@@ -9,10 +9,11 @@ import {
 import { hasAtLeast } from 'remeda'
 import { ZIndexes } from '../../base/const'
 import { LayoutRelationshipsViewResult } from './layout'
+import { portHandles } from './ports'
 
 // const nodeZIndex = (node: DiagramNode) => node.level - (node.children.length > 0 ? 1 : 0)
 export function viewToNodesEdge(
-  view: Pick<LayoutRelationshipsViewResult, 'nodes' | 'edges'>,
+  view: Pick<LayoutRelationshipsViewResult, 'nodes' | 'edges' | 'isLarge'>,
 ): {
   xynodes: RelationshipsBrowserTypes.AnyNode[]
   xyedges: RelationshipsBrowserTypes.Edge[]
@@ -58,17 +59,24 @@ export function viewToNodesEdge(
     }
 
     const id = node.id
+    const size = view.isLarge
+      // Same as measured by the browser
+      ? { width: Math.round(node.width), height: Math.round(node.height) }
+      : { width: node.width, height: node.height }
 
     const base = {
       id,
       position,
       zIndex: isCompound ? ZIndexes.Compound : ZIndexes.Element,
-      style: {
-        width: node.width,
-        height: node.height,
-      },
-      initialWidth: node.width,
-      initialHeight: node.height,
+      style: size,
+      initialWidth: size.width,
+      initialHeight: size.height,
+      // React Flow does not measure nodes with known sizes and handles
+      ...(view.isLarge && {
+        ...size,
+        measured: size,
+        handles: portHandles(isCompound ? 'compound' : 'element', size, node.ports),
+      }),
       ...(parent && {
         parentId: parent.id,
       }),

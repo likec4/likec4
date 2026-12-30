@@ -6,6 +6,7 @@ import type { RelationshipsBrowserTypes } from '../../overlays/relationships-bro
 import type { TestDiagram } from './__tests__/fixtures'
 import { scalar } from '@likec4/core/types'
 import { describe } from 'vitest'
+import { LayoutRelationshipsViewResult } from '../../overlays/relationships-browser/layout'
 import { defaultBounds, it, mockCanvas } from './__tests__/fixtures'
 
 /**
@@ -26,6 +27,7 @@ function openRelationshipsBrowser(diagram: TestDiagram) {
     type: 'update.view',
     layouted: {
       subject: scalar.Fqn('system'),
+      isLarge: false,
       subjectExistsInScope: true,
       nodes: [],
       edges: [],
@@ -53,6 +55,39 @@ describe('relationship browser scope', () => {
     const browser = openRelationshipsBrowser(diagram)
 
     expect(browser.getSnapshot().context.scope).toBe('view')
+  })
+})
+
+describe('relationship browser of a large graph', () => {
+  const largeView: LayoutRelationshipsViewResult = {
+    subject: scalar.Fqn('system'),
+    isLarge: true,
+    subjectExistsInScope: true,
+    nodes: [{
+      id: scalar.Fqn('subjects-system'),
+      parent: null,
+      kind: LayoutRelationshipsViewResult.Empty,
+      children: [],
+      column: 'subjects',
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 50,
+      ports: { in: [], out: [] },
+    } as unknown as LayoutRelationshipsViewResult.Node],
+    edges: [],
+    bounds: defaultBounds,
+  }
+
+  it('has the nodes at once with their layout, static edges are drawn between them', ({ createDiagram, expect }) => {
+    const diagram = createDiagram({ features: { enableRelationshipBrowser: true } })
+    const browser = openRelationshipsBrowser(diagram)
+
+    browser.send({ type: 'update.view', layouted: largeView })
+
+    const { layouted, xynodes } = browser.getSnapshot().context
+    expect(layouted).toBe(largeView)
+    expect(xynodes.map(n => n.id)).toEqual(['subjects-system'])
   })
 })
 

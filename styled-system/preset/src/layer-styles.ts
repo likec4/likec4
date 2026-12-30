@@ -308,10 +308,6 @@ export const layerStyles = /* @__PURE__ */ defineLayerStyles({
             borderRadius: 'md',
             paddingInline: '2',
           },
-          _reduceGraphicsOnPan: {
-            boxShadow: 'none',
-            borderRadius: '0',
-          },
         },
       },
       action: {

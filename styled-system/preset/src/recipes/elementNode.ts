@@ -30,11 +30,6 @@ export const elementNode = defineRecipe({
         pointerEvents: 'all',
       },
     },
-    _reduceGraphicsOnPan: {
-      _before: {
-        display: 'none',
-      },
-    },
 
     [`:where(.react-flow__node.selectable:not(.dragging)) &`]: {
       cursor: 'pointer',
