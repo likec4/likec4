@@ -4,9 +4,10 @@ import { styled } from '@likec4/styles/jsx'
 import { ScrollArea } from '@mantine/core'
 import { IconArrowRight } from '@tabler/icons-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { useEffect, useState } from 'react'
+import { type MouseEvent, type RefObject, useEffect, useState } from 'react'
 import { ShapeMark } from '../elements/ShapeMark'
 import { Key } from '../ui/keys'
+import { useAimedHover } from './aimed-hover'
 import { type ListRow, deploymentCaption, GROUP_HITS, hitDomId, SCOPE_LABELS } from './list-rows'
 import { type SearchGroup, type SearchHit, splitMatch } from './model-search'
 
@@ -17,18 +18,22 @@ const HIT_HEIGHT = 44
 /**
  * The results, with the titles of their groups, in a scroll area: only the rows in sight (and a few more)
  * are rendered. The focus stays in the search field, the active row is scrolled into sight.
+ * The pointer makes a row active, but not on its way to the preview (see `useAimedHover`).
  */
-export function ResultList({ rows, total, active, query, onHover, onPick, empty }: {
+export function ResultList({ rows, total, active, query, aimAt, onHover, onPick, empty }: {
   rows: ReadonlyArray<ListRow>
   /** How many rows ↑ ↓ go through */
   total: number
   /** Index of the active row, -1 if none */
   active: number
   query: string
+  /** The preview of the active row, beside the results */
+  aimAt: RefObject<HTMLElement | null>
   onHover: (index: number) => void
   onPick: (index: number) => void
   empty: string
 }) {
+  const aim = useAimedHover({ active, onHover, target: aimAt })
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -74,6 +79,7 @@ export function ResultList({ rows, total, active, query, onHover, onPick, empty 
       type="hover"
       overscrollBehavior="contain"
       className={resultsClass}
+      onMouseLeave={aim.leave}
     >
       {rows.length === 0 && <styled.p margin="0" padding="4" textStyle="control" color="text.dimmed">{empty}</styled.p>}
       <div
@@ -112,7 +118,7 @@ export function ResultList({ rows, total, active, query, onHover, onPick, empty 
                     index={row.index}
                     setSize={total}
                     selected={row.index === active}
-                    onHover={() => onHover(row.index)}
+                    onHover={e => aim.over(e, row.index)}
                     onPick={() => onPick(row.index)}
                   />
                 )
@@ -123,7 +129,7 @@ export function ResultList({ rows, total, active, query, onHover, onPick, empty 
                     setSize={total}
                     query={query}
                     selected={row.index === active}
-                    onHover={() => onHover(row.index)}
+                    onHover={e => aim.over(e, row.index)}
                     onPick={() => onPick(row.index)}
                   />
                 )}
@@ -155,7 +161,7 @@ function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
   index: number
   setSize: number
   selected: boolean
-  onHover: () => void
+  onHover: (event: MouseEvent) => void
   onPick: () => void
 }) {
   return (
@@ -167,7 +173,8 @@ function MoreRow({ group, index, setSize, selected, onHover, onPick }: {
       aria-posinset={index + 1}
       data-selected={selected || undefined}
       onMouseDown={e => e.preventDefault()}
-      onMouseMove={selected ? undefined : onHover}
+      // on the active row too: the pointer leaves for the preview from it
+      onMouseMove={onHover}
       onClick={onPick}
     >
       <styled.span display="inline-flex" flex="none" width="[16px]" justifyContent="center" color="text.dimmed">
@@ -188,7 +195,7 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
   setSize: number
   query: string
   selected: boolean
-  onHover: () => void
+  onHover: (event: MouseEvent) => void
   onPick: () => void
 }) {
   const styles = useLikeC4Styles()
@@ -235,7 +242,8 @@ function HitRow({ hit, index, setSize, query, selected, onHover, onPick }: {
       data-selected={selected || undefined}
       // the focus stays in the search field
       onMouseDown={e => e.preventDefault()}
-      onMouseMove={selected ? undefined : onHover}
+      // on the active row too: the pointer leaves for the preview from it
+      onMouseMove={onHover}
       onClick={onPick}
     >
       {/* the icon in the line of the title, the caption under the title */}

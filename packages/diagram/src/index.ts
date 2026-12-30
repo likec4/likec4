@@ -183,7 +183,7 @@ export { SearchPanelContent } from './search/Search'
 export { SearchControl } from './components/SearchControl'
 
 export { createViewSearch, viewTitleWithFolder } from './search/components/utils'
-export { createFuzzySearch } from './search/fuzzy'
+export { createFuzzySearch, createRankedSearch, type SearchExpression } from './search/fuzzy'
 export { matchesMetadataSearch, METADATA_SEARCH_PREFIX } from './search/metadata-search'
 
 export { DefaultMantineProvider, LikeC4MantineProvider } from './LikeC4MantineProvider'

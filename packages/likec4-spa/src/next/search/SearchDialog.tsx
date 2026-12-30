@@ -1,89 +1,58 @@
-import type { LastSearch } from '../state/dock'
 import { styled } from '@likec4/styles/jsx'
+import { useStore } from '@nanostores/react'
 import { IconSearch } from '@tabler/icons-react'
 import { m } from 'motion/react'
-import { type ComponentProps, useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { type ComponentProps, useEffect, useRef, useState } from 'react'
 import { useProjectModel } from '../../hooks'
 import { selectDockShell, useShellSelector } from '../state/ctx'
-import { FilterChips } from './FilterChips'
 import { HitActions } from './HitActions'
-import { GROUP_HITS, hitDomId, listRows } from './list-rows'
+import { GROUP_HITS, hitDomId } from './list-rows'
 import {
-  type SearchFilter,
-  type SearchScope,
-  createModelSearchIndex,
-  queryFromRequest,
   SEARCH_SCOPES,
-  searchModel,
-  typedFilterToken,
 } from './model-search'
+import { QuickFilters } from './QuickFilters'
 import { ResultList } from './ResultList'
 import { ScopeTabs } from './ScopeTabs'
+import { useSearchStore } from './search-store'
 import { SearchField } from './SearchField'
 import { SearchFooter } from './SearchFooter'
 import { SearchPreview } from './SearchPreview'
 import { type Action, useHitActions } from './useHitActions'
 
 /**
- * What the search opens with: the request of the diagram, or the search as it was left
+ * What the diagram asked the search for (a tag clicked); empty when it opens as it was left
  */
-const selectSearchStart = selectDockShell(dock => ({
-  request: dock.search ? dock.searchRequest : '',
-  last: dock.lastSearch,
-}))
+const selectSearchRequest = selectDockShell(dock => dock.search ? dock.searchRequest : '')
 
 /**
- * @param onClose closes the search: as it is left (`last`), or cancelled with Escape (`null`, forgotten)
+ * @param onClose closes the search. Its store keeps it as it is left; Escape cancels it, and it is forgotten
  */
-export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | null) => void }) {
+export function SearchDialog({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const actionsRef = useRef<HTMLDivElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
   const model = useProjectModel()
-  const index = useMemo(() => createModelSearchIndex(model), [model])
-  // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model,
-  // else with the search as it was left in this project
-  const { request, last } = useShellSelector(selectSearchStart)
-  const [initial] = useState((): Omit<LastSearch, 'projectId'> =>
-    request === '' && last?.projectId === model.projectId
-      ? last
-      : { ...queryFromRequest(index.facets, request), scope: 'all' }
-  )
-  const [query, setQuery] = useState(initial.text)
-  const [filters, setFilters] = useState<ReadonlyArray<SearchFilter>>(initial.filters)
-  const [scope, setScope] = useState<SearchScope>(initial.scope)
-  /** Closes the search as it is now, to open with it again */
-  const onClose = useEffectEvent(() => close({ projectId: model.projectId, text: query, filters, scope }))
-  const [active, setActive] = useState(0)
-  const deferredQuery = useDeferredValue(query, query)
-  const { rows, counts, items } = useMemo(
-    () => {
-      const { groups, counts } = searchModel(index, { text: deferredQuery, filters }, scope)
-      const rows = listRows(groups)
-      // what ↑ ↓ go through: the hits, and the rows that show all of a group
-      const items = rows.filter(r => r.type !== 'title')
-      return { rows, counts, items }
-    },
-    [index, deferredQuery, filters, scope],
-  )
-
-  /** The filter typed at the end of the text becomes a chip */
-  const addFilter = (filter: SearchFilter) => {
-    setFilters(current => [...current, filter])
-    // the token in the text now: the suggestions follow the deferred text, which may lag behind
-    setQuery(q => q.slice(0, q.length - (typedFilterToken(q)?.length ?? 0)))
-    setActive(0)
-  }
-  const clearFilters = () => {
-    setFilters([])
-    setActive(0)
-  }
-  const removeFilter = (filter: SearchFilter) => {
-    setFilters(current => current.filter(f => f !== filter))
-    setActive(0)
-  }
-
-  const activeIndex = Math.min(active, items.length - 1)
+  // the search of this model, as it was left: what is typed, the filters, the scope, and what they find
+  const store = useSearchStore()
+  // opens with what the diagram asked for (a tag clicked), as a chip if it is a filter of the model
+  const request = useShellSelector(selectSearchRequest)
+  useState(() => {
+    if (request !== '') {
+      store.ask(request)
+    }
+  })
+  const index = useStore(store.$index)
+  const query = useStore(store.$text)
+  // the text the hits are of: the search follows the typing
+  const searchedQuery = useStore(store.$searchedText)
+  const filters = useStore(store.$filters)
+  const scope = useStore(store.$scope)
+  const counts = useStore(store.$counts)
+  const rows = useStore(store.$rows)
+  // what ↑ ↓ go through, and which of them the keys act on
+  const items = useStore(store.$items)
+  const activeIndex = useStore(store.$active)
   const item = items[activeIndex] ?? null
   const current = item?.type === 'hit' ? item.hit : null
   const hitActions = useHitActions(model, current, onClose)
@@ -92,16 +61,13 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
       label: `Show all ${item.group.total} ${GROUP_HITS[item.group.scope]}`,
       keys: '↵',
       // as Tab to its scope, on the first of those that were not shown
-      run: () => {
-        setScope(item.group.scope)
-        setActive(item.group.hits.length)
-      },
+      run: () => store.showAll(item.group.scope),
     }]
     : hitActions
 
   // the search as it was left comes back selected: typing starts a new one, an arrow edits it
   useEffect(() => {
-    if (initial.text !== '' && request === '') {
+    if (query !== '' && request === '') {
       inputRef.current?.select()
     }
   }, [])
@@ -115,19 +81,10 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
     return () => dialog?.close()
   }, [])
 
-  const changeQuery = (value: string) => {
-    setQuery(value)
-    setActive(0)
-  }
-  const changeScope = (next: SearchScope) => {
-    setScope(next)
-    setActive(0)
-  }
   const moveScope = (delta: 1 | -1) => {
     const next = (SEARCH_SCOPES.indexOf(scope) + delta + SEARCH_SCOPES.length) % SEARCH_SCOPES.length
-    changeScope(SEARCH_SCOPES[next] ?? 'all')
+    store.setScope(SEARCH_SCOPES[next] ?? 'all')
   }
-  const move = (delta: 1 | -1) => setActive(a => Math.max(0, Math.min(items.length - 1, a + delta)))
   const run = (n: number) => actions[n]?.run()
 
   const focusActions = (): boolean => {
@@ -148,7 +105,8 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
       // Escape cancels it: the search is forgotten
       onCancel={e => {
         e.preventDefault()
-        close(null)
+        store.reset()
+        onClose()
       }}
       // a click on the backdrop closes it
       onClick={e => e.target === e.currentTarget && onClose()}
@@ -170,31 +128,37 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
             ref={inputRef}
             index={index}
             query={query}
-            deferredQuery={deferredQuery}
+            deferredQuery={searchedQuery}
             filters={filters}
             activeDescendant={item ? hitDomId(activeIndex) : undefined}
-            onQueryChange={changeQuery}
-            onAddFilter={addFilter}
-            onRemoveFilter={removeFilter}
-            onMove={move}
+            onQueryChange={store.setText}
+            onAddFilter={store.addFilter}
+            onRemoveFilter={store.removeFilter}
+            onMove={store.move}
             onMoveScope={moveScope}
             onRun={run}
             onFocusActions={focusActions}
           />
-          <ScopeTabs scope={scope} counts={counts} onChange={changeScope} />
+          <ScopeTabs scope={scope} counts={counts} onChange={store.setScope} />
         </Header>
 
-        <FilterChips filters={filters} onRemove={removeFilter} onClear={clearFilters} />
+        <QuickFilters
+          facets={index.facets}
+          filters={filters}
+          onToggle={store.toggleFilter}
+          onClear={store.clearFiltersOf}
+        />
 
         <Body>
           <ResultList
             rows={rows}
             total={items.length}
             active={activeIndex}
-            query={deferredQuery}
-            onHover={setActive}
+            query={searchedQuery}
+            aimAt={previewRef}
+            onHover={store.setActive}
             // the pointer made it the active one already: its first action
-            onPick={i => i === activeIndex ? run(0) : setActive(i)}
+            onPick={i => i === activeIndex ? run(0) : store.setActive(i)}
             empty={query.trim() === '' && filters.length === 0
               ? 'Nothing to show here.'
               : query.trim() === ''
@@ -203,9 +167,14 @@ export function SearchDialog({ onClose: close }: { onClose: (last: LastSearch | 
           />
 
           <SearchPreview
+            ref={previewRef}
             item={item}
             actions={
-              <HitActions ref={actionsRef} actions={actions} onLeave={() => inputRef.current?.focus()} onMove={move} />
+              <HitActions
+                ref={actionsRef}
+                actions={actions}
+                onLeave={() => inputRef.current?.focus()}
+                onMove={store.move} />
             }
             onClose={onClose}
           />

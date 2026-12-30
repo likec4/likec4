@@ -29,7 +29,7 @@ This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagra
 - `nanostores` are this package's primary reactive primitive. Use atoms for state that crosses route boundaries or needs to survive HMR, such as the project and view atoms in `context/atoms.ts`.
 - Keep atom modules small and HMR-friendly.
 - Use React `useState` and `useReducer` only for local UI state inside a single page or component.
-- XState is only for the docking shell: its machines live in `src/next/state/`. Do not add machines elsewhere in this package; diagram-side machines live in `@likec4/diagram`. The workspace search keeps its state in an `@xstate/store` (`components/workspace-search/store.ts`).
+- XState is only for the docking shell: its machines live in `src/next/state/`. Do not add machines elsewhere in this package; diagram-side machines live in `@likec4/diagram`. The workspace search keeps its state in an `@xstate/store` (`components/workspace-search/store.ts`). The search of the docking shell keeps its state in nanostores atoms, one store for the model atom of a project (`next/search/search-store.ts`): the index, what is typed and picked, the hits and the active one.
 
 ## Docking shell (`src/next/`)
 

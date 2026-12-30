@@ -1,5 +1,4 @@
 import type { ViewPaddings } from '@likec4/diagram'
-import type { SearchFilter, SearchScope } from '../search/model-search'
 import { shallowEqual } from 'fast-equals'
 import { z } from 'zod'
 
@@ -97,10 +96,6 @@ export interface DockState {
    * What the search opens with: what the diagram asked for (a tag), empty from the top bar
    */
   readonly searchRequest: string
-  /**
-   * The search as it was left (not cancelled): it opens with it again, in the same project
-   */
-  readonly lastSearch: LastSearch | null
 }
 
 /**
@@ -119,16 +114,6 @@ export type LeftDockSection = 'views' | 'elements'
  * - `closed`
  */
 export type InspectorMode = 'closed' | 'peek' | 'pinned' | 'expanded'
-
-/**
- * The search as it was left: its text, filters and scope, in a project
- */
-export interface LastSearch {
-  readonly projectId: string
-  readonly text: string
-  readonly filters: ReadonlyArray<SearchFilter>
-  readonly scope: SearchScope
-}
 
 /**
  * What the layout follows of the active tab
@@ -165,10 +150,7 @@ export type DockEvent =
    */
   | { type: 'dock.centerMeasured'; insets: Insets; shellWidth: number }
   | { type: 'dock.openSearch'; request?: string | undefined }
-  /**
-   * The search closes, as it was left (to open with it again), or cancelled (`last` is null: it is forgotten)
-   */
-  | { type: 'dock.closeSearch'; last?: LastSearch | null | undefined }
+  | { type: 'dock.closeSearch' }
   /**
    * The active tab changed what the layout follows of it, or another tab became active
    */
@@ -189,7 +171,6 @@ export const initialDock: DockState = {
   resizing: false,
   search: false,
   searchRequest: '',
-  lastSearch: null,
 }
 
 const clamp = (value: number, { min, max }: { min: number; max: number }): number =>
@@ -228,7 +209,7 @@ export function reduceDock(dock: DockState, event: DockEvent): DockState {
     case 'dock.openSearch':
       return dock.search ? dock : { ...dock, search: true, searchRequest: event.request ?? '' }
     case 'dock.closeSearch':
-      return dock.search ? { ...dock, search: false, lastSearch: event.last ?? null } : dock
+      return dock.search ? { ...dock, search: false } : dock
     case 'dock.followTab': {
       const { walkthrough, leftOpen, inspector, inspectorPinned } = event.layout
       let next = dock

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   type SearchFilter,
   ALL_SCOPE_LIMIT,
+  countModel,
   createModelSearchIndex,
   queryFromRequest,
   searchModel as search,
@@ -45,14 +46,18 @@ const model = Builder
 
 const index = createModelSearchIndex(model)
 
+/** The search, with the counts of every scope: inside a scope they are counted apart, as the dialog does */
 const searchModel = (
   idx: typeof index,
   text: string,
   scope: Parameters<typeof search>[2],
   filters: SearchFilter[] = [],
-) => search(idx, { text, filters }, scope)
+) => {
+  const result = search(idx, { text, filters }, scope)
+  return { ...result, counts: result.counts ?? countModel(idx, { text, filters }) }
+}
 
-const ids = (result: ReturnType<typeof search>, scope: string) =>
+const ids = (result: Pick<ReturnType<typeof search>, 'groups'>, scope: string) =>
   result.groups.find(g => g.scope === scope)?.hits.map(h => h.id) ?? []
 
 describe('searchModel', () => {
@@ -80,11 +85,12 @@ describe('searchModel', () => {
   it('matches a letter or two at the start of a word, not anywhere', () => {
     // "o" is in Storefront, Shop and Orders DB, but starts only "Orders"
     expect(ids(searchModel(index, 'o', 'elements'), 'elements')).toEqual(['shop.db'])
-    expect(ids(searchModel(index, 'sh', 'elements'), 'elements')).toEqual(['shop', 'shop.api'])
-    expect(ids(searchModel(index, 'sh a', 'elements'), 'elements')).toEqual(['shop.api'])
+    // "sh" starts Shop: the elements inside it have it in their path and their identifier, after it
+    expect(ids(searchModel(index, 'sh', 'elements'), 'elements')).toEqual(['shop', 'shop.api', 'shop.web', 'shop.db'])
+    expect(ids(searchModel(index, 'sh a', 'elements'), 'elements')[0]).toBe('shop.api')
   })
 
-  it('matches a longer word anywhere in a word, fuzzy only if nothing has it', () => {
+  it('matches a longer word anywhere in a word, and with a typo', () => {
     expect(ids(searchModel(index, 'front', 'elements'), 'elements')).toEqual(['shop.web'])
     // a typo
     expect(ids(searchModel(index, 'storfront', 'elements'), 'elements')).toContain('shop.web')
@@ -202,9 +208,18 @@ describe('deployment model', () => {
   })
 
   it('finds them by title and by id', () => {
-    expect(ids(searchModel(deployed, 'europe', 'deployment'), 'deployment')).toEqual(['prod.eu'])
-    // the last part of the id, as an element
-    expect(ids(searchModel(deployed, 'eu', 'deployment'), 'deployment')).toEqual(['prod.eu'])
+    // the zone by its title, then what is in it (the title is in their path)
+    expect(ids(searchModel(deployed, 'europe', 'deployment'), 'deployment')).toEqual([
+      'prod.eu',
+      'prod.eu.api',
+      'prod.eu.primary',
+    ])
+    // the last part of the id, as an element; and what is in it has it in its identifier
+    expect(ids(searchModel(deployed, 'eu', 'deployment'), 'deployment')).toEqual([
+      'prod.eu',
+      'prod.eu.api',
+      'prod.eu.primary',
+    ])
     // the whole id is no title: the fuzzy search has it
     expect(ids(searchModel(deployed, 'prod.eu.primary', 'deployment'), 'deployment')[0]).toBe('prod.eu.primary')
   })

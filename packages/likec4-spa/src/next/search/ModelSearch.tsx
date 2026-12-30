@@ -22,7 +22,7 @@ export function ModelSearch() {
   // it stays while it plays its exit
   return (
     <AnimatePresence>
-      {open && <SearchDialog key="search" onClose={last => closeSearch({ last })} />}
+      {open && <SearchDialog key="search" onClose={closeSearch} />}
     </AnimatePresence>
   )
 }

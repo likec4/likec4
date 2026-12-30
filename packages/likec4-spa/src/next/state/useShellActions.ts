@@ -1,4 +1,4 @@
-import type { Insets, LastSearch, LeftDockSection } from './dock'
+import type { Insets, LeftDockSection } from './dock'
 import type { NavigateToParams } from './shell.machine'
 import { useMemo } from 'react'
 import { useShellActor } from './ctx'
@@ -17,7 +17,7 @@ export function useShellActions() {
     centerMeasured: ({ insets, shellWidth }: { insets: Insets; shellWidth: number }) =>
       shell.send({ type: 'dock.centerMeasured', insets, shellWidth }),
     openSearch: ({ request }: { request?: string } = {}) => shell.send({ type: 'dock.openSearch', request }),
-    closeSearch: ({ last }: { last?: LastSearch | null } = {}) => shell.send({ type: 'dock.closeSearch', last }),
+    closeSearch: () => shell.send({ type: 'dock.closeSearch' }),
     navigateTo: (params: NavigateToParams) => shell.send({ type: 'navigateTo', params }),
   }), [shell])
 }

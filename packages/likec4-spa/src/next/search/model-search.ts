@@ -1,9 +1,9 @@
 import type { Color, DeploymentFqn, ElementShape, Fqn, RelationId, ViewId } from '@likec4/core/types'
 import type { Writable } from 'type-fest'
-import { parentFqn } from '@likec4/core'
+import { nameFromFqn, parentFqn } from '@likec4/core'
 import { type LikeC4Model, isLikeC4ViewsFolder } from '@likec4/core/model'
 import { compareNatural } from '@likec4/core/utils'
-import { createFuzzySearch, matchesMetadataSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
+import { type SearchExpression, createRankedSearch, METADATA_SEARCH_PREFIX } from '@likec4/diagram'
 import { entries, sort } from 'remeda'
 
 export type SearchScope = 'all' | 'elements' | 'views' | 'relationships' | 'deployment'
@@ -130,10 +130,8 @@ export interface ModelSearchIndex {
   readonly deployment: ReadonlyArray<DeploymentHit>
   /** Tags, kinds and metadata values of the model, the most used first */
   readonly facets: ReadonlyArray<Facet>
-  fuzzyElements(text: string): ElementHit[]
-  fuzzyViews(text: string): ViewHit[]
-  fuzzyRelationships(text: string): RelationshipHit[]
-  fuzzyDeployment(text: string): DeploymentHit[]
+  /** What Fuse finds among all of them by a query of its own (see `TEXT_KEYS`), the best first */
+  readonly search: ReturnType<typeof createRankedSearch<SearchHit>>
 }
 
 /** How many hits of each group the scope of all shows */
@@ -143,8 +141,8 @@ export const ALL_SCOPE_LIMIT = 8
 export const SCOPE_LIMIT = 200
 
 /**
- * A word of the text this long matches anywhere in a word; a shorter one only at the start of a word
- * (a letter anywhere is in almost everything)
+ * A word of the text this long is looked for fuzzily: anywhere in a word, and with a typo.
+ * A shorter one only at the start of a word (a letter or two anywhere are in almost everything)
  */
 export const INSIDE_WORD_FROM = 3
 
@@ -178,6 +176,166 @@ function collectFacets(hits: ReadonlyArray<SearchHit>): Facet[] {
     (a, b) => b.count - a.count || compareNatural(a.token, b.token),
   )
 }
+
+/** Nothing to look in: Fuse skips an empty value */
+const none: ReadonlyArray<string> = []
+
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' })
+
+/**
+ * The words of a text, as the browser tells them (`Intl.Segmenter`), each once (see {@link once}).
+ * It keeps `cloud.next` and `tbl_users` whole: the parts of an identifier are words here, so those are split too
+ */
+function wordsOf(text: string | null | undefined): string[] {
+  if (!text) {
+    return []
+  }
+  const words: string[] = []
+  for (const segment of segmenter.segment(text)) {
+    if (segment.isWordLike) {
+      words.push(...segment.segment.split(/[._]/).filter(Boolean))
+    }
+  }
+  return once(words)
+}
+
+/**
+ * The values of a key without the ones said twice (whatever their case). Fuse counts every value of a key that
+ * matches: a parent called `react` and titled "React" would count twice, and outweigh a key that is heavier
+ */
+function once(values: ReadonlyArray<string>): string[] {
+  const seen = new Set<string>()
+  return values.filter(value => {
+    const key = value.toLowerCase()
+    return seen.has(key) ? false : (seen.add(key), true)
+  })
+}
+
+/** The names of the ancestors, from the top: the parts of an identifier before its last one */
+function namesAbove(id: string): string[] {
+  return id.split('.').slice(0, -1)
+}
+
+/**
+ * The search is Fuse: one index of everything it finds (elements, views, relationships, the deployment model),
+ * so one query ranks them all by its score.
+ *
+ * The keys the words of the text are looked for in hold the words of a field, each a value of its own:
+ * so a pattern is matched against a word (its start, a typo in it), not against a whole title.
+ * Their weights follow what a row shows: its title, its name, what it is of or between, then where it is
+ * (the segments of an identifier, and lower the titles above it), then the rest; what is not shown is last.
+ */
+const TEXT_KEYS: Parameters<typeof createRankedSearch<SearchHit>>[1] = [
+  // what a row shows first, by its words
+  { name: 'title', weight: 8, getFn: hit => wordsOf(hit.title) },
+  {
+    // the last part of an identifier, or the identifier of a view: one word as it is, not split.
+    // As heavy as the title: it is what the model calls the thing
+    name: 'name',
+    weight: 8,
+    getFn: hit => {
+      switch (hit.type) {
+        case 'element':
+        case 'deployment':
+          return hit.name
+        case 'view':
+          return hit.id
+        case 'relationship':
+          // a relationship has no name of its own: it is found by the names of its ends
+          return [nameFromFqn(hit.source.id), nameFromFqn(hit.target.id)]
+      }
+    },
+  },
+  {
+    // what it belongs to: its parent (the folder of a view), the element of a deployed instance or of a view,
+    // the ends of a relationship. By their titles, as words, and by their names, each as it is.
+    // A match in it counts for more than one further up
+    name: 'parent',
+    weight: 3,
+    getFn: hit => {
+      switch (hit.type) {
+        case 'element':
+          return once([...wordsOf(hit.path.at(-1)), ...namesAbove(hit.id).slice(-1)])
+        case 'deployment':
+          return once([
+            ...wordsOf(hit.path.at(-1)),
+            ...namesAbove(hit.id).slice(-1),
+            ...wordsOf(hit.element?.title),
+            ...(hit.element ? [nameFromFqn(hit.element.id)] : none),
+          ])
+        case 'view':
+          return once([...wordsOf(hit.folder.at(-1)), ...(hit.viewOf ? [nameFromFqn(hit.viewOf)] : none)])
+        case 'relationship':
+          // the names of the ends are its `name`
+          return once([...wordsOf(hit.source.title), ...wordsOf(hit.target.title)])
+      }
+    },
+  },
+  {
+    // the ancestors above the parent, by their titles and their names; the folders above the folder of a view
+    name: 'path',
+    weight: 1.5,
+    getFn: hit => {
+      switch (hit.type) {
+        case 'element':
+        case 'deployment':
+          return once([...hit.path.slice(0, -1).flatMap(wordsOf), ...namesAbove(hit.id).slice(0, -1)])
+        case 'view':
+          return once(hit.folder.slice(0, -1).flatMap(wordsOf))
+        case 'relationship':
+          return none
+      }
+    },
+  },
+  // what it is: the kind of an element, a relationship, a deployment node (an instance has the kind of its element)
+  { name: 'kind', weight: 1, getFn: hit => hit.type === 'view' ? none : wordsOf(hit.kind) },
+  // its tags, as words: without the hash a tag is found as any other word
+  { name: 'tags', weight: 1, getFn: hit => once(hit.tags.flatMap(wordsOf)) },
+  // what it is made with, as words (`NestJS, PostgreSQL`). It is a thing's own, shown in its row:
+  // it counts for more than what is far above it (`path`), and for less than what it belongs to (`parent`)
+  { name: 'technology', weight: 2, getFn: hit => hit.type === 'view' ? none : wordsOf(hit.technology) },
+  {
+    // what a row does not show: the summary, or the description of a view or a relationship
+    name: 'text',
+    weight: 0.5,
+    getFn: hit => wordsOf(hit.type === 'view' || hit.type === 'relationship' ? hit.description : hit.summary),
+  },
+]
+
+/**
+ * The keys of the filters: whole values, to be equal to (a picked filter) or to have a part of (a typed one).
+ * A view has neither a kind nor metadata: no filter by them finds it.
+ * They do not rank (every hit of a filter matches it as well as another), so their weight is next to nothing
+ */
+const FILTER_KEYS: Parameters<typeof createRankedSearch<SearchHit>>[1] = [
+  // what a hit is: a scope of the search is a filter by it
+  { name: 'typeIs', weight: 0.01, getFn: hit => hit.type },
+  { name: 'tagIs', weight: 0.01, getFn: hit => [...hit.tags] },
+  { name: 'kindIs', weight: 0.01, getFn: hit => hit.type === 'view' || hit.kind === '' ? none : hit.kind },
+  {
+    // `key=value`, a value of a list each
+    name: 'metaIs',
+    weight: 0.01,
+    getFn: hit =>
+      hit.type === 'view'
+        ? none
+        : entries(hit.metadata).flatMap(([key, value]) => metadataValues(value).map(v => `${key}=${v}`)),
+  },
+  { name: 'metaKey', weight: 0.01, getFn: hit => hit.type === 'view' ? none : Object.keys(hit.metadata) },
+]
+
+/**
+ * How fuzzy Fuse is. A pattern is matched against a word (see `TEXT_KEYS`), and where in the word counts
+ * (`ignoreLocation` off): at its start it costs nothing, each letter further 1/`distance` of the score,
+ * so `end` is found in `backend`, below what starts with it. `threshold` is how bad a match may be:
+ * a typo in a word of four letters, two in eight.
+ *
+ * Tried on a generated model of about a thousand hits: a looser threshold forgives a typo in three letters,
+ * but from 0.4 on a word finds whatever looks like it (`react` finds `REST`, `orders` four times what has it),
+ * and what has the word is no longer first. A shorter distance (15) loses a word deep inside another (`sql` in
+ * `PostgreSQL`)
+ */
+const FUSE_OPTIONS = { ignoreLocation: false, distance: 30, threshold: 0.25 }
 
 /**
  * Flattens the model of a project into what the search looks through (imported elements are left out)
@@ -256,45 +414,12 @@ export function createModelSearchIndex(model: LikeC4Model): ModelSearchIndex {
     relationships,
     deployment: inTreeOrder(deployment),
     facets: collectFacets([...elements, ...views, ...relationships, ...deployment]),
-    fuzzyElements: createFuzzySearch(elements, [
-      { name: 'name', weight: 8, getFn: e => e.name },
-      { name: 'title', weight: 4, getFn: e => e.title },
-      { name: 'id', weight: 3, getFn: e => e.id },
-      { name: 'summary', weight: 2, getFn: e => e.summary },
-      { name: 'technology', weight: 1, getFn: e => e.technology },
-      { name: 'kind', getFn: e => e.kind },
-      { name: 'tags', getFn: e => e.tags },
-    ]),
-    fuzzyViews: createFuzzySearch(views, [
-      { name: 'id', weight: 8, getFn: v => v.id },
-      { name: 'title', weight: 4, getFn: v => v.title },
-      { name: 'description', weight: 2, getFn: v => v.description },
-      { name: 'viewOf', weight: 1, getFn: v => v.viewOf },
-      { name: 'tags', getFn: v => v.tags },
-    ]),
-    fuzzyRelationships: createFuzzySearch(relationships, [
-      { name: 'title', weight: 4, getFn: r => r.title },
-      { name: 'sourceId', weight: 3, getFn: r => r.source.id },
-      { name: 'targetId', weight: 3, getFn: r => r.target.id },
-      { name: 'sourceTitle', weight: 2, getFn: r => r.source.title },
-      { name: 'targetTitle', weight: 2, getFn: r => r.target.title },
-      { name: 'technology', weight: 1, getFn: r => r.technology },
-      { name: 'description', getFn: r => r.description },
-      { name: 'kind', getFn: r => r.kind },
-      { name: 'tags', getFn: r => r.tags },
-    ]),
-    // as the elements, and a deployed instance by its element too
-    fuzzyDeployment: createFuzzySearch(deployment, [
-      { name: 'name', weight: 8, getFn: d => d.name },
-      { name: 'title', weight: 4, getFn: d => d.title },
-      { name: 'id', weight: 3, getFn: d => d.id },
-      { name: 'elementTitle', weight: 2, getFn: d => d.element?.title },
-      { name: 'elementId', weight: 2, getFn: d => d.element?.id },
-      { name: 'summary', weight: 2, getFn: d => d.summary },
-      { name: 'technology', weight: 1, getFn: d => d.technology },
-      { name: 'kind', getFn: d => d.kind },
-      { name: 'tags', getFn: d => d.tags },
-    ]),
+    // in the order the groups show them: hits that match equally well (by filters only) stay in it
+    search: createRankedSearch<SearchHit>(
+      [...inTreeOrder(elements), ...views, ...relationships, ...inTreeOrder(deployment)],
+      [...TEXT_KEYS, ...FILTER_KEYS],
+      FUSE_OPTIONS,
+    ),
   }
 }
 
@@ -317,35 +442,6 @@ function inTreeOrder<T extends ElementHit | DeploymentHit>(elements: ReadonlyArr
   }
   visit(null)
   return ordered
-}
-
-/** What the words of the text are matched against */
-function shortMatchFields(hit: SearchHit): ReadonlyArray<string> {
-  switch (hit.type) {
-    case 'element':
-      return [hit.title, hit.name]
-    case 'view':
-      return [hit.title, hit.id]
-    case 'relationship':
-      return [hit.title, hit.technology, hit.source.title, hit.target.title]
-    case 'deployment':
-      // a deployed instance is found by its element too: it may have a title of its own
-      return hit.element ? [hit.title, hit.name, hit.element.title] : [hit.title, hit.name]
-  }
-}
-
-function wordsOf(text: string): string[] {
-  return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
-}
-
-/**
- * Whether the hit has every word of the text: a short one at the start of a word, a longer one anywhere
- */
-function hasWords(hit: SearchHit, text: string): boolean {
-  const words = shortMatchFields(hit).flatMap(wordsOf)
-  return wordsOf(text).every(q =>
-    q.length < INSIDE_WORD_FROM ? words.some(w => w.startsWith(q)) : words.some(w => w.includes(q))
-  )
 }
 
 /** A filter and whether it matches partially (typed) or exactly (picked) */
@@ -377,60 +473,64 @@ export function parseSearchText(text: string): { words: string; typed: SearchFil
   return { words: words.join(' '), typed }
 }
 
-function matches(hit: SearchHit, { filter, partial }: Condition): boolean {
-  switch (filter.type) {
-    case 'tag': {
-      const tag = filter.tag.toLowerCase()
-      return hit.tags.some(t => partial ? t.toLowerCase().includes(tag) : t.toLowerCase() === tag)
-    }
-    case 'kind': {
-      if (hit.type === 'view') {
-        return false
-      }
-      const kind = filter.kind.toLowerCase()
-      return partial ? hit.kind.toLowerCase().includes(kind) : hit.kind.toLowerCase() === kind
-    }
-    case 'metadata': {
-      if (hit.type === 'view') {
-        return false
-      }
-      if (partial) {
-        const eq = filter.value !== '' ? `=${filter.value}` : ''
-        return matchesMetadataSearch(hit.metadata, `${METADATA_SEARCH_PREFIX}${filter.key}${eq}`)
-      }
-      const value = hit.metadata[filter.key]
-      return value !== undefined && metadataValues(value).includes(filter.value)
-    }
-  }
+/**
+ * A word of the text, in any of the keys of the text: fuzzy, or if short only at the start of a word
+ * (a letter or two are inside almost every word)
+ */
+function wordQuery(word: string): SearchExpression {
+  const match = word.length < INSIDE_WORD_FROM ? { $startsWith: word } : { $fuzzy: word }
+  return { $or: TEXT_KEYS.map(key => ({ [key.name]: match })) }
 }
 
 /**
- * Titles that start with the text first, then those that contain it, then the rest
- * (the fuzzy order is kept within each, the sort is stable)
+ * A filter as a query: a picked one is equal to the value, a typed one is a part of it.
+ * Typed metadata: `meta:key` is a part of a key, `meta:key=value` that key with a value that starts so.
+ * Null for a filter still empty (`#`, `kind:`): nothing to look for yet
  */
-function rankByTitle<T extends SearchHit>(hits: ReadonlyArray<T>, text: string): T[] {
-  const rank = (hit: SearchHit) => {
-    const at = hit.title.toLowerCase().indexOf(text)
-    return at === 0 ? 0 : at > 0 ? 1 : 2
+function filterQuery({ filter, partial }: Condition): SearchExpression | null {
+  switch (filter.type) {
+    case 'tag':
+      return filter.tag === '' ? null : { tagIs: partial ? { $contains: filter.tag } : { $eq: filter.tag } }
+    case 'kind':
+      return filter.kind === '' ? null : { kindIs: partial ? { $contains: filter.kind } : { $eq: filter.kind } }
+    case 'metadata':
+      switch (true) {
+        case !partial:
+          return { metaIs: { $eq: `${filter.key}=${filter.value}` } }
+        case filter.key === '':
+          return null
+        case filter.value === '':
+          return { metaKey: { $contains: filter.key } }
+        default:
+          return { metaIs: { $startsWith: `${filter.key}=${filter.value}` } }
+      }
   }
-  return hits.toSorted((a, b) => rank(a) - rank(b))
 }
 
-function find<T extends SearchHit>(
-  all: ReadonlyArray<T>,
-  fuzzy: (text: string) => T[],
-  words: string,
-  filter: (hits: ReadonlyArray<T>) => ReadonlyArray<T>,
-): ReadonlyArray<T> {
-  let found: T[]
-  if (words === '') {
-    found = all as T[]
-  } else {
-    const exact = all.filter(hit => hasWords(hit, words))
-    // fuzzy only when nothing has the words (a typo): otherwise it brings back what typing left out
-    found = rankByTitle(exact.length > 0 ? exact : fuzzy(words), words)
+/** What the hits of a scope are */
+const TYPE_OF_SCOPE = {
+  elements: 'element',
+  views: 'view',
+  relationships: 'relationship',
+  deployment: 'deployment',
+} as const satisfies Record<Exclude<SearchScope, 'all'>, SearchHit['type']>
+
+/**
+ * The query of Fuse for the text and the filters: every word and every filter has to match.
+ * A scope other than all is one more filter, by what a hit is: the search is inside the scope.
+ * Null with neither text nor filters: nothing to look for
+ */
+export function searchExpression(query: SearchQuery, scope: SearchScope = 'all'): SearchExpression | null {
+  const { words, typed } = parseSearchText(query.text)
+  const clauses = [
+    ...wordsOf(words).map(wordQuery),
+    ...query.filters.map(filter => filterQuery({ filter, partial: false })),
+    ...typed.map(filter => filterQuery({ filter, partial: true })),
+  ].filter(clause => clause !== null)
+  if (clauses.length === 0) {
+    return null
   }
-  return filter(found)
+  return { $and: scope === 'all' ? clauses : [{ typeIs: { $eq: TYPE_OF_SCOPE[scope] } }, ...clauses] }
 }
 
 function group<T extends SearchHit>(
@@ -441,63 +541,84 @@ function group<T extends SearchHit>(
   return { scope, total: hits.length, hits: hits.slice(0, limit) }
 }
 
+/** How many hits each scope has */
+export type SearchCounts = Readonly<Record<SearchScope, number>>
+
+/** Everything the query finds, by what it is; with neither text nor filters, everything there is */
+function findAll(index: ModelSearchIndex, query: SearchQuery) {
+  const expression = searchExpression(query)
+  const found = expression ? index.search(expression) : null
+  return {
+    browsing: found === null,
+    elements: found ? found.filter(hit => hit.type === 'element') : index.elements,
+    views: found ? found.filter(hit => hit.type === 'view') : index.views,
+    relationships: found ? found.filter(hit => hit.type === 'relationship') : index.relationships,
+    deployment: found ? found.filter(hit => hit.type === 'deployment') : index.deployment,
+  }
+}
+
+function countsOf({ browsing, elements, views, relationships, deployment }: ReturnType<typeof findAll>): SearchCounts {
+  return {
+    // what the All scope shows: browsing, it leaves the relationships out
+    all: elements.length + views.length + (browsing ? 0 : relationships.length) + deployment.length,
+    elements: elements.length,
+    views: views.length,
+    relationships: relationships.length,
+    deployment: deployment.length,
+  }
+}
+
+/**
+ * How many hits the query has in each scope, for the scope switch: a search of its own, over everything
+ * and without a limit. {@link searchModel} gives the same counts where it has them
+ */
+export function countModel(index: ModelSearchIndex, query: SearchQuery): SearchCounts {
+  return countsOf(findAll(index, query))
+}
+
 /**
  * Searches the model: the groups of the scope, empty ones left out.
  * With neither text nor filters it browses: every element, in the order of the tree, every view, and the deployment
  * model, in the order of its tree (so typing only narrows what is shown); every relationship only in their own scope
  * (too many to go with the rest).
- * A word of a letter or two matches the start of a word, a longer one anywhere in a word;
- * if nothing matches, the search is fuzzy (for typos).
- * `counts` has what each scope shows, for the scope switch.
+ * The words and the filters are one query of Fuse, and its score orders each group: a word of
+ * a letter or two matches the start of a word, a longer one is fuzzy (anywhere in a word, with a typo);
+ * a filter is exact, or a part of the value while it is typed.
+ *
+ * The scope of all searches everything, and so has the `counts` of every scope.
+ * Another scope is a part of the query: Fuse gives the best of that scope, as many as it shows, and how many
+ * there are in all is not known (`counts` is null, and the `total` of the group is what it shows): ask {@link countModel}
  */
 export function searchModel(index: ModelSearchIndex, query: SearchQuery, scope: SearchScope): {
   groups: SearchGroup[]
-  counts: Readonly<Record<SearchScope, number>>
+  counts: SearchCounts | null
 } {
-  const { words, typed } = parseSearchText(query.text)
-  const conditions: Condition[] = [
-    ...query.filters.map(filter => ({ filter, partial: false })),
-    ...typed.map(filter => ({ filter, partial: true })),
-  ]
-  const browsing = words === '' && conditions.length === 0
-
-  const filterByConditions = (hits: ReadonlyArray<SearchHit>) => {
-    return conditions.length === 0 ? hits : hits.filter(hit => conditions.every(c => matches(hit, c)))
+  const expression = scope === 'all' ? null : searchExpression(query, scope)
+  if (scope !== 'all' && expression) {
+    const hits = index.search(expression, SCOPE_LIMIT)
+    return { groups: hits.length > 0 ? [group(scope, hits, SCOPE_LIMIT)] : [], counts: null }
   }
 
-  const elements = find(index.elements, index.fuzzyElements, words, filterByConditions)
-  const views = find(index.views, index.fuzzyViews, words, filterByConditions)
-  const relationships = browsing
-    ? index.relationships
-    : find(index.relationships, index.fuzzyRelationships, words, filterByConditions)
+  const all = findAll(index, query)
   // browsing, all the scopes but their own leave the relationships out
-  const relationshipsShown = browsing && scope !== 'relationships' ? [] : relationships
-  const deployment = find(index.deployment, index.fuzzyDeployment, words, filterByConditions)
-
+  const relationshipsShown = all.browsing && scope !== 'relationships' ? [] : all.relationships
   const limit = scope === 'all' ? ALL_SCOPE_LIMIT : SCOPE_LIMIT
   const groups: SearchGroup[] = []
   if (scope === 'all' || scope === 'elements') {
-    groups.push(group('elements', elements, limit))
+    groups.push(group('elements', all.elements, limit))
   }
   if (scope === 'all' || scope === 'views') {
-    groups.push(group('views', views, limit))
+    groups.push(group('views', all.views, limit))
   }
   if (scope === 'all' || scope === 'relationships') {
     groups.push(group('relationships', relationshipsShown, limit))
   }
   if (scope === 'all' || scope === 'deployment') {
-    groups.push(group('deployment', deployment, limit))
+    groups.push(group('deployment', all.deployment, limit))
   }
   return {
     groups: groups.filter(g => g.total > 0),
-    counts: {
-      // what the All scope shows
-      all: elements.length + views.length + (browsing ? 0 : relationships.length) + deployment.length,
-      elements: elements.length,
-      views: views.length,
-      relationships: relationships.length,
-      deployment: deployment.length,
-    },
+    counts: countsOf(all),
   }
 }
 

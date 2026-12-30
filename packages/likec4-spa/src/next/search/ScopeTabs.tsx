@@ -62,7 +62,7 @@ const ScopeButton = styled('button', {
     },
     _selected: {
       // !important to override hover
-      backgroundColor: 'surface.default!',
+      backgroundColor: 'surface.popover',
       color: 'text',
       boxShadow: 'xs',
     },

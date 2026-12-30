@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import type { ListItem } from './list-rows'
 import { styled } from '@likec4/styles/jsx'
 import { HitPreview } from './HitPreview'
@@ -7,14 +7,15 @@ import { GROUP_HITS } from './list-rows'
 /**
  * What the active row is, beside the results. The active option is announced already: it is not a live region
  */
-export function SearchPreview({ item, actions, onClose }: {
+export function SearchPreview({ ref, item, actions, onClose }: {
+  ref?: Ref<HTMLDivElement>
   item: ListItem | null
   /** The actions of the row, see `HitActions` */
   actions: ReactNode
   onClose: () => void
 }) {
   return (
-    <Preview>
+    <Preview ref={ref}>
       {item?.type === 'hit' && <HitPreview hit={item.hit} actions={actions} onClose={onClose} />}
       {item?.type === 'more' && (
         <>

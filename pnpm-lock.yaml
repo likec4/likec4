@@ -558,8 +558,8 @@ catalogs:
       specifier: ^6.4.4
       version: 6.4.4
     fuse.js:
-      specifier: ^7.5.0
-      version: 7.5.0
+      specifier: 7.6.0-beta.7
+      version: 7.6.0-beta.7
     immer:
       specifier: ^11.2.13
       version: 11.2.13
@@ -1501,7 +1501,7 @@ importers:
         version: 6.4.4
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       immer:
         specifier: catalog:utils
         version: 11.2.13
@@ -2829,7 +2829,7 @@ importers:
         version: 6.1.7
       fuse.js:
         specifier: catalog:utils
-        version: 7.5.0
+        version: 7.6.0-beta.7
       langium:
         specifier: catalog:langium
         version: 4.4.0
@@ -8133,8 +8133,8 @@ packages:
   function-bind@1.1.2:
     resolution: {integrity: sha512-7XHNxH7qX9xG5mIwxkhumTox/MIRNcOgDrxWsMt2pAr23WHp6MrRlN7FBSFpCpr+oVO0F744iUgR82nJMfG2SA==}
 
-  fuse.js@7.5.0:
-    resolution: {integrity: sha512-sQtrEfA+ez/3G0cCZecF70oqpCRttCexYUG4mUrtWL49ULUzUyxokt5kyqwtKzj1270RaKih+hcP3qLcumccow==}
+  fuse.js@7.6.0-beta.7:
+    resolution: {integrity: sha512-L5POCG5Wmi2QGWm06/1FBpcVzNoodVYX8BrIjenGsRZ3RKdRLrrWPuOa0nbK1/5cTtSFxULKEsPX2m6rmFl6Cw==}
     engines: {node: '>=10'}
 
   gaxios@7.1.4:
@@ -15481,7 +15481,7 @@ snapshots:
 
   function-bind@1.1.2: {}
 
-  fuse.js@7.5.0: {}
+  fuse.js@7.6.0-beta.7: {}
 
   gaxios@7.1.4(supports-color@10.1.0):
     dependencies:
