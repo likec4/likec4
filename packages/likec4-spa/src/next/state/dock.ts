@@ -364,9 +364,21 @@ export const DockStorage = {
       return initialDock
     }
   },
-  write(dock: DockState): void {
+  /**
+   * @param kept the docks of the user, while the shell shows them as a shared link has them:
+   *   only their sizes are written then
+   */
+  write(dock: DockState, kept?: DockState | null): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, context: selectStoredDock(dock) }))
+      const { center, left, right } = selectStoredDock(dock)
+      const context = kept
+        ? {
+          center,
+          left: { ...left, open: kept.left.open, section: kept.left.section },
+          right: { ...right, mode: selectStoredDock(kept).right.mode },
+        }
+        : { center, left, right }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, context }))
     } catch {
       // storage is full or not available: the docks are not kept
     }

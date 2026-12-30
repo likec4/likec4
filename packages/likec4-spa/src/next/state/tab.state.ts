@@ -31,7 +31,37 @@ const DiagramTabStateSchema = z.object({
  */
 export type DiagramTabState = z.infer<typeof DiagramTabStateSchema>
 
-const InspectorSubjectSchema = z.discriminatedUnion('type', [
+/**
+ * What of the diagram a shared link has besides {@link DiagramTabState}: a reload does not bring it back
+ */
+export interface LinkedDiagramState {
+  /**
+   * The point of the view in the middle of the canvas, and the zoom: the viewport the user left the diagram at,
+   * for a canvas of any size. It takes the place of `viewport`
+   */
+  readonly center?: ViewportCenter | undefined
+  readonly selected?: { readonly nodes: ReadonlyArray<NodeId>; readonly edges: ReadonlyArray<EdgeId> } | undefined
+  /**
+   * The diagram compares its manual layout with the latest auto layout
+   */
+  readonly comparing?: boolean | undefined
+}
+
+/**
+ * A point of a view and the zoom it is shown with
+ */
+export interface ViewportCenter {
+  readonly x: number
+  readonly y: number
+  readonly zoom: number
+}
+
+/**
+ * What a tab puts back on its diagram: as it was saved, or as a link has it
+ */
+export type RestoredDiagramState = DiagramTabState & LinkedDiagramState
+
+export const InspectorSubjectSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('view') }),
   z.object({ type: z.literal('element'), fqn: id<Fqn>() }),
   z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>() }),
@@ -60,7 +90,7 @@ export function isElementSubject(subject: InspectorSubject): subject is ElementS
  */
 export const InspectViewSubject: InspectorSubject = { type: 'view' }
 
-const RelationshipsBrowserStateSchema = z.object({
+export const RelationshipsBrowserStateSchema = z.object({
   subject: id<Fqn>(),
   scope: z.enum(['global', 'view']),
 })
@@ -70,7 +100,7 @@ const RelationshipsBrowserStateSchema = z.object({
  */
 export type RelationshipsBrowserState = z.infer<typeof RelationshipsBrowserStateSchema>
 
-const RelationshipDetailsStateSchema = z.union([
+export const RelationshipDetailsStateSchema = z.union([
   z.object({ edgeId: id<EdgeId>() }),
   z.object({ source: id<Fqn>(), target: id<Fqn>() }),
 ])
@@ -142,6 +172,17 @@ const SavedTabSchema = z.object({
  */
 export type SavedTab = z.infer<typeof SavedTabSchema>
 
+/**
+ * A tab the shell has not shown yet: a saved one, or one that a shared link opens
+ */
+export interface DormantTab extends Omit<SavedTab, 'diagram'> {
+  readonly diagram: RestoredDiagramState
+  /**
+   * How its inspector starts. A saved tab does not say: then as the user keeps it
+   */
+  readonly inspectorStartsAs?: 'closed' | 'peek' | 'pinned' | undefined
+}
+
 const SavedTabsSchema = z.object({
   version: z.literal(1),
   tabs: z.array(SavedTabSchema),
@@ -167,18 +208,49 @@ export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
 }
 
 /**
+ * What is in the middle of the canvas of the diagram with this viewport
+ */
+export function centerOfViewport(diagram: DiagramActorRef, { x, y, zoom }: ViewportCenter): ViewportCenter {
+  const { width, height } = diagram.getSnapshot().context.xystore.getState()
+  return {
+    x: (width / 2 - x) / zoom,
+    y: (height / 2 - y) / zoom,
+    zoom,
+  }
+}
+
+/**
+ * The viewport that has the point in the middle of the canvas of the diagram
+ */
+function viewportOfCenter(diagram: DiagramActorRef, { x, y, zoom }: ViewportCenter): ViewportCenter {
+  const { width, height } = diagram.getSnapshot().context.xystore.getState()
+  return {
+    x: width / 2 - x * zoom,
+    y: height / 2 - y * zoom,
+    zoom,
+  }
+}
+
+/**
  * Puts a saved state back on a diagram that just got ready on its view.
  * The variant is not here: the diagram is created with it.
  * The viewport goes first, so that a walkthrough or a focus started after it returns to it.
  */
-export function replayDiagramState(diagram: DiagramActorRef, state: DiagramTabState): void {
+export function replayDiagramState(diagram: DiagramActorRef, state: RestoredDiagramState): void {
   for (const flowId of state.collapsedFlows) {
     diagram.send({ type: 'sequence.flow.collapse', flowId })
   }
   if (state.viewportChangedManually) {
-    diagram.send({ type: 'xyflow.setViewport', viewport: state.viewport, duration: 0 })
+    const viewport = state.center ? viewportOfCenter(diagram, state.center) : state.viewport
+    diagram.send({ type: 'xyflow.setViewport', viewport, duration: 0 })
     // the user's viewport: the diagram keeps it at once (a walkthrough returns to it), and no fit moves it away
-    diagram.send({ type: 'xyflow.viewportMoved', viewport: state.viewport, manually: true })
+    diagram.send({ type: 'xyflow.viewportMoved', viewport, manually: true })
+  }
+  if (state.comparing) {
+    diagram.send({ type: 'compare.start' })
+  }
+  if (state.selected) {
+    diagram.send({ type: 'xyflow.select', nodes: [...state.selected.nodes], edges: [...state.selected.edges] })
   }
   // `switch (true)` does not narrow these
   if (state.walkthroughStepId) {

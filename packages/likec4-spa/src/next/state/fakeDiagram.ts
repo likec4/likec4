@@ -21,6 +21,10 @@ const diagramState = {
    * For the edit toggle (`selectEditToggle`): no editor, read-only
    */
   view: { _type: 'element' } as object,
+  /**
+   * The size of the canvas
+   */
+  xystore: { getState: () => ({ width: 1000, height: 800 }) },
   projectId: undefined as unknown,
   features: { enableEditor: false },
   toggledFeatures: { enableReadOnly: true },

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { RelationshipDetailsTypes, RelationshipDetailsTypes as Types } from './_types'
 import type { RelationshipDetailsActorRef, RelationshipDetailsSnapshot } from './actor'
 import { type DiagramEdge, type DiagramView, invariant, isAncestor, nonNullable } from '@likec4/core'
@@ -46,8 +47,12 @@ export type RelationshipDetailsProps = {
    * @default 'dots'
    */
   background?: 'transparent' | 'dots' | undefined
+  /**
+   * Shown beside the close button
+   */
+  actions?: ReactNode | undefined
 }
-export function RelationshipDetails({ actorRef, background = 'dots' }: RelationshipDetailsProps) {
+export function RelationshipDetails({ actorRef, background = 'dots', actions }: RelationshipDetailsProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -69,7 +74,7 @@ export function RelationshipDetails({ actorRef, background = 'dots' }: Relations
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipDetailsInner key="xyflow" background={background} />
+            <RelationshipDetailsInner key="xyflow" background={background} actions={actions} />
             <SyncRelationshipDetailsXYFlow key="sync" />
           </AnimatePresence>
         </LayoutGroup>
@@ -145,7 +150,10 @@ const selector = ({ context }: RelationshipDetailsSnapshot) => ({
   edges: context.xyedges,
 })
 
-const RelationshipDetailsInner = memo(({ background }: { background: 'transparent' | 'dots' }) => {
+const RelationshipDetailsInner = memo(({ background, actions }: {
+  background: 'transparent' | 'dots'
+  actions: ReactNode | undefined
+}) => {
   const browser = useRelationshipDetails()
   const {
     initialized,
@@ -210,18 +218,21 @@ const RelationshipDetailsInner = memo(({ background }: { background: 'transparen
     >
       <TopLeftPanel />
       <Panel position="top-right">
-        <ActionIcon
-          variant="default"
-          // color="gray"
-          // size={'lg'}
-          // data-autofocus
-          // autoFocus
-          onClick={(e) => {
-            e.stopPropagation()
-            browser.close()
-          }}>
-          <IconX />
-        </ActionIcon>
+        <Group gap={4} wrap={'nowrap'}>
+          {actions}
+          <ActionIcon
+            variant="default"
+            // color="gray"
+            // size={'lg'}
+            // data-autofocus
+            // autoFocus
+            onClick={(e) => {
+              e.stopPropagation()
+              browser.close()
+            }}>
+            <IconX />
+          </ActionIcon>
+        </Group>
       </Panel>
     </BaseXYFlow>
   )

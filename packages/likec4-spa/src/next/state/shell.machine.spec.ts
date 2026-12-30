@@ -574,6 +574,26 @@ describe('shellMachine', () => {
       expect(diagramOf('main').getSnapshot().context.input).not.toHaveProperty('dynamicViewVariant')
     })
 
+    it('opens the tab of a shared link last, with its inspector as the link has it', () => {
+      const { shell, slot, activeTab, url } = createShell(false, [saved('main')])
+
+      shell.send({ type: 'tab.add', tab: { ...saved('shared'), inspectorStartsAs: 'peek' } })
+      expect(slot('shared').actor).toBeNull()
+      url('shared')
+
+      expect(shell.getSnapshot().context.tabs.map(t => t.id)).toEqual(['main', 'shared'])
+      expect(activeTab()?.id).toBe('shared')
+      expect(activeTab()?.getSnapshot().matches({ inspector: { docked: 'peek' } })).toBe(true)
+      expect(activeTab()?.getSnapshot().context).toMatchObject({ restore: savedState, leftDock: { open: true } })
+    })
+
+    it('does not add a tab it has', () => {
+      const { shell, slot } = createShell(false, [saved('main')])
+      shell.send({ type: 'tab.add', tab: saved('main', 'other') })
+      expect(shell.getSnapshot().context.tabs).toHaveLength(1)
+      expect(slot('main').dormant).toEqual(saved('main'))
+    })
+
     it('saves a live tab as its diagram is now, the main tab first', () => {
       const { shell, diagramOf, url } = createShell(false, [saved('t2', 'other')])
       url('main')

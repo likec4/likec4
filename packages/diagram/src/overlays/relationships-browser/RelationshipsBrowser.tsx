@@ -5,6 +5,7 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
+import type { ReactNode } from 'react'
 import type { SnapshotFrom } from 'xstate'
 import type { RelationshipsBrowserTypes } from './_types'
 import type { RelationshipsBrowserActorRef } from './actor'
@@ -44,9 +45,14 @@ export type RelationshipsBrowserProps = {
    * @default 'dots'
    */
   background?: 'transparent' | 'dots' | undefined
+  /**
+   * Shown beside the close button, in place of the button that copies the link:
+   * for a host whose URL does not open the browser
+   */
+  actions?: ReactNode | undefined
 }
 
-export function RelationshipsBrowser({ actorRef, background = 'dots' }: RelationshipsBrowserProps) {
+export function RelationshipsBrowser({ actorRef, background = 'dots', actions }: RelationshipsBrowserProps) {
   // const actorRef = useDiagramActorState(s => s.children.relationshipsBrowser)
   // if (actorRef == null) {
   //   return null
@@ -68,7 +74,7 @@ export function RelationshipsBrowser({ actorRef, background = 'dots' }: Relation
       <ReactFlowProvider {...initialRef.current}>
         <LayoutGroup id={actorRef.sessionId} inherit={false}>
           <AnimatePresence>
-            <RelationshipsBrowserXYFlow background={background} />
+            <RelationshipsBrowserXYFlow background={background} actions={actions} />
           </AnimatePresence>
         </LayoutGroup>
       </ReactFlowProvider>
@@ -86,7 +92,10 @@ const selectorEq = (a: ReturnType<typeof selector>, b: ReturnType<typeof selecto
   shallowEqual(a.nodes, b.nodes) &&
   shallowEqual(a.edges, b.edges)
 
-const RelationshipsBrowserXYFlow = memo(({ background }: { background: 'transparent' | 'dots' }) => {
+const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
+  background: 'transparent' | 'dots'
+  actions: ReactNode | undefined
+}) => {
   const browser = useRelationshipsBrowser()
   const {
     isActive,
@@ -152,7 +161,7 @@ const RelationshipsBrowserXYFlow = memo(({ background }: { background: 'transpar
       zoomable
       background={background}
     >
-      <RelationshipsBrowserInner />
+      <RelationshipsBrowserInner actions={actions} />
     </BaseXYFlow>
   )
 })
@@ -164,7 +173,7 @@ const selector2 = (state: SnapshotFrom<RelationshipsBrowserActorRef>) => ({
   closeable: state.context.closeable,
 })
 
-const RelationshipsBrowserInner = memo(() => {
+const RelationshipsBrowserInner = memo(({ actions }: { actions: ReactNode | undefined }) => {
   const browser = useRelationshipsBrowser()
   const {
     subjectId,
@@ -215,7 +224,7 @@ const RelationshipsBrowserInner = memo(() => {
       {closeable && (
         <Panel position="top-right">
           <Group gap={4} wrap={'nowrap'}>
-            <CopyLinkButton subjectId={subjectId} scope={scope} />
+            {actions ?? <CopyLinkButton subjectId={subjectId} scope={scope} />}
             <ActionIcon
               variant="default"
               onClick={(e) => {

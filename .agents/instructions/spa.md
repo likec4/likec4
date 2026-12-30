@@ -35,6 +35,7 @@ This package is the webapp host (`@likec4/spa`) and materializes `@likec4/diagra
 
 - `DockShell.tsx` is the entry of the view routes and creates the shell actor, `workspace/WorkspaceHome.tsx` of the workspace overview (`/next`).
 - `state/` contains what is not presentation: the shell and tab machines, their selectors and contexts (`ctx.ts`), the dock, the storages, and navigation. It must not import components; types from other folders are fine.
+- "Share" puts the tab as it is on the screen into a link (`state/shared-tab.ts`), the address bar does not have all of it. The share route is beside the view route, not under it: its loader prepares the tab and redirects before the shell and its actors start. New state of a tab that the user sees belongs in the link too; links live long, so a new part of it must be optional.
 - `layout/` puts the shell together: the grid, the docks, the center, the canvas and the relationships layer. `top-bar/` and `tabs/` are its header.
 - `views/`, `elements-tree/` (the tree of the elements in the left dock), `changes/` (layout drifts and model diffs),
   `inspector/`, `search/` and `workspace/` are the features.

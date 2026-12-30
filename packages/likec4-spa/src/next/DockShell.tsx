@@ -20,9 +20,10 @@ import { useLikeC4ProjectContext } from '../context/safeCtx'
 import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
-import { DockStorage, selectStoredDock } from './state/dock'
+import { type DockState, DockStorage, selectStoredDock } from './state/dock'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
+import { takeSharedTab } from './state/open-shared-tab'
 import { pushRecentView } from './state/recent'
 import { $savedTabs, saveTabs } from './state/saved-tabs'
 import { type ShellActorRef, type ShellInput, selectSavedTabs, shellMachine } from './state/shell.machine'
@@ -256,7 +257,17 @@ function useShell(
     return found?.title ?? nameFromFqn(subject.fqn)
   }
 
+  // The docks as the user keeps them, once a shared link has opened its own over them
+  const keptDock = useRef<DockState | null>(null)
+
   const sendUrlChanged = useEffectEvent((tabId: string, projectId: ProjectId, view: LayoutedView) => {
+    // the tab of a shared link: it waits for the URL that shows it (see `prepareSharedTab`)
+    const shared = takeSharedTab(tabId)
+    if (shared) {
+      keptDock.current ??= shell.getSnapshot().context.dock
+      shell.send({ type: 'tab.add', tab: shared.tab })
+      shell.send({ type: 'dock.showLeftSection', section: shared.section })
+    }
     shell.send({
       type: 'url.changed',
       tabId,
@@ -278,7 +289,7 @@ function useShell(
   useEffect(() => {
     const subscription = shell
       .select(s => selectStoredDock(s.context.dock), deepEqual)
-      .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock))
+      .subscribe(() => DockStorage.write(shell.getSnapshot().context.dock, keptDock.current))
     return () => {
       subscription.unsubscribe()
     }

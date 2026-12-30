@@ -4,6 +4,7 @@ import { styled } from '@likec4/styles/jsx'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
 import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
 import { pick } from 'remeda'
+import { ShareIconButton } from '../controls/ShareButton'
 import { selectDockShell, useShellSelector, useTab, useTabSelector } from '../state/ctx'
 import { selectRelationshipDetails, selectRelationshipsBrowser } from '../state/tab.selectors'
 import { useRecedingDiagram } from './useRecedingDiagram'
@@ -149,7 +150,7 @@ export function RelationshipsLayer() {
           <m.div {...motion} {...details && { animate: covered }} style={{ width: '100%', height: '100%' }}>
             {/* A browser that fails (a subject not in the model...) is closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationships.close' })}>
-              <RelationshipsBrowser actorRef={browser} background="transparent" />
+              <RelationshipsBrowser actorRef={browser} background="transparent" actions={shareAction} />
             </ErrorBoundary>
           </m.div>
         </Layer>
@@ -168,7 +169,7 @@ export function RelationshipsLayer() {
             {/* Details that fail (an edge not in the view...) are closed on reset, not the page */}
             <ErrorBoundary onReset={() => tab.send({ type: 'relationshipDetails.close' })}>
               <OverrideDiagramFeatures>
-                <RelationshipDetails actorRef={details} background="transparent" />
+                <RelationshipDetails actorRef={details} background="transparent" actions={shareAction} />
               </OverrideDiagramFeatures>
             </ErrorBoundary>
           </m.div>
@@ -177,5 +178,8 @@ export function RelationshipsLayer() {
     </AnimatePresence>
   )
 }
+
+// the top bar, with its own, is hidden under the layer
+const shareAction = <ShareIconButton />
 
 const OverrideDiagramFeatures = DiagramFeatures.withOverrides({ enableRelationshipBrowser: false })

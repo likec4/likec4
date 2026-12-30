@@ -3,13 +3,14 @@ import type {
   DiagramView,
   DiffId,
   Fqn,
+  NodeId,
   ProjectId,
   RelationId,
   StepPath,
   ViewId,
 } from '@likec4/core/types'
 import type { DeploymentAnswer, TabDiff } from './tab.machine.setup'
-import type { DiagramTabState, ElementSubject } from './tab.state'
+import type { DiagramTabState, ElementSubject, RestoredDiagramState } from './tab.state'
 import { relationshipDetailsLogic, relationshipsBrowserLogic } from '@likec4/diagram'
 import { describe, expect, it, vi } from 'vitest'
 import { assign, createActor, setup } from 'xstate'
@@ -63,7 +64,7 @@ function whatIs(deployment: DeploymentFqn): DeploymentAnswer {
  */
 function createTab(
   leftOpen: boolean,
-  restore: DiagramTabState | null = null,
+  restore: RestoredDiagramState | null = null,
   diff: TabDiff | null = null,
   inspectorStartsAs: 'closed' | 'peek' | 'pinned' = 'closed',
   answers = true,
@@ -192,6 +193,29 @@ describe('tabMachine', () => {
       send.mockClear()
       initialized(diagram)
       expect(send.mock.calls.filter(([e]) => e.type !== 'emit')).toEqual([])
+    })
+
+    it('puts back what a shared link has: the middle of the canvas, the comparison and the selection', () => {
+      const selected = { nodes: ['customer' as NodeId], edges: [] }
+      const { diagram } = createTab(false, {
+        ...restore,
+        walkthroughStepId: null,
+        collapsedFlows: [],
+        center: { x: 100, y: 200, zoom: 2 },
+        comparing: true,
+        selected,
+      })
+      const send = vi.spyOn(diagram, 'send')
+
+      initialized(diagram)
+
+      const viewport = { x: 300, y: 0, zoom: 2 }
+      expect(send.mock.calls.map(([e]) => e).filter(e => e.type !== 'emit')).toEqual([
+        { type: 'xyflow.setViewport', viewport, duration: 0 },
+        { type: 'xyflow.viewportMoved', viewport, manually: true },
+        { type: 'compare.start' },
+        { type: 'xyflow.select', ...selected },
+      ])
     })
 
     it('keeps the fit of a viewport the user did not move', () => {

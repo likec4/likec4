@@ -1,6 +1,6 @@
 import type { DiagramView, DynamicViewDisplayVariant, Fqn, ProjectId, ViewId } from '@likec4/core/types'
 import type { DockedInspectorMode, TabDiff, TabInput } from './tab.machine.setup'
-import type { ElementSubject, ExpandedElement, SavedTab } from './tab.state'
+import type { DormantTab, ElementSubject, ExpandedElement, SavedTab } from './tab.state'
 import { nonexhaustive } from '@likec4/core'
 import {
   type DiagramActorInput,
@@ -62,11 +62,12 @@ export interface ShellInput {
 /**
  * A tab of the shell:
  * - live: its actor runs, with its diagram;
- * - dormant: only what was saved of it, until it is shown the first time (then it wakes up, live).
+ * - dormant: only what was saved of it (or what a shared link has), until it is shown the first time
+ *   (then it wakes up, live).
  */
 export type ShellTab =
   | { readonly id: string; readonly actor: TabActorRef; readonly dormant: null }
-  | { readonly id: string; readonly actor: null; readonly dormant: SavedTab }
+  | { readonly id: string; readonly actor: null; readonly dormant: DormantTab }
 
 export interface ShellContext extends Omit<ShellInput, 'saved' | 'activeTabId'> {
   /**
@@ -109,6 +110,10 @@ export type ShellEvents =
      */
     expandedElement?: ExpandedElement | null | undefined
   }
+  /**
+   * A shared link opens a tab: it waits dormant, last in the tab bar, for the URL to show it
+   */
+  | { type: 'tab.add'; tab: DormantTab }
   | { type: 'tab.close'; tabId: string }
   /**
    * Navigate and change the URL
@@ -429,7 +434,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
-                  inspectorStartsAs: inspectorOfTab(context, false),
+                  inspectorStartsAs: (sameView ? saved.inspectorStartsAs : undefined) ?? inspectorOfTab(context, false),
                 },
               }),
               dormant: null,
@@ -451,6 +456,18 @@ const showUrlTab = () =>
     if (context.activeTabId !== tabId || context.openedTabId !== null) {
       enqueue.assign({ activeTabId: tabId, openedTabId: null })
     }
+  })
+
+/**
+ * Adds a dormant tab, unless there is one with its id
+ */
+const addTab = () =>
+  machine.assign({
+    tabs: ({ context, event }) => {
+      assertEvent(event, 'tab.add')
+      const { tab } = event
+      return findTab(context, tab.id) ? context.tabs : [...context.tabs, { id: tab.id, actor: null, dormant: tab }]
+    },
   })
 
 /**
@@ -617,6 +634,9 @@ export const shellMachine = machine.createMachine({
   on: {
     'dock.*': {
       actions: updateDock(),
+    },
+    'tab.add': {
+      actions: addTab(),
     },
     'navigateTo.newtab': {
       actions: navigateNewTab(),

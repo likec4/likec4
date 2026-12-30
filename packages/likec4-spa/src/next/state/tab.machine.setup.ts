@@ -23,12 +23,12 @@ import {
 import { shallowEqual } from 'fast-equals'
 import { fromCallback, setup } from 'xstate'
 import {
-  type DiagramTabState,
   type ElementSubject,
   type ExpandedElement,
   type InspectorSubject,
   type RelationshipDetailsState,
   type RelationshipsBrowserState,
+  type RestoredDiagramState,
   InspectViewSubject,
 } from './tab.state'
 
@@ -158,9 +158,9 @@ export interface TabInput {
   readonly inspectorStartsAs: DockedInspectorMode
 
   /**
-   * A saved state to put back on the diagram once it is ready (a tab woken from the saved ones)
+   * A state to put back on the diagram once it is ready (a tab woken from the saved ones, or opened by a link)
    */
-  readonly restore?: DiagramTabState | null | undefined
+  readonly restore?: RestoredDiagramState | null | undefined
   /**
    * What the inspector starts with (the view, if not given)
    */
@@ -215,7 +215,7 @@ export interface TabContext {
   /**
    * The saved state still to put back, until the diagram is ready
    */
-  readonly restore: DiagramTabState | null
+  readonly restore: RestoredDiagramState | null
 
   /**
    * The inspector of the tab. How it is shown is the state of its region; here is what it shows

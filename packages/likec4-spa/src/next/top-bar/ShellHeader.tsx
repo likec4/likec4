@@ -3,6 +3,7 @@ import { hstack } from '@likec4/styles/patterns'
 import { IconDownload, IconLayoutSidebar, IconLayoutSidebarRight, IconSearch } from '@tabler/icons-react'
 import { ColorSchemeToggle } from '../../components/ColorSchemeToggle'
 import { ExportMenu } from '../../components/view-page/ExportMenu'
+import { ShareButton } from '../controls/ShareButton'
 import { StartWalkthrough } from '../controls/StartWalkthrough'
 import { hiddenWhenCovered } from '../layout/hidden-when-covered'
 import { selectDockShell, selectTabSnapshot, useShellSelector, useTab, useTabSelector } from '../state/ctx'
@@ -112,6 +113,7 @@ export function ShellHeader() {
         <styled.div display="contents" smDown={{ display: 'none' }}>
           <ColorSchemeToggle />
         </styled.div>
+        <ShareButton />
         <ExportMenu
           position="bottom-end"
           target={
