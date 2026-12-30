@@ -44,6 +44,42 @@ function balancedWidth(
   return hi
 }
 
+const ELLIPSIS = '…'
+
+/**
+ * Ends `line` with an ellipsis (`…`), dropping trailing words (or characters of a single long word)
+ * until the resulting line fits within `maxWidth`.
+ */
+function truncateWithEllipsis(line: string, maxWidth: number, font: string): string {
+  const base = line.endsWith(ELLIPSIS) ? line.slice(0, -1).trimEnd() : line
+  if (!base) {
+    return ELLIPSIS
+  }
+  const fits = (candidate: string) => measureNaturalWidth(prepare(candidate, font)) <= maxWidth
+  const withEllipsis = `${base}${ELLIPSIS}`
+  if (fits(withEllipsis)) {
+    return withEllipsis
+  }
+
+  const words = base.split(/\s+/)
+  for (let i = words.length - 1; i >= 1; i--) {
+    const candidate = `${words.slice(0, i).join(' ')}${ELLIPSIS}`
+    if (fits(candidate)) {
+      return candidate
+    }
+  }
+
+  const chars = Array.from(words[0]!)
+  for (let i = chars.length - 1; i >= 1; i--) {
+    const candidate = `${chars.slice(0, i).join('')}${ELLIPSIS}`
+    if (fits(candidate)) {
+      return candidate
+    }
+  }
+
+  return ELLIPSIS
+}
+
 export type WrappedText = {
   lines: string[]
   /**
@@ -55,6 +91,7 @@ export type WrappedText = {
 /**
  * Wraps text to lines not wider than `maxWidth`, as the browser does
  * with `overflow-wrap: anywhere` and `white-space-collapse: preserve-breaks` (explicit line breaks are kept).
+ * When `maxLines` cuts lines off, the last kept line ends with `…` trimmed to fit `maxWidth`.
  */
 export function wrapText(
   text: string,
@@ -85,8 +122,11 @@ export function wrapText(
         lines.push(line.text.trim())
       }
     }
-    if (maxLines !== undefined) {
+    if (maxLines !== undefined && lines.length > maxLines) {
       lines = lines.slice(0, maxLines)
+      if (lines.length > 0) {
+        lines[lines.length - 1] = truncateWithEllipsis(lines[lines.length - 1]!, maxWidth, font)
+      }
     }
     const width = Math.max(0, ...lines.map(line => line ? measureNaturalWidth(prepare(line, font)) : 0))
     return { lines, width }

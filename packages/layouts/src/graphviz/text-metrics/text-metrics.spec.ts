@@ -59,7 +59,9 @@ describe('wrapEdgeLabel', () => {
 
   it('limits number of lines', () => {
     const label = Array.from({ length: 40 }, (_, i) => `word${i}`).join(' ')
-    expect(wrapEdgeLabel(label, { maxLines: 3 }).lines).toHaveLength(3)
+    const lines = wrapEdgeLabel(label, { maxLines: 3 }).lines
+    expect(lines).toHaveLength(3)
+    expect(lines.at(-1)).toMatch(/…$/)
   })
 })
 
