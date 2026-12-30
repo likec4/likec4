@@ -12,6 +12,7 @@ import { ElementMark } from '../elements/ElementMark'
 import { RelationshipRowLabel } from '../elements/RelationshipLabel'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
+import { viewSearch } from '../state/navigation'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { useShellActions } from '../state/useShellActions'
 import { InlineButton, RecipeButton } from '../ui/buttons'
@@ -347,7 +348,8 @@ function SectionNestedElements({ element, wide }: {
   )
 }
 
-function SectionViews({ fqn, views }: { fqn: Fqn; views: ReadonlyArray<ViewOfElement> }) {
+/** The views that show the element */
+export function SectionViews({ fqn, views }: { fqn: Fqn; views: ReadonlyArray<ViewOfElement> }) {
   const tab = useTab()
 
   if (views.length === 0) {
@@ -376,7 +378,7 @@ function SectionViews({ fqn, views }: { fqn: Fqn; views: ReadonlyArray<ViewOfEle
               }
               tab.send({ type: 'element.reveal', fqn, viewId: v.id })
             }}
-            search>
+            search={viewSearch}>
             <ViewIcon view={v} colored size={15} />
             <RowText flex="1">
               <span>{v.title}</span>

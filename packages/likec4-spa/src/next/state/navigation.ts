@@ -47,6 +47,14 @@ export function expandedSearch(expanded: ElementSubject | null | undefined): Req
   }
 }
 
+/**
+ * Search of a link to a view: what the inspector is expanded on is of the view left, the rest stays.
+ * Not `search` alone on the link: its `href` (a new window, a copied link) would show the expanded inspector again.
+ */
+export function viewSearch<S extends object>(prev: S): S & Required<ExpandedSearch> {
+  return { ...prev, ...expandedSearch(null) }
+}
+
 /** What the search parameters have the inspector expanded on, `null` if none */
 export function expandedFromSearch({ element, instance, deploymentNode }: ExpandedSearch): ElementSubject | null {
   switch (true) {
@@ -97,7 +105,7 @@ export function useNavigateToView(): (viewId: ViewId) => void {
       to: './next/$viewId/',
       params: { viewId },
       // the inspector was expanded over the view left
-      search: prev => ({ ...prev, ...expandedSearch(null) }),
+      search: viewSearch,
       viewTransition: false,
       // The shell is no scrolling page: nothing to reset
       resetScroll: false,

@@ -1,6 +1,8 @@
-import type { Fqn, ProjectId } from '@likec4/core/types'
+import type { ProjectId } from '@likec4/core/types'
 import type { SearchParams } from '../../searchParams'
+import type { ExpandedSearch } from '../state/navigation'
 import { useShellTabs } from '../state/ctx'
+import { expandedSearch } from '../state/navigation'
 
 /**
  * Tabs of the project, and the one its links open in: the active tab if it is of the project, else the first one
@@ -18,14 +20,14 @@ const tabId = (nextTab: { id: string } | string | undefined) =>
 
 /**
  * Search of a link that opens in the tab with the given id, else in the current one.
- * `dynamic`, the focus and the element the inspector is expanded on are of the view left.
+ * `dynamic`, the focus and what the inspector is expanded on are of the view left.
  */
 export function inTab(nextTab: { id: string } | string | undefined) {
-  return (prev: Partial<SearchParams> & { tab?: string; element?: Fqn | undefined }) => ({
+  return (prev: Partial<SearchParams> & { tab?: string } & ExpandedSearch) => ({
     ...prev,
     tab: tabId(nextTab) ?? prev.tab,
     dynamic: undefined,
     focusOnElement: undefined,
-    element: undefined,
+    ...expandedSearch(null),
   })
 }

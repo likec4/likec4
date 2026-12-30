@@ -12,6 +12,7 @@ import { ElementLabel } from '../elements/ElementLabel'
 import { ElementMark } from '../elements/ElementMark'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
+import { viewSearch } from '../state/navigation'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { InlineButton } from '../ui/buttons'
 import { StickyHead } from '../ui/dock'
@@ -297,7 +298,7 @@ export function DeploymentViews({ of }: { of: LikeC4Model.DeploymentElement }) {
               const newTab = e.metaKey || e.ctrlKey || e.shiftKey || e.altKey
               tab.send({ type: 'diagram.navigateTo', viewId: v.id, ...newTab && { newTab } })
             }}
-            search>
+            search={viewSearch}>
             <ViewIcon view={{ id: v.id, type: v._type }} colored size={15} />
             <RowText flex="1">
               <span>{v.titleOrId}</span>

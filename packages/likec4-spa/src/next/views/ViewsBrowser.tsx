@@ -23,7 +23,7 @@ import {
 import { useLikeC4ProjectContext } from '../../context/safeCtx'
 import { useCurrentViewId } from '../../hooks'
 import { useShellActor } from '../state/ctx'
-import { newTabId } from '../state/navigation'
+import { newTabId, viewSearch } from '../state/navigation'
 import { RowButton, RowCaption, RowLink, RowText } from '../ui/rows'
 import {
   type NavColumn,
@@ -674,7 +674,7 @@ function ViewLink({ view, viewId, pick, nav, children }: ViewLinkProps & {
       from="/project/$projectId/"
       to="./next/$viewId/"
       params={{ viewId: view.id }}
-      search
+      search={viewSearch}
       {...nav}
       {...view.id === viewId && { 'aria-current': 'page' }}
       onClick={pick(view)}
