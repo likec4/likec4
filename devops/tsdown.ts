@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join } from 'node:path'
 import { defu } from 'defu'
 import { type UserConfig, defineConfig as tsdownDefineConfig, Rolldown } from 'tsdown'
 
@@ -53,6 +56,7 @@ export function defineConfig(config: UserConfig | UserConfig[]): UserConfig | Us
     },
     plugins: [
       stubBrotli(),
+      copyUnicodeTrie(),
       cfg.plugins,
     ],
   })
@@ -84,6 +88,43 @@ export function stubBrotli(): Rolldown.Plugin {
 export default decompress`,
     },
   }
+}
+
+/**
+ * fontkit 3 reads Unicode data through `unicode-properties`, which loads `data.trie`
+ * from a URL beside the current module. Bundling rewrites that URL to the output chunk,
+ * so the trie file has to be emitted next to every chunk that still contains the read.
+ */
+export function copyUnicodeTrie(): Rolldown.Plugin {
+  return {
+    name: 'likec4:copy-unicode-trie',
+    generateBundle(_options, bundle) {
+      const directories = new Set<string>()
+      for (const output of Object.values(bundle)) {
+        if (output.type === 'chunk' && output.code.includes('data.trie')) {
+          directories.add(dirname(output.fileName))
+        }
+      }
+      if (directories.size === 0) {
+        return
+      }
+
+      const source = readFileSync(resolveUnicodeTrie())
+      for (const directory of directories) {
+        this.emitFile({
+          type: 'asset',
+          fileName: directory === '.' ? 'data.trie' : `${directory}/data.trie`,
+          source,
+        })
+      }
+    },
+  }
+}
+
+function resolveUnicodeTrie(): string {
+  const fromPackage = createRequire(join(process.cwd(), 'package.json'))
+  const fontkitEntry = fromPackage.resolve('fontkit')
+  return createRequire(fontkitEntry).resolve('unicode-properties/data.trie')
 }
 
 /**

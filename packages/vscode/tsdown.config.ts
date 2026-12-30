@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { stubBrotli } from '@likec4/devops/tsdown'
+import { copyUnicodeTrie, stubBrotli } from '@likec4/devops/tsdown'
 import nodeModulesPolyfillPlugin from '@rolldown/plugin-node-polyfills'
 import { isProduction } from 'std-env'
 import { type UserConfig, defineConfig } from 'tsdown'
@@ -29,6 +29,7 @@ const shared = {
   },
   plugins: [
     stubBrotli(),
+    copyUnicodeTrie(),
   ],
 } satisfies UserConfig
 
@@ -93,6 +94,7 @@ export default defineConfig([
     },
     plugins: [
       stubBrotli(),
+      copyUnicodeTrie(),
       nodeModulesPolyfillPlugin(),
     ],
   },
@@ -110,6 +112,7 @@ export default defineConfig([
     },
     plugins: [
       stubBrotli(),
+      copyUnicodeTrie(),
       nodeModulesPolyfillPlugin(),
     ],
   },

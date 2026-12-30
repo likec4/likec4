@@ -1,4 +1,4 @@
-import { stubBrotli } from '@likec4/devops/tsdown'
+import { copyUnicodeTrie, stubBrotli } from '@likec4/devops/tsdown'
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
@@ -18,5 +18,6 @@ export default defineConfig({
   },
   plugins: [
     stubBrotli(),
+    copyUnicodeTrie(),
   ],
 })
