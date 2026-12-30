@@ -128,18 +128,18 @@ catalogs:
     nano-spawn: ^3.0.0
     picomatch: ^4.0.7
     std-env: ^4.3.0
-    type-fest: ^4.41.0
+    type-fest: ^6.0.3
     zod: ^4.6.7
   hono:
     "@hono/mcp": ^0.3.5
     "@hono/node-server": ^2.1.11
     "@hono/oauth-providers": ^0.9.2
-    "@hono/zod-validator": ^0.9.1
-    hono: ^4.13.23
+    "@hono/zod-validator": ^0.9.3
+    hono: ^4.13.28
     hono-sessions: ^0.8.1
   langium:
-    langium: 4.4.0
-    langium-cli: 4.4.0
+    langium: 4.5.0
+    langium-cli: 4.5.0
   mantine:
     "@mantine/colors-generator": 9.9.1
     "@mantine/core": 9.9.1
@@ -180,7 +180,7 @@ catalogs:
   tsdown:
     "@rolldown/plugin-node-polyfills": ^1.0.4
     tsdown: ^0.23.10
-    "@tsdown/css": ^0.23.10
+    "@tsdown/css": ^0.23.13
     rolldown: ^1.5.0
     oxc-transform-react: ^0.158.0
   utils:
@@ -188,7 +188,7 @@ catalogs:
     "@lume/kiwi": ^0.4.4
     "@types/chroma-js": ^3.1.3
     "@types/natural-compare-lite": ^1.4.2
-    caniuse-lite: ^1.0.30001832
+    caniuse-lite: ^1.0.30001835
     chroma-js: 3.2.0
     citty: ^0.2.2
     consola: ^3.4.2
@@ -235,12 +235,12 @@ catalogs:
     # Must not be newer than `engines.vscode` in packages/vscode
     "@types/vscode": 1.107.0
     vscode: npm:@types/vscode@1.107.0
-    vscode-jsonrpc: 9.0.3
-    vscode-languageclient: 10.1.2
-    vscode-languageserver: 10.1.2
-    vscode-languageserver-protocol: 3.18.4
-    vscode-languageserver-textdocument: 1.0.15
-    vscode-languageserver-types: 3.18.4
+    vscode-jsonrpc: 10.0.2
+    vscode-languageclient: 12.0.0
+    vscode-languageserver: 11.0.2
+    vscode-languageserver-protocol: 3.18.7
+    vscode-languageserver-textdocument: 1.0.16
+    vscode-languageserver-types: 3.18.6
     vscode-oniguruma: 2.0.1
     vscode-textmate: 9.3.2
     vscode-uri: 3.2.0
