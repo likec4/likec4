@@ -5,6 +5,7 @@ import { m } from 'motion/react'
 import { type ComponentProps, useEffect, useRef, useState } from 'react'
 import { useProjectModel } from '../../hooks'
 import { selectDockShell, useShellSelector } from '../state/ctx'
+import { useEscape } from '../state/useEscape'
 import { HitActions } from './HitActions'
 import { GROUP_HITS, hitDomId } from './list-rows'
 import {
@@ -72,7 +73,14 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
     }
   }, [])
 
-  // modal: the rest of the page is inert, focus stays in it, Escape cancels it
+  // Escape cancels it: the search is forgotten
+  const cancel = () => {
+    store.reset()
+    onClose()
+  }
+  useEscape(true, cancel)
+
+  // modal: the rest of the page is inert, focus stays in it
   useEffect(() => {
     const dialog = dialogRef.current
     if (dialog && !dialog.open) {
@@ -102,11 +110,10 @@ export function SearchDialog({ onClose }: { onClose: () => void }) {
       ref={dialogRef}
       aria-label="Search the model"
       data-likec4-search="true"
-      // Escape cancels it: the search is forgotten
+      // asked to close by other means than the key (the back gesture)
       onCancel={e => {
         e.preventDefault()
-        store.reset()
-        onClose()
+        cancel()
       }}
       // a click on the backdrop closes it
       onClick={e => e.target === e.currentTarget && onClose()}

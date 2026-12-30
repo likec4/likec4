@@ -4,6 +4,7 @@ import { styled } from '@likec4/styles/jsx'
 import { unstyledButton } from '@likec4/styles/patterns'
 import { Popover, PopoverDropdown, PopoverTarget, ScrollArea } from '@mantine/core'
 import { IconCheck, IconChevronDown, IconChevronRight, IconX } from '@tabler/icons-react'
+import { useEscape } from '../state/useEscape'
 import { IconButton } from './buttons'
 
 /** A value to pick, as a chip of a {@link ChipGroup} */
@@ -68,6 +69,9 @@ export function ChipGroup(
     onClear: () => void
   },
 ) {
+  // the list has no focus then, and does not see the key: the stack closes it, before what the group is in
+  useEscape(listOpen && keepFocus, onListClose)
+
   // as one set of props: what a button of the group needs to leave the focus where it is
   const noFocus = keepFocus ? { tabIndex: -1, onMouseDown: preventFocus } : {}
   const chip = (item: GroupChip) => (
@@ -104,6 +108,7 @@ export function ChipGroup(
             withinPortal={false}
             trapFocus={!keepFocus}
             returnFocus={!keepFocus}
+            closeOnEscape={!keepFocus}
           >
             <PopoverTarget>
               <IconButton

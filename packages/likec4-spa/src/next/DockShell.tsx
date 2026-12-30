@@ -4,6 +4,7 @@ import type { DeploymentAnswer } from './state/tab.machine.setup'
 import type { ElementSubject } from './state/tab.state'
 import { type LayoutedView, type ProjectId, nameFromFqn } from '@likec4/core'
 import {
+  createHotkeyActorLogic,
   extendDiagramActorLogic,
   useCallbackRef,
   useEditorActorLogic,
@@ -21,6 +22,7 @@ import { ShellDiagram } from './layout/ShellDiagram'
 import { ShellLayout } from './layout/ShellLayout'
 import { selectTabSnapshot, ShellActorContext, TabActorContext } from './state/ctx'
 import { DockStorage, selectStoredDock } from './state/dock'
+import { escapeStack } from './state/escape-stack'
 import { shellFeatures } from './state/features'
 import { newTabId, useNavigateToTab } from './state/navigation'
 import { pushRecentView } from './state/recent'
@@ -199,6 +201,8 @@ function useShell(
     diagramLogic: extendDiagramActorLogic(l => l.provide({
       actors: {
         editor,
+        // Escape is for what is over the diagram first
+        hotkey: createHotkeyActorLogic(onEscape => escapeStack.push(onEscape, 'diagram')),
       },
       guards: {
         'relationshipsBrowser: in overlay': () => false,

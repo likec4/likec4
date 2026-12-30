@@ -1,7 +1,6 @@
-import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { IconArrowLeft, IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconPin, IconX } from '@tabler/icons-react'
-import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react'
+import { type CSSProperties, type MouseEvent, useCallback } from 'react'
 import { DeploymentNodeInspector } from '../inspector/DeploymentNodeInspector'
 import { EdgeInspector } from '../inspector/EdgeInspector'
 import { ElementInspector } from '../inspector/ElementInspector'
@@ -16,6 +15,7 @@ import {
   selectInspectorShownAs,
 } from '../state/tab.selectors'
 import { type ElementSubject, expandedSubject, isElementSubject } from '../state/tab.state'
+import { useEscape } from '../state/useEscape'
 import { IconButton } from '../ui/buttons'
 import { DockContent } from './DockContent'
 import { DockResizeHandle } from './DockResizeHandle'
@@ -92,8 +92,9 @@ export function RightColumn() {
     window.getSelection()?.removeAllRanges()
     tab.send({ type: 'inspector.dblclick' })
   }
-  useDismissOnEscape(peek, dismiss)
-  useDismissOnEscape(expanded, collapse)
+  // pinned, it stays
+  useEscape(peek, dismiss, 'inspector')
+  useEscape(expanded, collapse, 'inspector')
   const ref = useSwipeAway<HTMLElement>({
     side: 'right',
     enabled: open && !expanded,
@@ -170,34 +171,6 @@ const EXPANDED_ACTIONS = 'max(0px, 32px - max(0px, (100cqw - 920px) / 2))'
  * and what handles its own clicks
  */
 const NOT_FREE = '[data-inspector-content], a, button, input, textarea, select, [role=button], [role=separator]'
-
-/**
- * Escape closes the inspector that floats: after what handles it first (the relationships browser,
- * the search, a dropdown) and not while typing; the diagram still gets it (it clears its selection)
- */
-function useDismissOnEscape(active: boolean, dismiss: () => void) {
-  useEffect(() => {
-    if (!active) {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || isEventFromSearch(event) || isTyping(event)) {
-        return
-      }
-      dismiss()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-    }
-  }, [active, dismiss])
-}
-
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.target
-  return target instanceof HTMLElement
-    && (target.isContentEditable || target.closest('input, textarea, select, [role=dialog], [role=menu]') !== null)
-}
 
 /** Back, pin and close, in the top corner of the dock; of the expanded page, the button that collapses it */
 const DockActions = styled('div', {

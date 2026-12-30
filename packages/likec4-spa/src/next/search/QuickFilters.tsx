@@ -1,5 +1,5 @@
 import type { Facet, SearchFilter } from './model-search'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { type GroupChip, ChipGroup, ChipGroupBar } from '../ui/ChipGroup'
 import { FilterLabel } from './FilterLabel'
 import { type QuickFilterChip, quickFilterGroups } from './quick-filters'
@@ -26,22 +26,6 @@ export function QuickFilters({ facets, filters, onToggle, onClear }: {
   const [collapsed, setCollapsed] = useState<ReadonlyArray<FilterType>>([])
   // the group whose list of all filters is open, one at a time
   const [listOf, setListOf] = useState<FilterType | null>(null)
-
-  // Escape closes the open list, not the search: the focus is in the search field, so the list does not see the key
-  useEffect(() => {
-    if (listOf === null) {
-      return
-    }
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        e.stopPropagation()
-        setListOf(null)
-      }
-    }
-    document.addEventListener('keydown', onKeyDown, true)
-    return () => document.removeEventListener('keydown', onKeyDown, true)
-  }, [listOf])
 
   if (groups.length === 0) {
     return null

@@ -1,12 +1,13 @@
 import { DiagramFeatures, RelationshipDetails, RelationshipsBrowser } from '@likec4/diagram'
-import { ErrorBoundary, isEscapeForPopover, isEventFromSearch } from '@likec4/diagram/custom'
+import { ErrorBoundary } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
 import { type Transition, AnimatePresence, m, useReducedMotion } from 'motion/react'
-import { type MouseEvent, useEffect, useLayoutEffect, useRef } from 'react'
+import { type MouseEvent, useLayoutEffect, useRef } from 'react'
 import { pick } from 'remeda'
 import { ShareIconButton } from '../controls/ShareButton'
 import { selectDockShell, useShellSelector, useTab, useTabSelector } from '../state/ctx'
 import { selectRelationshipDetails, selectRelationshipsBrowser } from '../state/tab.selectors'
+import { useEscape } from '../state/useEscape'
 import { useRecedingDiagram } from './useRecedingDiagram'
 
 const ease = [0.2, 0, 0, 1] as const
@@ -110,25 +111,15 @@ export function RelationshipsLayer() {
     : browser
     ? 'relationships.close' as const
     : null
-  // In the capture, as the overlays do: before the diagram's own Escape
-  useEffect(() => {
-    if (!closeOnEscape) {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      // the search opened over it, or its own dropdown, closes first
-      if (event.key !== 'Escape' || isEventFromSearch(event) || isEscapeForPopover(event)) {
-        return
+  useEscape(
+    closeOnEscape !== null,
+    () => {
+      if (closeOnEscape) {
+        tab.send({ type: closeOnEscape })
       }
-      event.preventDefault()
-      event.stopPropagation()
-      tab.send({ type: closeOnEscape })
-    }
-    document.body.addEventListener('keydown', onKeyDown, { capture: true })
-    return () => {
-      document.body.removeEventListener('keydown', onKeyDown, { capture: true })
-    }
-  }, [tab, closeOnEscape])
+    },
+    'relationships',
+  )
 
   const { covered, ...motion } = reducedMotion ? layerFade : layerMotion
   return (
