@@ -19,8 +19,8 @@ import { AnimatePresence, LayoutGroup, m } from 'motion/react'
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useAreaAroundViewport } from '../../base/areaAroundViewport'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
-import { TopPanelsHeight } from '../../base/const'
 import { useNodesInArea } from '../../base/useNodesInArea'
+import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useCallbackRef } from '../../hooks/useCallbackRef'
 import { useIsZoomTooSmall } from '../../hooks/useXYFlow'
 import { CompoundNode, ElementNode, EmptyNode, RelationshipEdge } from './custom'
@@ -114,6 +114,7 @@ const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
   actions: ReactNode | undefined
 }) => {
   const browser = useRelationshipsBrowser()
+  const { enableStickyCompoundHeaders } = useEnabledFeatures()
   const {
     isActive,
     isLarge,
@@ -145,7 +146,7 @@ const RelationshipsBrowserXYFlow = memo(({ background, actions }: {
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         fitView={false}
-        stickyHeadersTop={TopPanelsHeight}
+        stickyHeaders={enableStickyCompoundHeaders}
         onNodeClick={useCallbackRef((_e, node) => {
           _e.stopPropagation()
           browser.send({ type: 'xyflow.nodeClick', node })

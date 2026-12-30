@@ -29,6 +29,10 @@ const FeatureNames = [
   'WalkthroughOutline',
   'FitView',
   'CompareWithLatest',
+  /**
+   * Title and buttons of a compound follow the viewport sideways while a side of the compound is out of the view
+   */
+  'StickyCompoundHeaders',
   'Notes',
   /**
    * Running in VSCode
@@ -79,6 +83,7 @@ export const DefaultFeatures: EnabledFeatures = {
   enableRelationshipBrowser: false,
   enableRelationshipDetails: false,
   enableSearch: false,
+  enableStickyCompoundHeaders: false,
   enableNavigationButtons: false,
   enableFitView: false,
   enableVscode: false,

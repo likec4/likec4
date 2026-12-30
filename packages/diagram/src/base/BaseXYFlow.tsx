@@ -96,9 +96,10 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
     /**
-     * Space at the top of the viewport, where headers of compounds do not stick, in pixels
+     * Headers of compounds follow the viewport sideways, if it can be panned
+     * @default false
      */
-    stickyHeadersTop?: number
+    stickyHeaders?: boolean
     onViewportResize?: undefined | (() => void)
     /**
      * Takes over the zoom shortcuts (Ctrl/Cmd with `+`, `-` or `0`) of the focused canvas
@@ -142,7 +143,7 @@ export function BaseXYFlow<
     children,
     colorMode,
     fitViewPadding = 0,
-    stickyHeadersTop = 0,
+    stickyHeaders: enableStickyHeaders = false,
     zoomOnDoubleClick = false,
     nodeClickDistance = 2,
     onViewportResize,
@@ -176,8 +177,8 @@ export function BaseXYFlow<
   const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
   const [stickyHeadersLayer, setStickyHeadersLayer] = useState<HTMLElement | null>(null)
   const stickyHeaders = useMemo(
-    () => stickyHeadersLayer && { layer: stickyHeadersLayer, top: stickyHeadersTop, nodeClickDistance },
-    [stickyHeadersLayer, stickyHeadersTop, nodeClickDistance],
+    () => stickyHeadersLayer && { layer: stickyHeadersLayer, nodeClickDistance },
+    [stickyHeadersLayer, nodeClickDistance],
   )
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
@@ -342,7 +343,7 @@ export function BaseXYFlow<
       <EdgeLabelRenderer>
         <div ref={setEdgeLabelLayer} className="likec4-edge-label-layer" />
       </EdgeLabelRenderer>
-      {pannable && (
+      {enableStickyHeaders && pannable && (
         <ViewportPortal>
           <div ref={setStickyHeadersLayer} className="likec4-sticky-headers-layer" />
         </ViewportPortal>
