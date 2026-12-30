@@ -183,7 +183,7 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   The label and the icon are centered by flex, with no optical lift: lifted by 1px they read high on filled buttons.
 - **Expanded inspector** — a page in place of the diagram, for an element, a deployed instance or a deployment node.
   The parents of what it shows are a `caption` line above the title, each a link; the way back to the view is after
-  the tabs, and the last action beside the title collapses the page into the dock again. From 720px of its width
+  the tabs, and the button in its top right corner collapses the page into the dock again. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.

@@ -17,6 +17,8 @@ const Path = styled('nav', {
     // No margin below: the expanded head has its padding on top
     position: 'relative',
     zIndex: '[2]',
+    // clear of the button in the corner of the page, as the title below
+    paddingInlineEnd: '[var(--inspector-actions, 0px)]',
     '& > [data-long]': {
       // so much more than the others that they lose nothing
       flexShrink: '[1000000]',

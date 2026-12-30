@@ -1,14 +1,13 @@
 import type { PropsWithChildren, ReactNode } from 'react'
 import { HStack, styled, Txt } from '@likec4/styles/jsx'
-import { IconArrowsDiagonalMinimize2 } from '@tabler/icons-react'
-import { useTab } from '../state/ctx'
-import { IconButton } from '../ui/buttons'
 import { DockBody } from '../ui/dock'
 
 /**
  * The body of an inspector of an element (of the model, or of the deployment model).
- * Expanded, it is a column of text in the middle, not from edge to edge.
+ * Expanded, its content is a column in the middle (920px at most), not from edge to edge.
  * A container (`inspector`): what is in it may follow its width, see {@link InspectorOverview}.
+ * The padding is the same in a dock and expanded, so that width tells how far the column is from the edges
+ * (`RightColumn` keeps the title clear of the button in the corner by it).
  * What it shows is marked as its content (`data-inspector-content`): around it, on the sides and below,
  * the inspector is free, and a double click there expands or collapses it (see `RightColumn`)
  */
@@ -19,9 +18,11 @@ export function InspectorBody({ expanded, children }: PropsWithChildren<{ expand
       paddingTop="3"
       containerType="inline-size"
       containerName="inspector"
-      {...expanded && { paddingBottom: '16', style: { paddingInline: 'max(16px, calc((100% - 920px) / 2))' } }}
+      {...expanded && { paddingBottom: '16' }}
     >
-      <div data-inspector-content>{children}</div>
+      <styled.div data-inspector-content {...expanded && { maxWidth: '[920px]', marginInline: 'auto' }}>
+        {children}
+      </styled.div>
     </DockBody>
   )
 }
@@ -170,7 +171,7 @@ export function Identifier({ children }: { children: string }) {
 /**
  * The title of an inspector of an element, with its mark, and its identifier under it. It leads, on the line
  * of the buttons of the dock, clear of them. Expanded, it is the title of a page, with the actions of the page
- * beside it; the last of them collapses the page into the dock again (the buttons of the dock are not shown there).
+ * beside it.
  * What it is (its kind) is not here: it is the first of its facts, in a dock and on the page
  */
 export function InspectorHead({ mark, title, identifier, expanded, children }: {
@@ -182,7 +183,6 @@ export function InspectorHead({ mark, title, identifier, expanded, children }: {
   /** The actions of the expanded inspector */
   children?: ReactNode
 }) {
-  const tab = useTab()
   return (
     <HStack
       gap="3"
@@ -203,16 +203,6 @@ export function InspectorHead({ mark, title, identifier, expanded, children }: {
         {identifier}
       </styled.div>
       {expanded && children}
-      {expanded && (
-        // where the button that expands is in a dock: at the end of the line of the title
-        <IconButton
-          aria-label="Collapse to the side"
-          title="Collapse to the side"
-          onClick={() => tab.send({ type: 'inspector.collapse' })}
-        >
-          <IconArrowsDiagonalMinimize2 size={16} stroke={1.5} />
-        </IconButton>
-      )}
     </HStack>
   )
 }

@@ -1,6 +1,6 @@
 import { isEventFromSearch } from '@likec4/diagram/custom'
 import { styled } from '@likec4/styles/jsx'
-import { IconArrowLeft, IconArrowsDiagonal, IconPin, IconX } from '@tabler/icons-react'
+import { IconArrowLeft, IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconPin, IconX } from '@tabler/icons-react'
 import { type CSSProperties, type MouseEvent, useCallback, useEffect } from 'react'
 import { DeploymentNodeInspector } from '../inspector/DeploymentNodeInspector'
 import { EdgeInspector } from '../inspector/EdgeInspector'
@@ -50,7 +50,7 @@ function InspectorOf({ subject, expanded = false }: { subject: ElementSubject; e
  * The tab says how (see `InspectorMode`), and its buttons only tell the tab: pinned it is a column the diagram
  * fits beside; floating over the diagram it has a pin to keep it, and goes on Escape; expanded on an element
  * (of the model, a deployed instance or a deployment node) it takes the place of the diagram and shows only that one
- * (the way back to the view is after the tabs, see `BackToView`).
+ * (the way back to the view is after the tabs, see `BackToView`; the button in its corner collapses it into the dock).
  * Its width is the same for all tabs, the layout's.
  */
 export function RightColumn() {
@@ -65,11 +65,11 @@ export function RightColumn() {
   const expandedSubjectOrLast = expandedOn ? expandedSubject(expandedOn) : isElementSubject(subject) ? subject : null
   const showsExpanded = shownAs === 'expanded' && expandedSubjectOrLast !== null
   // the buttons in the corner (32px each, with the gap): the title of the inspector keeps clear of them
-  const actions = showsExpanded ? 0 : 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (isElementSubject(subject) ? 1 : 0)
+  const actions = 1 + (canGoBack ? 1 : 0) + (peek ? 1 : 0) + (isElementSubject(subject) ? 1 : 0)
   const style: CSSProperties & Record<'--inspector-actions', string> = {
     // expanded, as wide as the place it takes
     ...shownAs !== 'expanded' && { width },
-    '--inspector-actions': `${actions * 32}px`,
+    '--inspector-actions': showsExpanded ? EXPANDED_ACTIONS : `${actions * 32}px`,
   }
 
   const dismiss = useCallback(() => tab.send({ type: 'inspector.dismiss' }), [tab])
@@ -110,6 +110,13 @@ export function RightColumn() {
       style={style}
       onDoubleClick={onDoubleClick}
     >
+      {showsExpanded && (
+        <DockActions>
+          <IconButton aria-label="Collapse to the side" title="Collapse to the side" onClick={collapse}>
+            <IconArrowsDiagonalMinimize2 size={16} stroke={1.5} />
+          </IconButton>
+        </DockActions>
+      )}
       {!showsExpanded && (
         <DockActions>
           <IconButton aria-label="Hide inspector" onClick={toggle}>
@@ -152,6 +159,13 @@ export function RightColumn() {
 }
 
 /**
+ * How far the title of the expanded page keeps from its right edge, for the one button in the corner.
+ * The page is a column in the middle (see `InspectorBody`): the wider the inspector, the farther the column is
+ * from the corner, down to nothing. `cqw` is of the `inspector` container, its body without the padding
+ */
+const EXPANDED_ACTIONS = 'max(0px, 32px - max(0px, (100cqw - 920px) / 2))'
+
+/**
  * Where a double click is not one on the inspector: its content (marked by `InspectorBody`),
  * and what handles its own clicks
  */
@@ -185,7 +199,7 @@ function isTyping(event: KeyboardEvent): boolean {
     && (target.isContentEditable || target.closest('input, textarea, select, [role=dialog], [role=menu]') !== null)
 }
 
-/** Back, pin and close, in the top corner of the dock */
+/** Back, pin and close, in the top corner of the dock; of the expanded page, the button that collapses it */
 const DockActions = styled('div', {
   base: {
     position: 'absolute',
