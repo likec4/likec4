@@ -134,7 +134,10 @@ jobs:
           compression-level: 9
           retention-days: 5
 
+  # Off for now: the job waits in the queue for a runner until it is cancelled, and fails the whole run.
+  # To turn it on, remove `if` and add the job to `needs` of the quality gate
   check-on-macos:
+    if: false
     name: macOS ARM64 tests
     timeout-minutes: 20
     runs-on: macos-26
@@ -368,7 +371,6 @@ jobs:
       - check-types
       - check-build
       - check-on-windows
-      - check-on-macos
       - check-tests
       - check-docs-astro
       - check-playground
