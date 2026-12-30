@@ -12,7 +12,10 @@ export const RowList = styled('div', {
   },
 })
 
-/** Row of a list: a link to a view */
+/**
+ * Row of a list: a link to a view.
+ * What is clicked is 500, as the buttons (see DESIGN.md): the row says so itself, its captions keep their own weight
+ */
 const ListRowAnchor = styled('a', {
   base: {
     layerStyle: 'listItem',
@@ -23,6 +26,7 @@ const ListRowAnchor = styled('a', {
     paddingInline: '2',
     borderRadius: 'sm',
     textStyle: 'control',
+    fontWeight: 'medium',
     textDecoration: 'none',
     '& > span:first-child': { truncate: true, flex: '1' },
     // as every control of the shell: the fill of the layer style, and the text goes bright
@@ -50,6 +54,7 @@ export function RowButton(props: UnstyledButtonProps) {
       type="button"
       layerStyle="listItem"
       textStyle="control"
+      fontWeight="medium"
       display="flex"
       alignItems="center"
       gap="2"
