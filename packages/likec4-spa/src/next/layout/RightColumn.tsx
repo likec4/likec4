@@ -3,6 +3,7 @@ import { IconArrowLeft, IconArrowsDiagonal, IconArrowsDiagonalMinimize2, IconPin
 import { type CSSProperties, type MouseEvent, useCallback } from 'react'
 import { DeploymentNodeInspector } from '../inspector/DeploymentNodeInspector'
 import { EdgeInspector } from '../inspector/EdgeInspector'
+import { useResetEditTab } from '../inspector/edit-tab'
 import { ElementInspector } from '../inspector/ElementInspector'
 import { InstanceInspector } from '../inspector/InstanceInspector'
 import { ViewInspector } from '../inspector/ViewInspector'
@@ -57,6 +58,7 @@ export function RightColumn() {
   const width = useShellSelector(selectWidth)
   const tab = useTab()
   const { mode, shownAs, subject, canGoBack, viewId, expandedOn } = useTabSelector(selectRight)
+  useResetEditTab()
   const open = mode !== 'closed'
   const peek = mode === 'peek'
   const expanded = mode === 'expanded'

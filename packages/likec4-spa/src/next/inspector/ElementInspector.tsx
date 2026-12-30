@@ -20,16 +20,9 @@ import { InlineButton, RecipeButton } from '../ui/buttons'
 import { StickyHead } from '../ui/dock'
 import { RowButton, RowLink, RowList, RowMeta, RowText } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
-import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
-import { ElementStyle } from './ElementStyle'
-import {
-  type EditableNode,
-  type ViewOfElement,
-  useEditableDeploymentNode,
-  useEditableNode,
-  useViewsOfElement,
-} from './hooks'
+import { EditableContent, EditTabs } from './EditTabs'
+import { type ViewOfElement, useEditableNode, useViewsOfElement } from './hooks'
 import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
@@ -56,11 +49,14 @@ export function ElementInspector({ fqn, expanded = false }: {
   const show = useShowElement()
   const look = useElementLook()
   const views = useViewsOfElement(fqn, model)
+  const editableNode = useEditableNode(fqn)
   const element = model.findElement(fqn)
   if (!element) {
     return null
   }
 
+  // not on the page: there the diagram is not in sight
+  const editable = expanded ? null : editableNode
   // with one section there is nothing to switch
   const sections = expanded ? sectionsOf(element, views.length) : []
   const hasTabs = sections.length > 1
@@ -69,7 +65,7 @@ export function ElementInspector({ fqn, expanded = false }: {
   return (
     <InspectorBody expanded={expanded}>
       {/* what the element is stays in sight while the rest scrolls under it (a child of the body, to stick) */}
-      <StickyHead divided={hasTabs}>
+      <StickyHead divided={hasTabs || !!editable}>
         {/* where the page is: the parents lead up */}
         {expanded && <Parents parents={[...element.ancestors()].reverse()} onShow={show} />}
         <InspectorHead
@@ -82,24 +78,24 @@ export function ElementInspector({ fqn, expanded = false }: {
           <ExpandedActions element={element} />
         </InspectorHead>
         {hasTabs && <SectionTabs sections={sections} />}
+        {editable && <EditTabs />}
       </StickyHead>
-      <SectionOverview element={element} technologies={technologies} expanded={expanded} />
 
-      <Hidden when={expanded}>
-        <SectionEditStyles fqn={fqn} />
-      </Hidden>
+      <EditableContent node={editable}>
+        <SectionOverview element={element} technologies={technologies} expanded={expanded} />
 
-      {/* what the element is: its metadata; below the line, its place in the model */}
-      <SectionMetadata element={element} />
+        {/* what the element is: its metadata; below the line, its place in the model */}
+        <SectionMetadata element={element} />
 
-      <SectionNestedElements element={element} wide={expanded} />
+        <SectionNestedElements element={element} wide={expanded} />
 
-      <SectionViews fqn={fqn} views={views} />
+        <SectionViews fqn={fqn} views={views} />
 
-      <SectionDeployedTo element={element} />
+        <SectionDeployedTo element={element} />
 
-      {/* the longest list comes last, as in the inspector of an instance */}
-      <SectionRelationships element={element} wide={expanded} />
+        {/* the longest list comes last, as in the inspector of an instance */}
+        <SectionRelationships element={element} wide={expanded} />
+      </EditableContent>
     </InspectorBody>
   )
 }
@@ -423,31 +419,6 @@ function SectionDeployedTo({ element }: { element: LikeC4Model.Element }) {
           />
         ))}
       </Wrap>
-    </TitledSection>
-  )
-}
-
-/** While the diagram is edited, the style of the element in the view (the node toolbar of the diagram) */
-function SectionEditStyles({ fqn }: { fqn: Fqn }) {
-  return <SectionStyleOf node={useEditableNode(fqn)} />
-}
-
-/**
- * While the diagram is edited, the style of the deployment node or the deployed instance in the view:
- * in a deployment view a style rule takes what is deployed, not its element
- */
-export function SectionEditDeploymentStyles({ fqn }: { fqn: DeploymentFqn }) {
-  return <SectionStyleOf node={useEditableDeploymentNode(fqn)} />
-}
-
-function SectionStyleOf({ node }: { node: EditableNode | null }) {
-  if (!node) {
-    return null
-  }
-
-  return (
-    <TitledSection title="Style in this view">
-      <ElementStyle key={node.id} node={node} />
     </TitledSection>
   )
 }

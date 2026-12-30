@@ -18,15 +18,15 @@ import { InlineButton } from '../ui/buttons'
 import { StickyHead } from '../ui/dock'
 import { RowLink, RowList, RowText } from '../ui/rows'
 import { Fact, FactList, FactText } from '../ui/sections'
-import { Hidden } from '../ui/visible-or-hidden'
 import { DeployedTo } from './DeployedTo'
+import { EditableContent, EditTabs } from './EditTabs'
 import {
   CollapsibleSection,
   Metadata,
-  SectionEditDeploymentStyles,
   SectionRelationships,
   TitledSection,
 } from './ElementInspector'
+import { useEditableDeploymentNode } from './hooks'
 import { Identifier, InspectorBody, InspectorDescription, InspectorHead, InspectorOverview } from './InspectorHead'
 import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
@@ -56,6 +56,9 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
   const look = useInstanceLook()(instance)
   const elementLook = useElementLook()
   const element = instance.element
+  const editableNode = useEditableDeploymentNode(instance.id)
+  // not on the page: there the diagram is not in sight
+  const editable = expanded ? null : editableNode
   // what the instance sets itself: the rest it has from its element
   const own = instance.$instance
   const technologies = instance.technology?.split(',').map(t => t.trim()).filter(Boolean) ?? []
@@ -65,7 +68,7 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
 
   return (
     <InspectorBody expanded={expanded}>
-      <StickyHead>
+      <StickyHead divided={!!editable}>
         {/* where the page is: the deployment nodes above lead up */}
         {expanded && <Parents parents={[...instance.ancestors()].reverse()} onShow={showNode} />}
         <InspectorHead
@@ -75,79 +78,77 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
           identifier={<Identifier>{instance.id}</Identifier>}
           expanded={expanded}
         />
+        {editable && <EditTabs />}
       </StickyHead>
 
-      <InspectorOverview
-        aside={instance.links.length > 0 && (
-          <TitledSection
-            title="Links"
-            count={instance.links.length}
-            action={own.links == null && <Inherited from={element} />}
-          >
-            <Wrap gap="1.5">
-              {instance.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
-            </Wrap>
-          </TitledSection>
-        )}
-        facts={
-          <FactList rowGap="2.5">
-            <Fact label="instance of">
-              {/* as the ends of a relationship: the element by its shape and name */}
-              <InlineButton
-                type="button"
-                onClick={() => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: element.id } })}
-                paddingInlineEnd="1"
-                fontSize="sm"
-                lineHeight="sm"
-                fontWeight="medium"
-              >
-                <ElementLabel look={elementLook(element)}>
-                  <styled.span truncate title={element.title}>{element.title}</styled.span>
-                </ElementLabel>
-              </InlineButton>
-            </Fact>
-            {/* always of its element: an instance has no kind of its own */}
-            <Fact label="kind">
-              <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
-                <KindValue kind={instance.kind} />
-                <Inherited from={element} />
-              </HStack>
-            </Fact>
-            <Fact label="deployed to">
-              <DeployedTo of={instance} onShow={showNode} />
-            </Fact>
-            {/* a page says what the instance has not, too (`empty`); a dock leaves it out */}
-            {(expanded || technologies.length > 0) && (
-              <Fact label="technology">
-                {technologies.length > 0 && (
-                  // the sign at the end of the row: the signs of the inspector are in one column, on its right edge
-                  <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
-                    <FactText>{technologies.join(', ')}</FactText>
-                    {own.technology == null && <Inherited from={element} />}
-                  </HStack>
-                )}
+      <EditableContent node={editable}>
+        <InspectorOverview
+          aside={instance.links.length > 0 && (
+            <TitledSection
+              title="Links"
+              count={instance.links.length}
+              action={own.links == null && <Inherited from={element} />}
+            >
+              <Wrap gap="1.5">
+                {instance.links.map((link, i) => <LinkButton key={`${link.url}-${i}`} link={link} />)}
+              </Wrap>
+            </TitledSection>
+          )}
+          facts={
+            <FactList rowGap="2.5">
+              <Fact label="instance of">
+                {/* as the ends of a relationship: the element by its shape and name */}
+                <InlineButton
+                  type="button"
+                  onClick={() => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: element.id } })}
+                  paddingInlineEnd="1"
+                  fontSize="sm"
+                  lineHeight="sm"
+                  fontWeight="medium"
+                >
+                  <ElementLabel look={elementLook(element)}>
+                    <styled.span truncate title={element.title}>{element.title}</styled.span>
+                  </ElementLabel>
+                </InlineButton>
               </Fact>
-            )}
-            <InstanceTags instance={instance} showEmpty={expanded} />
-          </FactList>
-        }
-      >
-        {(instance.hasSummary || instance.description.nonEmpty) && (
-          <InstanceDescription instance={instance} expanded={expanded} />
-        )}
-      </InspectorOverview>
+              {/* always of its element: an instance has no kind of its own */}
+              <Fact label="kind">
+                <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
+                  <KindValue kind={instance.kind} />
+                  <Inherited from={element} />
+                </HStack>
+              </Fact>
+              <Fact label="deployed to">
+                <DeployedTo of={instance} onShow={showNode} />
+              </Fact>
+              {/* a page says what the instance has not, too (`empty`); a dock leaves it out */}
+              {(expanded || technologies.length > 0) && (
+                <Fact label="technology">
+                  {technologies.length > 0 && (
+                    // the sign at the end of the row: the signs of the inspector are in one column, on its right edge
+                    <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
+                      <FactText>{technologies.join(', ')}</FactText>
+                      {own.technology == null && <Inherited from={element} />}
+                    </HStack>
+                  )}
+                </Fact>
+              )}
+              <InstanceTags instance={instance} showEmpty={expanded} />
+            </FactList>
+          }
+        >
+          {(instance.hasSummary || instance.description.nonEmpty) && (
+            <InstanceDescription instance={instance} expanded={expanded} />
+          )}
+        </InspectorOverview>
 
-      {/* as in the inspector of an element: not on its page, where the diagram is not in sight */}
-      <Hidden when={expanded}>
-        <SectionEditDeploymentStyles fqn={instance.id} />
-      </Hidden>
+        <InstanceMetadata instance={instance} />
 
-      <InstanceMetadata instance={instance} />
+        <DeploymentViews of={instance} />
 
-      <DeploymentViews of={instance} />
-
-      {/* the relationships of the model: an instance has those of its element */}
-      <SectionRelationships element={element} wide={expanded} title={`Relationships of ${element.title}`} />
+        {/* the relationships of the model: an instance has those of its element */}
+        <SectionRelationships element={element} wide={expanded} title={`Relationships of ${element.title}`} />
+      </EditableContent>
     </InspectorBody>
   )
 }

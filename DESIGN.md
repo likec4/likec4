@@ -195,6 +195,9 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   the pointer. They follow the order of the page, and leave out what the element has not. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
+- **Editing in the inspector** — while the diagram is edited, an inspector in a dock of a node of the view ends its head
+  with two tabs, as the left dock has: `Edit styles`, the first each time the editing starts, with the styles alone,
+  and `Details` with all the rest. The tab stays while other nodes are picked. The expanded page has no such tabs.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
 - **`inlineButton`** — a name or a value in the text that acts. It takes the font of the text around it, so set only the font
   beside it: `color` and `textStyle` win over the recipe, and its hover is lost. `dimmed` is quiet until it or the row around it

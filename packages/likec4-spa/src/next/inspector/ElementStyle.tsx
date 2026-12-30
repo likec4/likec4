@@ -95,7 +95,7 @@ export function ElementStyle({ node }: { node: EditableNode }) {
   const border = node.style.border ?? (node.compound && opacity < 99 ? 'dashed' : 'none')
   return (
     // the segmented controls lift their labels with a z-index: keep it inside, under the sticky head of the inspector
-    <FactList alignItems="center" isolation="isolate">
+    <FactList alignItems="center" isolation="isolate" rowGap="2">
       <dt>Color</dt>
       <dd>
         <ColorSwatches
@@ -128,7 +128,7 @@ export function ElementStyle({ node }: { node: EditableNode }) {
       <dt>Border</dt>
       <dd>
         <SegmentedControl
-          size="xs"
+          size="sm"
           withItemsBorders={false}
           value={border}
           onChange={value => {
@@ -146,7 +146,7 @@ export function ElementStyle({ node }: { node: EditableNode }) {
             <dt>{label}</dt>
             <dd>
               <SegmentedControl
-                size="xs"
+                size="sm"
                 withItemsBorders={false}
                 value={sizes[key]}
                 onChange={value => {
