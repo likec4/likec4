@@ -1,6 +1,6 @@
 import { HStack, styled } from '@likec4/styles/jsx'
+import { unstyledButton } from '@likec4/styles/patterns'
 import { useRef } from 'react'
-import { RecipeButton } from '../ui/buttons'
 import { useSectionScroll } from './useSectionScroll'
 
 export type InspectorSection = {
@@ -24,11 +24,38 @@ export function SectionTabs({ sections }: { sections: ReadonlyArray<InspectorSec
     // the labels start on the line of the title above, not the buttons around them
     <HStack ref={ref} as="nav" aria-label="Sections" gap="0.5" flexWrap="wrap" marginTop="3" marginInline="-2.5">
       {sections.map(({ id, label, count }) => (
-        <RecipeButton key={id} aria-current={id === current ? 'location' : undefined} onClick={() => scrollTo(id)}>
+        <SectionTab key={id} aria-current={id === current ? 'location' : undefined} onClick={() => scrollTo(id)}>
           {label}
           {count !== undefined && <styled.span textStyle="count">{count}</styled.span>}
-        </RecipeButton>
+        </SectionTab>
       ))}
     </HStack>
   )
 }
+
+/**
+ * The current one is told by its text alone, with no fill: it changes while the page scrolls,
+ * and a fill there reads as a hover. The fill is only under the pointer
+ */
+const SectionTab = styled('button', {
+  base: unstyledButton.raw({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '1.5',
+    height: 'control.xs',
+    paddingInline: '2.5',
+    borderRadius: 'sm',
+    textStyle: 'control',
+    fontWeight: 'medium',
+    color: 'text.dimmed',
+    whiteSpace: 'nowrap',
+    cursor: 'pointer',
+    _activated: { color: 'text.bright' },
+    _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
+    _focusVisible: { outline: '[2px solid {colors.border.focus}]', outlineOffset: '[1px]' },
+  }),
+}, {
+  defaultProps: {
+    type: 'button',
+  },
+})
