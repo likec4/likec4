@@ -48,6 +48,8 @@ const stubNode = {
 function createActorWithDiagram(
   executeChange: EditorCalls.ExecuteChange,
   applyLatest?: EditorCalls.ApplyLatestToManual,
+  /** The layout the diagram shows */
+  layout: 'manual' | 'auto' = 'manual',
 ) {
   const received: AnyEventObject[] = []
   const diagramStub = setup({
@@ -66,6 +68,7 @@ function createActorWithDiagram(
     context: {
       view: {
         id: scalar.ViewId('test'),
+        _layout: layout,
         nodes: [stubNode],
         edges: [],
       },
@@ -386,6 +389,26 @@ describe('editor sync queue', () => {
 
     expect(editor.getSnapshot().hasTag('locked')).toBe(true)
     expect(editor.getSnapshot().context.syncQueue).toEqual([])
+    root.stop()
+  })
+
+  it.each(
+    [
+      ['the manual layout the diagram shows', 'manual', true],
+      ['the manual layout as it is saved, while the diagram shows the latest', 'auto', false],
+    ] as const,
+  )('applies latest to %s', async (_, layout, sendsCurrent) => {
+    const applyLatest = vi.fn<EditorCalls.ApplyLatestToManual>(() => new Promise(() => {}))
+    const { root, editor } = createActorWithDiagram(vi.fn<EditorCalls.ExecuteChange>(), applyLatest, layout)
+
+    editor.send({ type: 'change.latest-to-manual' })
+    await waitFor(editor, snapshot => snapshot.hasTag('locked'), { timeout: 500 })
+
+    expect(applyLatest).toHaveBeenCalledOnce()
+    const input = applyLatest.mock.calls[0]![0].input
+    expect(input.viewId).toBe('test')
+    // without the layout the host takes the saved one: the diagram has only the latest to give
+    expect(input.current !== undefined).toBe(sendsCurrent)
     root.stop()
   })
 

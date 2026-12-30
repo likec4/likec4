@@ -235,10 +235,16 @@ const process = machine.createStateConfig({
           actions: log('ignore change.view while applying latest to manual'),
         },
       },
-      entry: assign(({ system }) => ({
-        processing: makeSnapshot(system).change,
-        processingRevision: null,
-      })),
+      // The diagram shows the manual layout: its state is what the latest is applied to.
+      // While it shows the latest (comparing layouts) it has no manual layout to give:
+      // the call goes without one, and the host takes the manual layout as it is saved
+      entry: assign(({ system }) => {
+        const snapshot = makeSnapshot(system)
+        return {
+          processing: snapshot.view._layout === 'auto' ? 'apply-latest-to-manual' as const : snapshot.change,
+          processingRevision: null,
+        }
+      }),
       states: {
         // Fetch latest and manual layouts
         // Apply changes, send update to diagram
@@ -247,9 +253,11 @@ const process = machine.createStateConfig({
             src: 'applyLatest',
             input: ({ context }) => {
               const current = context.processing
-              invariant(isViewChange(current) && current.op === 'save-view-snapshot')
+              invariant(
+                current === 'apply-latest-to-manual' || (isViewChange(current) && current.op === 'save-view-snapshot'),
+              )
               return ({
-                current: current.layout,
+                current: isViewChange(current) && current.op === 'save-view-snapshot' ? current.layout : undefined,
                 viewId: context.viewId,
               })
             },

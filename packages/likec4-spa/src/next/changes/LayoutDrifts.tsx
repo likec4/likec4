@@ -7,7 +7,13 @@ import type {
   NodeId,
   NonEmptyReadonlyArray,
 } from '@likec4/core/types'
-import { selectDiagramContext, useDiagram, useDiagramCompareLayout, useDiagramSelector } from '@likec4/diagram'
+import {
+  driftReasonKind,
+  selectDiagramContext,
+  useDiagram,
+  useDiagramCompareLayout,
+  useDiagramSelector,
+} from '@likec4/diagram'
 import { HStack, styled, VStack } from '@likec4/styles/jsx'
 import { useStore } from '@nanostores/react'
 import { deepEqual } from 'fast-equals'
@@ -19,6 +25,7 @@ import { RowButton, RowList } from '../ui/rows'
 import { Section, SectionTitle } from '../ui/sections'
 import { type ChangeKind, ChangeDot, ChangeTag, ChangeTags, EdgeEnds, NodeLabel } from './change-rows'
 import { indentOf } from './indent'
+import { ManualLayoutActions } from './ManualLayoutActions'
 import { useLightUp } from './selection-highlight'
 
 /** The drifts of the view as a whole, those of its elements and relationships are in their own lists */
@@ -29,28 +36,29 @@ const viewDrifts = {
 
 const isViewDrift = (drift: LayoutedViewDriftReason): drift is keyof typeof viewDrifts => drift in viewDrifts
 
-const nodeDrifts: Record<DiagramNodeDriftReason, { label: string; kind: ChangeKind }> = {
-  'removed': { label: 'removed', kind: 'removed' },
-  'added': { label: 'added', kind: 'added' },
-  'label-changed': { label: 'label', kind: 'changed' },
-  'modelRef-changed': { label: 'element', kind: 'changed' },
-  'parent-changed': { label: 'parent', kind: 'changed' },
-  'children-changed': { label: 'children', kind: 'changed' },
-  'became-compound': { label: 'now has children', kind: 'changed' },
-  'became-leaf': { label: 'no children', kind: 'changed' },
-  'shape-changed': { label: 'shape', kind: 'changed' },
+/** What the tag of a drift says; its color is of what the drift is, as its frame on the diagram (`driftReasonKind`) */
+const nodeDrifts: Record<DiagramNodeDriftReason, string> = {
+  'removed': 'removed',
+  'added': 'added',
+  'label-changed': 'label',
+  'modelRef-changed': 'element',
+  'parent-changed': 'parent',
+  'children-changed': 'children',
+  'became-compound': 'now has children',
+  'became-leaf': 'no children',
+  'shape-changed': 'shape',
 }
 
-const edgeDrifts: Record<DiagramEdgeDriftReason, { label: string; kind: ChangeKind }> = {
-  'removed': { label: 'removed', kind: 'removed' },
-  'added': { label: 'added', kind: 'added' },
-  'label-added': { label: 'label added', kind: 'added' },
-  'label-removed': { label: 'label removed', kind: 'removed' },
-  'label-changed': { label: 'label', kind: 'changed' },
-  'notes-changed': { label: 'notes', kind: 'changed' },
-  'direction-changed': { label: 'direction', kind: 'changed' },
-  'source-changed': { label: 'source', kind: 'changed' },
-  'target-changed': { label: 'target', kind: 'changed' },
+const edgeDrifts: Record<DiagramEdgeDriftReason, string> = {
+  'removed': 'removed',
+  'added': 'added',
+  'label-added': 'label added',
+  'label-removed': 'label removed',
+  'label-changed': 'label',
+  'notes-changed': 'notes',
+  'direction-changed': 'direction',
+  'source-changed': 'source',
+  'target-changed': 'target',
 }
 
 const hasDrifts = <T, E extends { drifts?: ReadonlyArray<T> | null | undefined }>(
@@ -112,6 +120,7 @@ const selectDrifts = selectDiagramContext(ctx => ({
  * The elements are a tree, with those that only the other layout has: a click on such one switches to it.
  * What is selected stays lit up ({@link useLightUp}).
  * The diagram keeps the selected node (an end of the relationship) in place when the layout is switched, to compare the two.
+ * The list ends with what to do about the drifts ({@link ManualLayoutActions}).
  * A copy of the drifts of the compare panel of the diagram, in the look of the shell.
  */
 export function LayoutDrifts() {
@@ -154,89 +163,96 @@ export function LayoutDrifts() {
   if (view.length === 0 && nodes.length === 0 && !hasEdges) {
     return (
       <DockBody padding="3" onClick={deselect}>
-        <styled.p margin="0" textStyle="caption" color="text.dimmed">Nothing drifted in this layout</styled.p>
+        <VStack alignItems="stretch" gap="0" minHeight="full">
+          <styled.p margin="0" textStyle="caption" color="text.dimmed">Nothing drifted in this layout</styled.p>
+          <ManualLayoutActions />
+        </VStack>
       </DockBody>
     )
   }
 
   return (
     <DockBody padding="3" onClick={deselect}>
-      {view.length > 0 && (
-        <Section>
-          <SectionTitle>View</SectionTitle>
-          <VStack as="ul" gap="1" margin="0" padding="0" listStyle="none">
-            {view.map(drift => (
-              <HStack as="li" key={drift} gap="2" textStyle="control">
-                <ChangeDot aria-hidden kind={viewDrifts[drift].kind} />
-                {viewDrifts[drift].label}
-              </HStack>
-            ))}
-          </VStack>
-        </Section>
-      )}
-      {nodes.length > 0 && (
-        <Section>
-          <SectionTitle>Elements</SectionTitle>
-          <RowList>
-            {nodes.map(node => (
-              <RowButton
-                key={node.id}
-                flexWrap="wrap"
-                style={{ paddingInlineStart: indentOf(node.depth) }}
-                {...!node.isShown && { color: 'text.dimmed' }}
-                aria-current={node.isShown && node.id === selectedNode}
-                onClick={() => {
-                  if (!node.isShown) {
-                    picked.current = node.id
-                    switchToOther()
-                    return
-                  }
-                  if (node.id === selectedNode && !isInOneLayout(node)) {
-                    switchToOther()
-                    return
-                  }
-                  pickNode(node.id)
-                }}
-                {...node.lightUp && lightUp({ node: node.lightUp })}
-              >
-                <NodeLabel node={node} />
-                <ChangeTags>
-                  {node.drifts.map(d => <ChangeTag key={d} kind={nodeDrifts[d].kind}>{nodeDrifts[d].label}</ChangeTag>)}
-                </ChangeTags>
-              </RowButton>
-            ))}
-          </RowList>
-        </Section>
-      )}
-      {hasEdges && (
-        <Section>
-          <SectionTitle>Relationships</SectionTitle>
-          <RowList>
-            {edges.map(edge => (
-              <RowButton
-                key={edge.id}
-                flexWrap="wrap"
-                aria-current={edge.selected}
-                onClick={() => {
-                  if (edge.selected && !isInOneLayout(edge)) {
-                    switchToOther()
-                    return
-                  }
-                  diagram.select({ edges: [edge.id] })
-                  diagram.centerViewportOnEdge(edge.id)
-                }}
-                {...lightUp({ edge: edge.id })}
-              >
-                <EdgeEnds source={edge.source} target={edge.target} />
-                <ChangeTags>
-                  {edge.drifts.map(d => <ChangeTag key={d} kind={edgeDrifts[d].kind}>{edgeDrifts[d].label}</ChangeTag>)}
-                </ChangeTags>
-              </RowButton>
-            ))}
-            {otherEdges && <OtherLayoutRow kind={otherEdges} />}
-          </RowList>
-        </Section>
-      )}
+      {/* as tall as the dock at least: what ends the list is at the bottom of it */}
+      <VStack alignItems="stretch" gap="0" minHeight="full">
+        {view.length > 0 && (
+          <Section>
+            <SectionTitle>View</SectionTitle>
+            <VStack as="ul" gap="1" margin="0" padding="0" listStyle="none">
+              {view.map(drift => (
+                <HStack as="li" key={drift} gap="2" textStyle="control">
+                  <ChangeDot aria-hidden kind={viewDrifts[drift].kind} />
+                  {viewDrifts[drift].label}
+                </HStack>
+              ))}
+            </VStack>
+          </Section>
+        )}
+        {nodes.length > 0 && (
+          <Section>
+            <SectionTitle>Elements</SectionTitle>
+            <RowList>
+              {nodes.map(node => (
+                <RowButton
+                  key={node.id}
+                  flexWrap="wrap"
+                  style={{ paddingInlineStart: indentOf(node.depth) }}
+                  {...!node.isShown && { color: 'text.dimmed' }}
+                  aria-current={node.isShown && node.id === selectedNode}
+                  onClick={() => {
+                    if (!node.isShown) {
+                      picked.current = node.id
+                      switchToOther()
+                      return
+                    }
+                    if (node.id === selectedNode && !isInOneLayout(node)) {
+                      switchToOther()
+                      return
+                    }
+                    pickNode(node.id)
+                  }}
+                  {...node.lightUp && lightUp({ node: node.lightUp })}
+                >
+                  <NodeLabel node={node} />
+                  <ChangeTags>
+                    {node.drifts.map(d => <ChangeTag key={d} kind={driftReasonKind(d)}>{nodeDrifts[d]}</ChangeTag>)}
+                  </ChangeTags>
+                </RowButton>
+              ))}
+            </RowList>
+          </Section>
+        )}
+        {hasEdges && (
+          <Section>
+            <SectionTitle>Relationships</SectionTitle>
+            <RowList>
+              {edges.map(edge => (
+                <RowButton
+                  key={edge.id}
+                  flexWrap="wrap"
+                  aria-current={edge.selected}
+                  onClick={() => {
+                    if (edge.selected && !isInOneLayout(edge)) {
+                      switchToOther()
+                      return
+                    }
+                    diagram.select({ edges: [edge.id] })
+                    diagram.centerViewportOnEdge(edge.id)
+                  }}
+                  {...lightUp({ edge: edge.id })}
+                >
+                  <EdgeEnds source={edge.source} target={edge.target} />
+                  <ChangeTags>
+                    {edge.drifts.map(d => <ChangeTag key={d} kind={driftReasonKind(d)}>{edgeDrifts[d]}</ChangeTag>)}
+                  </ChangeTags>
+                </RowButton>
+              ))}
+              {otherEdges && <OtherLayoutRow kind={otherEdges} />}
+            </RowList>
+          </Section>
+        )}
+        <ManualLayoutActions />
+      </VStack>
     </DockBody>
   )
 }

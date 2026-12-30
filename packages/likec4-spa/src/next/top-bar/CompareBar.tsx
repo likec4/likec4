@@ -5,6 +5,7 @@ import { Menu, MenuDivider, MenuDropdown, MenuItem, MenuLabel, MenuTarget } from
 import { IconChevronDown, IconPlayerStopFilled } from '@tabler/icons-react'
 import { deepEqual } from 'fast-equals'
 import { menuLabelClass, menuRowClass } from '../../components/view-page/menu-styles'
+import { applyLatestState } from '../changes/apply-latest'
 import { LayoutSwitch } from '../controls/LayoutSwitch'
 import { selectTabSnapshot, useTabSelector } from '../state/ctx'
 import { selectLeftDockOpen } from '../state/tab.selectors'
@@ -32,7 +33,8 @@ export function CompareBar() {
   if (!compare.isEnabled) {
     return null
   }
-  const { layout } = compare
+  // from either of the layouts shown, as the button under the drifts in the left dock
+  const applyLatest = applyLatestState(compare)
 
   return (
     <HStack
@@ -67,18 +69,12 @@ export function CompareBar() {
           <MenuDropdown>
             <MenuItem
               className={menuRowClass}
-              disabled={!compare.canApplyLatest || layout === 'auto'}
+              disabled={applyLatest.disabled}
               onClick={() => ops.applyLatestToManual()}
             >
               <VStack as="span" gap="0.5" minWidth="0">
-                <styled.span fontWeight="medium">Update with model changes</styled.span>
-                <styled.span textStyle="caption" color="text.dimmed">
-                  {!compare.canApplyLatest
-                    ? 'The view type changed: delete this layout instead'
-                    : layout === 'auto'
-                    ? 'Switch to “Manual” first'
-                    : 'Adds new items, removes deleted ones, keeps your positions'}
-                </styled.span>
+                <styled.span fontWeight="medium">Apply changes</styled.span>
+                <styled.span textStyle="caption" color="text.dimmed">{applyLatest.hint}</styled.span>
               </VStack>
             </MenuItem>
             <MenuItem className={menuRowClass} onClick={() => ops.resetManualLayout()}>

@@ -7,6 +7,7 @@ import { driftText } from '../changes/drift-text'
 import { StartWalkthrough } from '../controls/StartWalkthrough'
 import { ViewVariantSwitch } from '../controls/ViewVariantSwitch'
 import { Tags } from '../elements/Tags'
+import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { RecipeButton } from '../ui/buttons'
 import { DockBody } from '../ui/dock'
@@ -143,10 +144,21 @@ function Links({ links }: { links: LikeC4ViewModel['links'] }) {
  * and the left dock the drifts
  */
 function DriftWarning({ view }: { view: LikeC4ViewModel }) {
+  const tab = useTab()
   const [compare, compareOps] = useDiagramCompareLayout()
   const drifts = (view.isLayouted() ? view.$manual?.drifts : null) ?? []
   const canCompare = compare.isEnabled && compare.viewId === view.id
   const comparing = canCompare && compare.state === 'comparing'
+
+  const startCompare = () => {
+    if (canCompare && !comparing) {
+      // Close the inspector to show the compare controls
+      requestAnimationFrame(() => {
+        tab.send({ type: 'inspector.toggle' })
+      })
+    }
+    compareOps.toggleCompare()
+  }
 
   return (
     <Section
@@ -174,7 +186,7 @@ function DriftWarning({ view }: { view: LikeC4ViewModel }) {
               color="inherit"
               borderColor={{ base: 'status.warning.light.text/40', _hover: 'status.warning.light.text/70' }}
               aria-pressed={comparing}
-              onClick={() => compareOps.toggleCompare()}
+              onClick={startCompare}
             >
               {comparing ? 'Stop comparing' : driftText.compare}
             </RecipeButton>
