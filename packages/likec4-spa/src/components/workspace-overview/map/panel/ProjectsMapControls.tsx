@@ -8,6 +8,7 @@ import { css } from '@likec4/styles/css'
 import { Alert, Button, Group, Paper, Stack, Text } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
+import { BadgeLayerSelector } from '../BundleBadges'
 import { visibleContentBounds } from '../derive'
 import { useMapDispatch } from '../MapContext'
 import { BundleList } from './BundleList'
@@ -61,15 +62,17 @@ export function ProjectsMapControls({ exports, legend, filter, bundles, nodes, e
     switch (format) {
       case 'png':
       case 'jpg': {
-        const viewport = xystore.getState().domNode?.querySelector<HTMLElement>('.react-flow__viewport')
+        const domNode = xystore.getState().domNode
+        const viewport = domNode?.querySelector<HTMLElement>('.react-flow__viewport')
+        const badgeLayer = domNode?.querySelector<HTMLElement>(BadgeLayerSelector)
         const bounds = visibleContentBounds(nodes, edges)
-        if (viewport && bounds) {
+        if (viewport && badgeLayer && bounds) {
           exportOverviewAsImage({
             viewport,
+            badgeLayer,
             bounds,
             format: format === 'jpg' ? 'jpeg' : 'png',
             filename: FILENAME,
-            readBadgeScale: () => 1 / xystore.getState().transform[2],
           }).catch(error => {
             console.error(`Failed to export the projects overview as ${format}`, { error })
             setFailedImageFormat(format)

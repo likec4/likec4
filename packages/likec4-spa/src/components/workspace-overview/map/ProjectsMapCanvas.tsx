@@ -1,9 +1,9 @@
-import type { EdgeChange, NodeChange } from '@xyflow/react'
+import type { EdgeChange, NodeChange, OnMove, OnMoveEnd } from '@xyflow/react'
 import type { MouseEvent } from 'react'
 import type { OverviewBundle, OverviewHighlight } from './derive'
 import type { ProjectsMapTypes, ProjectsMapXYFlowInstance } from './types'
 import { useCallbackRef } from '@likec4/diagram'
-import { BaseXYFlow } from '@likec4/diagram/custom'
+import { BaseXYFlow, useRootContainer } from '@likec4/diagram/custom'
 import { cx } from '@likec4/styles/css'
 import { BundleBadges } from './BundleBadges'
 import { useMapDispatch } from './MapContext'
@@ -40,6 +40,23 @@ export function ProjectsMapCanvas({
   onInit,
 }: ProjectsMapCanvasProps) {
   const dispatch = useMapDispatch()
+  const { startPanning, stopPanning, resetPanning } = useRootContainer()
+
+  // Reduced-graphics styles apply only while the viewport moves. A null event means a programmatic move.
+  const onMove: OnMove = useCallbackRef((event) => {
+    if (event) {
+      startPanning()
+    } else {
+      resetPanning()
+    }
+  })
+  const onMoveEnd: OnMoveEnd = useCallbackRef((event) => {
+    if (event) {
+      stopPanning()
+    } else {
+      resetPanning()
+    }
+  })
 
   const onNodeClick = useCallbackRef((event: MouseEvent, node: ProjectsMapTypes.Node) => {
     event.stopPropagation()
@@ -94,6 +111,8 @@ export function ProjectsMapCanvas({
       onEdgeMouseEnter={onEdgeMouseEnter}
       onEdgeMouseLeave={onEdgeMouseLeave}
       onInit={onInit}
+      onMove={onMove}
+      onMoveEnd={onMoveEnd}
       nodesDraggable={false}
       nodesSelectable
       pannable
