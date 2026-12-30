@@ -187,6 +187,7 @@ const GroupBox = styled('div', {
     minWidth: '0',
     padding: '0.5',
     borderRadius: 'md',
+    backgroundColor: 'surface.sunken',
     boxShadow: '[inset 0 0 0 1px {colors.border.subtle}]',
     smDown: { flex: 'none' },
   },
@@ -234,6 +235,8 @@ const Pinned = styled('div', {
     gap: '1',
     flex: '[0 1 auto]',
     minWidth: '0',
+    // the room of the shadow of a chip: what scrolls clips it
+    paddingBlock: '0.5',
     overflowX: 'auto',
     overscrollBehaviorX: 'contain',
     scrollbarWidth: 'none',
@@ -248,6 +251,8 @@ const Chips = styled('div', {
     gap: '1',
     flex: '1',
     minWidth: '0',
+    // the room of the shadow of a chip: what scrolls clips it
+    paddingBlock: '0.5',
     overflowX: 'auto',
     overscrollBehaviorX: 'contain',
     scrollbarWidth: 'none',
@@ -258,7 +263,7 @@ const Chips = styled('div', {
   },
 })
 
-/** Pressed, it is a picked filter: on the fill of what is selected */
+/** Raised above its group, which is sunken. Pressed, it is a picked filter: on the fill of what is selected */
 const Chip = styled('button', {
   base: unstyledButton.raw({
     flex: 'none',
@@ -272,7 +277,8 @@ const Chip = styled('button', {
     fontWeight: 'medium',
     color: 'control.text',
     whiteSpace: 'nowrap',
-    boxShadow: '[inset 0 0 0 1px {colors.border.default}]',
+    backgroundColor: 'surface.popover',
+    boxShadow: '[inset 0 0 0 1px {colors.border.subtle}, {shadows.xs}]',
     cursor: 'pointer',
     _hover: { backgroundColor: 'control.hover', color: 'control.text.hover' },
     _activated: {
