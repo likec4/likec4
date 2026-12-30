@@ -5,7 +5,6 @@
 !dist/**/*.cjs
 !dist/**/*.mjs
 !dist/**/*.css
-!dist/**/*.trie
 !data/
 !package.json
 !package.*.json

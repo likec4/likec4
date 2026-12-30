@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
 import { defu } from 'defu'
 import { type UserConfig, defineConfig as tsdownDefineConfig, Rolldown } from 'tsdown'
 
@@ -56,7 +53,6 @@ export function defineConfig(config: UserConfig | UserConfig[]): UserConfig | Us
     },
     plugins: [
       stubBrotli(),
-      copyUnicodeTrie(),
       cfg.plugins,
     ],
   })
@@ -72,7 +68,6 @@ const stubBrotliId = '\0likec4:stub-brotli'
 /**
  * fontkit statically imports `brotli/decompress.js` (~490KB), but uses it only to decode WOFF2 fonts.
  * We embed TTF faces (see packages/layouts/scripts/generate-fonts.ts), so it is replaced with a stub.
- * fontkit 3 imports the named `decompress` export; older builds used the default export.
  */
 export function stubBrotli(): Rolldown.Plugin {
   return {
@@ -84,47 +79,9 @@ export function stubBrotli(): Rolldown.Plugin {
     load: {
       filter: { id: new RegExp(`^${stubBrotliId}$`) },
       handler: () =>
-        `export function decompress() { throw new Error('WOFF2 fonts are not supported, brotli is stubbed') }
-export default decompress`,
+        `export default function decompress() { throw new Error('WOFF2 fonts are not supported, brotli is stubbed') }`,
     },
   }
-}
-
-/**
- * fontkit 3 reads Unicode data through `unicode-properties`, which loads `data.trie`
- * from a URL beside the current module. Bundling rewrites that URL to the output chunk,
- * so the trie file has to be emitted next to every chunk that still contains the read.
- */
-export function copyUnicodeTrie(): Rolldown.Plugin {
-  return {
-    name: 'likec4:copy-unicode-trie',
-    generateBundle(_options, bundle) {
-      const directories = new Set<string>()
-      for (const output of Object.values(bundle)) {
-        if (output.type === 'chunk' && output.code.includes('data.trie')) {
-          directories.add(dirname(output.fileName))
-        }
-      }
-      if (directories.size === 0) {
-        return
-      }
-
-      const source = readFileSync(resolveUnicodeTrie())
-      for (const directory of directories) {
-        this.emitFile({
-          type: 'asset',
-          fileName: directory === '.' ? 'data.trie' : `${directory}/data.trie`,
-          source,
-        })
-      }
-    },
-  }
-}
-
-function resolveUnicodeTrie(): string {
-  const fromPackage = createRequire(join(process.cwd(), 'package.json'))
-  const fontkitEntry = fromPackage.resolve('fontkit')
-  return createRequire(fontkitEntry).resolve('unicode-properties/data.trie')
 }
 
 /**

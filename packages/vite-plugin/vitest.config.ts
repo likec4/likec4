@@ -24,7 +24,6 @@ export default defineProject({
       truncateThreshold: 100,
     },
     maxConcurrency: 10,
-    maxWorkers: '90%',
     sequence: {
       concurrent: true,
     },

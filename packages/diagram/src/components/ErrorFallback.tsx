@@ -101,24 +101,21 @@ export function ErrorFallbackMessage({ error, resetErrorBoundary }: FallbackProp
   )
 }
 
-type ErrorBoundaryComponentProps = Pick<ErrorBoundaryProps, 'onReset' | 'onError' | 'children'> & {
-  /** @default 'dialog' */
-  variant?: 'dialog' | 'message'
-}
-
-export function ErrorBoundary(props: ErrorBoundaryComponentProps) {
-  // React 19 and Motion can still pass `ref` at runtime. This boundary does not
-  // expose one: the underlying boundary is a class component, and Motion's
-  // popLayout exit calls hasAttribute on the ref. Dropping it keeps overlay close working.
-  const { variant = 'dialog', ref: _ref, ...boundaryProps } = props as ErrorBoundaryComponentProps & {
-    ref?: unknown
-  }
+export function ErrorBoundary(
+  {
+    variant = 'dialog',
+    ...props
+  }: Pick<ErrorBoundaryProps, 'onReset' | 'onError' | 'children'> & {
+    /** @default 'dialog' */
+    variant?: 'dialog' | 'message'
+  },
+) {
   return (
     <ErrorBoundaryComponent
       FallbackComponent={variant === 'dialog' ? ErrorFallback : ErrorFallbackMessage}
       onError={(err, info) => {
         console.error(err, info)
       }}
-      {...boundaryProps} />
+      {...props} />
   )
 }

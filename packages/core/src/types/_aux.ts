@@ -1,5 +1,5 @@
-import type { IsAny, IsLiteral, IsNever } from 'type-fest'
-import type { Coalesce, IfNever, Link, OrString } from './_common'
+import type { IfNever, IsAny, IsLiteral, IsNever } from 'type-fest'
+import type { Coalesce, Link, OrString } from './_common'
 import type { ModelStage } from './const'
 import type * as scalar from './scalar'
 /**

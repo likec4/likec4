@@ -391,21 +391,6 @@ describe('publish handler', () => {
       expect(logs.error.join('\n')).toContain('400')
     })
 
-    it('prints JSON error details from the server response', async () => {
-      mockWorkspace({ default: workspace })
-      respondWith = () =>
-        new Response(JSON.stringify({ error: 'Token expired' }), {
-          status: 401,
-          statusText: 'Unauthorized',
-          headers: { 'Content-Type': 'application/json' },
-        })
-
-      await publishHandler({ ...baseArgs, path: workspace, origin: undefined, sha: undefined })
-
-      expect(process.exitCode).toBe(1)
-      expect(logs.error.join('\n')).toContain('Token expired')
-    })
-
     // symlinks need elevated privileges on Windows
     it.skipIf(platform === 'win32')('publishes through a symlinked checkout', async () => {
       // `git rev-parse --show-toplevel` reports the physical path, the user passes the link

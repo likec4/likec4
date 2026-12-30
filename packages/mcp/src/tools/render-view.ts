@@ -5,7 +5,6 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { ProjectId } from '@likec4/core/types'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types'
 import { registerAppTool } from '@modelcontextprotocol/ext-apps/server'
@@ -65,9 +64,7 @@ export function renderViewTool(mcpServer: McpServer): McpServer {
         ui: { resourceUri: renderViewResourceUri },
       },
     },
-    async (
-      args: { viewId: string; project: ProjectId; fullModel: boolean; render?: unknown },
-    ): Promise<CallToolResult> => {
+    async (args): Promise<CallToolResult> => {
       const languageServices = useLanguageServices()
       const projectId = languageServices.projectsManager.ensureProjectId(args.project)
       const model = await languageServices.layoutedModel(projectId)

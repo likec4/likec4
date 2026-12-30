@@ -1,4 +1,4 @@
-import type { IsLiteral, IsNever, PartialDeep, Tagged, TupleToUnion } from 'type-fest'
+import type { IfNever, IsLiteral, IsNever, PartialDeep, Tagged, TupleToUnion } from 'type-fest'
 import type {
   AnyAux,
   Aux,
@@ -23,7 +23,6 @@ import type {
   TextSize,
   ThemeColor as Color,
 } from '../types'
-import type { IfNever } from '../types/_common'
 import type { Builder } from './Builder'
 import type { DeploymentRulesBuilderOp } from './Builder.view-deployment'
 

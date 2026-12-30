@@ -2,7 +2,7 @@ import type { AppSource } from './app-source'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import postcssPanda from '@pandacss/dev/postcss'
-import { tanstackRouter } from '@tanstack/router-plugin/vite'
+import { tanstackRouter } from '@tanstack/router-vite-plugin'
 import react from '@vitejs/plugin-react'
 
 /**

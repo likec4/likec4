@@ -30,7 +30,7 @@ const resetEnv = () => {
 }
 
 // Tests mutate process.env and shared module mocks; the project runs tests concurrently by default
-describe('detectAI', { concurrent: false }, () => {
+describe.sequential('detectAI', () => {
   beforeEach(() => {
     vi.resetModules()
     mocks.ensurePackage.mockClear()

@@ -2,7 +2,6 @@ import type { ModelMessage, UIMessage } from '@tanstack/ai'
 import type { MinimalPluginContextWithoutEnvironment, ViteDevServer } from 'vite'
 import type { AIOptions } from '../plugin'
 import type { SharedVirtualModuleOptions } from '../virtuals/_shared'
-import type { ReadableStream as NodeReadableStream } from 'node:stream/web'
 import { Readable } from 'node:stream'
 import { invariant } from '@likec4/core'
 import { chat, convertMessagesToModelMessages, toServerSentEventsResponse } from '@tanstack/ai'
@@ -19,7 +18,7 @@ type ChatRequestBody = {
   data: Record<string, any>
 }
 
-async function readJsonBody(req: NodeReadableStream<Uint8Array>): Promise<ChatRequestBody> {
+async function readJsonBody(req: ReadableStream): Promise<ChatRequestBody> {
   const chunks = [] as string[]
   logger.info('Reading request')
   for await (const chunk of req) {
@@ -72,9 +71,7 @@ export function enableAIServer(
         return
       }
 
-      // Docs typechecking includes DOM libs, so the fetch body is typed as the
-      // DOM stream while Node's fromWeb expects the Node web stream.
-      Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>)
+      Readable.fromWeb(response.body)
         .on('error', (err) => {
           logger.error('AI stream error', { error: err })
           if (!res.writableEnded) res.end()

@@ -158,7 +158,7 @@ export function useChat(options: Omit<UseChatOptions, 'connection' | 'tools' | '
     tools: useChatTools(),
   })
   useEffect(() => {
-    storage.write(chat.messages as TypedUIMessages)
+    storage.write(chat.messages)
   }, [chat.messages])
   return chat
 }

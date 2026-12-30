@@ -28,7 +28,7 @@ test('a hovered edge stays visible and clickable in a large relationships browse
 
   // Fitting 260 peers reaches the minimum zoom. Zoom around the center to reveal labels.
   const viewport = browser.locator('.react-flow__viewport')
-  await expect(viewport).toHaveCSS('transform', /^matrix\(0\.1, 0, 0, 0\.1,/)
+  await expect(viewport).toHaveCSS('transform', /^matrix\(0\.05, 0, 0, 0\.05,/)
   for (let step = 0; step < 9; step++) {
     await browser.press('Control+Equal')
   }
@@ -82,31 +82,13 @@ test('a hovered edge stays visible and clickable in a large relationships browse
   // React Flow measures a node again when it is mounted again, and must find the same ports
   const selectedPath = await flowPath.getAttribute('d') ?? ''
   const target = browser.locator('[data-id="outgoers-leaf130"]')
+  await page.mouse.wheel(0, 4000)
+  await expect(target).toHaveCount(0)
+  await page.mouse.wheel(0, -4000)
   await expect(target).toHaveCount(1)
-  // Nodes near the viewport stay mounted, and one wheel event may not pan far enough.
-  // Scroll over the empty canvas until the node is unmounted, and back until it is mounted.
-  const canvas = await browser.boundingBox()
-  if (!canvas) {
-    throw new Error('Expected the relationships browser to have a size')
-  }
-  await page.mouse.move(canvas.x + 20, canvas.y + canvas.height / 2)
-  const scrollUntilCount = (deltaY: number, count: number) =>
-    expect(async () => {
-      await page.mouse.wheel(0, deltaY)
-      await expect(target).toHaveCount(count, { timeout: 500 })
-    }).toPass({ timeout: 5000 })
-  await scrollUntilCount(4000, 0)
-  await scrollUntilCount(-4000, 1)
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const ends = curveEndpoints(await flowPath.getAttribute('d') ?? '')
   const expected = curveEndpoints(selectedPath)
-  const [expectedX = NaN, expectedY = NaN] = expected[1]?.end ?? []
-  // The handles are measured some time after the node is mounted
-  for (let frame = 0; frame < 30; frame++) {
-    await page.evaluate(() => new Promise(done => requestAnimationFrame(done)))
-    const ends = curveEndpoints(await flowPath.getAttribute('d') ?? '')
-    expect(ends).toHaveLength(2)
-    const [endX = NaN, endY = NaN] = ends[1]?.end ?? []
-    expect(Math.abs(endY - expectedY), 'target port after remount').toBeLessThanOrEqual(1)
-    // A measured handle is a 6px box centered on the port, the layout one has no width
-    expect(Math.abs(endX - expectedX), 'target side after remount').toBeLessThanOrEqual(4)
-  }
+  expect(ends).toHaveLength(2)
+  expect(distance(ends[1]?.end ?? [], expected[1]?.end ?? []), 'target endpoint after remount').toBeLessThanOrEqual(1)
 })

@@ -91,10 +91,6 @@ export type OrString = string & Record<never, never>
  */
 export type Coalesce<V extends string, OrIfAny = string> = IsAny<V> extends true ? OrIfAny : V
 
-export type IfNever<T, Then, Else> = IsNever<T> extends true ? Then : Else
-
-export type IfAny<T, Then, Else> = IsAny<T> extends true ? Then : Else
-
 export type IsAnyOrNever<T> = Or<IsAny<T>, IsNever<T>>
 
 export type IsAnyOrUnknown<T> = unknown extends T ? true : false

@@ -3,24 +3,24 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { URI } from 'langium'
 import { resolve } from 'pathe'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { projectModelModule } from './model'
 
 vi.mock('../logger', () => ({ logGenerating: vi.fn<() => void>() }))
 
 describe('projectModelModule', () => {
-  // Tests in this project run concurrently, so each one keeps its own temp folder.
-  const withFolder = async (run: (folder: string) => Promise<void>) => {
-    const folder = await mkdtemp(join(tmpdir(), 'likec4-model-'))
-    try {
-      await writeFile(join(folder, 'theme.css'), 'body { background: url(./bg.png); }')
-      await run(folder)
-    } finally {
-      await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-    }
-  }
+  let folder: string
 
-  const load = async (folder: string, paths: string[] | undefined, content = '') => {
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), 'likec4-model-'))
+    await writeFile(join(folder, 'theme.css'), 'body { background: url(./bg.png); }')
+  })
+
+  afterEach(async () => {
+    await rm(folder, { recursive: true, force: true })
+  })
+
+  const load = async (paths: string[] | undefined, content = '') => {
     const customCss = paths ? { paths, content } : undefined
     const styles = customCss ? { customCss } : undefined
     const result = await projectModelModule.load.call({} as any, {
@@ -37,41 +37,31 @@ describe('projectModelModule', () => {
   }
 
   it('imports custom CSS files through Vite', async () => {
-    await withFolder(async folder => {
-      const code = await load(folder, ['theme.css'], 'body { background: url(./bg.png); }')
-      expect(code).toContain(`import customCss0 from ${JSON.stringify(`${resolve(folder, 'theme.css')}?inline`)}`)
-      expect(code).toContain('.content = [customCss0].join(')
-    })
+    const code = await load(['theme.css'], 'body { background: url(./bg.png); }')
+    expect(code).toContain(`import customCss0 from ${JSON.stringify(`${resolve(folder, 'theme.css')}?inline`)}`)
+    expect(code).toContain('.content = [customCss0].join(')
   })
 
   it('does not embed the unprocessed CSS', async () => {
-    await withFolder(async folder => {
-      const code = await load(folder, ['theme.css'], 'body { background: url(./bg.png); }')
-      expect(code).not.toContain('bg.png')
-    })
+    const code = await load(['theme.css'], 'body { background: url(./bg.png); }')
+    expect(code).not.toContain('bg.png')
   })
 
   it('leaves out files that cannot be read', async () => {
-    await withFolder(async folder => {
-      const code = await load(folder, ['missing.css', 'theme.css'], 'body {}')
-      expect(code).not.toContain('missing.css')
-      expect(code).toContain(`import customCss0 from ${JSON.stringify(`${resolve(folder, 'theme.css')}?inline`)}`)
-      expect(code).not.toContain('customCss1')
-    })
+    const code = await load(['missing.css', 'theme.css'], 'body {}')
+    expect(code).not.toContain('missing.css')
+    expect(code).toContain(`import customCss0 from ${JSON.stringify(`${resolve(folder, 'theme.css')}?inline`)}`)
+    expect(code).not.toContain('customCss1')
   })
 
   it('keeps the content from config when there are no files', async () => {
-    await withFolder(async folder => {
-      const code = await load(folder, [], 'body { color: red; }')
-      expect(code).not.toContain('?inline')
-      expect(code).toContain('color: red')
-    })
+    const code = await load([], 'body { color: red; }')
+    expect(code).not.toContain('?inline')
+    expect(code).toContain('color: red')
   })
 
   it('has no CSS imports without custom CSS', async () => {
-    await withFolder(async folder => {
-      const code = await load(folder, undefined)
-      expect(code).not.toContain('?inline')
-    })
+    const code = await load(undefined)
+    expect(code).not.toContain('?inline')
   })
 })

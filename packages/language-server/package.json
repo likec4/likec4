@@ -161,7 +161,7 @@
     "vscode-languageserver-textdocument": "catalog:vscode",
     "vscode-languageserver-types": "catalog:vscode",
     "vscode-uri": "catalog:vscode",
-    "which": "^7.0.0",
+    "which": "^5.0.0",
     "zod": "catalog:externals"
   },
   "devDependencies": {
@@ -172,7 +172,7 @@
     "@types/node": "catalog:",
     "@types/picomatch": "catalog:externals",
     "@types/vscode": "catalog:vscode",
-    "@types/which": "^3.0.5",
+    "@types/which": "^3.0.4",
     "jiti": "catalog:externals",
     "langium-cli": "catalog:langium",
     "memfs": "catalog:",

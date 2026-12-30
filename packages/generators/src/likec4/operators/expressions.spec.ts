@@ -1,7 +1,7 @@
 import type { Expression, FqnExpr, ViewId, WhereOperator } from '@likec4/core'
 import type { schemas } from '../schemas'
 import { dedent } from 'strip-indent'
-import { describe, expect as viExpect, it } from 'vitest'
+import { type Assertion, describe, expect as viExpect, it } from 'vitest'
 import {
   materialize,
   withctx,
@@ -11,7 +11,7 @@ import { expression, fqnExprAny, whereOperator } from './expressions'
 /**
  * Returns expect function to execute operations on the given context
  */
-function expectWhereOperator(operator: WhereOperator<any>) {
+function expectWhereOperator(operator: WhereOperator<any>): Assertion<string> {
   return viExpect(
     materialize(whereOperator(), operator),
   )

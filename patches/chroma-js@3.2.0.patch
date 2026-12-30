@@ -1,7 +1,8 @@
 diff --git a/package.json b/package.json
+index 813af3540fc16885f80246b0807645121ae0f201..f749a6ad82459f5727cb8593c596454515384942 100644
 --- a/package.json
 +++ b/package.json
-@@ -23,12 +23,10 @@
+@@ -22,12 +22,10 @@
    },
    "exports": {
      ".": {
@@ -16,14 +17,13 @@ diff --git a/package.json b/package.json
      },
      "./src/colors/*.js": {
        "import": "./src/colors/*.js"
-@@ -51,7 +49,8 @@
-     "./src/*.js": {
-       "import": "./src/*.js"
+@@ -48,7 +46,8 @@
+       "import": "./src/utils/*.js"
      }
    },
 -  "main": "./index.js",
 +  "module": "index.js",
 +  "main": "index.js",
-   "scripts": {
-     "prepublishOnly": "npm test -- --run && node .bin/update-version.cjs && npm run build && npm run docs",
-     "build": "rollup -c && cross-env DEV=1 rollup -c ",
+   "devDependencies": {
+     "@babel/eslint-parser": "^7.28.5",
+     "@eslint/eslintrc": "^3.3.1",

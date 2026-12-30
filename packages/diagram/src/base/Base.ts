@@ -33,7 +33,7 @@ function setHovered<T extends WithHovered>(arg1: T | boolean, arg2?: boolean) {
   return (v: T) => _setHovered(v, arg1 as boolean)
 }
 
-export function hasSubObject<E>(value: E, subobl: object) {
+export function hasSubObject<E>(value: E, subobl: Partial<E>) {
   if (value === subobl) {
     return true
   }

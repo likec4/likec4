@@ -1,3 +1,4 @@
+import type { LastArrayElement, Split } from 'type-fest'
 import type { DeploymentElement, DeploymentFqn, DeploymentRelationship } from '../types'
 import type { AnyTypes, Invalid, Types, ValidId } from './_types'
 import type { Builder } from './Builder'
@@ -324,7 +325,7 @@ export function deployment(...ops: any[]) {
   }
 }
 
-type NameFromFqn<FQN extends string> = FQN extends `${string}.${infer Rest}` ? NameFromFqn<Rest> : FQN
+type NameFromFqn<FQN extends string> = LastArrayElement<Split<FQN, '.'>>
 
 export type AddDeployedInstance<Props = unknown> = {
   /**
