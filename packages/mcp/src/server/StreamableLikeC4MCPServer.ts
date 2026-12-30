@@ -84,15 +84,45 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
   }
 
   // MCP endpoint
-  // @hono/mcp 0.4 handles only one request per stateless transport, so each request gets its own server.
+  // @hono/mcp 0.4 reuses a transport only when it issues a session id.
+  // Each session keeps its own server so initialize capabilities and pending sampling requests stay together.
+  const sessions = new Map<string, { server: McpServer; transport: StreamableHTTPTransport }>()
+
   app.all('/mcp', async c => {
+    const sessionId = c.req.header('mcp-session-id')
+    if (sessionId) {
+      const session = sessions.get(sessionId)
+      if (!session) {
+        return c.json({
+          jsonrpc: '2.0',
+          error: {
+            code: -32001,
+            message: 'Session not found',
+          },
+          id: null,
+        }, 404)
+      }
+      setMcpServerCtx(session.server)
+      return await session.transport.handleRequest(c)
+    }
+
     const mcpServer = factory()
     setMcpServerCtx(mcpServer)
     const transport = new StreamableHTTPTransport({
       eventStore: new MemoryEventStore({}),
+      sessionIdGenerator: () => crypto.randomUUID(),
+      onsessionclosed: closedId => {
+        sessions.delete(closedId)
+      },
     })
     await mcpServer.connect(transport)
-    return await transport.handleRequest(c)
+    const response = await transport.handleRequest(c)
+    if (transport.sessionId) {
+      sessions.set(transport.sessionId, { server: mcpServer, transport })
+    } else {
+      await mcpServer.close()
+    }
+    return response
   })
 
   app.notFound((c) => {

@@ -55,4 +55,56 @@ describe('http server allowed origins', () => {
     const res = await app.request('/health', { headers: { Origin: 'https://site.example' } })
     expect(res.status).toBe(403)
   })
+
+  it('keeps the initialized session for the next request', async () => {
+    const app = createHonoApp(factory)
+    const initialized = await app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } },
+      }),
+    })
+    expect(initialized.status).toBe(200)
+    const sessionId = initialized.headers.get('mcp-session-id')
+    expect(sessionId).toBeTruthy()
+
+    const listed = await app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'mcp-session-id': sessionId ?? '',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/list',
+        params: {},
+      }),
+    })
+    expect(listed.status).toBe(200)
+
+    const second = await app.request('/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 3,
+        method: 'initialize',
+        params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'other', version: '0' } },
+      }),
+    })
+    expect(second.status).toBe(200)
+    expect(second.headers.get('mcp-session-id')).not.toBe(sessionId)
+  })
 })

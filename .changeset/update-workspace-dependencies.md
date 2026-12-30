@@ -2,4 +2,4 @@
 'likec4': patch
 ---
 
-Update runtime dependencies, including Langium 4.5 and the language-server packages. Publish still prints the server error text, and the MCP HTTP server accepts the next request after the previous one finishes. The MCP and language-server bundles also ship the Unicode data file that font metrics need at startup.
+Publish still prints the server error text, including JSON error details. The MCP HTTP server keeps each client session across requests, so tools can ask the client for a sampling response. Language-server and MCP startup can load font metrics. Closing an element details card still works.
