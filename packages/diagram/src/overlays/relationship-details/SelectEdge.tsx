@@ -10,7 +10,8 @@ import {
   ThemeIcon,
 } from '@mantine/core'
 import { IconArrowRight, IconSelector } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { useCloseOnEscape } from '../../hooks/useCloseOnEscape'
 import { useRelationshipDetails } from './hooks'
 import * as css from './SelectEdge.css'
 
@@ -26,21 +27,7 @@ export const SelectEdge = ({
   const viewport = useRef<HTMLDivElement>(null)
   // Controlled: the dropdown takes no focus, and Mantine closes it on Escape only from inside
   const [opened, setOpened] = useState(false)
-  // While open, Escape closes it wherever the focus is (the overlay, or the layer of an app, leaves it to the picker)
-  useEffect(() => {
-    if (!opened) {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpened(false)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [opened])
+  useCloseOnEscape(opened, () => setOpened(false))
 
   const edgeSource = view.nodes.find(n => n.id === edge.source)
   const edgeTarget = view.nodes.find(n => n.id === edge.target)
