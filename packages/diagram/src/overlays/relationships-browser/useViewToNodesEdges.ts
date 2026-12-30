@@ -72,7 +72,7 @@ export function viewToNodesEdge(
       style: size,
       initialWidth: size.width,
       initialHeight: size.height,
-      // React Flow does not measure nodes with known sizes and handles
+      // Precompute geometry for static edges. React Flow still measures mounted nodes.
       ...(view.isLarge && {
         ...size,
         measured: size,
