@@ -6,7 +6,7 @@
  * (base64 + deflate, draw.io default) diagram content.
  */
 
-import pako from 'pako'
+import * as pako from 'pako'
 import {
   CONTAINER_TITLE_AREA_HEIGHT_RATIO,
   CONTAINER_TITLE_AREA_MAX_HEIGHT_PX,
@@ -1430,7 +1430,7 @@ export function decompressDrawioDiagram(base64Content: string): string {
   }
   let inflated: string
   try {
-    inflated = pako.inflateRaw(bytes, { to: 'string' })
+    inflated = pako.inflateRaw(bytes, { toText: true })
   } catch (err) {
     throw new Error(`DrawIO diagram decompression failed (inflate): ${toErrorMessage(err)}`)
   }

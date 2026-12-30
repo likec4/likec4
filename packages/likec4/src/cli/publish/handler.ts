@@ -353,13 +353,8 @@ export async function publishHandler(params: PublishHandlerParams): Promise<void
     }).json<PublishResponse>()
   } catch (err) {
     if (err instanceof HTTPError) {
-      // Server error bodies are plain text, print them verbatim
-      let text = ''
-      try {
-        text = await err.response.text()
-      } catch {
-        // ignore, we still report the status
-      }
+      // ky 2 consumes the error body while building HTTPError.data
+      const text = typeof err.data === 'string' ? err.data : ''
       logger.error(k.red(`Publish failed: HTTP ${err.response.status} ${err.response.statusText}`))
       if (text.trim().length > 0) {
         logger.error(text)

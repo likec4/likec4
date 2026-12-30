@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import url from 'url'
 import { cloudflare } from '@cloudflare/vite-plugin'
 import pandaCss from '@pandacss/dev/postcss'
-import { TanStackRouterVite } from '@tanstack/router-vite-plugin'
+import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
 import { resolve as resolveImportMeta } from 'import-meta-resolve'
 import { type AliasOptions, defineConfig } from 'vite'
@@ -130,7 +130,7 @@ export default defineConfig(({ command: _command }) => ({
     },
   },
   plugins: [
-    TanStackRouterVite(),
+    tanstackRouter(),
     react(),
     cloudflare({
       persistState: true,

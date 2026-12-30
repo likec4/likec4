@@ -83,21 +83,15 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
     app.use('/mcp', bearerAuth(auth))
   }
 
-  const mcpServer = factory()
-  setMcpServerCtx(mcpServer)
-
-  // Initialize the transport
-  const transport = new StreamableHTTPTransport({
-    eventStore: new MemoryEventStore({}),
-  })
-
   // MCP endpoint
+  // @hono/mcp 0.4 handles only one request per stateless transport, so each request gets its own server.
   app.all('/mcp', async c => {
-    if (!mcpServer.isConnected()) {
-      // Connect the mcp with the transport
-      await mcpServer.connect(transport)
-    }
-
+    const mcpServer = factory()
+    setMcpServerCtx(mcpServer)
+    const transport = new StreamableHTTPTransport({
+      eventStore: new MemoryEventStore({}),
+    })
+    await mcpServer.connect(transport)
     return await transport.handleRequest(c)
   })
 

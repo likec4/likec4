@@ -1,5 +1,5 @@
 import { isString } from 'remeda'
-import { type Assertion, describe, expect as viExpect, expectTypeOf, it } from 'vitest'
+import { describe, expect as viExpect, expectTypeOf, it } from 'vitest'
 import z from 'zod/v4'
 import {
   type Op,
@@ -37,10 +37,10 @@ import {
  */
 function expectOnCtx<A>(ctx: A) {
   const exec = withctx<A>()
-  return (...ops: Ops<A>): Assertion<string> => viExpect(materialize(exec(...ops), ctx))
+  return (...ops: Ops<A>) => viExpect(materialize(exec(...ops), ctx))
 }
 
-function expectOp(...op: Op<any>[]): Assertion<string> {
+function expectOp(...op: Op<any>[]) {
   return expectOnCtx(undefined)(...op)
 }
 

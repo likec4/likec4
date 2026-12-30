@@ -26,9 +26,7 @@ export function renderViewResource(mcpServer: McpServer): McpServer {
     mcpServer,
     'Render View UI',
     renderViewResourceUri,
-    {
-      description: 'Interactive diagram UI for the render-view MCP App tool.',
-    },
+    {},
     async () => ({
       contents: [{
         uri: renderViewResourceUri,

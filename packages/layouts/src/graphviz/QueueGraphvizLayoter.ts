@@ -37,7 +37,6 @@ export class QueueGraphvizLayoter extends GraphvizLayouter {
     this.queue = new PQueue({
       concurrency: options?.concurrency ?? this.graphvizPort.concurrency,
       timeout: options?.timeout ?? 20_000,
-      throwOnTimeout: options?.throwOnTimeout ?? true,
     })
   }
 
@@ -50,7 +49,7 @@ export class QueueGraphvizLayoter extends GraphvizLayouter {
       await promiseNextTick()
       logger.trace`task started`
       return await fn()
-    }, { throwOnTimeout: true })
+    })
   }
 
   override changePort(graphvizPort: GraphvizPort) {
@@ -100,7 +99,7 @@ export class QueueGraphvizLayoter extends GraphvizLayouter {
           // Re-throw to propagate the error
           throw error
         }
-      }, { throwOnTimeout: true })
+      })
     }
 
     if (this.isProcessingBatch) {
@@ -162,7 +161,6 @@ export class QueueGraphvizLayoter extends GraphvizLayouter {
               throw error
             }
           }),
-          { throwOnTimeout: true },
         )
         // this batch may have been cancelled
         if (params.cancelToken?.isCancellationRequested) {

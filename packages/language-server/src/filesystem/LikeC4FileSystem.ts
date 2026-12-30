@@ -2,7 +2,7 @@ import type { LikeC4ProjectConfig } from '@likec4/config'
 import type { LikeC4SharedServices } from '../module'
 import type { UnstorageModuleContext } from '../workspace'
 import type { FileNode, FileSystemModuleContext, FileSystemProvider } from './types'
-import { mkdirSync, statSync } from 'node:fs'
+import fs, { mkdirSync, statSync } from 'node:fs'
 import { readFile as fsReadFile, unlink, writeFile as fsWriteFile } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { isLikeC4Config, loadConfig } from '@likec4/config/node'
@@ -88,7 +88,7 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
     const entries = [] as FileNode[]
 
     try {
-      let crawler = new fdir()
+      let crawler = new fdir({ fs })
         .withSymlinks({ resolvePaths: false })
         .exclude(this.excludeDirectory)
         .withFullPaths()
@@ -134,7 +134,7 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
     }
     const entries = [] as FileNode[]
     try {
-      const crawled = await new fdir()
+      const crawled = await new fdir({ fs })
         .withSymlinks({ resolvePaths: false })
         .exclude(this.excludeDirectory)
         .withFullPaths()

@@ -14,7 +14,7 @@ import { LikeC4Styles } from '@likec4/core'
 import { isOrthoSpline, splineToPolyline } from '@likec4/core/geometry'
 import { flattenMarkdownOrString } from '@likec4/core/types'
 import { type MarkdownRefTitleResolver, resolveMarkdownRefs } from '@likec4/core/utils'
-import pako from 'pako'
+import * as pako from 'pako'
 import { isEmptyish, isNullish as isNil } from 'remeda'
 import {
   CONTAINER_TITLE_CELL_ID_START,

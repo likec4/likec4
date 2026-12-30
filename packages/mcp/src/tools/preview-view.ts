@@ -79,7 +79,7 @@ export function previewViewTool(mcpServer: McpServer): McpServer {
         ui: { resourceUri: renderViewResourceUri },
       },
     },
-    async (args): Promise<CallToolResult> => {
+    async (args: { dsl: string; project: ProjectId; fullModel: boolean }): Promise<CallToolResult> => {
       const languageServices = useLanguageServices()
       const projectId = languageServices.projectsManager.ensureProjectId(args.project)
 

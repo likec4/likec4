@@ -36,7 +36,7 @@
     "astro": "catalog:astro",
     "astro-og-canvas": "catalog:astro",
     "astro-skills": "catalog:astro",
-    "canvaskit-wasm": "0.42.0",
+    "canvaskit-wasm": "0.43.1",
     "likec4": "workspace:*",
     "mdast-util-to-hast": "catalog:",
     "react": "catalog:react",

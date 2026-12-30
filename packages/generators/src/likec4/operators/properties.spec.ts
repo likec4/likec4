@@ -1,4 +1,4 @@
-import { type Assertion, describe, expect as viExpect, it } from 'vitest'
+import { describe, expect as viExpect, it } from 'vitest'
 import {
   type Ops,
   body,
@@ -11,7 +11,7 @@ import { linksProperty, metadataProperty, tagsProperty } from './properties'
  * Returns expect function to execute operations on the given context
  */
 function expectOnCtx<A>(ctx: A) {
-  return (...ops: Ops<A>): Assertion<string> =>
+  return (...ops: Ops<A>) =>
     viExpect(
       materialize(merge(...ops), ctx),
     )
