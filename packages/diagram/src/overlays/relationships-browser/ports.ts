@@ -19,7 +19,7 @@ export function portTop(type: 'element' | 'compound', height: number, index: num
 }
 
 /**
- * Handles for React Flow, so it does not need to find and measure them in the DOM
+ * Layout handles for static edges and React Flow before mounted nodes are measured.
  */
 export function portHandles(
   type: 'element' | 'compound',
