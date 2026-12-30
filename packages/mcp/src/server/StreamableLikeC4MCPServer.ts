@@ -39,6 +39,13 @@ export interface StreamableLikeC4MCPServerOptions extends CreateMCPServerOptions
   sessionIdleMs?: number | undefined
 }
 
+const appCleanups = new WeakMap<Hono<{ Bindings: Bindings }>, () => Promise<void>>()
+
+async function closeHonoApp(app: Hono<{ Bindings: Bindings }>) {
+  await appCleanups.get(app)?.()
+  appCleanups.delete(app)
+}
+
 export function createHonoApp(factory: () => McpServer, options: StreamableLikeC4MCPServerOptions = {}) {
   const app = new Hono<{ Bindings: Bindings }>()
   const { allowedOrigins, auth } = options
@@ -111,6 +118,58 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
     await session.server.close()
   }
 
+  const releaseSession = (session: HttpSession) => {
+    session.active = Math.max(0, session.active - 1)
+    session.lastActive = Date.now()
+  }
+
+  // handleRequest returns when the response starts. An SSE body can stay open after that.
+  const trackResponse = (session: HttpSession, response: Response | undefined, signal: AbortSignal) => {
+    if (!response?.body) {
+      releaseSession(session)
+      return response
+    }
+    const source = response.body.getReader()
+    let released = false
+    const release = () => {
+      if (!released) {
+        released = true
+        signal.removeEventListener('abort', onAbort)
+        releaseSession(session)
+      }
+    }
+    const onAbort = () => {
+      release()
+      void source.cancel()
+    }
+    if (signal.aborted) {
+      onAbort()
+    } else {
+      signal.addEventListener('abort', onAbort, { once: true })
+    }
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try {
+          const { done, value } = await source.read()
+          if (done) {
+            controller.close()
+            release()
+            return
+          }
+          controller.enqueue(value)
+        } catch (error) {
+          release()
+          controller.error(error)
+        }
+      },
+      async cancel(reason) {
+        release()
+        await source.cancel(reason)
+      },
+    })
+    return new Response(body, response)
+  }
+
   const sweep = setInterval(() => {
     const now = Date.now()
     for (const [sessionId, session] of sessions) {
@@ -139,10 +198,10 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
       session.lastActive = Date.now()
       setMcpServerCtx(session.server)
       try {
-        return await session.transport.handleRequest(c)
-      } finally {
-        session.active -= 1
-        session.lastActive = Date.now()
+        return trackResponse(session, await session.transport.handleRequest(c), c.req.raw.signal)
+      } catch (error) {
+        releaseSession(session)
+        throw error
       }
     }
 
@@ -158,16 +217,22 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
     await mcpServer.connect(transport)
     const response = await transport.handleRequest(c)
     if (transport.sessionId) {
-      sessions.set(transport.sessionId, {
+      const session = {
         server: mcpServer,
         transport,
         lastActive: Date.now(),
-        active: 0,
-      })
-    } else {
-      await mcpServer.close()
+        active: 1,
+      }
+      sessions.set(transport.sessionId, session)
+      return trackResponse(session, response, c.req.raw.signal)
     }
+    await mcpServer.close()
     return response
+  })
+
+  appCleanups.set(app, async () => {
+    clearInterval(sweep)
+    await Promise.all([...sessions.keys()].map(sessionId => closeSession(sessionId)))
   })
 
   app.notFound((c) => {
@@ -206,19 +271,26 @@ async function startServer(params: {
   factory: () => McpServer
   port: number
   options: StreamableLikeC4MCPServerOptions
-}): Promise<ServerType> {
+}): Promise<{ server: ServerType; closeApp: () => Promise<void> }> {
   const { factory, port, options } = params
   const app = createHonoApp(factory, options)
   return new Promise((resolve, reject) => {
+    const onError = (error: Error) => {
+      void closeHonoApp(app)
+      reject(error)
+    }
     const server = serve({
       fetch: app.fetch,
       hostname: '0.0.0.0',
       port,
     })
-      .prependOnceListener('error', reject)
+      .prependOnceListener('error', onError)
       .prependOnceListener('listening', () => {
-        server.removeListener('error', reject)
-        resolve(server.unref())
+        server.removeListener('error', onError)
+        resolve({
+          server: server.unref(),
+          closeApp: () => closeHonoApp(app),
+        })
       })
   })
 }
@@ -226,6 +298,7 @@ async function startServer(params: {
 export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposable {
   // Store transports by session ID to send notifications
   private server: ServerType | undefined = undefined
+  private closeApp: (() => Promise<void>) | undefined = undefined
 
   constructor(
     private services: LikeC4LanguageServices,
@@ -259,11 +332,13 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
     }
     logger.info('Starting MCP server on port {port}', { port })
     this._port = port
-    this.server = await startServer({
+    const started = await startServer({
       factory: () => createMCPServer(this.services, this.options),
       port,
       options: this.options,
     })
+    this.server = started.server
+    this.closeApp = started.closeApp
     logger.info('MCP server ready at http://0.0.0.0:{port}/mcp', { port })
   }
 
@@ -275,6 +350,8 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
     }
     logger.info('Stopping MCP server')
     this.server = undefined
+    const closeApp = this.closeApp
+    this.closeApp = undefined
     setMcpServerCtx(undefined)
     return new Promise((resolve) => {
       server.close((err) => {
@@ -283,7 +360,7 @@ export class StreamableLikeC4MCPServer implements LikeC4MCPServer, AsyncDisposab
         } else {
           logger.info('MCP server stopped')
         }
-        resolve()
+        void closeApp?.().finally(resolve)
       })
     })
   }

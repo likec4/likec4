@@ -104,4 +104,16 @@ describe('http server sessions', () => {
     })
     expect(listed.status).toBe(404)
   })
+
+  it('keeps a session while its event stream stays open', async () => {
+    const app = createHonoApp(samplingServer, { sessionIdleMs: 40 })
+    const first = connect(app)
+    await first.client.connect(first.transport)
+
+    await new Promise(resolve => setTimeout(resolve, 120))
+
+    const tools = await first.client.listTools()
+    expect(tools.tools.map(tool => tool.name)).toEqual(['ask'])
+    await first.client.close()
+  })
 })
