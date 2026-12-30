@@ -4,7 +4,6 @@
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
 import { useStore } from '@nanostores/react'
-import { type PanelProps, Panel } from '@xyflow/react'
 import { type ReadableAtom, atom, computed } from 'nanostores'
 import { createContext, useContext, useLayoutEffect, useState } from 'react'
 
@@ -76,8 +75,4 @@ export function useTopPanelRef(): (panel: HTMLElement | null) => void {
   const [panel, setPanel] = useState<HTMLElement | null>(null)
   useLayoutEffect(() => panel && panels ? panels.observe(panel) : undefined, [panel, panels])
   return setPanel
-}
-
-export function TopPanel(props: PanelProps & { position: 'top-left' | 'top-center' | 'top-right' }) {
-  return <Panel ref={useTopPanelRef()} {...props} />
 }
