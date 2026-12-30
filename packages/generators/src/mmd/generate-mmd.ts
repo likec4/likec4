@@ -264,7 +264,8 @@ export function generateMermaid(viewmodel: LikeC4ViewModel<aux.Unknown>) {
 
     const baseNode = new CompositeGeneratorNode()
     if (node.children.length > 0) {
-      const label = toMarkdownStringText(node.title)
+      // Groups may have no title, and Mermaid does not accept an empty markdown string
+      const label = toMarkdownStringText(node.title) || ' '
       baseNode
         .append('subgraph ', fqnName, '["`', label, '`"]', NL)
         .indent({
