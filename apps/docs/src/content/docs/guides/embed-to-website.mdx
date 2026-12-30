@@ -162,6 +162,8 @@ For React without Vite, generate components with `likec4 gen react`, see [React]
 
 - **MkDocs:** use the community [MkDocs plugin](/tooling/community/mkdocs-plugin/).
   It renders a view from a `likec4-view` code block in Markdown.
+- **Sphinx:** use the community [Sphinx extension](/tooling/community/sphinx-extension/).
+  It renders a view from a `likec4-view` directive in reStructuredText or MyST Markdown.
 - **Docusaurus, VitePress and other site generators:** use web components as above.
   Generate the bundle into the folder for static files (`static/` in Docusaurus, `public/` in VitePress).
   Load the script on your pages and use `<likec4-view>` in Markdown or MDX.
@@ -171,3 +173,6 @@ For React without Vite, generate components with `likec4 gen react`, see [React]
 
 To publish all your views as a website, build the [static website](/guides/publish/).
 Its Share dialog gives an `<iframe>` or web component snippet for each view.
+
+The `<iframe>` shows a full screen button when the pointer is over the diagram.
+A page on another domain needs `allow="fullscreen"` from the snippet, without it the button is hidden.

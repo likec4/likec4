@@ -32,13 +32,16 @@ Every statement about syntax, options, flags, defaults or APIs must match the so
 | DSL restrictions and error messages    | `packages/language-server/src/validation/`                                   |
 | CLI commands, flags, aliases, defaults | yargs definitions in `packages/likec4/src/cli`                               |
 | Project config                         | `packages/config/src/schema.ts`, `packages/config/src/filenames.ts`          |
-| App config                             | `packages/likec4/src/app-config`                                             |
+| App config                             | `packages/likec4-spa/vite/app-config`                                        |
 | Vite plugin options, virtual modules   | `packages/vite-plugin/src`                                                   |
 | Model API                              | `packages/core/src/model`, `packages/language-services/src/common/LikeC4.ts` |
 | Package exports                        | `exports` in `packages/likec4/package.json`                                  |
 
 Snippets must be valid: imports present, every name defined, ids that exist in the snippet's model, async calls awaited.
 For non-trivial TypeScript, typecheck the snippet against the sources in a temporary file and delete it afterwards.
+
+For a new shape or style property, follow [Update docs for DSL changes](../../.claude/update-docs-for-dsl-changes.md):
+the diagrams on the styling page are rendered from `.c4` examples, and one of them is generated.
 
 Keep `skills/likec4-dsl/` (`SKILL.md` and `references/`) consistent with the docs when DSL behavior or status changes,
 for example when a feature stops being experimental.

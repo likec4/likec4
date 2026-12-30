@@ -7,6 +7,7 @@ import { $projects } from 'likec4:projects'
 import { $exports, $viewdata } from 'likec4:projects-overview'
 import { openProjectInEditor } from 'likec4:rpc'
 import { ColorSchemeToggle } from '../components/ColorSchemeToggle'
+import { TryNextLink } from '../components/TryNextLink'
 import { Metric, MetricsRow } from '../components/ui/Metric'
 import {
   Page,
@@ -79,6 +80,7 @@ export function WorkspaceOverviewPage({ view, onViewChange }: {
         {!isMap && <WorkspaceSortMenu />}
         <ToolbarSpacer />
         <ViewModeSwitch modes={MODES} value={view} onChange={onViewChange} />
+        <TryNextLink />
         <ColorSchemeToggle />
       </Toolbar>
     </>

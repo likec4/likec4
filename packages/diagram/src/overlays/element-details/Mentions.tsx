@@ -1,20 +1,16 @@
-import type { ElementModel } from '@likec4/core/model'
 import type { ViewId } from '@likec4/core/types'
 import type { ElementMentions } from './find-mentions'
 import type { DetailsSubject } from './subject'
 import { css } from '@likec4/styles/css'
 import { Button } from '@mantine/core'
-import { useMemo } from 'react'
 import { ViewIcon } from '../../components/ViewIcon'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useDiagram } from '../../hooks/useDiagram'
 import { useElementDetailsActorRef } from './actorContext'
-import { findMentions } from './find-mentions'
 
 const MentionButton = Button.withProps({
   variant: 'default',
   size: 'compact-xs',
-  fz: 'xxs',
   maw: '100%',
 })
 
@@ -22,17 +18,6 @@ const mentionTitle = css({
   overflow: 'hidden',
   textOverflow: 'ellipsis',
 })
-
-/**
- * Returns null if nothing links to the element
- */
-export function useMentions(element: ElementModel | null): ElementMentions | null {
-  return useMemo(() => {
-    const mentions = element && findMentions(element.$model, element.id)
-    const hasMentions = !!mentions && Object.values(mentions).some(sources => sources.length > 0)
-    return hasMentions ? mentions : null
-  }, [element])
-}
 
 /**
  * Buttons to open the elements, deployment nodes and views that link to the element

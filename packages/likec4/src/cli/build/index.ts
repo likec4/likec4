@@ -23,6 +23,7 @@ import {
   publicDir,
   theme,
   title,
+  tryNext,
   useDotBin,
   useHashHistory,
   webcomponentPrefix,
@@ -50,6 +51,7 @@ const buildCmd = (yargs: yargs.Argv) => {
           })
           .option('base', base)
           .option('use-hash-history', useHashHistory)
+          .option('try-next', tryNext)
           .option('use-dot', withoutDefault(useDotBin))
           .option('webcomponent-prefix', withoutDefault(webcomponentPrefix))
           .option('build-webcomponent', {
@@ -88,6 +90,7 @@ const buildCmd = (yargs: yargs.Argv) => {
           title: args.title,
           theme: args.theme,
           useHashHistory: args['use-hash-history'],
+          tryNext: args['try-next'],
           webcomponentPrefix: args['webcomponent-prefix'],
           customization: args.customization,
           publicDir: args.public,
@@ -110,6 +113,7 @@ const buildCmd = (yargs: yargs.Argv) => {
           app: appFromPackage(),
           base: config.base,
           useHashHistory: config.build.singleFile || config.useHashHistory,
+          tryNext: config.tryNext,
           customLogger: logger,
           webcomponentPrefix: config.webcomponentPrefix,
           buildWebcomponent: config.build.webcomponent,

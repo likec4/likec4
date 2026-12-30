@@ -1,5 +1,5 @@
 import { LikeC4AppOptionsSchema } from '@likec4/vite-plugin'
-import z from 'zod/v4'
+import z from 'zod'
 
 const Port = z.number().int().min(1).max(65535)
 

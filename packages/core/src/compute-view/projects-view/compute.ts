@@ -252,7 +252,7 @@ function firstDuplicate(values: readonly string[]): string | null {
 /**
  * A source alone is a level without colors or nested frames.
  */
-function asLevel(groupBy: ProjectsOverviewGroupBy): ProjectsOverviewGroupLevel {
+export function asLevel(groupBy: ProjectsOverviewGroupBy): ProjectsOverviewGroupLevel {
   return typeof groupBy === 'object' ? groupBy : { by: groupBy }
 }
 
@@ -418,7 +418,7 @@ function compareByOrder(order: readonly string[]): (a: string, b: string) => num
   return (a, b) => rankOf(a) - rankOf(b) || compareText(a, b)
 }
 
-function compareTopLevel(order: ProjectsOverviewOptions['order']): (a: string, b: string) => number {
+export function compareTopLevel(order: ProjectsOverviewOptions['order']): (a: string, b: string) => number {
   if (typeof order === 'function') {
     return order
   }

@@ -6,4 +6,5 @@ export {
   splitViewFolderPath,
   unescapeViewPathSegment,
   VIEW_FOLDERS_SEPARATOR,
+  viewTitle,
 } from './view-title-path'

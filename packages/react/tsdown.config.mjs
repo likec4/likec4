@@ -32,7 +32,9 @@ const rewriteRootSelector = {
 }
 
 export default defineConfig({
-  entry: 'src/index.ts',
+  entry: {
+    index: 'src/index.ts',
+  },
   platform: 'browser',
   inputOptions: {
     onLog(level, log, defaultHandler) {
@@ -92,7 +94,7 @@ export default defineConfig({
         },
         {
           find: /@likec4\/styles\/(.*)/,
-          replacement: join(process.cwd(), 'styled-system', '$1', 'index.mjs'),
+          replacement: 'likec4/styles/$1',
         },
       ],
     }),

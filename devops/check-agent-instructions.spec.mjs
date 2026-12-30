@@ -18,6 +18,18 @@ const canonicalAgents = readFileSync(path.join(repoRoot, 'AGENTS.md'), 'utf8')
 const sequenceClaudePath = 'packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md'
 const sequenceLayouterClaude = readFileSync(path.join(repoRoot, sequenceClaudePath), 'utf8')
 
+const referenceNames = [
+  'project-map.md',
+  'model-api.md',
+  'webapp.md',
+  'diagram.md',
+  'spa.md',
+  'vite-plugin.md',
+  'packaging.md',
+  'sequence.md',
+  'docs.md',
+]
+
 const tempRoots = []
 
 afterEach(() => {
@@ -52,7 +64,7 @@ function createFixture(files = {}) {
   execFileSync('git', ['init', '--initial-branch=main'], { cwd: root, stdio: 'ignore' })
 
   const referenceFiles = Object.fromEntries(
-    ['project-map.md', 'model-api.md', 'webapp.md', 'sequence.md', 'docs.md'].map(name => {
+    referenceNames.map(name => {
       const relativePath = `.agents/instructions/${name}`
       return [relativePath, readFileSync(path.join(repoRoot, relativePath), 'utf8')]
     }),
@@ -141,7 +153,7 @@ void describe('check-agent-instructions', () => {
   })
 
   void it('rejects empty task references', () => {
-    for (const name of ['project-map.md', 'model-api.md', 'webapp.md', 'sequence.md', 'docs.md']) {
+    for (const name of referenceNames) {
       expectFail(
         createFixture({
           [`.agents/instructions/${name}`]: '# Empty reference\n',
@@ -152,7 +164,7 @@ void describe('check-agent-instructions', () => {
   })
 
   void it('accepts meaning-preserving reference wording changes', () => {
-    const file = '.agents/instructions/webapp.md'
+    const file = '.agents/instructions/vite-plugin.md'
     expectPass(createFixture({
       [file]: readFileSync(path.join(repoRoot, file), 'utf8').replace(
         'RPC is dev-only.',
@@ -190,7 +202,7 @@ void describe('check-agent-instructions', () => {
 
   void it('accepts CRLF in the root and task references', () => {
     const files = Object.fromEntries(
-      ['project-map.md', 'model-api.md', 'webapp.md', 'sequence.md', 'docs.md'].map(name => {
+      referenceNames.map(name => {
         const relativePath = `.agents/instructions/${name}`
         return [relativePath, readFileSync(path.join(repoRoot, relativePath), 'utf8').replaceAll('\n', '\r\n')]
       }),
@@ -213,7 +225,7 @@ void describe('check-agent-instructions', () => {
   void it('accepts direct scoped Claude imports', () => {
     expectPass(createFixture({
       [sequenceClaudePath]:
-        '@../../../../../.agents/instructions/sequence.md\n@../../../../../.agents/instructions/webapp.md\n',
+        '@../../../../../.agents/instructions/sequence.md\n@../../../../../.agents/instructions/diagram.md\n',
     }))
   })
 
@@ -256,7 +268,7 @@ void describe('check-agent-instructions', () => {
         'packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md':
           '# Sequence Layouter\n\nThis directory is a development copy of the sequence layouter from `@likec4/layouts`.\n',
       }),
-      /must import only the sequence and webapp references/,
+      /must import only the sequence and diagram references/,
     )
   })
 
@@ -266,16 +278,16 @@ void describe('check-agent-instructions', () => {
         'packages/diagram/src/likec4diagram/xyflow-sequence/CLAUDE.md':
           'Claude Code local memory: use the sequence layouter section in AGENTS.md.\n',
       }),
-      /must import only the sequence and webapp references/,
+      /must import only the sequence and diagram references/,
     )
   })
 
-  void it('requires webapp rules in the diagram sequence adapter', () => {
+  void it('requires diagram rules in the diagram sequence adapter', () => {
     expectFail(
       createFixture({
         [sequenceClaudePath]: '@../../../../../.agents/instructions/sequence.md\n',
       }),
-      /must import only the sequence and webapp references/,
+      /must import only the sequence and diagram references/,
     )
   })
 

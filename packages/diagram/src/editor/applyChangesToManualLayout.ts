@@ -207,13 +207,22 @@ function applyFromManualEdge(edges: {
       delete draft.controlPoints
     }
     draft.points = castDraft(manual.points)
-    if (manual.labelBBox) {
-      draft.labelBBox = latest.labelBBox ?? manual.labelBBox
+    // The label is of the latest: its text is, and so is whether there is one at all.
+    // Only its place is of the manual layout. A new object, not the one of a view: those may be frozen
+    switch (true) {
+      // no label anymore: the manual layout has nothing to place
+      case !latest.labelBBox:
+        delete draft.labelBBox
+        break
       // Take label position from manual layout
-      draft.labelBBox.x = manual.labelBBox.x
-      draft.labelBBox.y = manual.labelBBox.y
+      case !!manual.labelBBox:
+        draft.labelBBox = { ...latest.labelBBox, x: manual.labelBBox.x, y: manual.labelBBox.y }
+        break
+      // a new label: on the path of the manual layout, not where the latest layout has it
+      default:
+        draft.labelBBox = labelOnPath(latest.labelBBox, manual.points)
     }
-    if (manual.isLabelCustomized === true) {
+    if (manual.isLabelCustomized === true && manual.labelBBox && latest.labelBBox) {
       draft.isLabelCustomized = true
     } else {
       delete draft.isLabelCustomized
@@ -221,6 +230,16 @@ function applyFromManualEdge(edges: {
 
     draft.drifts = null
   })
+}
+
+/** The box of a label, centered on the middle point of a path */
+function labelOnPath(label: BBox, points: t.DiagramEdge['points']): BBox {
+  const [x, y] = points[Math.floor(points.length / 2)] ?? points[0]
+  return {
+    ...label,
+    x: Math.round(x - label.width / 2),
+    y: Math.round(y - label.height / 2),
+  }
 }
 
 function removeDrift<T extends {}>(object: T): T {

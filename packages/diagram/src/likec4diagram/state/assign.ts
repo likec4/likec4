@@ -4,7 +4,6 @@ import type { ActionArg, Context as DiagramContext } from './machine.setup'
 import { type LayoutedView, type NodeId, type XYPoint, nonNullable } from '@likec4/core'
 import { type VectorValue, vector } from '@likec4/core/geometry'
 import { type NodeLookup, getNodeDimensions } from '@xyflow/system'
-import { deepEqual as eq } from 'fast-equals'
 import { mergeDeep } from 'remeda'
 import { assertEvent } from 'xstate'
 import { Base, hasSubObject, updateEdges, updateNodes } from '../../base'
@@ -29,19 +28,17 @@ export function lastClickedNode(
 }
 
 export function mergeXYNodesEdges(
-  context: Pick<DiagramContext, 'xynodes' | 'xyedges' | 'view'>,
+  context: Pick<DiagramContext, 'xynodes' | 'xyedges' | 'view' | 'dynamicViewVariant'>,
   event: { view: LayoutedView; xynodes: Types.Node[]; xyedges: Types.Edge[] },
 ): { xynodes: Types.Node[]; xyedges: Types.Edge[]; view: LayoutedView } {
   const nextView = event.view
-  const currentView = context.view
-  const isSameView = currentView.id === nextView.id
+  const isSameView = context.view.id === nextView.id
+  const isSequence = nextView._type === 'dynamic' &&
+    (context.dynamicViewVariant === 'sequence' || nextView.variant === 'sequence')
 
-  const isDynamicViewUpdate = nextView._type === 'dynamic'
-    && nextView.variant === 'sequence'
-
-  // If dynamic view update with sequence layout, just replace nodes and edges
-  // because xyflow edges require full recalculation due to possible hadle changes
-  if (isDynamicViewUpdate) {
+  // Another view starts afresh. A sequence layout is replaced too:
+  // its edges need full recalculation, as their handles may change
+  if (!isSameView || isSequence) {
     return {
       xynodes: event.xynodes,
       xyedges: event.xyedges,
@@ -49,12 +46,10 @@ export function mergeXYNodesEdges(
     }
   }
 
-  const xynodes = updateNodes(context.xynodes, event.xynodes)
-  const xyedges = isSameView ? updateEdges(context.xyedges, event.xyedges) : event.xyedges
-
+  // The same view updated: keeps what is selected, hovered and dimmed
   return {
-    xynodes,
-    xyedges,
+    xynodes: updateNodes(context.xynodes, event.xynodes),
+    xyedges: updateEdges(context.xyedges, event.xyedges),
     view: nextView,
   }
 }

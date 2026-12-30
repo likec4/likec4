@@ -1,3 +1,4 @@
 export { FloatingSequenceActors } from './FloatingSequenceActors'
 export { NotationPanel } from './notation/NotationPanel'
-export { SequenceOutlinePanel } from './sequence-outline'
+export type { OutlineSteps } from './sequence-outline'
+export { SequenceOutline, SequenceOutlinePanel } from './sequence-outline'

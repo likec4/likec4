@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { wrapError } from '@likec4/log'
 import { createJiti } from 'jiti'
-import z from 'zod/v4'
+import z from 'zod'
 import { type ParsedLikeC4AppConfig, LikeC4AppConfigSchema } from './schema'
 
 /**

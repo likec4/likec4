@@ -23,8 +23,9 @@ import {
   useTree,
 } from '@mantine/core'
 import { IconChevronRight, IconSelector } from '@tabler/icons-react'
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useDiagramEventHandlers } from '../../context/DiagramEventHandlers'
+import { useCloseOnEscape } from '../../hooks/useCloseOnEscape'
 import { useLikeC4ElementsTree } from '../../hooks/useLikeC4ElementsTree'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useRelationshipsBrowser, useRelationshipsBrowserState } from './hooks'
@@ -54,6 +55,10 @@ export const SelectElement = memo(() => {
     enableChangeScope,
   } = useRelationshipsBrowserState(selector2)
 
+  // Controlled: the focus stays on the button, and Mantine closes the dropdown on Escape only from inside
+  const [opened, setOpened] = useState(false)
+  useCloseOnEscape(opened, () => setOpened(false))
+
   const root = useRef<HTMLDivElement>(null)
   const viewport = useRef<HTMLDivElement>(null)
   const model = useLikeC4Model()
@@ -82,6 +87,8 @@ export const SelectElement = memo(() => {
           </Box>
           <Box pos={'relative'}>
             <Popover
+              opened={opened}
+              onChange={setOpened}
               position="bottom-start"
               shadow="md"
               keepMounted={false}
@@ -102,6 +109,7 @@ export const SelectElement = memo(() => {
                   variant="default"
                   maw={250}
                   rightSection={<IconSelector size={16} />}
+                  onClick={() => setOpened(o => !o)}
                 >
                   <Text fz={'xs'} fw={'500'} truncate>
                     {subject?.title ?? '???'}
@@ -132,8 +140,7 @@ export const SelectElement = memo(() => {
                         <ActionIcon
                           variant="subtle"
                           size={18}
-                          // color={theme === 'light' ? 'gray' : 'gray'}
-                          c={'dimmed'}
+                          className={classes.expandIcon}
                           style={{
                             visibility: node.hasChildren ? 'visible' : 'hidden',
                           }}>
@@ -157,7 +164,7 @@ export const SelectElement = memo(() => {
                           }}>
                           <Text
                             fz="sm"
-                            fw={selected ? '600' : '400'}
+                            fw={selected ? '500' : '400'}
                             truncate="end">
                             {node.label}
                           </Text>
@@ -179,7 +186,7 @@ export const SelectElement = memo(() => {
               fz={'xs'}
               fw={'500'}
               {...!subjectExistsInScope && {
-                c: 'dimmed',
+                className: classes.scopeMissing,
               }}
               style={{ whiteSpace: 'nowrap', userSelect: 'none' }}>
               Scope
@@ -187,7 +194,7 @@ export const SelectElement = memo(() => {
           )}
           <div>
             <Tooltip
-              color="orange"
+              classNames={{ tooltip: classes.warningTooltip }}
               label={
                 <>
                   This element does not exist in the current view

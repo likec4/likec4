@@ -118,20 +118,20 @@ function createTestActor(xyedges: Types.Edge[], { width = 800 }: { width?: numbe
     }),
     {
       input: {
-        view: mockDiagramDynamicView,
-        xystore,
+        // Its edges join nodes it does not have: the test gives the diagram its xyflow edges below
+        view: { ...mockDiagramDynamicView, edges: [] },
         zoomable: true,
         pannable: true,
         nodesDraggable: false,
         nodesSelectable: false,
         fitViewPadding: {},
         where: null,
-        features: DefaultFeatures,
+        // the outline docked over the canvas, which the outline width is about
+        features: { ...DefaultFeatures, enableWalkthroughOutline: true },
       },
     },
   )
   actor.start()
-  actor.send({ type: 'xyflow.init', instance: mockXYFlow })
   actor.send({
     type: 'update.view',
     view: mockDiagramDynamicView,
@@ -139,6 +139,7 @@ function createTestActor(xyedges: Types.Edge[], { width = 800 }: { width?: numbe
     xynodes: [],
     xyedges,
   })
+  actor.send({ type: 'canvas.attach', instance: mockXYFlow, xystore })
   return actor
 }
 

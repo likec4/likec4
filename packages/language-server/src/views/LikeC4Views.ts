@@ -320,7 +320,9 @@ export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
     projectId?: ProjectId | undefined,
     cancelToken?: CancellationToken,
   ): Promise<Array<GraphvizSvgOut>> {
-    const KEY = 'All-LayoutedViews-DotWithSvg'
+    projectId = this.services.shared.workspace.ProjectsManager.ensureProjectId(projectId)
+    // the cache is one for the workspace: without the project, all get the views of the first one asked for
+    const KEY = `All-LayoutedViews-DotWithSvg:${projectId}`
     const cache = this.services.shared.workspace.Cache as WorkspaceCache<string, GraphvizSvgOut[]>
     if (cache.has(KEY)) {
       return await Promise.resolve(cache.get(KEY)!)

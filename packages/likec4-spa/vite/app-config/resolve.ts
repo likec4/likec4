@@ -23,6 +23,7 @@ export interface AppConfigFlags {
   title?: string | undefined
   theme?: 'light' | 'dark' | undefined
   useHashHistory?: boolean | undefined
+  tryNext?: boolean | undefined
   webcomponentPrefix?: string | undefined
   customization?: string | undefined
   publicDir?: string | undefined
@@ -97,6 +98,7 @@ export async function resolveAppConfig(
     title: flags.title ?? file.title,
     theme: flags.theme ?? file.theme,
     useHashHistory: flags.useHashHistory ?? file.useHashHistory,
+    tryNext: flags.tryNext ?? file.tryNext,
     webcomponentPrefix: flags.webcomponentPrefix ?? file.webcomponentPrefix,
     customization: flags.customization ?? file.customization,
     projectsOverview: file.projectsOverview,

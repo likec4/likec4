@@ -2,16 +2,17 @@
 //
 // Copyright (c) 2023-2026 Denis Davydkov
 
-import type { Readable, Writable } from 'node:stream'
+import type { ExportSessionRequest } from '@likec4/cli-services'
 import type { LikeC4 } from '@likec4/language-services'
+import type { Readable, Writable } from 'node:stream'
 import type { ViteDevServer } from 'vite'
 import type { ViteLogger } from '../../../logger'
-import type { ExportSessionRequest } from '@likec4/cli-services'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { encodeExportSessionMessage, ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
 import {
   configureLogger,
   getAnsiColorFormatter,
@@ -25,8 +26,7 @@ import { appFromPackage } from '../../../vite/app-from-package'
 import { resolveServerUrl } from '../../../vite/printServerUrls'
 import { initLikeC4 } from '../../utils'
 import { ScreenshotBrowser } from './ScreenshotBrowser'
-import { encodeExportSessionMessage, ExportSessionRequestError, parseExportSessionRequest } from '@likec4/cli-services'
-import { captureView, createExportViewUrl, EXPORT_PADDING } from './takeScreenshot'
+import { captureView, createExportViewUrl, dynamicVariantOf, EXPORT_PADDING } from './takeScreenshot'
 
 /**
  * Args of `likec4 export png --session`.
@@ -435,11 +435,12 @@ async function captureSessionView({
     logger.warn(`Drift detected, manual layout can not be applied, view may be invalid: ${view.id}`)
   }
   const format = request.format
+  const dynamicVariant = dynamicVariantOf(view, request.sequence)
   const exportUrl = createExportViewUrl({
     viewId: view.id,
     padding: EXPORT_PADDING,
     theme: request.theme,
-    dynamicVariant: request.sequence ? 'sequence' : 'diagram',
+    dynamicVariant,
     format,
     notation: request.notation,
     notationPosition: request.notationPosition,
@@ -453,12 +454,11 @@ async function captureSessionView({
     const page = await browser.newPage()
     try {
       await page.emulateMedia({ colorScheme: request.theme })
-      await captureView(page, { view, url, path }, {
-        timeout: timeoutMs,
-        dynamicVariant: request.sequence ? 'sequence' : 'diagram',
-        format,
-        ...(format === 'jpeg' ? { quality: request.quality } : {}),
-      })
+      await captureView(
+        page,
+        { view, dynamicVariant, url, path },
+        { timeout: timeoutMs, format, ...(format === 'jpeg' ? { quality: request.quality } : {}) },
+      )
       return await readFile(path)
     } catch (error) {
       lastError = error

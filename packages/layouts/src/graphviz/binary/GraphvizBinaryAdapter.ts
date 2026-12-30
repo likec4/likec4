@@ -6,6 +6,8 @@ import spawn, { SubprocessError } from 'nano-spawn'
 import { isEmpty, randomString } from 'remeda'
 import which from 'which'
 
+const DotpathTag = Symbol.for('_dotpath')
+const UnflattenpathTag = Symbol.for('_unflattenpath')
 const rootLogger = mainLogger.getChild(['graphviz', 'binary'])
 
 export class GraphvizBinaryAdapter implements GraphvizPort {
@@ -43,7 +45,7 @@ export class GraphvizBinaryAdapter implements GraphvizPort {
   }
 
   get dotpath() {
-    return this._dotpath ?? memoizeProp(this, '_dotpath', () => {
+    return this._dotpath ?? memoizeProp(this, DotpathTag, () => {
       const path = which.sync('dot')
       rootLogger.debug`Found ${path}`
       return path
@@ -51,7 +53,7 @@ export class GraphvizBinaryAdapter implements GraphvizPort {
   }
 
   get unflattenpath() {
-    return this._unflattenpath ?? memoizeProp(this, '_unflattenpath', () => {
+    return this._unflattenpath ?? memoizeProp(this, UnflattenpathTag, () => {
       const path = which.sync('unflatten')
       rootLogger.debug`Found ${path}`
       return path

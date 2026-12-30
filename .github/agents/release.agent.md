@@ -1,1 +1,1 @@
-.claude/agents/release.agent.md
+../../.claude/agents/release.agent.md

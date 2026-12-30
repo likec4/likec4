@@ -1,7 +1,8 @@
-import { usePlaygroundSnapshot, usePlaygroundWorkspace } from '$hooks/usePlayground'
+import { usePlaygroundWorkspace } from '$hooks/usePlayground'
 import { useWorkspaces } from '$hooks/useWorkspaces'
 import { css } from '@likec4/styles/css'
-import { VStack } from '@likec4/styles/jsx'
+import { styled, VStack } from '@likec4/styles/jsx'
+import { button } from '@likec4/styles/recipes'
 import {
   Alert as MantineAlert,
   Button as MantineButton,
@@ -9,14 +10,18 @@ import {
   Stack,
   Text,
 } from '@mantine/core'
-import { IconShare } from '@tabler/icons-react'
+import { IconShare2 } from '@tabler/icons-react'
 import { useState } from 'react'
+import { usePlaygroundProblems } from '../workspace/EditorProblems'
 import { SharePlaygroundForm } from './SharePlaygroundForm'
 
 const Button = MantineButton.withProps({
   size: 'xs',
   px: 'xs',
 })
+
+/** The main action of the top bar */
+const ShareTrigger = styled('button', button)
 
 const Alert = MantineAlert.withProps({
   title: 'Playground has errors',
@@ -37,10 +42,8 @@ const Alert = MantineAlert.withProps({
 })
 
 export function ShareButton() {
-  const { diagnosticErrors } = usePlaygroundSnapshot(s => ({
-    diagnosticErrors: s.context.diagnosticErrors as readonly string[],
-  }))
-  const hasErrors = diagnosticErrors.length > 0
+  const problems = usePlaygroundProblems()
+  const hasErrors = problems.length > 0
 
   const { isExample } = usePlaygroundWorkspace()
   const [examplePopoverOpened, setExamplePopoverOpened] = useState(false)
@@ -57,20 +60,17 @@ export function ShareButton() {
         overlayProps={{
           opacity: 0,
         }}
-        position="bottom-start"
+        position="bottom-end"
         withArrow
         arrowPosition="center"
         onDismiss={() => setExamplePopoverOpened(false)}
         shadow="md" //
       >
         <Popover.Target>
-          <Button
-            color="gray"
-            variant="subtle"
-            leftSection={<IconShare size={14} />}
-            onClick={() => setExamplePopoverOpened(true)}>
+          <ShareTrigger type="button" variant="accent" size="sm" onClick={() => setExamplePopoverOpened(true)}>
+            <IconShare2 size={14} stroke={1.75} />
             Share
-          </Button>
+          </ShareTrigger>
         </Popover.Target>
         <Popover.Dropdown p={'sm'}>
           <Stack align="flex-start">
@@ -92,23 +92,24 @@ export function ShareButton() {
   return (
     <Popover
       withOverlay
-      position="bottom-start"
+      position="bottom-end"
       withArrow
       arrowPosition="center"
       shadow="md"
       keepMounted={false}
     >
       <Popover.Target>
-        <Button variant="default" leftSection={<IconShare size={14} />}>
+        <ShareTrigger type="button" variant="accent" size="sm">
+          <IconShare2 size={14} stroke={1.75} />
           Share
-        </Button>
+        </ShareTrigger>
       </Popover.Target>
       <Popover.Dropdown p={'md'}>
         <VStack gap={'md'} alignItems={'flex-start'}>
           {hasErrors
             ? (
               <Alert title="Playground has errors">
-                {diagnosticErrors.map((e) => <Text fz={'2xs'} key={e} truncate>{e}</Text>)}
+                {problems.map((p, i) => <Text fz={'2xs'} key={i} truncate>{p.message}</Text>)}
               </Alert>
             )
             : <SharePlaygroundForm />}

@@ -111,5 +111,9 @@
     "xyflow",
     "zoomable"
   ],
-  "dprint.path": "./node_modules/.bin/dprint"
+  "dprint.path": "./node_modules/.bin/dprint",
+  "likec4.exclude": [
+    "./skills/code-to-likec4/**",
+    "./*/worktrees/**"
+  ]
 }

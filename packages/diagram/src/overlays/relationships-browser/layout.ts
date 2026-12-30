@@ -32,7 +32,6 @@ import { useEffect, useMemo } from 'react'
 import {
   concat,
   filter,
-  find,
   forEachObj,
   groupBy,
   isNumber,
@@ -51,6 +50,7 @@ import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useEdgeLabelFontLoader } from '../../hooks/useEdgeLabelFontLoader'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { type MeasuredEdgeLabel, measureEdgeLabel } from '../../utils/measure-edge-label'
+import { columnLayout } from './column-layout'
 
 /**
  * All constants related to the layout
@@ -84,6 +84,11 @@ const Sizes = {
     paddingBottom: 32,
   },
 }
+
+/**
+ * Dagre is too slow for graphs with more edges, they use the column layout
+ */
+const DagreMaxEdges = 200
 type NodeData = {
   column: RelationshipsBrowserTypes.Column
   portId: string
@@ -182,6 +187,10 @@ function applyDagreLayout(g: G) {
   dagre.layout(g, {
     // disableOptimalOrderHeuristic: true,
   })
+  return graphBounds(g)
+}
+
+function graphBounds(g: G) {
   return (nodeId: string) => {
     const node = g.node(nodeId)
     const { x, y, width, height } = node
@@ -196,8 +205,70 @@ function applyDagreLayout(g: G) {
   }
 }
 
+/**
+ * Same contract as {@link applyDagreLayout}: writes positions to the graph,
+ * and returns a function to get node bounds for xyflow
+ */
+function applyColumnLayout(g: G) {
+  const isPort = (id: string) => id.endsWith(PortSuffix)
+  const ownerOf = (id: string) => isPort(id) ? nonNullable(g.parent(id) as string | undefined) : id
+  const edges = g.edges()
+  const edgeId = (index: number) => `${index}`
+  const layout = columnLayout(
+    g.nodes().filter(id => !isPort(id)).map(id => ({
+      id,
+      column: g.node(id).column,
+      parent: (g.parent(id) as string | undefined) ?? null,
+      height: g.node(id).height,
+    })),
+    edges.map((e, i) => {
+      const label = g.edge(e)
+      return {
+        id: edgeId(i),
+        source: ownerOf(e.v),
+        target: ownerOf(e.w),
+        label: { width: Number(label['width'] ?? 0), height: Number(label['height'] ?? 0) },
+      }
+    }),
+    {
+      nodeWidth: Sizes.nodeWidth,
+      nodeGap: Sizes.dagre.nodesep,
+      labelGap: Sizes.dagre.edgesep / 2,
+      paddingX: Sizes.dagre.ranksep / 2,
+      paddingTop: Sizes.compound.paddingTop,
+      paddingBottom: Sizes.compound.paddingBottom,
+      columnGap: 800 + 2 * Sizes.dagre.ranksep,
+      maxColumnGap: 3200,
+    },
+  )
+  for (const [id, { x, y, width, height }] of layout.nodes) {
+    // Dagre positions are centres
+    Object.assign(g.node(id), { x: x + width / 2, y: y + height / 2, width, height })
+  }
+  edges.forEach((e, i) => {
+    const label = nonNullable(layout.labels.get(edgeId(i)))
+    const source = nonNullable(layout.nodes.get(ownerOf(e.v)))
+    const target = nonNullable(layout.nodes.get(ownerOf(e.w)))
+    const center = { x: label.x + label.width / 2, y: label.y + label.height / 2 }
+    Object.assign(g.edge(e), {
+      ...center,
+      points: [
+        { x: source.x + source.width, y: source.y + source.height / 2 },
+        center,
+        { x: target.x, y: target.y + target.height / 2 },
+      ],
+    })
+  })
+  Object.assign(g.graph(), { width: layout.width, height: layout.height })
+  return graphBounds(g)
+}
+
 export type LayoutRelationshipsViewResult = {
   subject: Fqn
+  /**
+   * The graph has too many edges to render and animate all of them
+   */
+  isLarge: boolean
   subjectExistsInScope: boolean
   nodes: LayoutRelationshipsViewResult.Node[]
   edges: LayoutRelationshipsViewResult.Edge[]
@@ -383,7 +454,8 @@ export function layoutRelationshipsView(
   }
 
   const edgeCount = g.edgeCount()
-  if (edgeCount > 10) {
+  const isLarge = edgeCount > DagreMaxEdges
+  if (edgeCount > 10 && !isLarge) {
     // More space between columns for many edges
     const minWidth = edgeCount > 25 ? 800 : 400
     for (const edge of g.edges()) {
@@ -396,7 +468,7 @@ export function layoutRelationshipsView(
     }
   }
 
-  const dagreBounds = applyDagreLayout(g)
+  const dagreBounds = isLarge ? applyColumnLayout(g) : applyDagreLayout(g)
 
   // Calculate bounds for all nodes except compounds
   // We shrink compounds to fit their children
@@ -583,8 +655,10 @@ export function layoutRelationshipsView(
   })
 
   const scopedEdges = scope ? [...scope.edges()] : []
+  const edgesByName = new Map(edges.map(edge => [edge.name, edge]))
 
   return {
+    isLarge,
     subjectExistsInScope: !scope || scope.includesElement(subject.id),
     bounds: {
       x: Math.min(minX, 0),
@@ -610,7 +684,7 @@ export function layoutRelationshipsView(
         targetHandle,
         label,
         navigateTo,
-      } = nonNullable(find(edges, e => e.name === ename))
+      } = nonNullable(edgesByName.get(ename))
       const onlyRelation = only(relations)
       const scopedEdgesForGroup = scopedEdges.filter(edge => relations.some(r => edge.includesRelation(r.id)))
       const commonScopedStyle = <T>(values: T[]) => {

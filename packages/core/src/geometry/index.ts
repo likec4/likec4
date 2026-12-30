@@ -1,6 +1,6 @@
 export type * from './types'
 
-export { convertPoint, isPoint } from './types'
+export { convertPoint, isPoint, roundPoint } from './types'
 
 export * from './bbox'
 export * from './label'

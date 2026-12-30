@@ -4,7 +4,7 @@
 
 Visualize, collaborate on, and evolve your software architecture with always up-to-date, live diagrams generated from your code.
 
-[docs](https://likec4.dev/) - [playground](https://playground.likec4.dev/) - [demo](https://template.likec4.dev/view/index)
+[docs](https://likec4.dev/) - [playground](https://playground.likec4.dev/) - [demo](https://template.likec4.dev/)
 
 <a href="https://www.npmjs.com/package/likec4" target="_blank"> ![NPM Version](https://img.shields.io/npm/v/likec4) </a>
 <a href="https://www.npmjs.com/package/likec4" target="_blank">![NPM Downloads](https://img.shields.io/npm/dm/likec4)</a>
@@ -43,7 +43,7 @@ And result:
 </div>
 
 Template repository - [likec4/template](https://github.com/likec4/template)\
-Deployed - [https://template.likec4.dev](https://template.likec4.dev/view/index)
+Deployed - [https://template.likec4.dev](https://template.likec4.dev/)
 
 Check [Tutorial](https://likec4.dev/tutorial/) - for a quick overview of LikeC4.
 

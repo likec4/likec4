@@ -62,4 +62,5 @@ export {
   normalizeViewPath,
   splitViewFolderPath,
   VIEW_FOLDERS_SEPARATOR,
+  viewTitle,
 } from './utils'

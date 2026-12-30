@@ -6,10 +6,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementStructure, revealOffset } from './structure'
 import { TabPanelStructure } from './TabPanelStructure'
 
-const { send, rows } = vi.hoisted(() => ({
-  send: vi.fn<(event: { type: string; subject: unknown }) => void>(),
-  rows: [] as Array<{ title: string; onClick: (() => void) | undefined }>,
-}))
+const { send, rows } = vi.hoisted(() => {
+  // With `--no-isolate` another spec may have loaded the component already, without the mocks below
+  vi.resetModules()
+  return {
+    send: vi.fn<(event: { type: string; subject: unknown }) => void>(),
+    rows: [] as Array<{ title: string; onClick: (() => void) | undefined }>,
+  }
+})
 
 vi.mock('../../hooks/useDiagram', () => ({
   useDiagram: () => ({ overlays: () => ({ send }) }),

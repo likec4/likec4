@@ -92,7 +92,7 @@ Build a single HTML with diagrams, ready to be embedded into your website:
 likec4 build -o ./dist
 ```
 
-Demo - [https://template.likec4.dev](https://template.likec4.dev/view/boutique/)
+Demo - [https://template.likec4.dev](https://template.likec4.dev/)
 
 The options of `start`, `build` and other commands can be kept in a `likec4.app.config.ts` file instead of flags (experimental), see [App config](https://likec4.dev/tooling/app-config/).
 

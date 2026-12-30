@@ -43,7 +43,7 @@ export const overlay = defineRecipe({
         cursor: 'zoom-out',
         backdropFilter: 'auto',
         backdropBlur: `var(${backdropBlur})`,
-        background: `color-mix(in oklab, {colors.likec4.overlay.backdrop} var(${backdropOpacity}), transparent)`,
+        background: `color-mix(in oklab, {colors.surface.backdrop} var(${backdropOpacity}), transparent)`,
       },
       inset: '0',
       padding: '0',
@@ -56,7 +56,7 @@ export const overlay = defineRecipe({
       overflow: 'hidden',
       width: '100%',
       height: '100%',
-      background: 'likec4.overlay.body',
+      background: 'surface.default',
     },
   }),
   variants: {

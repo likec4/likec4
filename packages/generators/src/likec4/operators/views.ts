@@ -320,18 +320,12 @@ export const deploymentView = zodOp(schemas.views.deploymentView.partial({ _type
 
 // --- Dynamic View ---
 
-const stepTarget = zodOp(schemas.views.dynamicStep.partial({ source: true }))(
+type StepData = schemas.views.dynamicStep.Data
+
+const forwardArrow = ({ kind }: StepData): string => kind ? `-[${kind}]->` : '->'
+
+const stepProperties = (): Op<StepData> =>
   spaceBetween(
-    print(v => {
-      if (v.isBackward) {
-        return '<-'
-      }
-      if (v.kind) {
-        return `-[${v.kind}]->`
-      }
-      return '->'
-    }),
-    printProperty('target'),
     property('title', text()),
     body(
       lines(
@@ -346,13 +340,25 @@ const stepTarget = zodOp(schemas.views.dynamicStep.partial({ source: true }))(
         property('tail'),
       ),
     ),
-  ),
-)
+  )
+
+// `a <- b` is parsed as a backward step from b to a, so it is printed starting from its target
+const stepEndpoints = (step: StepData): string =>
+  step.isBackward ? `${step.target} <- ${step.source}` : `${step.source} ${forwardArrow(step)} ${step.target}`
 
 const stepSingle = zodOp(schemas.views.dynamicStep)(
   spaceBetween(
-    printProperty('source'),
-    stepTarget.noparse(),
+    print(stepEndpoints),
+    stepProperties(),
+  ),
+)
+
+// The grammar has no `<-` inside a chain, the parser finds backward steps by their endpoints
+const stepInSeries = zodOp(schemas.views.dynamicStep)(
+  spaceBetween(
+    print(forwardArrow),
+    printProperty('target'),
+    stepProperties(),
   ),
 )
 
@@ -384,7 +390,7 @@ const stepSeries = zodOp(schemas.views.dynamicStepSeries)(
       property(
         'steps',
         foreachNewLine(
-          stepTarget.noparse(),
+          stepInSeries.noparse(),
         ),
       ),
     ),
