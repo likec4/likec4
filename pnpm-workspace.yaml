@@ -128,7 +128,7 @@ catalogs:
     nano-spawn: ^3.0.0
     picomatch: ^4.0.7
     std-env: ^4.3.0
-    type-fest: ^4.41.0
+    type-fest: ^6.0.3
     zod: ^4.6.7
   hono:
     "@hono/mcp": ^0.3.5
