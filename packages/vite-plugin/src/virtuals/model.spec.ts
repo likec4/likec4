@@ -17,7 +17,7 @@ describe('projectModelModule', () => {
   })
 
   afterEach(async () => {
-    await rm(folder, { recursive: true, force: true })
+    await rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
   })
 
   const load = async (paths: string[] | undefined, content = '') => {

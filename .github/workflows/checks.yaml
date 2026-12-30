@@ -211,6 +211,8 @@ jobs:
         uses: ./.github/actions/bootstrap
 
       - name: ʦ typecheck
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
         run: |
           pnpm turbo run typecheck --filter='@likec4/docs-astro'
 

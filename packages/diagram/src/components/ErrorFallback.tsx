@@ -104,10 +104,15 @@ export function ErrorFallbackMessage({ error, resetErrorBoundary }: FallbackProp
 export function ErrorBoundary(
   {
     variant = 'dialog',
+    // React 19 passes `ref` in props. Motion's popLayout exit treats that ref as
+    // a DOM node. The boundary underneath is a class component, so forwarding
+    // the ref would hand Motion the class instance and closing the overlay throws.
+    ref: _ref,
     ...props
   }: Pick<ErrorBoundaryProps, 'onReset' | 'onError' | 'children'> & {
     /** @default 'dialog' */
     variant?: 'dialog' | 'message'
+    ref?: unknown
   },
 ) {
   return (
