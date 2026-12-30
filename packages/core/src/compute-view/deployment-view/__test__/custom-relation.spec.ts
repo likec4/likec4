@@ -187,6 +187,18 @@ describe('custom relation predicate (with) and where conditions', () => {
     })
   })
 
+  it('applies with when where checks an endpoint drawn to a deployment node', () => {
+    const view = t.computeView(
+      t.$include('prod.ext.*'),
+      t.$include('prod.r1.net.*'),
+      t.$include('prod.r1.net.ng -> prod.r1.net.rds', { where: 'target.kind is database', with: { title: 'JDBC' } }),
+    )
+    expect(labels(view)).toEqual({
+      'prod.ext.user -> prod.r1.net.ng': 'calls',
+      'prod.r1.net.ng -> prod.r1.net.rds': 'JDBC',
+    })
+  })
+
   it('applies with to instances pulled in by the rule (#3661)', () => {
     const view = t.computeView(
       t.$include('prod.ext.*'),
