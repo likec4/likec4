@@ -53,6 +53,9 @@ exclude PREDICATE, PREDICATE, ...
 style ELEMENT_EXPRESSION, ... {
   // Apply style properties to elements matching the expressions
 }
+style relationship.tag = #TAG, relationship.kind != KIND, ... {
+  // color, line, head, tail of the relationships in the view that match any target
+}
 global style STYLE_GROUP_IDENTIFIER
 autoLayout TopBottom|BottomTop|LeftRight|RightLeft [rankSep [nodeSep [compoundSep]]] [spline|ortho]
 ```
@@ -65,6 +68,7 @@ See [Predicates](./predicates.md) for more information on predicates and express
 - `exclude` only removes elements that were included by previous rules.
 - `style` rules override previously applied styles.
   - Style cascade (each override the previous): Spec defaults → element properties → local styles → view-level styles → customized predicates
+- `style relationship.tag` / `style relationship.kind` only restyle relationships already in the view. Element views only (also from a `views` block, where dynamic views skip them); not in dynamic or deployment views or `global` styles. `with { ... }` on a relation predicate wins over them.
 
 ## Edge routing
 

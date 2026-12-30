@@ -71,6 +71,36 @@ export const viewRuleStyle = z
   })
   .transform(v => v as AnyViewRuleStyle<FqnExpr>)
 
+const relationshipStyleTarget = z.union([schemas.whereTag, schemas.whereKind])
+
+type RelationshipStyleTargetOut = z.output<typeof schemas.whereTag> | z.output<typeof schemas.whereKind>
+type RelationshipStyleTargetIn = z.input<typeof schemas.whereTag> | z.input<typeof schemas.whereKind>
+export interface ZRelationshipStyleCondition extends
+  z.ZodType<
+    RelationshipStyleTargetOut | { or: RelationshipStyleTargetOut[] },
+    RelationshipStyleTargetIn | { or: RelationshipStyleTargetIn[] }
+  >
+{}
+
+/**
+ * Only tag and kind comparisons, alone or as a non-empty `or`, can be printed as relationship style targets.
+ */
+export const relationshipStyleCondition: ZRelationshipStyleCondition = z.union([
+  schemas.whereTag,
+  schemas.whereKind,
+  z.strictObject({ or: z.array(relationshipStyleTarget).min(1) }),
+])
+
+export const viewRuleRelationshipStyle = z.object({
+  relationshipStyle: z.object({
+    where: relationshipStyleCondition,
+    color: common.color.optional(),
+    line: common.line.optional(),
+    head: common.arrow.optional(),
+    tail: common.arrow.optional(),
+  }),
+})
+
 export const viewRuleGlobalStyle = z.object({ styleId: z.string() })
   .transform(v => v as ViewRuleGlobalStyle)
 export const viewRuleGlobalPredicate = z.object({ predicateId: z.string() })
@@ -138,6 +168,7 @@ export const elementViewRule = z
     viewRulePredicate,
     viewRuleAutoLayout,
     viewRuleStyle,
+    viewRuleRelationshipStyle,
     viewRuleGlobalStyle,
     viewRuleGlobalPredicate,
     viewRuleRank,
