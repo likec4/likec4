@@ -6,14 +6,20 @@ import { IconAlertTriangle, IconFolder } from '@tabler/icons-react'
 import { driftText } from '../changes/drift-text'
 import { StartWalkthrough } from '../controls/StartWalkthrough'
 import { ViewVariantSwitch } from '../controls/ViewVariantSwitch'
+import { useElementLook } from '../elements/element-look'
+import { ElementLabel } from '../elements/ElementLabel'
 import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
-import { RecipeButton } from '../ui/buttons'
+import { InlineButton, RecipeButton } from '../ui/buttons'
 import { DockBody, StickyHead } from '../ui/dock'
-import { Section, SectionTitle } from '../ui/sections'
+import { Fact, FactList, Section, SectionTitle } from '../ui/sections'
+import { useIsViewEdited } from './hooks'
 import { InspectorCaption } from './InspectorHead'
 import { LinkButton } from './LinkButton'
+import { ManualLayout } from './ManualLayout'
+import { ViewTags } from './ViewTags'
+import { ViewTitle } from './ViewTitle'
 
 const viewKinds = {
   element: 'Element view',
@@ -36,6 +42,9 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
   const refActions = useInspectorRefActions()
   // with a model diff selected, its compare view
   const view = useLikeC4Model().findView(viewId)
+  const edited = useIsViewEdited(viewId)
+  const tab = useTab()
+  const elementLook = useElementLook()
   if (!view) {
     return null
   }
@@ -43,28 +52,54 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
   const nodes = [...view.nodes()].length
   const edges = [...view.edges()].length
   const viewOf = view.viewOf
+  // only the tags of the specification can be added
+  const canEditTags = edited && view.$model.tagsFromSpecification.length > 0
+  const showsTags = canEditTags || view.tags.length > 0
 
   return (
     <DockBody padding="4" paddingTop="3">
       <StickyHead>
         <InspectorCaption>{viewKinds[view._type]}</InspectorCaption>
-        <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
-          {view.titleOrUntitled}
-        </styled.h1>
+        <ViewTitle view={view} editable={edited} />
       </StickyHead>
-      {/* where it is and what it is of scroll with the rest */}
-      <styled.div marginBottom="4">
-        {viewOf && (
-          <styled.div textStyle="caption" color="text.subtle" marginTop="1">
-            View of {viewOf.title}
-          </styled.div>
-        )}
-        {!view.folder.isRoot && <FolderPath folder={view.folder} />}
-        <Tags tags={view.tags} />
-      </styled.div>
+      {!view.folder.isRoot && <FolderPath folder={view.folder} />}
+
+      {(viewOf || view.hasManualLayout || showsTags) && (
+        <Section>
+          <FactList rowGap="2.5">
+            {viewOf && (
+              <Fact label="view of">
+                {/* as "instance of" of a deployed instance */}
+                <InlineButton
+                  type="button"
+                  onClick={() => tab.send({ type: 'inspector.show', subject: { type: 'element', fqn: viewOf.id } })}
+                  paddingInlineEnd="1"
+                  fontSize="sm"
+                  lineHeight="sm"
+                  fontWeight="medium"
+                >
+                  <ElementLabel look={elementLook(viewOf)}>
+                    <styled.span truncate title={viewOf.title}>{viewOf.title}</styled.span>
+                  </ElementLabel>
+                </InlineButton>
+              </Fact>
+            )}
+            {view.hasManualLayout && (
+              <Fact label="layout">
+                <ManualLayout viewId={view.id} editable={edited} />
+              </Fact>
+            )}
+            {showsTags && (
+              <Fact label="tags">
+                {canEditTags ? <ViewTags view={view} /> : <Tags tags={view.tags} marginTop="0" />}
+              </Fact>
+            )}
+          </FactList>
+        </Section>
+      )}
 
       {view._type === 'dynamic' && (
-        <Section>
+        <Section marginTop="2">
           <Wrap align="center" gap="3">
             <StartWalkthrough placement="inspector" />
             <ViewVariantSwitch />
@@ -82,11 +117,6 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
       )}
 
       <Links links={view.links} />
-
-      <Section>
-        <SectionTitle>Identifier</SectionTitle>
-        <styled.code textStyle="caption" color="text" fontFamily="mono">{view.id}</styled.code>
-      </Section>
 
       <Section display="grid" gridTemplateColumns="1fr 1fr" gap="2" marginBottom="0">
         <Stat>
@@ -112,7 +142,7 @@ function FolderPath({ folder }: { folder: LikeC4ViewModel['folder'] }) {
       aria-label="Folder"
       align="center"
       gap="1"
-      marginTop="1.5"
+      marginBottom="3"
       textStyle="caption"
       color="text.dimmed"
     >

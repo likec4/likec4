@@ -110,6 +110,16 @@ export function useEditableDeploymentNode(fqn: DeploymentFqn): EditableNode | nu
   return useDiagramSelector(selectEditableNodes).find(n => n.of === 'deployment' && n.target === fqn) ?? null
 }
 
+const selectEditedView = selectDiagramSnapshot((snapshot): ViewId | null => {
+  const { available, disabled, editing } = selectEditToggle(snapshot)
+  return available && !disabled && editing ? snapshot.context.view.id : null
+})
+
+/** The view is the one of the diagram, and it is edited: its properties can be changed */
+export function useIsViewEdited(viewId: ViewId): boolean {
+  return useDiagramSelector(selectEditedView) === viewId
+}
+
 /** A view that shows the element of the inspector */
 export type ViewOfElement = {
   id: ViewId
