@@ -1,5 +1,5 @@
-import type { IfAny, IsUnknown, Or } from 'type-fest'
-import { type MarkdownOrString, hasProp, invariant } from '@likec4/core'
+import type { IsUnknown, Or } from 'type-fest'
+import { type IfAny, type MarkdownOrString, hasProp, invariant } from '@likec4/core'
 import {
   type Generated,
   type GeneratorNode,

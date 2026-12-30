@@ -1,3 +1,4 @@
+import type * as z from 'zod'
 import type { ZExpression } from '../schemas/expression'
 import type { ViewRuleGroupOutput } from '../schemas/views'
 import {
@@ -6,7 +7,7 @@ import {
   nonexhaustive,
 } from '@likec4/core'
 import { CompositeGeneratorNode } from 'langium/generate'
-import { hasAtLeast, values } from 'remeda'
+import { hasAtLeast, isNonNullish, values } from 'remeda'
 import { NL } from '../../newline'
 import { schemas } from '../schemas'
 import {
@@ -118,6 +119,52 @@ export const viewRuleStyle = zodOp(schemas.views.viewRuleStyle)(
     ),
   ),
 )
+type RelationshipStyleCondition = z.output<typeof schemas.views.relationshipStyleCondition>
+type RelationshipStyleTarget = Exclude<RelationshipStyleCondition, { or: unknown }>
+type RelationshipStyleOutput = z.output<typeof schemas.views.viewRuleRelationshipStyle>['relationshipStyle']
+
+const relationshipStyleTarget = (target: RelationshipStyleTarget): string => {
+  switch (true) {
+    case 'tag' in target:
+      return 'eq' in target.tag ? `relationship.tag = #${target.tag.eq}` : `relationship.tag != #${target.tag.neq}`
+    default:
+      return 'eq' in target.kind ? `relationship.kind = ${target.kind.eq}` : `relationship.kind != ${target.kind.neq}`
+  }
+}
+
+const relationshipStyleTargets = (where: RelationshipStyleCondition): string =>
+  'or' in where ? where.or.map(relationshipStyleTarget).join(', ') : relationshipStyleTarget(where)
+
+const hasRelationshipStyleProperties = ({ color, line, head, tail }: RelationshipStyleOutput): boolean =>
+  [color, line, head, tail].some(isNonNullish)
+
+const relationshipStyleBody = body<RelationshipStyleOutput>(
+  colorProperty(),
+  property('line'),
+  property('head'),
+  property('tail'),
+)
+
+/** The grammar requires braces, and `body` prints nothing when a style has no properties. */
+const relationshipStyleBlock = operation<RelationshipStyleOutput>(({ ctx, out }) => {
+  if (!hasRelationshipStyleProperties(ctx)) {
+    out.append('{}')
+    return
+  }
+  relationshipStyleBody({ ctx, out })
+})
+
+export const viewRuleRelationshipStyle = zodOp(schemas.views.viewRuleRelationshipStyle)(
+  property(
+    'relationshipStyle',
+    spaceBetween(
+      print('style'),
+      print(v => relationshipStyleTargets(v.where)),
+      relationshipStyleBlock,
+    ),
+  ),
+)
+
 export const viewRuleGroup = zodOp(schemas.views.viewRuleGroup)(
   spaceBetween(
     print('group'),
@@ -219,6 +266,9 @@ export const elementViewRule = zodOp(schemas.views.elementViewRule)(
     }
     if ('targets' in ctx && 'style' in ctx) {
       return exec(ctx, viewRuleStyle.noparse())
+    }
+    if ('relationshipStyle' in ctx) {
+      return exec(ctx, viewRuleRelationshipStyle.noparse())
     }
     nonexhaustive(ctx)
   },
