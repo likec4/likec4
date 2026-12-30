@@ -532,9 +532,9 @@ function buildLikec4StyleForEdge(params: {
   return parts.length > 0 ? parts.join(';') + ';' : ''
 }
 
-/** Escaped edge label for mxCell value (single responsibility). The edge style has html=1, so the label is HTML. */
-function buildEdgeLabelValue(edge: Edge): string {
-  return edge.label ? escapeXml(escapeHtml(edge.label)) : ''
+/** Escape plain text for an HTML label stored in an XML attribute. */
+function escapeHtmlLabel(text: string): string {
+  return escapeXml(escapeHtml(text))
 }
 
 /**
@@ -760,7 +760,7 @@ function buildEdgeCellXml(
   const { defaultParentId } = layout
   const sourceId = getCellId(edge.source)
   const targetId = getCellId(edge.target)
-  const label = buildEdgeLabelValue(edge)
+  const label = escapeHtmlLabel(edge.label ?? '')
   const route = computeEdgeRoute(edge, layout, options?.edgeWaypoints, options?.layoutOverride)
   const edgeGeometryXml = buildEdgeGeometryXml(route)
   const styleStr = buildEdgeStyleString(edge, layout, viewmodel, label, options, route)
@@ -971,7 +971,7 @@ function buildNodeCellXml(data: NodeCellExportData): NodeCellResult {
     Math.round(data.x)
   }" y="${Math.round(data.y)}" as="geometry" />`
   const innerContent = data.userObjectXml !== '' ? `${data.userObjectXml}\n  ${geometryLine}` : `\n  ${geometryLine}`
-  const userObjectLabel = data.isContainer && data.title != null ? escapeXml(data.title) : data.value
+  const userObjectLabel = data.isContainer && data.title != null ? escapeHtmlLabel(data.title) : data.value
   const cellXml = data.navTo === ''
     ? `<mxCell id="${data.id}" value="${data.value}" style="${data.styleStr}" vertex="1" parent="${data.parentId}">\n  ${innerContent}\n</mxCell>`
     : `<UserObject label="${userObjectLabel}" link="${DRAWIO_PAGE_LINK_PREFIX}${
@@ -1003,7 +1003,7 @@ function buildContainerTitleCellXml(
   fontSizePx: number,
   colorHex: string,
 ): string {
-  const titleValue = escapeXml(title)
+  const titleValue = escapeHtmlLabel(title)
   const titleWidth = Math.max(
     CONTAINER_TITLE_MIN_WIDTH_PX,
     Math.min(CONTAINER_TITLE_MAX_WIDTH_PX, title.length * CONTAINER_TITLE_CHAR_WIDTH_PX),
@@ -1025,7 +1025,7 @@ function buildContainerTitleCellXml(
     `<mxCell parent="${containerId}" style="${titleStyle}" value="${titleValue}" vertex="1">\n  <mxGeometry x="${
       Math.round(titleX)
     }" y="${Math.round(titleY)}" width="${titleWidth}" height="${titleHeight}" as="geometry" />\n</mxCell>`
-  return `<UserObject label="${escapeXml(title)}" link="${DRAWIO_PAGE_LINK_PREFIX}${
+  return `<UserObject label="${titleValue}" link="${DRAWIO_PAGE_LINK_PREFIX}${
     escapeXml(navTo)
   }" id="${titleId}">\n  ${titleInner}\n</UserObject>`
 }

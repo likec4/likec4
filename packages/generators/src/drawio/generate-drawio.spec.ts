@@ -308,6 +308,27 @@ describe('DrawIO output structure (validates XML shape and key features)', () =>
     expect(likec4).toContain('\'Alice <Admin> & Co\'')
   })
 
+  test.each([
+    { name: 'without navigateTo', linked: false },
+    { name: 'with navigateTo', linked: true },
+  ])('compound titles are HTML-escaped and survive a round-trip $name', ({ linked }) => {
+    const title = 'Orders <API> & Co'
+    const view: ProcessedView<aux.Unknown> = {
+      ...fakeComputedView3Levels,
+      nodes: fakeComputedView3Levels.nodes.map(node =>
+        node.id === 'cloud' ? { ...node, title, navigateTo: linked ? node.navigateTo ?? null : null } : node
+      ),
+    }
+    const xml = generateDrawio(mockViewModel(view), { compressed: false })
+    const escapedTitle = 'Orders &amp;lt;API&amp;gt; &amp;amp; Co'
+    expect.soft(xml).toContain(`value="${escapedTitle}"`)
+    if (linked) {
+      const labels = xml.matchAll(/<UserObject label="([^"]*)" link="data:page\/id,likec4-fakeView"/g)
+      expect.soft(Array.from(labels, match => match[1])).toEqual([escapedTitle, escapedTitle])
+    }
+    expect.soft(parseDrawioToLikeC4(xml)).toContain(`'${title}'`)
+  })
+
   test('node with navigateTo exports UserObject with link and style link=data:page/id opening likec4-<viewId> page', () => {
     // ExtendedNode allows navigateTo; cast for test data (ProcessedView nodes type may not include it). If ProcessedView gains navigateTo, this assertion can be removed.
     const nodeWithNav = {
