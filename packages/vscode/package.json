@@ -237,6 +237,12 @@
           ],
           "markdownDescription": "%ext.config.export.notation.text.description%"
         },
+        "likec4.markdownPreview.enabled": {
+          "tags": ["experimental"],
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "%ext.config.markdownPreview.enabled.description%"
+        },
         "likec4.exclude": {
           "type": "array",
           "default": [],
@@ -381,6 +387,14 @@
           }
         ]
       }
+    ],
+    "markdown.markdownItPlugins": true,
+    "markdown.previewScripts": [
+      "./dist/preview/markdown/index.js"
+    ],
+    "markdown.previewStyles": [
+      "./dist/preview/fonts.css",
+      "./dist/preview/markdown.css"
     ]
   },
   "activationEvents": [

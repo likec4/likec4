@@ -68,3 +68,21 @@ We are always happy to help you get started:
 
 - [Join Discord community](https://discord.gg/86ZSpjKAdA) – it is the easiest way to get help
 - [GitHub Discussions](https://github.com/likec4/likec4/discussions) – ask anything about the project or give feedback
+
+### Markdown preview (experimental)
+
+Enable `likec4.markdownPreview.enabled` and run **Markdown: Open Preview** on a Markdown file in your LikeC4 workspace.
+The newer **Markdown Editor** does not run Markdown-it plugins. Use the classic preview to see diagrams.
+
+````markdown
+```likec4-view
+index
+```
+
+```likec4-view project=shop browser=false dynamic-variant=sequence color-scheme=dark
+checkout
+```
+````
+
+Use one view ID per block. The nearest enclosing project is selected automatically, or you can name a project explicitly.
+The classic Markdown preview loads a snapshot once per open document and preserves it across edits (including failed loads). Close the Markdown document and its preview, then reopen them to load changed models or retry failed loads.
