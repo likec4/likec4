@@ -474,8 +474,8 @@ catalogs:
       specifier: 2.0.1
       version: 2.0.1
     '@react-hookz/web':
-      specifier: ^26.1.0
-      version: 26.1.0
+      specifier: ^26.1.1
+      version: 26.1.4
     '@tabler/icons-react':
       specifier: 3.53.0
       version: 3.53.0
@@ -968,7 +968,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@statelyai/inspect':
         specifier: ^0.7.2
         version: 0.7.2(xstate@5.33.4)
@@ -1468,7 +1468,7 @@ importers:
         version: 2.0.1(nanostores@1.5.5)(react@19.3.1)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -2481,7 +2481,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -2950,7 +2950,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -3389,7 +3389,7 @@ importers:
         version: 2.6.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(postcss@8.5.33)
       '@react-hookz/web':
         specifier: catalog:react
-        version: 26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tabler/icons-react':
         specifier: catalog:react
         version: 3.53.0(react@19.3.1)
@@ -6064,8 +6064,8 @@ packages:
   '@radix-ui/colors@3.0.0':
     resolution: {integrity: sha512-FUOsGBkHrYJwCSEtWRCIfQbZG7q1e6DgxCIOe1SUQzDe/7rXXeA47s8yCn6fuTNQAj1Zq4oTFi9Yjp3wzElcxg==}
 
-  '@react-hookz/web@26.1.0':
-    resolution: {integrity: sha512-GKErtGGoaPNWc8rp4SE/rVgJT1kJ/3s6n3q+Vs6DM4TRVsLqbsIGU9u3jTwcV3tCYgxAwz9DqJZxCaal89Lxqg==}
+  '@react-hookz/web@26.1.4':
+    resolution: {integrity: sha512-qCWIDIirRYA3zSjlZOZq4Xat6u/jGzV7NEoQkkKROn6eMPD9OLcyfZbWbB62WFzUb3G/x2OroJuI4AlJucoLhw==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       js-cookie: ^3.0.5
@@ -7035,8 +7035,8 @@ packages:
     resolution: {integrity: sha512-WmoN8qaIAo7WTYWbAZuG8PYEhn5fkz7dZrqTBZ7dtt//lL2Gwms1IcnQ5yHqjDfX8Ft5j4YzDM23f87zBfDe9g==}
     deprecated: Potential CWE-502 - Update to 1.3.1 or higher
 
-  '@ver0/deep-equal@2.0.1':
-    resolution: {integrity: sha512-JVSbDwzKASqorJum+ATnnZNIkni4K4G3aeJDsTgEhHcm0CiCwAVaLbhFByeNAir1HExEWjHxhIXVR+d8ZzeJGw==}
+  '@ver0/deep-equal@2.1.2':
+    resolution: {integrity: sha512-OIMaw1X0wPIwFa5l8Kfbdr5+RJ/S5aGu4UZjRgoSYqRXix2Ah5p4IDrXUreg5DCQA/NiCQ9hULDuTDrk0bzm0A==}
     engines: {node: '>=20'}
 
   '@vitejs/plugin-react@6.3.1':
@@ -13364,9 +13364,9 @@ snapshots:
 
   '@radix-ui/colors@3.0.0': {}
 
-  '@react-hookz/web@26.1.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@react-hookz/web@26.1.4(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ver0/deep-equal': 2.0.1
+      '@ver0/deep-equal': 2.1.2
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -14267,7 +14267,7 @@ snapshots:
 
   '@ungap/structured-clone@1.3.0': {}
 
-  '@ver0/deep-equal@2.0.1': {}
+  '@ver0/deep-equal@2.1.2': {}
 
   '@vitejs/plugin-react@6.3.1(oxc-transform-react@0.158.0)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
