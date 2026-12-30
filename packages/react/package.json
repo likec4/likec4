@@ -38,6 +38,7 @@
     "@mantine/core": "catalog:mantine",
     "@mantine/hooks": "catalog:mantine",
     "immer": "catalog:utils",
+    "katex": "^0.19.1",
     "motion": "catalog:react",
     "react": "catalog:react",
     "react-dom": "catalog:react",

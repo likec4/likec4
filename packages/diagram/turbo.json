@@ -4,9 +4,29 @@
     "//"
   ],
   "tasks": {
+    "generate": {
+      "inputs": [
+        "scripts/*",
+        "package.json"
+      ],
+      "outputs": [
+        "src/**/*.generated.ts"
+      ]
+    },
+    "typecheck": {
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "!src/**/*.generated.ts",
+        {
+          "mode": "jit",
+          "globs": ["src/**/*.generated.ts"],
+        },
+      ]
+    },
     "build": {
       "dependsOn": [
         "sources",
+        "generate",
         "@likec4/core#build",
         "@likec4/styles#sources"
       ],

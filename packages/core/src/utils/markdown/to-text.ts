@@ -4,13 +4,15 @@ import { toString } from 'mdast-util-to-string'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
+import { remarkLikeC4Math } from './math'
 import { remarkLikeC4Refs } from './refs'
 import { resolveRefNodes } from './resolve-refs'
 
-// Same syntax as markdownToHtml (GFM tables, strikethrough, task lists, etc.)
+// Same syntax as markdownToHtml (GFM tables, strikethrough, task lists, formulas, etc.)
 const processor = unified()
   .use(remarkParse)
   .use(remarkGfm)
+  .use(remarkLikeC4Math)
   .use(remarkLikeC4Refs)
   .freeze()
 
@@ -30,7 +32,8 @@ function collectBlocks(node: Nodes, blocks: string[]): void {
     case 'code':
     case 'html':
     case 'text':
-    case 'inlineCode': {
+    case 'inlineCode':
+    case 'likec4Math': {
       blocks.push(toString(node, options))
       return
     }
@@ -49,6 +52,7 @@ function collectBlocks(node: Nodes, blocks: string[]): void {
 /**
  * Converts markdown to plain text, removing any markdown formatting.
  * Blocks (paragraphs, headings, list items, table rows) are separated by line breaks.
+ * Formulas become their TeX source, without the dollars.
  * Refs (`[[fqn|label]]`) become their label, otherwise the title from `resolve`, otherwise the target.
  * @param markdown - The markdown to convert.
  * @param resolve - Optional resolver of ref titles (e.g. from the model).

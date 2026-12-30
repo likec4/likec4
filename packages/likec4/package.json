@@ -217,6 +217,7 @@
     "fdir": "catalog:externals",
     "immer": "catalog:utils",
     "jiti": "catalog:externals",
+    "katex": "^0.19.1",
     "motion": "catalog:react",
     "nano-spawn": "catalog:externals",
     "picomatch": "catalog:externals",
