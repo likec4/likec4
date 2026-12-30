@@ -3,7 +3,9 @@ import type { DeploymentFqn } from '@likec4/core/types'
 import { compareNatural } from '@likec4/core/utils'
 import { MarkdownWithRefs, useLikeC4Model, ViewIcon } from '@likec4/diagram'
 import { HStack, styled, VStack, Wrap } from '@likec4/styles/jsx'
-import { IconCornerDownRight } from '@tabler/icons-react'
+import { inlineButton } from '@likec4/styles/recipes'
+import { Tooltip } from '@mantine/core'
+import { IconHierarchy2 } from '@tabler/icons-react'
 import { entries } from 'remeda'
 import { useElementLook, useInstanceLook } from '../elements/element-look'
 import { ElementLabel } from '../elements/ElementLabel'
@@ -103,16 +105,20 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
                 </ElementLabel>
               </InlineButton>
             </Fact>
-            {/* of its element: an instance has no kind of its own */}
+            {/* always of its element: an instance has no kind of its own */}
             <Fact label="kind">
-              <KindValue kind={instance.kind} />
+              <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
+                <KindValue kind={instance.kind} />
+                <Inherited from={element} />
+              </HStack>
             </Fact>
             <Fact label="deployed to">
               <DeployedTo of={instance} onShow={showNode} />
             </Fact>
             {technologies.length > 0 && (
               <Fact label="technology">
-                <HStack as="span" display="inline-flex" gap="1.5" alignItems="flex-start">
+                {/* the sign at the end of the row: the signs of the inspector are in one column, on its right edge */}
+                <HStack gap="1.5" alignItems="flex-start" justifyContent="space-between">
                   <FactText>{technologies.join(', ')}</FactText>
                   {own.technology == null && <Inherited from={element} />}
                 </HStack>
@@ -141,29 +147,51 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
     </InspectorBody>
   )
 }
-
 /**
  * Marks what an instance has from its element: a sign after the value, the element is named in its tooltip.
- * On the first line of the value, whatever its text style is
+ * On the first line of the value, whatever its text style is (as tall as a line, the icon in its middle).
+ * It has the look of an inline button, to answer the pointer, but it is a sign with a hint and not a button:
+ * nothing happens on a click. It takes the focus, so the hint is there without a pointer too.
+ * Where it is put, it stands at the end of its row: the signs are in one column, on the right edge of the inspector.
+ * It takes room only in a row that has it; in a dock near its least width it is not shown, the values need the room
  */
 function Inherited({ from }: { from: LikeC4Model.Element }) {
-  const label = `From ${from.title}`
   return (
-    <InheritedSign role="img" aria-label={label} title={label}>
-      <IconCornerDownRight size={14} stroke={1.75} aria-hidden />
-    </InheritedSign>
+    <Tooltip
+      openDelay={200}
+      events={{ hover: true, focus: true, touch: true }}
+      label={
+        <>
+          Inherited from element:<br />
+          <styled.span fontWeight="medium">{from.title}</styled.span>
+        </>
+      }>
+      <InlineButton
+        as="span"
+        role="img"
+        aria-label={`Inherited from ${from.title}`}
+        tabIndex={0}
+        dimmed
+        display="inline-flex"
+        flex="none"
+        alignItems="center"
+        height="[1lh]"
+        // not the pointer of a button
+        cursor="default"
+        css={HIDDEN_WHERE_NARROW}
+      >
+        <IconHierarchy2 size={12} stroke={2} aria-hidden />
+      </InlineButton>
+    </Tooltip>
   )
 }
 
-const InheritedSign = styled('span', {
-  base: {
-    display: 'inline-flex',
-    flex: 'none',
-    alignItems: 'center',
-    height: '[1lh]',
-    color: 'text.dimmed',
+/** The `inspector` container (the body of the inspector, see `InspectorBody`) of a dock narrower than about 310px */
+const HIDDEN_WHERE_NARROW = {
+  '@container inspector (max-width: 279px)': {
+    display: 'none',
   },
-})
+}
 
 /** A fact of the instance: its tags, then those it has from its element */
 function InstanceTags({ instance }: { instance: LikeC4Model.DeployedInstance }) {
@@ -174,10 +202,10 @@ function InstanceTags({ instance }: { instance: LikeC4Model.DeployedInstance }) 
   }
   return (
     <Fact label="tags">
-      <VStack gap="1.5" alignItems="flex-start">
+      <VStack gap="1.5" alignItems="stretch">
         <Tags tags={own} marginTop="0" />
         {inherited.length > 0 && (
-          <HStack gap="2" flexWrap="wrap">
+          <HStack gap="2" alignItems="flex-start" justifyContent="space-between">
             <Tags tags={inherited} marginTop="0" />
             <Inherited from={instance.element} />
           </HStack>
