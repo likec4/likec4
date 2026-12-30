@@ -580,7 +580,7 @@ const toLiteralPaddingWithUnit = (value: PaddingWithUnit): PaddingWithUnit & str
 /**
  * Converts number values to px and keep referential integrity
  */
-function useNormalizedViewPadding(raw: ViewPadding): ViewPaddings {
+export function useNormalizedViewPadding(raw: ViewPadding): ViewPaddings {
   return useCustomCompareMemo(
     () => {
       if (isPlainObject(raw)) {
