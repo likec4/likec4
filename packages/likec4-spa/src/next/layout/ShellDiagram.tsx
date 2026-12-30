@@ -22,6 +22,9 @@ const selectTabDiagram = selectTabSnapshot(s => ({
   isReducedGraphicsMode: isBigDiagram(s.context.view),
 }))
 
+/** The top bar is over the canvas: the free center starts below it */
+const selectCenterTop = selectShellSnapshot(s => s.context.dock.center.top)
+
 const selectShellFeatures = selectShellSnapshot(s => s.context.diagramInput.features ?? DefaultFeatures)
 
 /**
@@ -42,6 +45,7 @@ export function ShellDiagram({ children }: PropsWithChildren) {
 
   const { diagram, isReducedGraphicsMode } = useTabSelector(selectTabDiagram)
   const features = useShellSelector(selectShellFeatures)
+  const centerTop = useShellSelector(selectCenterTop)
 
   const handlers = useMemo(() => ({
     onLayoutTypeChange: setLayoutType,
@@ -57,7 +61,7 @@ export function ShellDiagram({ children }: PropsWithChildren) {
       {/* Another tab, or the tab in another project: another diagram on the same canvas */}
       <DiagramActorProvider actorRef={diagram}>
         {/* the relationships of an edge show in the inspector (see `tab.machine`) */}
-        <LikeC4DiagramCanvas relationshipPopover={false}>
+        <LikeC4DiagramCanvas relationshipPopover={false} stickyHeadersTop={centerTop}>
           <ZoomControls slot={zoomSlot} />
         </LikeC4DiagramCanvas>
         {/* Over the whole diagram, under the docks */}

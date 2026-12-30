@@ -138,13 +138,21 @@ export type LikeC4DiagramXYFlowProps = PropsWithChildren<
       | 'reactFlowProps'
       | 'renderNodes'
     >
-  >
+  > & {
+    /**
+     * Space at the top, in pixels, that the headers of compounds keep free when they stick:
+     * for a host with its own panels over the canvas
+     * @default the height of the top panels, if the diagram shows its controls
+     */
+    stickyHeadersTop?: number | undefined
+  }
 >
 export function LikeC4DiagramXYFlow({
   background = 'dots',
   reactFlowProps = {},
   children,
   renderNodes,
+  stickyHeadersTop,
 }: LikeC4DiagramXYFlowProps): JSX.Element {
   const {
     nodesDraggable: nodesDraggableOverride,
@@ -272,7 +280,7 @@ export function LikeC4DiagramXYFlow({
       // Fitview is handled in onInit
       fitView={false}
       {...defaultViewport && { defaultViewport }}
-      stickyHeadersTop={enableControls ? TopPanelsHeight : 0}
+      stickyHeadersTop={stickyHeadersTop ?? (enableControls ? TopPanelsHeight : 0)}
       onNodeClick={useCallbackRef((e, node) => {
         if (e.isPropagationStopped()) {
           return
