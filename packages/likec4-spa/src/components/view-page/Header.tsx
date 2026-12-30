@@ -13,6 +13,7 @@ import { IconChevronDown, IconShare } from '@tabler/icons-react'
 import {
   Link,
   useMatches,
+  useParams,
   useRouteContext,
 } from '@tanstack/react-router'
 import { tryNext } from 'likec4:app-config'
@@ -20,6 +21,7 @@ import { AnimatePresence } from 'motion/react'
 import { memo } from 'react'
 import { ColorSchemeToggle } from '../ColorSchemeToggle'
 import { NavigationPanel } from '../NavigationPanel'
+import { TryNextLink } from '../TryNextLink'
 import { ExportMenu } from './ExportMenu'
 import { SelectProject } from './SelectProject'
 import { ShareModal } from './ShareModal'
@@ -56,6 +58,7 @@ export const Header = memo(() => {
       return matches.some(({ routeId }) => routeId === '/project/$projectId/view/$viewId/')
     },
   })
+  const view = useParams({ from: '/project/$projectId/view/$viewId' })
   const [opened, { open, close }] = useDisclosure(false)
 
   const headerVisible = useHeaderVisible()
@@ -74,6 +77,7 @@ export const Header = memo(() => {
               {isReactDiagramRoute
                 ? (
                   <>
+                    <TryNextLink view={view} />
                     <SelectProject />
                     {projects.length <= 1 && (
                       <button
