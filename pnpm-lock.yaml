@@ -416,8 +416,8 @@ catalogs:
       specifier: ^2.1.11
       version: 2.1.11
     '@hono/oauth-providers':
-      specifier: ^0.9.1
-      version: 0.9.1
+      specifier: ^0.9.2
+      version: 0.9.4
     '@hono/zod-validator':
       specifier: ^0.9.1
       version: 0.9.1
@@ -914,7 +914,7 @@ importers:
         version: 37.3.11
       '@hono/oauth-providers':
         specifier: catalog:hono
-        version: 0.9.1(hono@4.13.26)
+        version: 0.9.4(hono@4.13.26)
       '@hono/zod-validator':
         specifier: catalog:hono
         version: 0.9.1(hono@4.13.26)(zod@4.6.7)
@@ -4697,8 +4697,8 @@ packages:
     peerDependencies:
       hono: ^4 || ^5.0.0-0
 
-  '@hono/oauth-providers@0.9.1':
-    resolution: {integrity: sha512-dpnw9xJbYMyHsmlv+jYHB6jk4BY2FlwiRNVMiM7h0y19eprq11+7XaSBrBoTApHgY7sB0XpilH9VEVuY52aqnw==}
+  '@hono/oauth-providers@0.9.4':
+    resolution: {integrity: sha512-v4Uk/y9g1b/+rZ+FRwAlJItgJYvUydYQ2qzK7KtjwNoSRuQqZu2Ck8Yiy72ntiLTytGE7dJe/uA13ag/mbGeUg==}
     engines: {node: '>=18.4.0'}
     peerDependencies:
       hono: '>=3.0.0'
@@ -12247,7 +12247,7 @@ snapshots:
     dependencies:
       hono: 4.13.26
 
-  '@hono/oauth-providers@0.9.1(hono@4.13.26)':
+  '@hono/oauth-providers@0.9.4(hono@4.13.26)':
     dependencies:
       hono: 4.13.26
 
