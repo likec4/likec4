@@ -28,6 +28,31 @@ test('static build embed pages show relationship popup on edge hover (#2962)', a
   await expect(page.getByRole('button', { name: /^browse relationships$/i })).toBeVisible()
 })
 
+test('relationship popup shows endpoint titles and their ids on hover (#3711)', async ({ page }) => {
+  await page.goto(embedUrl(VIEW))
+  await expect(canvas(page)).toBeVisible({ timeout: TIMEOUT_CANVAS })
+
+  await page.locator(RELATIONSHIP_LABEL).filter({ hasText: 'uses and pays' }).first().hover()
+
+  const popover = page.locator('.nowheel').filter({ hasText: RELATIONSHIP_POPOVER_TEXT })
+  const endpoints = popover.locator('[data-likec4-color]')
+  await expect(endpoints).toHaveText([
+    'Cloud System Customer',
+    'Cloud System',
+    'Cloud System Customer',
+    'Customer Dashboard',
+    'Cloud System Customer',
+    'Customer Mobile App',
+  ])
+
+  await endpoints.first().hover()
+  await expect(page.getByRole('tooltip', { name: 'customer', exact: true })).toBeVisible()
+  await endpoints.nth(1).hover()
+  await expect(page.getByRole('tooltip', { name: 'cloud', exact: true })).toBeVisible()
+  await endpoints.last().hover()
+  await expect(page.getByRole('tooltip', { name: 'cloud.ui.mobile', exact: true })).toBeVisible()
+})
+
 test('relationship popup shows relationship tags (#3255)', async ({ page }) => {
   await page.goto(embedUrl(VIEW))
   await expect(canvas(page)).toBeVisible({ timeout: TIMEOUT_CANVAS })
