@@ -4,7 +4,7 @@
 
 從程式碼產生即時、永遠保持最新的圖表，用來視覺化、協作並持續演進你的軟體架構。
 
-[文件](https://likec4.dev/) - [Playground](https://playground.likec4.dev/) - [展示](https://template.likec4.dev/view/index)
+[文件](https://likec4.dev/) - [Playground](https://playground.likec4.dev/) - [展示](https://template.likec4.dev/)
 
 <a href="https://www.npmjs.com/package/likec4" target="_blank"> ![NPM Version](https://img.shields.io/npm/v/likec4) </a>
 <a href="https://www.npmjs.com/package/likec4" target="_blank">![NPM Downloads](https://img.shields.io/npm/dm/likec4)</a>
@@ -43,7 +43,7 @@ npx likec4 start
 </div>
 
 範本儲存庫 - [likec4/template](https://github.com/likec4/template)\
-線上部署 - [https://template.likec4.dev](https://template.likec4.dev/view/index)
+線上部署 - [https://template.likec4.dev](https://template.likec4.dev/)
 
 查看[教學](https://likec4.dev/tutorial/)，快速了解 LikeC4。
 
