@@ -422,8 +422,8 @@ catalogs:
       specifier: ^0.9.3
       version: 0.9.3
     hono:
-      specifier: ^4.13.23
-      version: 4.13.26
+      specifier: ^4.13.28
+      version: 4.13.28
     hono-sessions:
       specifier: ^0.8.1
       version: 0.8.1
@@ -914,10 +914,10 @@ importers:
         version: 41.0.0
       '@hono/oauth-providers':
         specifier: catalog:hono
-        version: 0.9.4(hono@4.13.26)
+        version: 0.9.4(hono@4.13.28)
       '@hono/zod-validator':
         specifier: catalog:hono
-        version: 0.9.3(hono@4.13.26)(zod@4.6.7)
+        version: 0.9.3(hono@4.13.28)(zod@4.6.7)
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
@@ -1019,10 +1019,10 @@ importers:
         version: 6.4.4
       hono:
         specifier: catalog:hono
-        version: 4.13.26
+        version: 4.13.28
       hono-sessions:
         specifier: catalog:hono
-        version: 0.8.1(hono@4.13.26)
+        version: 0.8.1(hono@4.13.28)
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
@@ -2729,10 +2729,10 @@ importers:
     dependencies:
       '@hono/mcp':
         specifier: catalog:hono
-        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6))(hono@4.13.26)(zod@4.6.7)
+        version: 0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.28)(unstorage@1.17.6))(hono@4.13.28)(zod@4.6.7)
       '@hono/node-server':
         specifier: catalog:hono
-        version: 2.1.11(hono@4.13.26)
+        version: 2.1.11(hono@4.13.28)
       '@hpcc-js/wasm-graphviz':
         specifier: catalog:externals
         version: 1.30.0
@@ -2750,7 +2750,7 @@ importers:
         version: 6.4.0(picomatch@4.0.7)
       hono:
         specifier: catalog:hono
-        version: 4.13.26
+        version: 4.13.28
       jiti:
         specifier: catalog:externals
         version: 2.7.0
@@ -8347,8 +8347,8 @@ packages:
     peerDependencies:
       hono: ^4.0.0
 
-  hono@4.13.26:
-    resolution: {integrity: sha512-VHFrQfA69ha3J0bpxZ0P0GgoKVv6vMH6kmhYC5jmWfRrDt3z5GspR7UrCSyDAc63reI9VvsfdWvPUXjzNU3xYQ==}
+  hono@4.13.28:
+    resolution: {integrity: sha512-LasKPaq2ZPkVTAOZj374th7lD1UXJx3Pl6dBmGzMi1KAoLd9JIiRABP8mlA3oKKF5JQmVD3EtBMUjVY6CtCwtw==}
     engines: {node: '>=16.9.0'}
 
   hookable@6.1.2:
@@ -12243,25 +12243,25 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6))(hono@4.13.26)(zod@4.6.7)':
+  '@hono/mcp@0.3.5(@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7))(hono-rate-limiter@0.5.4(hono@4.13.28)(unstorage@1.17.6))(hono@4.13.28)(zod@4.6.7)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.1.0)(zod@4.6.7)
-      hono: 4.13.26
-      hono-rate-limiter: 0.5.4(hono@4.13.26)(unstorage@1.17.6)
+      hono: 4.13.28
+      hono-rate-limiter: 0.5.4(hono@4.13.28)(unstorage@1.17.6)
       pkce-challenge: 5.0.1
       zod: 4.6.7
 
-  '@hono/node-server@2.1.11(hono@4.13.26)':
+  '@hono/node-server@2.1.11(hono@4.13.28)':
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
 
-  '@hono/oauth-providers@0.9.4(hono@4.13.26)':
+  '@hono/oauth-providers@0.9.4(hono@4.13.28)':
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
 
-  '@hono/zod-validator@0.9.3(hono@4.13.26)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.3(hono@4.13.28)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
       zod: 4.6.7
 
   '@hpcc-js/wasm-graphviz@1.30.0': {}
@@ -12942,7 +12942,7 @@ snapshots:
 
   '@modelcontextprotocol/sdk@1.32.2(supports-color@10.1.0)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.26)
+      '@hono/node-server': 2.1.11(hono@4.13.28)
       ajv: 8.20.0
       ajv-formats: 3.0.1
       content-type: 1.0.5
@@ -12952,7 +12952,7 @@ snapshots:
       eventsource-parser: 3.0.6
       express: 5.2.1(supports-color@10.1.0)
       express-rate-limit: 8.3.1(express@5.2.1(supports-color@10.1.0))
-      hono: 4.13.26
+      hono: 4.13.28
       jose: 6.1.3
       json-schema-typed: 8.0.2
       pkce-challenge: 5.0.1
@@ -15801,19 +15801,19 @@ snapshots:
       property-information: 7.0.0
       space-separated-tokens: 2.0.2
 
-  hono-rate-limiter@0.5.4(hono@4.13.26)(unstorage@1.17.6):
+  hono-rate-limiter@0.5.4(hono@4.13.28)(unstorage@1.17.6):
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
     optionalDependencies:
       unstorage: 1.17.6
 
-  hono-sessions@0.8.1(hono@4.13.26):
+  hono-sessions@0.8.1(hono@4.13.28):
     dependencies:
-      hono: 4.13.26
+      hono: 4.13.28
       iron-webcrypto: 1.2.1
       ohash: 2.0.12
 
-  hono@4.13.26: {}
+  hono@4.13.28: {}
 
   hookable@6.1.2: {}
 
