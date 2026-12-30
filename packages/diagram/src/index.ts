@@ -117,6 +117,8 @@ export {
   useDiagramCompareLayout,
 } from './hooks/useDiagramCompareLayout'
 
+export { type DriftKind, driftKind, driftReasonKind } from './utils/drift-kind'
+
 export {
   useLikeC4Model,
   useLikeC4Specification,

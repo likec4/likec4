@@ -146,12 +146,19 @@ export function DeploymentNode(props: Types.NodeProps<'deployment'>) {
   )
 }
 
+// in the color of what the drift is, as the frame of an element (see `NodeDrifts`)
 const compoundHasDrifts = css({
   '&:has(.likec4-node-drifts)': {
-    outlineColor: 'likec4.compare.outline',
+    outlineColor: 'likec4.diff.modified',
     outlineWidth: 'extra',
     outlineStyle: 'dashed',
     outlineOffset: '1.5',
+  },
+  '&:has(.likec4-node-drifts[data-drift-kind=added])': {
+    outlineColor: 'likec4.diff.added',
+  },
+  '&:has(.likec4-node-drifts[data-drift-kind=removed])': {
+    outlineColor: 'likec4.diff.removed',
   },
 })
 
