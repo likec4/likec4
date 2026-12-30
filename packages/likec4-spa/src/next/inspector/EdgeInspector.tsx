@@ -15,9 +15,10 @@ import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { InlineButton } from '../ui/buttons'
-import { DockBody } from '../ui/dock'
+import { DockBody, StickyHead } from '../ui/dock'
 import { Fact, FactList, FactText, Section, SectionTitle } from '../ui/sections'
 import { type Endpoint, endpointElement, isNodeDirectEndpoint } from './edge-endpoints'
+import { InspectorCaption } from './InspectorHead'
 import { KindValue } from './KindValue'
 import { LinkButton } from './LinkButton'
 import { ViewInspector } from './ViewInspector'
@@ -60,19 +61,13 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header marginBottom="4">
-        {/* only this line is beside the buttons of the inspector, the title is under them */}
-        <styled.div textStyle="caption" color="text.dimmed" paddingInlineEnd="[var(--inspector-actions, 32px)]">
-          {edgeCaption(edge, relationships.length)}
-        </styled.div>
-        <styled.h1 margin="0" marginTop="1" textStyle="sectionTitle" color="text.heading">
+      <StickyHead>
+        <InspectorCaption>{edgeCaption(edge, relationships.length)}</InspectorCaption>
+        <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading">
           <RelationshipEnds source={end(edge.source)} target={end(edge.target)} />
         </styled.h1>
         {ownLabel && <styled.div textStyle="control" marginTop="1">{ownLabel}</styled.div>}
-      </styled.header>
-
-      <Section>
-        <Wrap gap="2">
+        <Wrap gap="2" marginTop="3" _empty={{ display: 'none' }}>
           {relationships.length > 0 && (
             <OutlineButton onClick={() => diagram.openRelationshipDetails(edge.id)}>
               Browse relationships
@@ -84,16 +79,17 @@ export function EdgeInspector({ viewId, edgeId }: { viewId: ViewId; edgeId: Edge
             </OutlineButton>
           )}
         </Wrap>
-      </Section>
+      </StickyHead>
+
       {relationships.length === 0 && (
-        <Alert variant="light" color="pink">
+        <Alert variant="light" color="pink" mt="xs">
           {edge.isStep()
             ? 'There are no relationships in the model that this step represents'
             : 'Edge does not reference any relationship in the model'}
         </Alert>
       )}
       {relationships.length > 0 && (
-        <Section>
+        <Section marginTop="2">
           <SectionTitle>Included relationships</SectionTitle>
           <VStack as="ul" gap="0" listStyle="none" margin="0" marginTop="2" padding="0">
             {direct.map(r => (

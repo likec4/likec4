@@ -152,6 +152,9 @@ because text styles live in the lower `compositions` layer.
 - A key of the keyboard, as a hint, is a `Key` (`packages/likec4-spa/src/next/ui/keys.tsx`), not Mantine's `Kbd`:
   an 18px cap on `surface.sunken`. A key with a sign (an arrow, Enter, ⌘) shows it as a 12px icon, not as a glyph of
   the font; another key shows its name (`Tab`, `Esc`) as a `caption` at 500. Keys pressed together are caps side by side.
+- An inspector in a dock starts with a `caption` that says what it shows (`Element`, `Element view`, `3 relationships`),
+  on the line of the buttons of the dock. The title is under them, on the whole width. Both stay in sight while the rest
+  scrolls under them (of a relationship, its buttons too).
 - Under the title of an inspector of an element, a deployed instance or a deployment node is its identifier
   (a `caption`), in a dock and on the expanded page. Its kind is not there: it is the first of its facts.
 - A field is a `Fact` in a `FactList`: its label is `caption`, in small letters (`technology`, `deployed to`); a value

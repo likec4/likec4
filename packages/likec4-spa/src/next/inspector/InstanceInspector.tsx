@@ -69,6 +69,7 @@ function Instance({ instance, expanded }: { instance: LikeC4Model.DeployedInstan
         {/* where the page is: the deployment nodes above lead up */}
         {expanded && <Parents parents={[...instance.ancestors()].reverse()} onShow={showNode} />}
         <InspectorHead
+          caption="Deployed instance"
           mark={<ElementMark element={instance} fill={look.fill} />}
           title={instance.title}
           identifier={<Identifier>{instance.id}</Identifier>}

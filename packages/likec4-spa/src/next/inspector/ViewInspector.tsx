@@ -10,8 +10,9 @@ import { Tags } from '../elements/Tags'
 import { useTab } from '../state/ctx'
 import { useInspectorRefActions } from '../state/useInspectorRefActions'
 import { RecipeButton } from '../ui/buttons'
-import { DockBody } from '../ui/dock'
+import { DockBody, StickyHead } from '../ui/dock'
 import { Section, SectionTitle } from '../ui/sections'
+import { InspectorCaption } from './InspectorHead'
 import { LinkButton } from './LinkButton'
 
 const viewKinds = {
@@ -45,9 +46,14 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
 
   return (
     <DockBody padding="4" paddingTop="3">
-      <styled.header paddingInlineEnd="[var(--inspector-actions, 32px)]" marginBottom="4">
-        <styled.div textStyle="caption" color="text.dimmed">{viewKinds[view._type]}</styled.div>
-        <styled.h1 textStyle="sectionTitle" color="text.heading">{view.titleOrUntitled}</styled.h1>
+      <StickyHead>
+        <InspectorCaption>{viewKinds[view._type]}</InspectorCaption>
+        <styled.h1 margin="0" textStyle="sectionTitle" color="text.heading" overflowWrap="anywhere">
+          {view.titleOrUntitled}
+        </styled.h1>
+      </StickyHead>
+      {/* where it is and what it is of scroll with the rest */}
+      <styled.div marginBottom="4">
         {viewOf && (
           <styled.div textStyle="caption" color="text.subtle" marginTop="1">
             View of {viewOf.title}
@@ -55,7 +61,7 @@ export function ViewInspector({ viewId }: { viewId: ViewId }) {
         )}
         {!view.folder.isRoot && <FolderPath folder={view.folder} />}
         <Tags tags={view.tags} />
-      </styled.header>
+      </styled.div>
 
       {view._type === 'dynamic' && (
         <Section>

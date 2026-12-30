@@ -73,6 +73,7 @@ export function ElementInspector({ fqn, expanded = false }: {
         {/* where the page is: the parents lead up */}
         {expanded && <Parents parents={[...element.ancestors()].reverse()} onShow={show} />}
         <InspectorHead
+          caption="Element"
           mark={<ElementMark element={element} fill={look(element).fill} />}
           title={element.title}
           identifier={<Identifier>{element.id}</Identifier>}

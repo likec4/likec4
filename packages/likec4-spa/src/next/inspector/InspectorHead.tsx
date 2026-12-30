@@ -169,12 +169,31 @@ export function Identifier({ children }: { children: string }) {
 }
 
 /**
- * The title of an inspector of an element, with its mark, and its identifier under it. It leads, on the line
- * of the buttons of the dock, clear of them. Expanded, it is the title of a page, with the actions of the page
- * beside it.
+ * What an inspector in a dock shows, in a word or two ("Element", "3 relationships"), over its title.
+ * Only this line is beside the buttons of the dock: the title is under them, and has the whole width
+ */
+export const InspectorCaption = styled('div', {
+  base: {
+    textStyle: 'caption',
+    color: 'text.dimmed',
+    display: 'flex',
+    alignItems: 'center',
+    // as low as the buttons, so the title below is clear of them
+    minHeight: '[20px]',
+    marginBottom: '1',
+    paddingInlineEnd: '[var(--inspector-actions, 64px)]',
+  },
+})
+
+/**
+ * The title of an inspector of an element, with its mark, and its identifier under it.
+ * In a dock it is under its caption and the buttons of the dock. Expanded, it is the title of a page,
+ * under the parents, with the actions of the page beside it, clear of the button in the corner.
  * What it is (its kind) is not here: it is the first of its facts, in a dock and on the page
  */
-export function InspectorHead({ mark, title, identifier, expanded, children }: {
+export function InspectorHead({ caption, mark, title, identifier, expanded, children }: {
+  /** See {@link InspectorCaption}. The page has the parents there */
+  caption: string
   mark: ReactNode
   title: string
   /** An {@link Identifier} */
@@ -183,12 +202,15 @@ export function InspectorHead({ mark, title, identifier, expanded, children }: {
   /** The actions of the expanded inspector */
   children?: ReactNode
 }) {
-  return (
+  const head = (
     <HStack
       gap="3"
-      minHeight="[28px]"
-      paddingInlineEnd="[var(--inspector-actions, 64px)]"
-      {...expanded && { flexWrap: 'wrap', paddingTop: '3' }}
+      {...expanded && {
+        flexWrap: 'wrap',
+        minHeight: '[28px]',
+        paddingTop: '3',
+        paddingInlineEnd: '[var(--inspector-actions, 64px)]',
+      }}
     >
       {mark}
       <styled.div minWidth="0" flex="1">
@@ -204,5 +226,14 @@ export function InspectorHead({ mark, title, identifier, expanded, children }: {
       </styled.div>
       {expanded && children}
     </HStack>
+  )
+  if (expanded) {
+    return head
+  }
+  return (
+    <>
+      <InspectorCaption>{caption}</InspectorCaption>
+      {head}
+    </>
   )
 }

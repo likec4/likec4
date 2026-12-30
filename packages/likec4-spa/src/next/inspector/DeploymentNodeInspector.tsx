@@ -57,6 +57,7 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
         {/* where the page is: the deployment nodes above lead up */}
         {expanded && <Parents parents={[...node.ancestors()].reverse()} onShow={showNode} />}
         <InspectorHead
+          caption="Deployment node"
           mark={<ElementMark element={node} fill={look(node).fill} />}
           title={node.title}
           identifier={<Identifier>{node.id}</Identifier>}
@@ -79,7 +80,7 @@ export function DeploymentNodeInspector({ fqn, expanded = false }: {
               <KindValue kind={node.kind} />
             </Fact>
             {parent && (
-              <Fact label="in">
+              <Fact label="part of">
                 <DeployedTo of={node} onShow={showNode} />
               </Fact>
             )}
