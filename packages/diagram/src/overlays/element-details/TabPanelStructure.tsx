@@ -1,7 +1,7 @@
 import type { StructureElement } from './structure'
 import type { DetailsSubject } from './subject'
 import { cx } from '@likec4/styles/css'
-import { Badge, Box, Text, UnstyledButton } from '@mantine/core'
+import { Box, Text, UnstyledButton } from '@mantine/core'
 import { IconChevronRight } from '@tabler/icons-react'
 import { type ReactNode, type RefObject, Fragment, useLayoutEffect, useMemo, useRef } from 'react'
 import { IconOrShapeRenderer } from '../../context/IconRenderer'
@@ -136,9 +136,9 @@ function StructureRow({
         {meta && <Text component="div" className={css.meta}>{meta}</Text>}
       </Box>
       {nested > 0 && (
-        <Badge size="xs" variant="light" color="gray" radius="sm">
+        <span className={css.nestedCount}>
           {nested} nested
-        </Badge>
+        </span>
       )}
       <IconChevronRight size={14} className={css.chevron} />
     </UnstyledButton>

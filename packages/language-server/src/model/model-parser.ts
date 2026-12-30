@@ -192,7 +192,9 @@ export class LikeC4ModelParser extends ADisposable {
 
     const props: Omit<Required<LikeC4DocumentProps>, 'diagnostics' | 'likec4Parser'> = {
       c4Specification: {
-        tags: {},
+        // Null-prototype storage: valid tag names such as `constructor`, `toString`
+        // or `__proto__` must be storable as own entries, not resolve via Object.prototype
+        tags: Object.create(null),
         elements: {},
         relationships: {},
         colors: {},

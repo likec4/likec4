@@ -8,8 +8,8 @@ import type { HTMLAttributes } from 'react'
 import type { UndefinedOnPartialDeep } from 'type-fest'
 import type { BaseEdgePropsWithData } from '../../base/types'
 import { cx } from '@likec4/styles/css'
-import { EdgeLabelRenderer } from '@xyflow/react'
 import { isNumber } from 'remeda'
+import { EdgeLabelPortal } from './EdgeLabelPortal'
 
 type Data = UndefinedOnPartialDeep<
   Pick<
@@ -29,7 +29,7 @@ type EdgeLabelContainerProps = HTMLAttributes<HTMLDivElement> & {
     translate?: string | undefined
   } | undefined
 
-  edgeProps: BaseEdgePropsWithData<Data>
+  edgeProps: Pick<BaseEdgePropsWithData<Data>, 'id' | 'data' | 'selected' | 'animated'>
 }
 
 const toCssVarValue = (value: number | string | undefined) => {
@@ -67,7 +67,7 @@ export function EdgeLabelContainer({
   animated = animated || isActive
 
   return (
-    <EdgeLabelRenderer>
+    <EdgeLabelPortal>
       <div
         key={id}
         {...rest}
@@ -101,6 +101,6 @@ export function EdgeLabelContainer({
           {children}
         </div>
       </div>
-    </EdgeLabelRenderer>
+    </EdgeLabelPortal>
   )
 }

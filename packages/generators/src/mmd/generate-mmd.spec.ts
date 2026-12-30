@@ -161,3 +161,18 @@ test('generate mermaid - backticks and double quotes in markdown string labels',
   expect(mmd).toContain(`subgraph _gr1["\`The 'infra' 'zone'\`"]`)
   expect(mmd).toContain(`App -. "\`calls 'POST /login'\`" .-> _gr1.Auth`)
 })
+
+test('generate mermaid - double quotes in node labels', ({ expect }) => {
+  const [node] = fakeDiagram.nodes
+  const titles = ['19" rack', 'the "main" rack', 'Files in C:\\', 'C:\\"data"']
+  const view = {
+    ...fakeDiagram,
+    nodes: titles.map((title, i) => ({ ...node, id: `n${i}`, parent: null, children: [], shape: 'rectangle', title })),
+    edges: [],
+  } as unknown as ProcessedView
+  const mmd = generateMermaid(mockViewModel(view))
+  expect(mmd).toContain('N0@{ shape: rectangle, label: "19\\u0022 rack" }')
+  expect(mmd).toContain('N1@{ shape: rectangle, label: "the \\u0022main\\u0022 rack" }')
+  expect(mmd).toContain('N2@{ shape: rectangle, label: "Files in C:\\\\" }')
+  expect(mmd).toContain('N3@{ shape: rectangle, label: "C:\\\\\\u0022data\\u0022" }')
+})

@@ -42,7 +42,7 @@ export function DynamicViewModeSwitcher() {
         size="xs"
         classNames={{
           label: css({
-            fontSize: 'xxs',
+            fontSize: 'xs',
           }),
         }}
       />

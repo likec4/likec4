@@ -17,6 +17,7 @@ const _editorActorLogic = machine.createMachine({
     pending: null,
     syncQueue: [],
     processing: null,
+    queuedAutoLayout: null,
     unsynced: false,
     unsyncedRevision: 0,
     processingRevision: null,

@@ -1,6 +1,6 @@
 {
   "name": "@likec4/spa",
-  "version": "1.61.1",
+  "version": "1.62.0",
   "private": true,
   "description": "Single-page application for rendering architecture diagrams",
   "homepage": "https://likec4.dev",
@@ -116,7 +116,7 @@
     "use-sync-external-store": "catalog:react",
     "vite": "catalog:vite",
     "vite-plugin-dts": "catalog:vite",
-    "vite-plugin-singlefile": "^2.3.3",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "catalog:vitest",
     "xstate": "catalog:xstate",
     "zx": "catalog:"

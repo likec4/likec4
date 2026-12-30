@@ -13,18 +13,43 @@ export const fqn = css({
 })
 
 export const relationshipStat = css({
-  _light: {
-    background: 'mantine.gray[1]',
-    '&[data-missing': {},
-  },
+  backgroundColor: 'surface.sunken',
   [`&[data-missing]`]: {
-    color: 'mantine.orange[4]',
-    background: `mantine.orange[8]/15`,
-    borderColor: `mantine.orange[5]/20`,
-    _light: {
-      color: 'mantine.orange[8]',
-    },
+    color: 'status.warning.light.text',
+    backgroundColor: 'status.warning.light',
+    borderColor: 'status.warning.light.text/20',
   },
+})
+
+export const relationshipStatTitle = css({
+  textStyle: 'caption',
+  lineHeight: '1',
+  '[data-missing] &': {
+    color: 'inherit',
+  },
+})
+
+export const relationshipStatValue = css({
+  fontSize: 'xl',
+  fontWeight: 'medium',
+  lineHeight: '1',
+})
+
+export const arrowIcon = css({
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  boxSize: '[22px]',
+  color: 'text.dimmed',
+})
+
+export const hiddenRelationships = css({
+  display: 'flex',
+  alignItems: 'center',
+  gap: '1.5',
+  flexWrap: 'nowrap',
+  fontSize: 'sm',
+  color: 'status.warning.light.text',
 })
 
 export const xyflow = css({
@@ -47,17 +72,13 @@ export const panelScope = css({
     position: 'absolute',
     top: '0',
     left: '2',
-    fontSize: 'xxs',
-    fontWeight: 'medium',
+    fontSize: 'xs',
     lineHeight: '1',
     color: 'text.dimmed',
-    opacity: '[0.85]',
     transform: 'translateY(-100%) translateY(-2px)',
   },
-  _light: {
-    '& .mantine-SegmentedControl-root': {
-      background: 'mantine.gray[3]',
-    },
+  '& .mantine-SegmentedControl-root': {
+    backgroundColor: 'control',
   },
 })
 
@@ -75,7 +96,7 @@ export const edgeNum = css({
     color: 'text.dimmed',
   },
   [`&[data-missing]`]: {
-    color: 'mantine.orange[4]',
-    background: `mantine.orange[8]/20`,
+    color: 'status.warning.light.text',
+    background: 'status.warning.light',
   },
 })

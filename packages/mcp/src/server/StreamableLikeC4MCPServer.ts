@@ -10,6 +10,7 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { setMcpServerCtx } from '../ctx'
 import { logger } from '../utils'
+import { type HttpAuthOptions, bearerAuth, protectedResourceMetadata, protectedResourceMetadataPath } from './auth'
 import { type CreateMCPServerOptions, createMCPServer } from './createMCPServer'
 
 type Bindings = HttpBindings & {
@@ -24,11 +25,17 @@ export interface StreamableLikeC4MCPServerOptions extends CreateMCPServerOptions
    * @default any origin
    */
   allowedOrigins?: ReadonlyArray<string> | undefined
+  /**
+   * Require an OAuth access token of the issuer on `/mcp`, and serve the protected resource metadata
+   * MCP clients discover it from.
+   * @default no authentication
+   */
+  auth?: HttpAuthOptions | undefined
 }
 
 export function createHonoApp(factory: () => McpServer, options: StreamableLikeC4MCPServerOptions = {}) {
   const app = new Hono<{ Bindings: Bindings }>()
-  const { allowedOrigins } = options
+  const { allowedOrigins, auth } = options
 
   if (allowedOrigins) {
     // CORS only hides the response from the page: rejecting the Origin stops the request itself,
@@ -57,13 +64,24 @@ export function createHonoApp(factory: () => McpServer, options: StreamableLikeC
     '*',
     cors({
       origin: allowedOrigins ? [...allowedOrigins] : '*',
-      allowHeaders: ['Content-Type', 'mcp-session-id', 'Last-Event-ID', 'mcp-protocol-version'],
-      exposeHeaders: ['mcp-session-id', 'mcp-protocol-version'],
+      allowHeaders: ['Content-Type', 'Authorization', 'mcp-session-id', 'Last-Event-ID', 'mcp-protocol-version'],
+      exposeHeaders: ['mcp-session-id', 'mcp-protocol-version', 'WWW-Authenticate'],
     }),
   )
 
   // Health check endpoint
   app.get('/health', c => c.json({ status: 'ok' }))
+
+  if (auth) {
+    const metadata = protectedResourceMetadata(auth)
+    // Clients look up the path-suffixed document first (RFC 9728), older ones only the root one.
+    for (
+      const path of new Set([protectedResourceMetadataPath(auth.resource), '/.well-known/oauth-protected-resource'])
+    ) {
+      app.get(path, c => c.json(metadata))
+    }
+    app.use('/mcp', bearerAuth(auth))
+  }
 
   const mcpServer = factory()
   setMcpServerCtx(mcpServer)

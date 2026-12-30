@@ -13,11 +13,13 @@ import { useMantineColorScheme } from '@mantine/core'
 import {
   type ReactFlowProps,
   type ReactFlowState,
+  EdgeLabelRenderer,
   ReactFlow,
   useStore,
+  ViewportPortal,
 } from '@xyflow/react'
 import { defaultAriaLabelConfig } from '@xyflow/system'
-import { type KeyboardEvent, useMemo } from 'react'
+import { type KeyboardEvent, useMemo, useState } from 'react'
 import { isEmptyish } from 'remeda'
 import { useCallbackRef } from '../hooks/useCallbackRef'
 import { useUpdateEffect } from '../hooks/useUpdateEffect'
@@ -26,8 +28,10 @@ import { roundDpr } from '../utils/roundDpr'
 import { stopPropagation } from '../utils/xyflow'
 import { type XYBackground, Background } from './Background'
 import { Base } from './Base'
-import { MaxZoom, MinZoom } from './const'
+import { LargeGraphSize, MaxZoom, MinZoom } from './const'
+import { EdgeLabelLayerContext } from './EdgeLabelLayerContext'
 import { getKeyboardZoomAction } from './keyboardZoom'
+import { StickyHeadersContext } from './StickyHeadersContext'
 
 // React Flow renders a single, shared description element that every node (and
 // every edge) references via `aria-describedby`, so this wording must hold for
@@ -91,6 +95,11 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     showControls?: boolean
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
+    /**
+     * Headers of compounds follow the viewport sideways, if it can be panned
+     * @default false
+     */
+    stickyHeaders?: boolean
     onViewportResize?: undefined | (() => void)
   }
   & SetRequired<
@@ -129,7 +138,9 @@ export function BaseXYFlow<
     children,
     colorMode,
     fitViewPadding = 0,
+    stickyHeaders: enableStickyHeaders = false,
     zoomOnDoubleClick = false,
+    nodeClickDistance = 2,
     onViewportResize,
     onMoveEnd,
     onNodeMouseEnter,
@@ -156,6 +167,13 @@ export function BaseXYFlow<
 
   const isBgWithPattern = background !== 'transparent' && background !== 'solid'
   const isZoomTooSmall = useIsZoomTooSmall()
+  const isLargeGraph = nodes.length + edges.length >= LargeGraphSize
+  const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
+  const [stickyHeadersLayer, setStickyHeadersLayer] = useState<HTMLElement | null>(null)
+  const stickyHeaders = useMemo(
+    () => stickyHeadersLayer && { layer: stickyHeadersLayer, nodeClickDistance },
+    [stickyHeadersLayer, nodeClickDistance],
+  )
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
   const { colorScheme } = useMantineColorScheme()
@@ -190,7 +208,7 @@ export function BaseXYFlow<
     }
   })
 
-  return (
+  const diagram = (
     <ReactFlow<NodeType, EdgeType>
       colorMode={colorMode}
       nodes={nodes}
@@ -201,6 +219,9 @@ export function BaseXYFlow<
       )}
       {...isZoomTooSmall && {
         ['data-likec4-zoom-small']: true,
+      }}
+      {...isLargeGraph && {
+        ['data-likec4-large-graph']: true,
       }}
       zoomOnPinch={zoomable}
       zoomOnScroll={!pannable && zoomable}
@@ -231,7 +252,7 @@ export function BaseXYFlow<
         ...ariaLabelConfig,
       }}
       nodeDragThreshold={4}
-      nodeClickDistance={2}
+      nodeClickDistance={nodeClickDistance}
       paneClickDistance={2}
       elevateNodesOnSelect={false} // or edges are not visible after select\
       selectNodesOnDrag={false}
@@ -309,8 +330,24 @@ export function BaseXYFlow<
     >
       {isBgWithPattern && <Background background={background} />}
       {onViewportResize && <ViewportResizeHanlder onViewportResize={onViewportResize} />}
+      <EdgeLabelRenderer>
+        <div ref={setEdgeLabelLayer} className="likec4-edge-label-layer" />
+      </EdgeLabelRenderer>
+      {enableStickyHeaders && pannable && (
+        <ViewportPortal>
+          <div ref={setStickyHeadersLayer} className="likec4-sticky-headers-layer" />
+        </ViewportPortal>
+      )}
       {children}
     </ReactFlow>
+  )
+
+  return (
+    <EdgeLabelLayerContext.Provider value={edgeLabelLayer}>
+      <StickyHeadersContext.Provider value={stickyHeaders}>
+        {diagram}
+      </StickyHeadersContext.Provider>
+    </EdgeLabelLayerContext.Provider>
   )
 }
 

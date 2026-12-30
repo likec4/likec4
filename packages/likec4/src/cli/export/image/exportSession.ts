@@ -26,7 +26,7 @@ import { appFromPackage } from '../../../vite/app-from-package'
 import { resolveServerUrl } from '../../../vite/printServerUrls'
 import { initLikeC4 } from '../../utils'
 import { ScreenshotBrowser } from './ScreenshotBrowser'
-import { captureView, createExportViewUrl, EXPORT_PADDING } from './takeScreenshot'
+import { captureView, createExportViewUrl, dynamicVariantOf, EXPORT_PADDING } from './takeScreenshot'
 
 /**
  * Args of `likec4 export png --session`.
@@ -435,11 +435,12 @@ async function captureSessionView({
     logger.warn(`Drift detected, manual layout can not be applied, view may be invalid: ${view.id}`)
   }
   const format = request.format
+  const dynamicVariant = dynamicVariantOf(view, request.sequence)
   const exportUrl = createExportViewUrl({
     viewId: view.id,
     padding: EXPORT_PADDING,
     theme: request.theme,
-    dynamicVariant: request.sequence ? 'sequence' : 'diagram',
+    dynamicVariant,
     format,
     notation: request.notation,
     notationPosition: request.notationPosition,
@@ -455,13 +456,8 @@ async function captureSessionView({
       await page.emulateMedia({ colorScheme: request.theme })
       await captureView(
         page,
-        { view, url, path },
-        {
-          timeout: timeoutMs,
-          dynamicVariant: request.sequence ? 'sequence' : 'diagram',
-          format,
-          ...(format === 'jpeg' ? { quality: request.quality } : {}),
-        },
+        { view, dynamicVariant, url, path },
+        { timeout: timeoutMs, format, ...(format === 'jpeg' ? { quality: request.quality } : {}) },
       )
       return await readFile(path)
     } catch (error) {

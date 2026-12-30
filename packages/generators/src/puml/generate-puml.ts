@@ -6,16 +6,18 @@ import type {
   ComputedNode,
   ElementColorValues,
   KeysOf,
-  NodeId,
   ProcessedView,
   RelationshipColorValues,
   ThemeColor,
 } from '@likec4/core/types'
+import type { SequenceMessage, SequenceParticipant, SequenceSyntax, SequenceView } from '../sequence/print-sequence'
 import { nonexhaustive } from '@likec4/core'
 import { RichText } from '@likec4/core/types'
 import { CompositeGeneratorNode, joinToNode } from 'langium/generate'
 import { isEmptyish, isNullish as isNil } from 'remeda'
 import { NL, toStringLF } from '../newline'
+import { isSequenceView, printSequence } from '../sequence/print-sequence'
+import { uniqueNames } from '../unique-names'
 
 const capitalizeFirstLetter = (value: string) => value.charAt(0).toLocaleUpperCase() + value.slice(1)
 
@@ -89,8 +91,99 @@ const escapeLabel = (label: string | null | undefined) =>
     .slice(1, -1)
     .replace(/\\"/g, '"') // Unescape double quotes - PUML does not support escaped double quotes
 
+// escaped like element titles, so a title with a line break stays on one line
+const printTitle = (viewmodel: LikeC4ViewModel<aux.Unknown>): CompositeGeneratorNode =>
+  new CompositeGeneratorNode().append('title "', escapeLabel(viewmodel.titleOrId) ?? '', '"', NL)
+
+const pumlParticipant = ({ shape }: SequenceParticipant) => {
+  switch (shape) {
+    case 'person':
+      return 'actor'
+    case 'queue':
+      return 'queue'
+    case 'storage':
+    case 'cylinder':
+      return 'database'
+    default:
+      return 'participant'
+  }
+}
+
+const pumlMessageText = ({ label, technology }: SequenceMessage['edge']): string => {
+  const text = escapeLabel(label || technology)
+  if (!text) {
+    return ''
+  }
+  const withTechnology = label && technology && technology !== label
+  return ` : ${text}${withTechnology ? `\\n<size:8>[${escapeLabel(technology)}]</size>` : ''}`
+}
+
+/**
+ * Commands that PlantUML runs instead of drawing a message, e.g. `Title -> Web`.
+ */
+const SEQUENCE_COMMANDS = /^(caption|footer|header|legend|mainframe|title)$/i
+
+// `~` escapes `#` and `-`, which start a color or an arrow at the beginning of a block title
+const toBlockTitle = (text: string): string => text.replace(/\s*\n\s*/g, ' ').replace(/^[#-]/, '~$&')
+
+const pumlLine = (keyword: string, title: string): string => title ? `${keyword} ${toBlockTitle(title)}` : keyword
+
+const pumlSequence: SequenceSyntax = {
+  toName: id => {
+    const name = fqnName(id)
+    return SEQUENCE_COMMANDS.test(name) ? `${name}_` : name
+  },
+  participant: (node, name) => {
+    const technology = escapeLabel(node.technology)
+    const label = escapeLabel(node.title) + (technology ? `\\n<size:10>[${technology}]</size>` : '')
+    // a double quote would end the label
+    return `${pumlParticipant(node)} "${label.replaceAll('"', `'`)}" as ${name}`
+  },
+  message: ({ source, target, edge, isDashed }) =>
+    `${source} ${isDashed ? '-->' : '->'} ${target}${pumlMessageText(edge)}`,
+  openBlock: (type, title) =>
+    // PlantUML has no `try`, but a `group` can have any name and branches
+    type === 'try'
+      ? pumlLine('group try', title && `[${title}]`)
+      : pumlLine(type, title),
+  nextBranch: (type, title) => {
+    switch (type) {
+      case 'else':
+        return pumlLine('else', title)
+      case 'parallel':
+        return 'else'
+      case 'catch':
+      case 'finally':
+        return pumlLine(`else ${type}`, title)
+      default:
+        nonexhaustive(type)
+    }
+  },
+}
+
+function generatePumlSequence(
+  viewmodel: LikeC4ViewModel<aux.Unknown>,
+  view: SequenceView,
+): string {
+  return toStringLF(
+    new CompositeGeneratorNode()
+      .append('@startuml', NL)
+      .append(printTitle(viewmodel))
+      // also tells PlantUML that this is a sequence diagram, `actor` and `database` exist in others too
+      .append('hide footbox', NL, NL)
+      .append(printSequence(viewmodel, view, pumlSequence))
+      .append('@enduml', NL),
+  )
+}
+
+/**
+ * Generates a PlantUML component diagram, or a sequence diagram for dynamic views with `variant sequence`.
+ */
 export function generatePuml(viewmodel: LikeC4ViewModel<aux.Unknown>) {
   const view = viewmodel.$view
+  if (isSequenceView(view)) {
+    return generatePumlSequence(viewmodel, view)
+  }
   const colors = viewmodel.$model.$styles.theme.colors
   const { nodes, edges } = view
 
@@ -99,26 +192,13 @@ export function generatePuml(viewmodel: LikeC4ViewModel<aux.Unknown>) {
   const relationshipsColorProvider = (key: KeysOf<RelationshipColorValues>) => (colorKey: Color) =>
     colorKey in colors ? colors[colorKey as ThemeColor].relationships[key] : undefined
 
-  // PlantUML names are PascalCased ids, so different ids can end up with the same name,
-  // e.g. `payment.gateway` and `payment-gateway` are both `PaymentGateway`.
-  // PlantUML would merge such elements, so add a numeric suffix to keep the names unique.
-  const names = new Map<NodeId, string>()
-  const usedNames = new Set<string>()
-  for (const node of nodes) {
-    const baseName = fqnName(node.id)
-    let name = baseName
-    for (let i = 2; usedNames.has(name); i++) {
-      name = `${baseName}${i}`
-    }
-    usedNames.add(name)
-    names.set(node.id, name)
-  }
+  // PlantUML merges elements with the same name, and names are PascalCased ids,
+  // e.g. `payment.gateway` and `payment-gateway` are both `PaymentGateway`
+  const names = uniqueNames(nodes.map(n => n.id), fqnName)
   const pumlName = (node: ComputedNode): string => names.get(node.id) ?? fqnName(node.id)
 
   const printHeader = () => {
-    return new CompositeGeneratorNode()
-      // escaped like element titles, so a title with a line break stays on one line
-      .append('title "', escapeLabel(viewmodel.titleOrId) ?? '', '"', NL)
+    return printTitle(viewmodel)
       .append(pumlDirection(view), ' direction', NL)
   }
 

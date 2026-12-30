@@ -67,11 +67,10 @@ export const elementShapeRecipe = defineRecipe({
             },
             _whenSelected: 'none',
             _smallZoom: 'none',
-            _whenPanning: 'none',
           },
           transition: {
             base: 'background-color 150ms, box-shadow 130ms',
-            _reduceGraphicsOnPan: 'none',
+            _reduceGraphics: 'none',
           },
           transitionTimingFunction: 'out',
           transitionDelay: '0ms',
@@ -92,7 +91,6 @@ export const elementShapeRecipe = defineRecipe({
             _smallZoom: 'hidden',
             _whenSelected: 'hidden',
             _whenFocused: 'hidden',
-            _reduceGraphicsOnPan: 'hidden',
           },
           transition: 'medium',
           _whenHovered: {
@@ -138,7 +136,6 @@ export const elementShapeRecipe = defineRecipe({
             ].join('\n'),
             _whenSelected: 'none',
             _smallZoom: 'none',
-            _whenPanning: 'none',
           },
           '& [data-likec4-fill="fill"]': {
             fill: 'var(--likec4-palette-fill)',
@@ -198,7 +195,6 @@ export const elementShapeRecipe = defineRecipe({
           stroke: 'none',
           display: {
             _smallZoom: 'none',
-            _reduceGraphicsOnPan: 'none',
             _whenSelected: 'none',
             _whenFocused: 'none',
           },

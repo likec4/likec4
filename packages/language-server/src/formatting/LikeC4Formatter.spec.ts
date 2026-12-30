@@ -1541,6 +1541,44 @@ describe('formating', () => {
     )
 
     it(
+      'indents tab-indented comments like the code around them',
+      async ({ expect, format }) => {
+        const source = [
+          'model {',
+          '\tsystem sys1 {',
+          '\t\t// docs',
+          '\t\tcomponent api',
+          '\t\tcomponent frontend',
+          '\t\tfrontend -> api // trailing,',
+          '\t\t\t\t\t\t\t\t// continued',
+          '\t\t\t/*',
+          '\t\t\t * block',
+          '\t\t\t */',
+          '\t}',
+          '}',
+        ].join('\n')
+        const formatted = await format(source)
+        expect(formatted).toBe(
+          [
+            'model {',
+            '  system sys1 {',
+            '    // docs',
+            '    component api',
+            '    component frontend',
+            '    frontend -> api // trailing,',
+            '    // continued',
+            '    /*',
+            '     * block',
+            '     */',
+            '  }',
+            '}',
+          ].join('\n'),
+        )
+        expect(await format(formatted)).toBe(formatted)
+      },
+    )
+
+    it(
       'formats link and metadata colons idempotently',
       async ({ expect, format }) => {
         const expected = [

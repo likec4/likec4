@@ -41,6 +41,7 @@ import {
   parseAstSizingValue,
   parseMarkdownAsString,
   resolveDescriptionFile,
+  tagNameOfTagRef,
   toColor,
 } from '../../ast'
 import { isBundledIcon } from '../../generated/icons'
@@ -480,7 +481,7 @@ export class BaseParser {
         ...this.tryMap(
           'base',
           iter.values,
-          t => nonNullable(t.tag.ref, `Tag reference is not resolved`).name as c4.Tag,
+          t => tagNameOfTagRef(t),
         ).filter(isTruthy),
       )
       iter = iter.prev

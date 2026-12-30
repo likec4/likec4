@@ -37,6 +37,7 @@ export class NodeKindProvider implements LspNodeKindProvider {
 
       case hasType(
         ast.Tag.$type,
+        ast.TagRef.$type,
         ast.LibIcon.$type,
         ast.CustomColor.$type,
         ast.SpecificationTag.$type,
@@ -96,6 +97,7 @@ export class NodeKindProvider implements LspNodeKindProvider {
 
       case hasType(
         ast.Tag.$type,
+        ast.TagRef.$type,
         ast.LibIcon.$type,
         ast.CustomColor.$type,
         ast.SpecificationTag.$type,

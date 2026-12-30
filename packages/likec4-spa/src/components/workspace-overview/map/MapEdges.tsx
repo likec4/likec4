@@ -8,14 +8,14 @@ import {
   EdgePath,
   layoutedEdgePath,
   memoEdge,
+  useReactFlowStore,
 } from '@likec4/diagram/custom'
-import { useStore } from '@xyflow/react'
 import { deepEqual } from 'fast-equals'
 import { hasAtLeast } from 'remeda'
 
 export const RelationshipEdge = memoEdge<ProjectsMapTypes.EdgeProps>((edgeProps) => {
   const routing = edgeProps.data.routing
-  const endpoints = useStore(state => ({
+  const endpoints = useReactFlowStore(state => ({
     source: edgeEndFromNode(state.nodeLookup.get(edgeProps.source), 'source'),
     target: edgeEndFromNode(state.nodeLookup.get(edgeProps.target), 'target'),
   }), deepEqual)

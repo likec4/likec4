@@ -44,8 +44,6 @@ npx likec4 start
 模板仓库 — [likec4/template](https://github.com/likec4/template)\
 已部署至 — [https://template.likec4.dev](https://template.likec4.dev/view/index)
 
-[![在 StackBlitz 中打开](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/~/github.com/likec4/template)
-
 查看[教程](https://likec4.dev/tutorial/)，快速了解 LikeC4。
 
 ## 获取帮助

@@ -23,8 +23,15 @@ Read these files explicitly; do not depend on automatic nested instruction or sk
   `packages/layouts/src/sequence/`, including calls from `packages/layouts/src/graphviz/GraphvizLayoter.ts`:
   [sequence rules](.agents/instructions/sequence.md). Also read webapp rules when
   working in the diagram dev copy.
+- For UI styling — colors, typography, surfaces, buttons and list rows in `packages/diagram`,
+  `packages/likec4-spa`, `packages/vscode-preview`, or changes in `styled-system/preset`:
+  [design rules](DESIGN.md).
 - For the documentation site in `apps/docs` (pages, translations, sidebar, redirects) or the public
   `skills/likec4-dsl` skill: [docs rules](.agents/instructions/docs.md).
+
+Keep `DESIGN.md` in sync with the Panda preset: any change in `styled-system/preset` that adds, renames,
+removes or changes the meaning of a token, text style, layer style, recipe or condition must update `DESIGN.md`
+in the same change.
 
 Critical boundaries: DSL writeback loses comments, source positions, and formatting; it is generation, not formatting.
 Keep data access out of `packages/diagram`; wire it through SPA and vite-plugin. RPC is dev-only;

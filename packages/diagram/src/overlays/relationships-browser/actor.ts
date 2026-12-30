@@ -87,6 +87,13 @@ export const layouter = fromPromise<{
   const maxZoom = Math.max(zoom, 1)
   const nextviewport = getViewportForBounds(update.bounds, width, height, MinZoom, maxZoom, ViewPadding)
 
+  // Only nodes of a large graph have handles, others are measured
+  if (update.isLarge || currentNodes.some(n => n.handles)) {
+    // Too much to animate, and React Flow has only a part of the graph
+    await xyflow.setViewport(nextviewport)
+    return next
+  }
+
   const nextSubjectNode =
     next.xynodes.find(n => n.type !== 'empty' && n.data.column === 'subjects' && n.data.fqn === subjectId) ??
       findRootSubject(next.xynodes)
@@ -287,6 +294,10 @@ const updateView = () =>
 const xyflowUpdateNodeInternals = () =>
   machine.createAction(({ context }) => {
     invariant(context.xystore, 'xystore is not initialized')
+    if (context.layouted?.isLarge) {
+      // Ports are known from the layout
+      return
+    }
     const { domNode, updateNodeInternals } = context.xystore.getState()
     const nodeIds = new Set(context.xyedges.flatMap((e) => [e.source, e.target]))
 
@@ -517,7 +528,8 @@ const _relationshipsBrowserLogic = machine.createMachine({
                           dimmed: false,
                         })
                       }
-                      return hasDimmed && !edge.selected ? Base.setDimmed(edge, 'immediate') : edge
+                      const other = Base.setHovered(edge, false)
+                      return hasDimmed && !edge.selected ? Base.setDimmed(other, 'immediate') : other
                     })
                   },
                 }),
