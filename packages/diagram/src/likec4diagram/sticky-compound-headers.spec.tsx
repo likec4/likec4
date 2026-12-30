@@ -201,14 +201,26 @@ describe('sticky headers of compounds', () => {
       expect(html).toContain('translate(10px, 50px)')
     })
 
-    it('are pushed out by the header of a nested compound', () => {
+    describe('with a nested compound', () => {
       const nested = { ...node, id: 'system.api', parentId: 'system', position: { x: 10, y: 300 } }
-      const leaf = { ...node, id: 'system.api.db', parentId: 'system.api', position: { x: 10, y: 50 } }
-      const html = render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -280 }, [
-        nested,
-        leaf,
-      ])
-      expect(html).toContain('clip-path:inset(36px')
+      const inner = { ...node, id: 'system.api.db', parentId: 'system.api', position: { x: 10, y: 40 } }
+      const leaf = { ...node, id: 'system.api.db.table', parentId: 'system.api.db', position: { x: 10, y: 50 } }
+      const renderWith = (nodes: Node[]) =>
+        render({ layer: {} as HTMLElement, top: 50, nodeClickDistance: 2 }, { x: 10, y: -280 }, nodes)
+
+      it('are pushed out by its header', () => {
+        expect(renderWith([nested, inner, leaf])).toContain('clip-path:inset(36px')
+      })
+
+      it('stay when it is hidden', () => {
+        const html = renderWith([{ ...nested, hidden: true }, { ...inner, hidden: true }, leaf])
+        expect(html).toContain('translate(10px, 50px)')
+        expect(html).not.toContain('clip-path')
+      })
+
+      it('are pushed out by the next visible one when it is hidden', () => {
+        expect(renderWith([{ ...nested, hidden: true }, inner, leaf])).toContain('clip-path:inset(26px')
+      })
     })
   })
 })

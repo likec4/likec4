@@ -107,5 +107,15 @@ describe('stickyHeader', () => {
     it('stays when the nested compound is only at the side of the view', () => {
       expect(withNested(TOP - 500, { x: 600, width: 400 })).toMatchObject({ y: TOP, hiddenTop: 0 })
     })
+
+    it.each([
+      { side: 'right', x: 990, nestedX: 1010 },
+      { side: 'left', x: -290, nestedX: -150 },
+    ])('stays when the nested compound is out of the view on the $side', ({ x, nestedX }) => {
+      const nested = { x: nestedX, y: -400, width: 140, height: 1000 }
+      expect(stickyHeader(nested, viewport, TOP, 1)).toBeNull()
+      expect(stickyHeader({ x, y: -500, width: 300, height: 5000 }, viewport, TOP, 1, [nested]))
+        .toMatchObject({ y: TOP, hiddenTop: 0 })
+    })
   })
 })

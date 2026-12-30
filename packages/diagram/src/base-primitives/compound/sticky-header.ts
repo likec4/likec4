@@ -75,7 +75,8 @@ export function stickyHeader(
 
   let y = Math.min(top, bottom - height)
   let covered = 0
-  const middle = x + width / 2
+  // Of the visible part, the minimal width may go out of the view
+  const middle = (Math.max(x, viewport.x) + Math.min(x + width, viewportRight)) / 2
   for (const box of nested) {
     const boxBottom = box.y + box.height
     if (box.x > middle || box.x + box.width < middle || box.y >= top + height || boxBottom <= top) {

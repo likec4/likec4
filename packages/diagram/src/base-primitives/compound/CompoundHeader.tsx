@@ -3,6 +3,7 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 // Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 //
+import type { BBox } from '@likec4/core/types'
 import type { InternalNode, ReactFlowState } from '@xyflow/react'
 import type { XYDragParams } from '@xyflow/system'
 import type { HTMLAttributes, PropsWithChildren, Ref } from 'react'
@@ -40,11 +41,18 @@ function countAncestors({ nodeLookup }: NodeLookups, id: string): number {
 
 const boxOf = (node: InternalNode) => ({ ...node.internals.positionAbsolute, ...getNodeDimensions(node) })
 
-function* nestedCompounds({ nodeLookup, parentLookup }: NodeLookups, id: string) {
+function* nestedCompounds(lookups: NodeLookups, id: string): Generator<BBox> {
+  const { nodeLookup, parentLookup } = lookups
   for (const childId of parentLookup.get(id)?.keys() ?? []) {
     // Nodes in `parentLookup` may have outdated positions
     const child = parentLookup.has(childId) && nodeLookup.get(childId)
-    if (child) {
+    if (!child) {
+      continue
+    }
+    if (child.hidden) {
+      // Has no header, but compounds inside it may be visible
+      yield* nestedCompounds(lookups, childId)
+    } else {
       yield boxOf(child)
     }
   }
