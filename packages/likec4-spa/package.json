@@ -96,6 +96,7 @@
     "is-inside-container": "^1.0.0",
     "jiti": "catalog:externals",
     "json5": "catalog:utils",
+    "jsurl2": "catalog:utils",
     "ky": "^1.14.3",
     "nanostores": "catalog:react",
     "oxc-transform-react": "catalog:tsdown",

@@ -21,6 +21,11 @@ const diagramState = {
    * For the edit toggle (`selectEditToggle`): no editor, read-only
    */
   view: { _type: 'element' } as object,
+  /**
+   * What is selected on the canvas
+   */
+  xynodes: [] as Array<{ selected: boolean; data: { id: string } }>,
+  xyedges: [] as Array<{ selected: boolean; data: { id: string } }>,
   projectId: undefined as unknown,
   features: { enableEditor: false },
   toggledFeatures: { enableReadOnly: true },

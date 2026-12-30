@@ -4,7 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createActor } from 'xstate'
 import { initialDock, selectFitPadding } from './dock'
 import { asFake, fakeDiagramLogic, startWalkthrough, stopWalkthrough } from './fakeDiagram'
-import { type NavigateToParams, selectActiveTab, selectSavedTabs, shellMachine } from './shell.machine'
+import {
+  type NavigateToParams,
+  selectActiveTab,
+  selectSavedTabs,
+  selectTabToShare,
+  shellMachine,
+} from './shell.machine'
 import { tabMachine } from './tab.machine'
 import { selectLeftDockMode, selectLeftDockOpen } from './tab.selectors'
 
@@ -574,6 +580,15 @@ describe('shellMachine', () => {
       expect(diagramOf('main').getSnapshot().context.input).not.toHaveProperty('dynamicViewVariant')
     })
 
+    it('wakes up the tab of a shared link with its inspector as the link has it', () => {
+      const { activeTab, url } = createShell(false, [saved('main'), { ...saved('shared'), inspectorStartsAs: 'peek' }])
+
+      url('shared')
+
+      expect(activeTab()?.getSnapshot().matches({ inspector: { docked: 'peek' } })).toBe(true)
+      expect(activeTab()?.getSnapshot().context).toMatchObject({ restore: savedState, leftDock: { open: true } })
+    })
+
     it('saves a live tab as its diagram is now, the main tab first', () => {
       const { shell, diagramOf, url } = createShell(false, [saved('t2', 'other')])
       url('main')
@@ -606,6 +621,32 @@ describe('shellMachine', () => {
         relationshipDetails: null,
         expandedElement: null,
       }, saved('t2', 'other')])
+    })
+
+    it('gives the tab shown to share: as saved, with its inspector', () => {
+      const { shell, diagramOf, url } = createShell(false, [saved('t2', 'other')])
+      expect(selectTabToShare(shell.getSnapshot())).toBeNull()
+
+      url('main')
+      diagramOf('main').send({
+        type: 'set',
+        context: {
+          viewport: { x: 100, y: 200, zoom: 2 },
+          viewportChangedManually: true,
+          xynodes: [{ selected: true, data: { id: 'customer' } }, { selected: false, data: { id: 'cloud' } }],
+        },
+      })
+
+      expect(selectTabToShare(shell.getSnapshot())).toMatchObject({
+        id: 'main',
+        projectId: projectA,
+        viewId: 'index',
+        inspectorStartsAs: 'pinned',
+        diagram: {
+          viewport: { x: 100, y: 200, zoom: 2 },
+          selected: { nodes: ['customer'], edges: [] },
+        },
+      })
     })
 
     it('wakes up a dormant tab when the active one closes and only dormant ones are left', () => {

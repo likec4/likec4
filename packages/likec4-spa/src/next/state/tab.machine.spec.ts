@@ -3,6 +3,7 @@ import type {
   DiagramView,
   DiffId,
   Fqn,
+  NodeId,
   ProjectId,
   RelationId,
   StepPath,
@@ -192,6 +193,16 @@ describe('tabMachine', () => {
       send.mockClear()
       initialized(diagram)
       expect(send.mock.calls.filter(([e]) => e.type !== 'emit')).toEqual([])
+    })
+
+    it('puts back the selection', () => {
+      const selected = { nodes: ['customer' as NodeId], edges: [] }
+      const { diagram } = createTab(false, { ...restore, selected })
+      const send = vi.spyOn(diagram, 'send')
+
+      initialized(diagram)
+
+      expect(send).toHaveBeenCalledWith({ type: 'xyflow.select', ...selected })
     })
 
     it('keeps the fit of a viewport the user did not move', () => {

@@ -24,6 +24,10 @@ const DiagramTabStateSchema = z.object({
    * Collapsed flows of a sequence
    */
   collapsedFlows: z.array(id<StepPath>()),
+  /**
+   * What is selected on the canvas
+   */
+  selected: z.object({ nodes: z.array(id<NodeId>()), edges: z.array(id<EdgeId>()) }).optional(),
 })
 
 /**
@@ -83,15 +87,11 @@ export type RelationshipDetailsState = z.infer<typeof RelationshipDetailsStateSc
 /** The title of the element, as it was: the tab is titled with it, a dormant one too */
 const title = z.string()
 
-const ExpandedElementSchema = z.preprocess(
-  // saved before the inspector could expand on the deployment model: an element of the model
-  value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
-  z.discriminatedUnion('type', [
-    z.object({ type: z.literal('element'), fqn: id<Fqn>(), title }),
-    z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>(), title }),
-    z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>(), title }),
-  ]),
-)
+export const ExpandedElementSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('element'), fqn: id<Fqn>(), title }),
+  z.object({ type: z.literal('instance'), fqn: id<DeploymentFqn>(), title }),
+  z.object({ type: z.literal('deploymentNode'), fqn: id<DeploymentFqn>(), title }),
+])
 
 /**
  * What the inspector of a tab is expanded on: an element of the model, a deployed instance or a deployment node
@@ -105,7 +105,13 @@ export function expandedSubject({ title: _, ...subject }: ExpandedElement): Elem
   return subject
 }
 
-const SavedTabSchema = z.object({
+/**
+ * The version of {@link SavedTabSchema}, in the storage and in the shared links. Links live long: raise it when
+ * a tab saved before cannot be read any more. A new part that is optional or has a default needs no new version
+ */
+export const SAVED_TAB_VERSION = 1
+
+export const SavedTabSchema = z.object({
   id: z.string().min(1),
   projectId: id<ProjectId>(),
   viewId: id<ViewId>(),
@@ -134,7 +140,15 @@ const SavedTabSchema = z.object({
   /**
    * The element the inspector is expanded on, if it is (tabs saved before it could have none)
    */
-  expandedElement: ExpandedElementSchema.nullable().default(null),
+  expandedElement: z.preprocess(
+    // saved before the inspector could expand on the deployment model: an element of the model
+    value => typeof value === 'object' && value !== null && !('type' in value) ? { ...value, type: 'element' } : value,
+    ExpandedElementSchema.nullable(),
+  ).default(null),
+  /**
+   * How the inspector starts, in place of how the user keeps it. Only the tab of a shared link has it, until it is shown
+   */
+  inspectorStartsAs: z.enum(['closed', 'peek', 'pinned']).optional(),
 })
 
 /**
@@ -143,7 +157,7 @@ const SavedTabSchema = z.object({
 export type SavedTab = z.infer<typeof SavedTabSchema>
 
 const SavedTabsSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(SAVED_TAB_VERSION),
   tabs: z.array(SavedTabSchema),
 })
 
@@ -154,6 +168,8 @@ export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
   const context = diagram.getSnapshot().context
   // During a walkthrough or a focus, the viewport the user had before it
   const before = context.viewportBefore
+  const nodes = context.xynodes.filter(n => n.selected).map(n => n.data.id)
+  const edges = context.xyedges.filter(e => e.selected).map(e => e.data.id)
   return {
     viewport: { ...(before?.value ?? context.viewport) },
     viewportChangedManually: before?.wasChangedManually ?? context.viewportChangedManually,
@@ -163,6 +179,7 @@ export function captureDiagramState(diagram: DiagramActorRef): DiagramTabState {
     collapsedFlows: entries(context.collapsedSequenceFlows)
       .filter(([, collapsed]) => collapsed)
       .map(([flowId]) => flowId),
+    ...(nodes.length + edges.length > 0) && { selected: { nodes, edges } },
   }
 }
 
@@ -179,6 +196,9 @@ export function replayDiagramState(diagram: DiagramActorRef, state: DiagramTabSt
     diagram.send({ type: 'xyflow.setViewport', viewport: state.viewport, duration: 0 })
     // the user's viewport: the diagram keeps it at once (a walkthrough returns to it), and no fit moves it away
     diagram.send({ type: 'xyflow.viewportMoved', viewport: state.viewport, manually: true })
+  }
+  if (state.selected) {
+    diagram.send({ type: 'xyflow.select', ...state.selected })
   }
   // `switch (true)` does not narrow these
   if (state.walkthroughStepId) {
@@ -209,7 +229,7 @@ export const SavedTabsStorage = {
   },
   write(tabs: ReadonlyArray<SavedTab>): void {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, tabs }))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ version: SAVED_TAB_VERSION, tabs }))
     } catch {
       // storage is full or not available: the tabs are not kept
     }

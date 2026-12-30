@@ -429,7 +429,7 @@ const showUrlTab = () =>
                     relationships: saved.relationships,
                     relationshipDetails: saved.relationshipDetails,
                   },
-                  inspectorStartsAs: inspectorOfTab(context, false),
+                  inspectorStartsAs: saved.inspectorStartsAs ?? inspectorOfTab(context, false),
                 },
               }),
               dormant: null,
@@ -686,4 +686,18 @@ export function selectActiveTab(snapshot: ShellSnapshot): TabActorRef | null {
  */
 export function selectSavedTabs(snapshot: Pick<ShellSnapshot, 'context'>): SavedTab[] {
   return snapshot.context.tabs.map(t => t.actor ? selectSavedTab(t.actor.getSnapshot()) : t.dormant)
+}
+
+/**
+ * The tab shown, saved to share it: with its inspector, which a reload shows as the user keeps it.
+ * `null` while the shell is `idle`
+ */
+export function selectTabToShare(snapshot: ShellSnapshot): SavedTab | null {
+  const tab = selectActiveTab(snapshot)?.getSnapshot()
+  if (!tab) {
+    return null
+  }
+  const inspector = selectInspectorMode(tab)
+  // the URL has it expanded
+  return { ...selectSavedTab(tab), ...inspector !== 'expanded' && { inspectorStartsAs: inspector } }
 }
