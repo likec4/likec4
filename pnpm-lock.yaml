@@ -2350,7 +2350,7 @@ importers:
         specifier: catalog:tsdown
         version: 1.6.0
       semver:
-        specifier: ^7.8.5
+        specifier: ^7.8.6
         version: 7.8.6
       strip-indent:
         specifier: catalog:utils
