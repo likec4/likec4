@@ -47,10 +47,14 @@ describe('stickyHeader', () => {
     })
   })
 
-  it('leaves the view together with the bottom of the compound', () => {
+  it('leaves the view whole, together with the bottom of the compound', () => {
     expect(stickyHeader({ x: 100, y: -500, width: 300, height: 560 }, viewport, TOP, 1)).toMatchObject({
       y: 60 - HEADER_HEIGHT,
-      hiddenTop: TOP - (60 - HEADER_HEIGHT),
+      hiddenTop: 0,
+    })
+    expect(stickyHeader({ x: 100, y: -500, width: 300, height: 510 }, viewport, TOP, 1)).toMatchObject({
+      y: 10 - HEADER_HEIGHT,
+      hiddenTop: 0,
     })
   })
 
@@ -102,6 +106,24 @@ describe('stickyHeader', () => {
     it('is uncovered when the nested compound leaves the view', () => {
       expect(withNested(TOP + 10 - 1000)).toMatchObject({ y: TOP, hiddenTop: 10 })
       expect(withNested(TOP - 1000)).toMatchObject({ y: TOP, hiddenTop: 0 })
+    })
+
+    it('leaves the view below the nested header', () => {
+      const bottom = TOP + 10
+      const nested = { x: 100, y: -400, width: 800, height: bottom - 30 + 400 }
+      expect(stickyHeader({ ...parent, height: bottom + 500 }, viewport, TOP, 1, [nested])).toMatchObject({
+        y: bottom - HEADER_HEIGHT,
+        hiddenTop: HEADER_HEIGHT - 30,
+      })
+      expect(stickyHeader(nested, viewport, TOP, 1)).toMatchObject({ y: bottom - 30 - HEADER_HEIGHT, hiddenTop: 0 })
+    })
+
+    it('takes the space between two nested compounds', () => {
+      const leaving = { x: 100, y: -400, width: 800, height: 400 + TOP + 10 }
+      const coming = { x: 100, y: TOP + 30, width: 800, height: 400 }
+      const header = stickyHeader(parent, viewport, TOP, 1, [leaving, coming])!
+      expect(header.y + header.hiddenTop).toBe(TOP + 10)
+      expect(header.y + HEADER_HEIGHT).toBe(TOP + 30)
     })
 
     it('stays when the nested compound is only at the side of the view', () => {

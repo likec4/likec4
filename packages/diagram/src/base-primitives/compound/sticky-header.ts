@@ -73,20 +73,22 @@ export function stickyHeader(
     return { x, y: compound.y, width, scale, hiddenTop: 0, isOverContent: false }
   }
 
-  let y = Math.min(top, bottom - height)
+  // Leaves the view together with the bottom of the compound
+  const y = Math.min(top, bottom - height)
   let covered = 0
+  let pushed = 0
   // Of the visible part, the minimal width may go out of the view
   const middle = (Math.max(x, viewport.x) + Math.min(x + width, viewportRight)) / 2
   for (const box of nested) {
     const boxBottom = box.y + box.height
-    if (box.x > middle || box.x + box.width < middle || box.y >= top + height || boxBottom <= top) {
+    if (box.x > middle || box.x + box.width < middle || box.y >= y + height || boxBottom <= y) {
       continue
     }
-    if (boxBottom < top + height) {
-      covered = Math.max(covered, boxBottom - top)
+    if (boxBottom < y + height) {
+      covered = Math.max(covered, boxBottom - y)
     } else {
-      y = Math.min(y, box.y - height)
+      pushed = Math.max(pushed, y + height - box.y)
     }
   }
-  return { x, y, width, scale, hiddenTop: clamp(top - y, { min: covered, max: height }), isOverContent: true }
+  return { x, y: y - pushed, width, scale, hiddenTop: Math.min(covered + pushed, height), isOverContent: true }
 }

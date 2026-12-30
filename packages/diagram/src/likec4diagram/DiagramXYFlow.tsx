@@ -21,7 +21,7 @@ import { shallowEqual } from 'fast-equals'
 import { useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
-import { IS_SERVER, TopPanelsHeight } from '../base/const'
+import { IS_SERVER, TopPanelsBottom } from '../base/const'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -143,7 +143,7 @@ export type LikeC4DiagramXYFlowProps = PropsWithChildren<
     /**
      * Space at the top, in pixels, that the headers of compounds keep free when they stick:
      * for a host with its own panels over the canvas
-     * @default the height of the top panels, if the diagram shows its controls
+     * @default the bottom of the top panels, if the diagram shows its controls
      */
     stickyHeadersTop?: number | undefined
   }
@@ -273,7 +273,7 @@ export function LikeC4DiagramXYFlow({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       stickyHeaders={enableStickyCompoundHeaders}
-      stickyHeadersTop={stickyHeadersTop ?? (enableControls ? TopPanelsHeight : 0)}
+      stickyHeadersTop={stickyHeadersTop ?? (enableControls ? TopPanelsBottom : 0)}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}
