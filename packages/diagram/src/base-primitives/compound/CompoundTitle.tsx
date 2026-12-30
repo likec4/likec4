@@ -7,6 +7,7 @@
 
 import type { Color, ComputedNodeStyle, NodeId } from '@likec4/core/types'
 import { IconRenderer } from '../../context/IconRenderer'
+import { CompoundHeaderPart } from './CompoundHeader'
 
 type RequiredData = {
   id: NodeId
@@ -33,11 +34,13 @@ export function CompoundTitle({ data, 'aria-hidden': ariaHidden }: CompoundTitle
   })
 
   return (
-    <div className={'likec4-compound-title-container'} aria-hidden={ariaHidden}>
-      {elementIcon}
-      <div className={'likec4-compound-title'}>
-        {data.title}
+    <CompoundHeaderPart>
+      <div className={'likec4-compound-title-container'} aria-hidden={ariaHidden}>
+        {elementIcon}
+        <div className={'likec4-compound-title'}>
+          {data.title}
+        </div>
       </div>
-    </div>
+    </CompoundHeaderPart>
   )
 }
