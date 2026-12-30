@@ -524,7 +524,7 @@ catalogs:
       specifier: ^0.158.0
       version: 0.158.0
     rolldown:
-      specifier: ^1.5.0
+      specifier: ^1.6.0
       version: 1.6.0
     tsdown:
       specifier: ^0.23.10
