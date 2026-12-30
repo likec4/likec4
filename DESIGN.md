@@ -75,7 +75,9 @@ Text pairs meet WCAG AA (4.5:1) in both themes; input borders, focus ring and st
 When you add or change a color, measure it on the surfaces it actually sits on.
 
 - Hover and the "on" fill (`surface.hover`, `control`) are translucent in both themes, so they show on any surface.
-- Selection (`accent.light`) is a visible step above hover, and is also marked by weight 500.
+- Selection (`accent.light`) is a visible step above hover. Where the other rows are 400 (the `listItem` recipe,
+  the tabs of the top bar) it is also marked by weight 500; the rows of the docking shell are 500 already, there the
+  fill and the accent text mark it.
 - Secondary text on `accent.light` uses `accent.light.text.dimmed`: `text.dimmed` is below 4.5:1 there.
   An activated `listItem` maps `text.dimmed` to it, so a `caption` inside the current row needs no override.
 - Icons of model objects (`likec4.view`, `likec4.element`) take the color of an activated `listItem`:
@@ -137,12 +139,21 @@ because text styles live in the lower `compositions` layer.
 | `caption`      | 12px / 400               | `text.dimmed`  | captions, metadata, paths, field labels                 |
 | `count`        | 11px / 500, tabular nums | `text.dimmed`  | numbers in counters only                                |
 
-- Two weights: 400 by default; 500 for titles (a row's title over its caption included), buttons and the
-  active item. Single-line list rows stay 400. No 600 in the shell.
+- Two weights: 400 for what is read, 500 for titles and for what is clicked. No 600 in the shell.
+- In the docking shell everything that is clicked is 500: buttons, inline buttons, chips, the switches of a dock, and
+  the rows of lists, single-line ones too (views, elements, relationships; `RowLink` and `RowButton` set it). A caption
+  or a meta inside such a row stays 400. One exception: the tabs of the top bar, where only the current tab is 500,
+  as its weight tells it from the others. Do not set the weight on a row where it is used: a list that looks lighter
+  than the others is a bug of its row component.
 - No uppercase. Hierarchy comes from color and size, not from capitals.
 - 11px words are only for the change tags of the diff and drift lists (`ChangeTag`: "added", "removed", "label"):
   `caption` with `fontSize: 'tiny'` at 500, in a bordered 18px box, the text half a pixel above the middle.
   At 12px they outshout the 13px titles of their rows, at 400 they get lost.
+- A key of the keyboard, as a hint, is a `Key` (`packages/likec4-spa/src/next/ui/keys.tsx`), not Mantine's `Kbd`:
+  an 18px cap on `surface.sunken`. A key with a sign (an arrow, Enter, ⌘) shows it as a 12px icon, not as a glyph of
+  the font; another key shows its name (`Tab`, `Esc`) as a `caption` at 500. Keys pressed together are caps side by side.
+- Under the title of an inspector of an element, a deployed instance or a deployment node is its identifier
+  (a `caption`), in a dock and on the expanded page. Its kind is not there: it is the first of its facts.
 - A field is a `Fact` in a `FactList`: its label is `caption`, in small letters (`technology`, `deployed to`); a value
   that is only text is `FactText` (14px / 500); where there is none it says `empty` in `text.subtle`, quieter
   than the label. Tags are a field (`tags`), not a row of their own.
@@ -171,8 +182,8 @@ Recipes compose a text style with a layer style and add sizes. Prefer them over 
   trigger that opens a search or a picker, like ⌘ + K). Sizes `sm` (24px) and `md` (28px), `iconOnly` for square buttons.
   The label and the icon are centered by flex, with no optical lift: lifted by 1px they read high on filled buttons.
 - **Expanded inspector** — a page in place of the diagram, for an element, a deployed instance or a deployment node.
-  The parents of what it shows are a `caption` line above the title, each a link; the identifier ends the caption
-  under the title; the way back to the view is after the tabs, not in the page. From 720px of its width
+  The parents of what it shows are a `caption` line above the title, each a link; the way back to the view is after
+  the tabs, and the last action beside the title collapses the page into the dock again. From 720px of its width
   the description is the column to read, and the facts with the links stand beside it on the right (260px);
   narrower, and in a dock, they follow each other.
 - **`listItem`** — a row of any list: search results, elements, views, relationships. Sizes `sm` and `md`.
@@ -190,8 +201,8 @@ background hides the layer style's fills.
 
 The "on" state — a pressed toggle, the current tab, the selected row — is set with an attribute, not a class:
 `aria-pressed`, `aria-selected`, `aria-current`, or `data-selected` / `data-current` / `data-activated`.
-Recipes and layer styles react to it through the `_activated` condition: the variant's active fill, and weight 500 on list rows (buttons are
-always 500).
+Recipes and layer styles react to it through the `_activated` condition: the variant's active fill, and weight 500
+on rows of the `listItem` recipe (buttons and the rows of the docking shell are always 500).
 A button that opens a menu is marked expanded (`aria-expanded`, which Mantine sets on its targets) while the
 menu is open, and keeps the gray `control` fill.
 
