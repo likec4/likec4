@@ -60,4 +60,17 @@ describe('issue 2462', () => {
       'mojito.test -> fox.infravm.nexus',
     )
   })
+
+  it('keeps a connection to the parent of the target when it is included explicitly', () => {
+    t.expectComputedView(
+      t.$include('fox.infravm.*'),
+      t.$include('fox.build'),
+      t.$include('mojito.build -> fox.infravm'),
+      t.$include('mojito.*'),
+    ).toHaveEdges(
+      'fox.build -> fox.infravm.nexus',
+      'mojito.test -> fox.infravm.nexus',
+      'mojito.build -> fox.infravm',
+    )
+  })
 })
