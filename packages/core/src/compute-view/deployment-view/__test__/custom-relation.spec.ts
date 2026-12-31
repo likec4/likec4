@@ -212,4 +212,33 @@ describe('custom relation predicate (with) and where conditions', () => {
     })
   })
 
+  it('checks where only on relationships in the direction of the edge', () => {
+    const t = TestHelper.from(
+      Builder
+        .specification({
+          elements: { client: {}, server: {} },
+          deployments: { cloud: {} },
+        })
+        .model(({ client, server, rel }, _) =>
+          _(
+            client('c'),
+            server('s'),
+            rel('c', 's', 'sync'),
+            rel('s', 'c', 'sync'),
+          )
+        )
+        .deployment((_, deploymentModel) =>
+          deploymentModel(
+            _.cloud('aws').with(_.instanceOf('c'), _.instanceOf('s')),
+          )
+        ),
+    )
+    const view = t.computeView(
+      t.$include('aws.*'),
+      t.$include('aws.c -> aws.s', { where: 'source.kind is server', with: { title: 'X' } }),
+    )
+    expect(view.edges.map(e => [e.source, e.target, e.dir, e.label])).toEqual([
+      ['aws.c', 'aws.s', 'both', 'sync'],
+    ])
+  })
 })

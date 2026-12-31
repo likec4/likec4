@@ -32,6 +32,7 @@ import {
   collectDeploymentRankConstraints,
   deploymentElementExprToPredicate,
   deploymentExpressionToPredicate,
+  findConnection,
   toComputedEdges,
 } from './utils'
 
@@ -54,7 +55,7 @@ function deploymentCustomRelationPredicate<A extends AnyAux>(model: LikeC4Model<
     }
     const predicate = deploymentRelationExprToPredicate(expr.where.expr)
     const where = whereOperatorAsPredicate(expr.where.condition)
-    return (edge: FilterableEdge<A>, { relations }: ComputedEdge<A>) => {
+    return (edge: FilterableEdge<A>, { relations, dir }: ComputedEdge<A>) => {
       if (!predicate(edge)) {
         return false
       }
@@ -64,8 +65,13 @@ function deploymentCustomRelationPredicate<A extends AnyAux>(model: LikeC4Model<
         return false
       }
       const matches = matchRelation({ source, target }, where)
+      // A bidirectional edge also holds the relationships going the other way
+      const [reverse] = dir === 'both' ? findConnection(target, source, 'directed') : []
+      const reverseIds = new Set<string>(
+        reverse ? [...reverse.relations.model, ...reverse.relations.deployment].map(r => r.id) : [],
+      )
       return relations.some(id => {
-        const relation = model.findRelationship(id)
+        const relation = reverseIds.has(id) ? null : model.findRelationship(id)
         return relation != null && matches(relation)
       })
     }
