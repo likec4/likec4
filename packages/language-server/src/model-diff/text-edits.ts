@@ -1,7 +1,7 @@
 import type { AstNode, CstNode, LangiumDocument } from 'langium'
 import type { Range, TextEdit, WorkspaceEdit } from 'vscode-languageserver-types'
 import { getOrCreate } from '@likec4/core/utils'
-import { AstUtils } from 'langium'
+import { AstUtils, GrammarUtils } from 'langium'
 import { TextDocument } from 'vscode-languageserver-textdocument'
 import { ast } from '../ast'
 
@@ -148,8 +148,23 @@ function listItems(root: ListItem): ListItem[] {
   return items
 }
 
-function itemCst(item: ListItem): CstNode | undefined {
-  return ast.isImported(item) ? item.imported.$refNode : item.value?.$cstNode
+/**
+ * The text of an item in its list: for an import, the name with its alias
+ */
+function itemCst(item: ListItem): Pick<CstNode, 'offset' | 'end' | 'range'> | undefined {
+  if (!ast.isImported(item)) {
+    return item.value?.$cstNode
+  }
+  const name = item.imported.$refNode
+  const alias = item.alias ? GrammarUtils.findNodeForProperty(item.$cstNode, 'alias') : undefined
+  if (!name || !alias) {
+    return name
+  }
+  return {
+    offset: name.offset,
+    end: alias.end,
+    range: { start: name.range.start, end: alias.range.end },
+  }
 }
 
 /**

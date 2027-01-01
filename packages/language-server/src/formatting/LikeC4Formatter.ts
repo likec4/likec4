@@ -586,6 +586,7 @@ export class LikeC4Formatter extends AbstractFormatter {
       f.keywords(',')
         .prepend(FormattingOptions.noSpace)
         .append(FormattingOptions.oneSpace)
+      f.keywords('as').surround(FormattingOptions.oneSpace)
     })
   }
 

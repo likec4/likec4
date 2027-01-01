@@ -1,6 +1,6 @@
 import type { LikeC4Services } from '../module'
 import { nonNullable } from '@likec4/core'
-import { type AstNode, type CstNode, DefaultNameProvider, isNamed } from 'langium'
+import { type AstNode, type CstNode, DefaultNameProvider, GrammarUtils, isNamed } from 'langium'
 import { ast } from '../ast'
 
 export class LikeC4NameProvider extends DefaultNameProvider {
@@ -24,7 +24,8 @@ export class LikeC4NameProvider extends DefaultNameProvider {
       return node.name
     }
     if (ast.isImported(node)) {
-      return node.imported.$refText
+      // The document knows an imported element by its alias, if it has one
+      return node.alias ?? node.imported.$refText
     }
     if (ast.isDeployedInstance(node)) {
       return node.target.modelElement.value.$refText
@@ -40,7 +41,8 @@ export class LikeC4NameProvider extends DefaultNameProvider {
       return super.getNameNode(node)
     }
     if (ast.isImported(node)) {
-      return node.imported.$refNode
+      return (node.alias ? GrammarUtils.findNodeForProperty(node.$cstNode, 'alias') : undefined)
+        ?? node.imported.$refNode
     }
     if (ast.isDeployedInstance(node)) {
       return node.target.modelElement.value.$refNode

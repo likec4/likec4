@@ -1164,6 +1164,71 @@ describe('LikeC4CompletionProvider', () => {
     // the quotes are added, and kept as they are written
     expect((await suggested(`import { api } from <|>`)).map(item => item.text)).toContain(`'common'`)
     expect((await suggested(`import { api } from "<|>co"`)).map(item => item.text)).toContain(`"common"`)
+
+    // and the elements of the project behind a name from dependencies
+    await completion({
+      text: `import { <|> } from 'common'`,
+      index: 0,
+      parseOptions: { documentUri: 'file:///test/workspace/src/one/doc.c4' },
+      expectedItems: ['api'],
+      disposeAfterCheck: true,
+    })
+  })
+
+  it('should suggest an imported element by its alias', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({
+      project1: {
+        'doc1': `
+          specification {
+            element component
+          }
+          model {
+            component c1 {
+              component nested
+            }
+            component c2
+          }
+        `,
+      },
+      project2: {
+        'doc1': `
+          specification {
+            element component
+          }
+        `,
+      },
+    })
+    const { errors } = await t.validateAll()
+    expect(errors).toEqual([])
+    const completion = langiumExpectCompletion(t.services)
+    const parseOptions = { documentUri: 'file:///test/workspace/src/project2/doc2.c4' }
+
+    const imports = `import { c1 as first, <|>c2 } from 'project1'`
+    const model = (relation: string) => `
+      ${imports.replace('<|>', '')}
+      model {
+        component web
+        ${relation}
+      }
+    `
+    // in the import, the elements as the project has them
+    await completion({ text: imports, index: 0, parseOptions, expectedItems: ['c1', 'c2'], disposeAfterCheck: true })
+    // in the document, the alias and not the name
+    await completion({
+      text: model('web -> <|>'),
+      index: 0,
+      parseOptions,
+      expectedItems: ['web', 'c2', 'first'],
+      disposeAfterCheck: true,
+    })
+    // and what is inside the element
+    await completion({
+      text: model('web -> first.<|>'),
+      index: 0,
+      parseOptions,
+      expectedItems: ['nested'],
+      disposeAfterCheck: true,
+    })
   })
 
   it('should suggest imports', async ({ expect }) => {

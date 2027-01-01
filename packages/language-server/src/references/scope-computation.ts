@@ -317,7 +317,7 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
           let imported = imports as ast.Imported | undefined
           while (imported) {
             descendants.push(
-              this.descriptions.createDescription(imported, imported.imported.$refText),
+              this.descriptions.createDescription(imported, this.nameProvider.getName(imported)),
             )
             imported = imported.prev
           }

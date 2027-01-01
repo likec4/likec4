@@ -80,8 +80,10 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
    * Everything else (kinds, tags, views, icons...) is resolved against the project scope.
    */
   override getScope(context: ReferenceInfo): Scope {
-    const referenceType = this.reflection.getReferenceType(context)
     try {
+      // Inside `try` as well: it throws when asked about a property that is not a reference,
+      // which the completion does for a syntax tree that is not finished
+      const referenceType = this.reflection.getReferenceType(context)
       const container = context.container
       if (ast.isFqnRef(container)) {
         return this.scopeForFqnRef(container, context)
@@ -525,7 +527,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
   protected *genImportedScope(document: LangiumDocument): Generator<AstNodeDescription> {
     invariant(isLikeC4LangiumDocument(document))
     for (const [, imported] of streamImports(document)) {
-      yield this.descriptions.createDescription(imported, imported.imported.$refText, document)
+      yield this.descriptions.createDescription(imported, this.nameProvider.getName(imported), document)
     }
   }
 }

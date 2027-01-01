@@ -150,11 +150,14 @@ describe('formating', () => {
           import   sys1   from    'another project'
           import   {sys2    ,      sys3   ,
           sys4    }   from    'another project'
+          import   {sys5   as   five ,sys6 as
+          six}   from    'another project'
           `,
         ).toMatchInlineSnapshot(`
           "
           import sys1 from 'another project'
           import { sys2, sys3, sys4 } from 'another project'
+          import { sys5 as five, sys6 as six } from 'another project'
           "
         `),
     )

@@ -55,6 +55,104 @@ describe('import checks', () => {
     ])
   })
 
+  describe('alias', () => {
+    const project1 = {
+      'doc1': `
+        specification {
+          element component
+        }
+        model {
+          component c1 {
+            component nested
+          }
+          component c2
+        }
+      `,
+    }
+
+    it('should resolve an imported element by its alias', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({
+        project1,
+        project2: {
+          'doc2': `
+            import { c1 as first, c2 } from 'project1'
+            specification {
+              element component
+            }
+            model {
+              // the name of the imported element is free for an own one
+              component c1
+              c1 -> first
+              c1 -> first.nested
+              c1 -> c2
+            }
+          `,
+        },
+      })
+      const { errors } = await t.validateAll()
+      expect(errors).toEqual([])
+
+      const model = await t.buildModel('project2')
+      expect(Object.keys(model.elements)).toEqual(['c1'])
+      // the alias is a name in the document, the model has the element as it is in its project
+      expect(Object.values(model.relations).map(r => r.target)).toEqual([
+        { project: 'project1', model: 'c1' },
+        { project: 'project1', model: 'c1.nested' },
+        { project: 'project1', model: 'c2' },
+      ])
+    })
+
+    it('should take the alias instead of the name', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({
+        project1,
+        project2: {
+          'doc2': `
+            import c1 as first from 'project1'
+            specification {
+              element component
+            }
+            model {
+              component web
+              web -> c1
+            }
+          `,
+        },
+      })
+      const { errors } = await t.validateAll()
+      // the element is known by its alias only
+      expect(errors).toEqual([`Could not resolve reference to Referenceable named 'c1'.`, 'Target not resolved'])
+    })
+
+    it('should keep "as" a name', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({
+        project1: {
+          'doc1': `
+            specification {
+              element component
+            }
+            model {
+              component as
+            }
+          `,
+        },
+        project2: {
+          'doc2': `
+            import { as as as } from 'project1'
+            specification {
+              element component
+            }
+            model {
+              component web
+              web -> as
+            }
+          `,
+        },
+      })
+      const { errors } = await t.validateAll()
+      expect(errors).toEqual([])
+    })
+  })
+
   it('should survive an import that is not finished', async ({ expect }) => {
     using t = createTestServices()
     // the project name is not typed yet

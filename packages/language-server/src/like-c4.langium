@@ -126,9 +126,16 @@ ImportsFromPoject:
   'import' ( '{' imports=Imported '}' | imports=Imported) 'from' project=[ImportSource:String] ';'?
 ;
 
+// The element and its alias are written twice, and not in a fragment of their own:
+// with the reference inside a fragment there is no completion in `import { … }`
 Imported:
-  imported=[Element:Id] ({infer Imported.prev=current} ',' imported=[Element:Id])* ';'?
+  imported=[Element:Id] Alias? ({infer Imported.prev=current} ',' imported=[Element:Id] Alias?)* ';'?
 ;
+
+// Another name for what is referenced, known in the document only: `import { api as publicApi }`.
+// A fragment with its own property, so it can be added to other rules.
+fragment Alias:
+  'as' alias=Id;
 
 // Model -------------------------------------
 
@@ -1334,7 +1341,7 @@ Id returns string:
   EdgeRoutingValue |
   // Allow reserved keywords as Id
   'element' | 'model' | 'group' | 'node' | 'deployment' | 'instance' | 'relationship' |
-  'diff' | 'add' | 'remove' | 'routing' | 'order' | 'sizing';
+  'diff' | 'add' | 'remove' | 'routing' | 'order' | 'sizing' | 'as';
 
 HashId returns string:
   Hash Id;
