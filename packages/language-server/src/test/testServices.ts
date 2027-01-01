@@ -41,6 +41,14 @@ export function createTestServices(options?: {
   }
   let documentIndex = 1
 
+  const resolveUri = (uri: string) => {
+    return Utils.resolvePath(
+      workspaceUri,
+      './src/',
+      uri,
+    )
+  }
+
   const initialize = once(async () => {
     services.shared.workspace.ConfigurationProvider.updateConfiguration({
       settings: { likec4: { formatting: { quoteStyle: 'single' } } },
@@ -73,9 +81,7 @@ export function createTestServices(options?: {
 
   const addDocument = async (input: string, uri?: string) => {
     await initialize()
-    const docUri = Utils.resolvePath(
-      workspaceUri,
-      './src/',
+    const docUri = resolveUri(
       uri ?? `${documentIndex++}${metaData.fileExtensions[0]}`,
     )
     const document = services.shared.workspace.LangiumDocumentFactory.fromString(
@@ -86,8 +92,8 @@ export function createTestServices(options?: {
     return document as LikeC4LangiumDocument
   }
 
-  const removeDocument = async (doc: LangiumDocument | URI) => {
-    const uri = doc instanceof URI ? doc : doc.uri
+  const removeDocument = async (doc: LangiumDocument | URI | string) => {
+    const uri = typeof doc === 'string' ? resolveUri(doc) : (doc instanceof URI ? doc : doc.uri)
     await documentBuilder.update([], [uri])
   }
 

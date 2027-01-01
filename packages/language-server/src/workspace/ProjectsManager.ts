@@ -102,10 +102,11 @@ function docToUri(uri: DocOrUri): URI | NormalizedUri {
     if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
       return uri as NormalizedUri
     }
-    return URI.file(uri)
+    return URI.file(uri).toString() as NormalizedUri
   }
+  // We may receive URI object from some other sources, i.e new instances
   if (URI.isUri(uri)) {
-    return uri
+    return uri.toString() as NormalizedUri
   }
   return typeof uri.uri === 'string' ? uri.uri as NormalizedUri : uri.uri
 }
@@ -117,10 +118,11 @@ function normalizeWindowsDrivePath(path: string): string {
 }
 
 function uriPathForMatcher(uri: DocOrUri): string {
-  uri = docToUri(uri)
+  uri = isLangiumDocument(uri) ? uri.uri : uri
   if (URI.isUri(uri)) {
     return normalizeWindowsDrivePath(uri.path)
   }
+  uri = typeof uri === 'string' ? uri : uri.uri
   return normalizeWindowsDrivePath(URI.parse(uri).path)
 
 }
@@ -397,6 +399,8 @@ export class ProjectsManager extends AutoDispose {
 
   #includedByProject = new DefaultMap((_key: ProjectId) => new Map<NormalizedUri | URI, boolean>())
 
+  #uriToProjects = new Map<NormalizedUri, ProjectData[]>()
+
   /**
    * This is a cached lookup for performance.
    */
@@ -454,6 +458,7 @@ export class ProjectsManager extends AutoDispose {
     this.#ownerOf.clear()
     this.#excludedDocuments.clear()
     this.#includedByProject.clear()
+    this.#uriToProjects.clear()
   }
 
   /**
@@ -472,6 +477,7 @@ export class ProjectsManager extends AutoDispose {
    * Called during initial server startup; dynamic changes restart the server.
    */
   public setWorkspaceExcludePatterns(patterns: string[] | undefined): void {
+    const before = this.#workspaceExclude
     try {
       if (!Array.isArray(patterns)) {
         this.#workspaceExclude = undefined
@@ -494,10 +500,13 @@ export class ProjectsManager extends AutoDispose {
       }
       logger.debug`set workspace exclude patterns: ${normalizedPatterns}`
       this.#workspaceExclude = picomatch(normalizedPatterns, { dot: true })
-      this.clearCaches()
     } catch (e) {
       logger.warn('Failed to set workspace exclude patterns', { error: e })
       this.#workspaceExclude = undefined
+    } finally {
+      if (before !== this.#workspaceExclude) {
+        this.clearCaches()
+      }
     }
   }
 
@@ -684,6 +693,31 @@ export class ProjectsManager extends AutoDispose {
   }
 
   /**
+   * Returns all projects that include the given document:
+   * the owner and the projects that have it in their include paths.
+   * Returns an empty array if the document is excluded.
+   *
+   * The result is cached until projects change, do not mutate it.
+   */
+  projectsForDocument(document: LangiumDocument | URI | string): ProjectData[] {
+    return getOrCreate(this.#uriToProjects, normalizeUri(document), (uri) => {
+      const found = [] as ProjectData[]
+      if (this.isExcluded(uri)) {
+        return found
+      }
+      for (const projectId of this.all) {
+        if (this.isIncluded(projectId, uri)) {
+          found.push(this.getProject(projectId))
+        }
+      }
+      if (logger.isEnabledFor('trace')) {
+        logger.trace`projects including ${uri.toString()}: ${found.map(p => p.id)}`
+      }
+      return found
+    })
+  }
+
+  /**
    * Registers likec4 project by config file.
    */
   async registerConfigFile(configUri: URI, cancelToken?: Cancellation.CancellationToken): Promise<ProjectData> {
@@ -789,20 +823,20 @@ export class ProjectsManager extends AutoDispose {
     this.notifyListeners()
 
     // Projects around a nested project change their documents too, so they are rebuilt as well
-    const affected = this.#projects.filter(p => p.id === project.id || project.folder.startsWith(p.folder))
-    for (const { id } of affected) {
-      await this.rebuildProject(id, cancelToken).catch(error => {
-        if (isOperationCancelled(error)) {
-          return Promise.reject(error)
-        }
-        logger.warn('Failed to rebuild project {projectId} after config change', {
-          projectId: id,
-          error,
-        })
-        // ignore error, we logged it
-        return Promise.resolve()
+    const affected = this.#projects
+      .filter(p => p.id === project.id || project.folder.startsWith(p.folder))
+      .map(p => p.id)
+    await this.rebuildProjects(affected, cancelToken).catch(error => {
+      if (isOperationCancelled(error)) {
+        return Promise.reject(error)
+      }
+      logger.warn('Failed to rebuild projects {projects} after config change', {
+        projects: affected,
+        error,
       })
-    }
+      // ignore error, we logged it
+      return Promise.resolve()
+    })
     return project
   }
 
@@ -822,7 +856,8 @@ export class ProjectsManager extends AutoDispose {
       return undefined
     }
     const hasThisDoc = isParentFolderFor(uri)
-    // first check if the document is part of the project
+
+    // first find the first parent project
     return this.#projects.find(hasThisDoc)
       // Otherwise, check if the document is included by any project
       ?? this.#projects.find(includes(uri))
@@ -951,19 +986,22 @@ export class ProjectsManager extends AutoDispose {
     return id
   }
 
-  public async rebuildProject(projectId: ProjectId, cancelToken?: Cancellation.CancellationToken): Promise<void> {
-    const project = this.#projects.find(p => p.id === projectId)
-    if (!project) {
-      if (projectId !== ProjectsManager.DefaultProjectId) {
-        logger.warn`Project ${projectId} not found, rebuilding all`
-      } else {
-        logger.info`Rebuilding all documents `
+  public async rebuildProjects(projectIds: ProjectId[], cancelToken?: Cancellation.CancellationToken): Promise<void> {
+    const projects = projectIds.flatMap(id => {
+      if (id === ProjectsManager.DefaultProjectId) {
+        return this.getProject(id)
       }
+      return this.#projects.find(p => p.id === id) ?? []
+    })
+    if (projects.length === 0) {
+      logger.info`Rebuilding all documents `
       return await this.services.workspace.WorkspaceManager.rebuildAll(cancelToken)
     }
 
-    const log = logger.getChild(project.id)
-    const _includes = (doc: DocOrUri) => includes(project, normalizeUri(doc))
+    const _includes = (doc: LangiumDocument) => {
+      const uri = normalizeUri(doc.uri)
+      return projects.some(project => isInScope(project, uri))
+    }
 
     const docs = this.services.workspace.LangiumDocuments
       .sorted
@@ -971,16 +1009,16 @@ export class ProjectsManager extends AutoDispose {
       .map(doc => doc.uri)
     // If no documents are found, return early
     if (docs.length === 0) {
-      log.trace`no documents found for project ${project.id}, skipping rebuild`
+      logger.trace`no documents found for projects ${projects.map(p => p.id)}, skipping rebuild`
       return
     }
 
-    log.info`rebuild project (documents: ${docs.length})`
+    logger.info`rebuild projects (documents: ${docs.length})`
     this.clearCaches()
     await this.services.workspace.DocumentBuilder
       .update(docs, [], cancelToken)
       .catch(error => {
-        log.warn('Failed to rebuild project', {
+        logger.warn('Failed to rebuild project', {
           error,
         })
       })

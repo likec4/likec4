@@ -69,7 +69,7 @@ export interface LikeC4DiagnosticsOptions {
   scope?: 'workspace' | 'included' | undefined
 }
 
-export class LikeC4 {
+export class LikeC4 implements AsyncDisposable {
   protected readonly langium: LikeC4Langium
 
   protected readonly logger: Logger
@@ -211,7 +211,7 @@ Please specify a project folder`)
    */
   async diagrams(project?: string | undefined): Promise<LayoutedView[]> {
     const projectId = this.ensureProjectId(project)
-    return await this.viewsService.diagrams(projectId as ProjectId)
+    return await this.viewsService.diagrams(projectId)
   }
 
   /**
@@ -692,7 +692,7 @@ Please specify a project folder`)
     await this.languageServices.dispose()
   }
 
-  async [Symbol.asyncDispose]() {
+  async [Symbol.asyncDispose](): Promise<void> {
     await this.dispose()
   }
 }

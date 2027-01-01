@@ -24,7 +24,7 @@ import {
 import { LikeC4Model } from '@likec4/core/model'
 import { loggable } from '@likec4/log'
 import { TextDocument, URI } from 'langium'
-import { filter, flatMap, hasAtLeast, indexBy, map, pipe, prop } from 'remeda'
+import { entries, filter, flatMap, hasAtLeast, indexBy, map, pipe, prop } from 'remeda'
 import { DiagnosticSeverity } from 'vscode-languageserver-types'
 import { type LikeC4LangiumDocument, isLikeC4LangiumDocument } from './ast'
 import { logger as mainLogger } from './logger'
@@ -50,7 +50,7 @@ export interface LikeC4ProjectData {
   readonly config: Readonly<LikeC4ProjectConfig>
 }
 
-export interface LikeC4LanguageServices {
+export interface LikeC4LanguageServices extends AsyncDisposable {
   readonly views: LikeC4Views
   readonly builder: LikeC4ModelBuilder
   readonly workspaceUri: URI
@@ -70,16 +70,6 @@ export interface LikeC4LanguageServices {
    * Returns all projects with relevant documents
    */
   projects(): NonEmptyArray<LikeC4ProjectData>
-
-  /**
-   * Returns project by ID, returns default project if no ID is specified
-   */
-  project(projectId?: ProjectId): LikeC4ProjectData
-
-  /**
-   * Computes and layouts projects overview - a special diagram
-   * that shows all projects and their relationships
-  }>
 
   /**
    * Returns project by ID, returns default project if no ID is specified
@@ -259,31 +249,21 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     const projectsManager = this.services.shared.workspace.ProjectsManager
     const langiumDocuments = this.services.shared.workspace.LangiumDocuments
     // Documents grouped by owner project
-    const ownedDocuments = langiumDocuments.groupedByProject()
-
-    const projectsWithDocs = [] as LikeC4ProjectData[]
-    for (const id of projectsManager.all) {
-      const { folderUri, config, includePaths } = projectsManager.getProject(id)
-      let docs: ReadonlyArray<LikeC4LangiumDocument>
-      if (includePaths) {
-        // Included documents are owned by another project,
-        // check each document without re-assigning its project
-        docs = langiumDocuments.userDocuments.filter(doc => projectsManager.isIncluded(id, doc))
-      } else {
-        docs = ownedDocuments[id] ?? []
-      }
-      if (docs.length === 0) {
-        continue
-      }
-      projectsWithDocs.push({
-        id,
-        folder: folderUri,
-        path: this.workspaceManager.relativePath(folderUri),
-        title: config.title ?? config.name,
-        documents: map(docs, prop('uri')),
-        config,
-      })
-    }
+    const projectsWithDocs = pipe(
+      langiumDocuments.groupedByProject(),
+      entries(),
+      map(([projectId, docs]): LikeC4ProjectData => {
+        const { folderUri, config } = projectsManager.getProject(projectId)
+        return ({
+          id: projectId,
+          folder: folderUri,
+          title: config.title ?? config.name,
+          path: this.workspaceManager.relativePath(folderUri),
+          config: config,
+          documents: map(docs, prop('uri')),
+        })
+      }),
+    )
     if (hasAtLeast(projectsWithDocs, 1)) {
       return projectsWithDocs
     }
@@ -366,9 +346,17 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     options: ProjectsOverviewOptions | undefined,
     cancelToken?: CancellationToken,
   ): Promise<ComputedProjectsView> {
+    const langiumDocuments = this.services.shared.workspace.LangiumDocuments
+
+    const hasDocuments = (project: ProjectId) => langiumDocuments.projectDocuments(project).length > 0
+
     const allProjects = this.services.shared.workspace.ProjectsManager.all
+
     const models = [] as LikeC4Model[]
     for (const project of allProjects) {
+      if (!hasDocuments(project)) {
+        continue
+      }
       const model = await this.builder.computeModel(project, cancelToken)
       if (cancelToken?.isCancellationRequested) {
         throw new Error('Operation cancelled')
@@ -531,6 +519,10 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     } finally {
       logger.debug('LikeC4LanguageServices disposed')
     }
+  }
+
+  [Symbol.asyncDispose](): PromiseLike<void> {
+    return this.dispose()
   }
 }
 

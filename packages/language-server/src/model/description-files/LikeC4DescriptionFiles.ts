@@ -220,9 +220,11 @@ export class LikeC4DescriptionFiles extends AutoDispose {
         continue
       }
       for (const doc of file.referencedBy) {
-        hotify.push({
-          projectId: this.services.shared.workspace.ProjectsManager.ownerProjectId(doc),
-          doc: doc,
+        this.services.shared.workspace.ProjectsManager.projectsForDocument(doc).forEach(project => {
+          hotify.push({
+            projectId: project.id,
+            doc,
+          })
         })
       }
       // Clear cache entry

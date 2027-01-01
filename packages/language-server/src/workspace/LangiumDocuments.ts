@@ -1,10 +1,10 @@
-import type { NonEmptyArray, ProjectId } from '@likec4/core'
+import type { NonEmptyReadonlyArray, ProjectId } from '@likec4/core'
 import type { LangiumDocument, Stream, URI } from 'langium'
 import type { LikeC4SharedServices } from '../module'
 import type { ProjectsManager } from './ProjectsManager'
 import { getOrCreate, onNextTick } from '@likec4/core/utils'
 import { DefaultLangiumDocuments, stream } from 'langium'
-import { groupBy, map, pipe, prop } from 'remeda'
+import { hasAtLeast, pipe, reduce } from 'remeda'
 import { type LikeC4LangiumDocument, isLikeC4UserDocument } from '../ast'
 import { compareByUri } from '../utils/compareByUri'
 
@@ -34,7 +34,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
   private cache = {
     sorted: null as LangiumDocument[] | null,
     allLikeC4: null as LikeC4LangiumDocument[] | null,
-    onlyIncluded: null as LikeC4LangiumDocument[] | null,
+    userDocuments: null as LikeC4LangiumDocument[] | null,
     byProject: new Map<ProjectId, LikeC4LangiumDocument[]>(),
   }
 
@@ -65,7 +65,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
    * !Important: Does not ensure project ID is set for each document
    */
   get userDocuments(): readonly LikeC4LangiumDocument[] {
-    return this.cache.onlyIncluded ??= this.sorted.filter((doc): doc is LikeC4LangiumDocument =>
+    return this.cache.userDocuments ??= this.sorted.filter((doc): doc is LikeC4LangiumDocument =>
       isLikeC4UserDocument(doc) && !this.projectsManager.isExcluded(doc)
     )
   }
@@ -77,7 +77,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
   override get all(): Stream<LangiumDocument> {
     return stream(this.sorted).map(doc => {
       if (isLikeC4UserDocument(doc)) {
-        doc.likec4ProjectId = this.projectsManager.ownerProjectId(doc)
+        doc.likec4ProjectId ??= this.projectsManager.ownerProjectId(doc)
       }
       return doc
     })
@@ -86,7 +86,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
   private resetCaches(): void {
     this.cache.sorted = null
     this.cache.allLikeC4 = null
-    this.cache.onlyIncluded = null
+    this.cache.userDocuments = null
     this.cache.byProject.clear()
   }
 
@@ -95,8 +95,8 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
       // Set project ID
       document.likec4ProjectId = this.projectsManager.ownerProjectId(document)
     }
-    super.addDocument(document)
     this.resetCaches()
+    super.addDocument(document)
   }
 
   override deleteDocument(uri: URI): LangiumDocument | undefined {
@@ -129,15 +129,16 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
     )
   }
 
-  groupedByProject(): Record<ProjectId, NonEmptyArray<LikeC4LangiumDocument>> {
-    const projects = this.services.workspace.ProjectsManager
+  groupedByProject(): Record<ProjectId, NonEmptyReadonlyArray<LikeC4LangiumDocument>> {
     return pipe(
-      this.userDocuments,
-      map(doc => {
-        doc.likec4ProjectId = projects.ownerProjectId(doc)
-        return doc
-      }),
-      groupBy(prop('likec4ProjectId')),
+      this.services.workspace.ProjectsManager.all,
+      reduce((acc, projectId) => {
+        const docs = this.projectDocuments(projectId)
+        if (hasAtLeast(docs, 1)) {
+          acc[projectId] = docs
+        }
+        return acc
+      }, {} as Record<ProjectId, NonEmptyReadonlyArray<LikeC4LangiumDocument>>),
     )
   }
 

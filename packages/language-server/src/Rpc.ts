@@ -132,7 +132,7 @@ export class Rpc extends AutoDispose {
           logger.debug`cleanCaches: ${cleanCaches}`
           if (projectId) {
             workspace.ManualLayouts.clearCaches()
-            await workspace.ProjectsManager.rebuildProject(projectId as ProjectId)
+            await workspace.ProjectsManager.rebuildProjects([projectId as ProjectId])
           } else {
             await workspace.WorkspaceManager.rebuildAll()
           }
