@@ -67,7 +67,7 @@ import {
   ProjectFolder,
   uriPathForMatcher,
 } from './Project'
-import { ProjectsSnapshot } from './ProjectsSnapshot'
+import { ProjectsState } from './ProjectsState'
 
 const logger = mainLogger.getChild('projects')
 
@@ -173,7 +173,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
   /**
    * The projects built from {@link #sources}, replaced on every change
    */
-  #snapshot: ProjectsSnapshot | undefined = undefined
+  #current: ProjectsState | undefined = undefined
 
   constructor(protected services: LikeC4SharedServices, settings?: WorkspaceSettings) {
     super(services)
@@ -186,7 +186,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
           await this.#reloadQueue.onIdle()
         }
         this.#sources = []
-        this.#snapshot = undefined
+        this.#current = undefined
         this.#updateListeners.length = 0
       }),
     )
@@ -219,29 +219,29 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
   /**
    * The current projects
    */
-  get #state(): ProjectsSnapshot {
-    const snapshot = this.#snapshot
+  get #state(): ProjectsState {
+    const current = this.#current
     // Built again once the workspace folder is known: the default project is in it
-    if (!snapshot || (!snapshot.workspaceReady && this.services.workspace.WorkspaceManager.isReady)) {
+    if (!current || (!current.workspaceReady && this.services.workspace.WorkspaceManager.isReady)) {
       return this.#rebuild()
     }
-    return snapshot
+    return current
   }
 
   /**
    * Builds the projects from {@link #sources}.
-   * The projects that did not change are taken from the previous snapshot.
+   * The projects that did not change are taken from the previous state.
    */
-  #rebuild(): ProjectsSnapshot {
+  #rebuild(): ProjectsState {
     const workspaceReady = this.services.workspace.WorkspaceManager.isReady
-    return this.#snapshot = new ProjectsSnapshot({
+    return this.#current = new ProjectsState({
       sources: this.#sources,
       workspaceFolder: workspaceReady ? this.getWorkspaceFolder() : URI.file('/'),
       workspaceReady,
       workspaceExclude: this.#workspaceExclude,
       configuredDefault: this.#defaultFromSettings,
       host: this,
-      previous: this.#snapshot,
+      previous: this.#current,
     })
   }
 
@@ -290,7 +290,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
     } finally {
       if (before !== this.#workspaceExclude) {
         // every project is created again with the new patterns
-        this.#snapshot = undefined
+        this.#current = undefined
       }
     }
   }

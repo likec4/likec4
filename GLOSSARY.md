@@ -1,6 +1,7 @@
 # LikeC4
 
-The language of LikeC4: what we call the parts of an architecture model, its views, and the changes to both.
+The language of LikeC4: what we call the parts of an architecture model, its views, the changes to both,
+and the projects they are kept in.
 Use these words in code, docs, UI texts and commits.
 
 ## Language
@@ -67,3 +68,33 @@ _Avoid_: Drift
 
 **Compare diff**:
 Looking at the model before and after a diff: as-is, changes, to-be. "Compare model" is also fine.
+
+### Projects
+
+**Project**:
+A folder with a config file (`likec4.config.*` or `.likec4rc`), everything below it and its include paths.
+One project gives one model.
+_Avoid_: Workspace (that is the folder opened in the editor or given to the CLI, it may hold several projects)
+
+**Default project**:
+The project of the documents that no project has in its folder or include paths. It has no config file.
+
+**Nested project**:
+A project in the folder of another project. Its documents are not documents of the project around it.
+
+**Include path**:
+An additional folder the project takes documents from (`include.paths` in the config), usually outside of its own folder.
+Several projects may have the same include path.
+
+**Include**:
+A project includes a document when the document is part of its model: it is in the project folder (but not
+in a nested project) or in an include path, and no `exclude` pattern of the config or of the editor settings matches it.
+Several projects may include the same document.
+_Avoid_: "belongs to", "owned by" (that is the owner)
+
+**Owner**:
+The project a document is linked in: the references in it are resolved among the elements of this project.
+A document has exactly one owner, also when several projects include it, and when none does.
+
+**Excluded document**:
+A document that no project includes. It is not validated and is part of no model.

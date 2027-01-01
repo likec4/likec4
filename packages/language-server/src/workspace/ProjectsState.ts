@@ -41,7 +41,7 @@ export interface Membership {
 
 const NoMembership: Membership = { owner: null, projects: [] }
 
-export interface ProjectsSnapshotParams {
+export interface ProjectsStateParams {
   /**
    * What the projects are registered with, in the projects order
    */
@@ -58,16 +58,16 @@ export interface ProjectsSnapshotParams {
   configuredDefault: ProjectId | undefined
   host: ProjectHost
   /**
-   * The projects that did not change are taken from the previous snapshot
+   * The projects that did not change are taken from the previous state
    */
-  previous: ProjectsSnapshot | undefined
+  previous: ProjectsState | undefined
 }
 
 /**
- * All projects at a moment, immutable. Any change of the projects gives a new snapshot,
+ * All projects at a moment, immutable. Any change of the projects gives a new state,
  * so the answers kept here never have to be cleared.
  */
-export class ProjectsSnapshot {
+export class ProjectsState {
   /**
    * Registered projects, in the projects order (deepest first)
    */
@@ -99,7 +99,7 @@ export class ProjectsSnapshot {
     configuredDefault,
     host,
     previous,
-  }: ProjectsSnapshotParams) {
+  }: ProjectsStateParams) {
     this.workspaceReady = workspaceReady
 
     const create = (source: ProjectSource, around: ProjectSurroundings): Project => {

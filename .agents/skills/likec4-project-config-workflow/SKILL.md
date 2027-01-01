@@ -9,7 +9,7 @@ Project ownership and exclusion rules are subtle. Preserve the distinction betwe
 
 ## Ground rules
 
-- Start in `packages/language-server/src/workspace/`: `Project.ts` answers what a project includes, `ProjectsSnapshot.ts` which project owns a document, `ProjectsManager.ts` registers and reloads the projects.
+- Start in `packages/language-server/src/workspace/`: `Project.ts` answers what a project includes, `ProjectsState.ts` which project owns a document, `ProjectsManager.ts` registers and reloads the projects.
 - A `Project` is immutable: a change of a config, or of the projects around, replaces the instance. Do not add caches that have to be cleared when projects change.
 - Check callers in `WorkspaceManager.ts`, `LangiumDocuments.ts`, and model parsing before changing semantics.
 - Prefer focused `ProjectsManager.spec.ts` coverage before implementation.
