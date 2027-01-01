@@ -243,6 +243,13 @@ export function LikeC4VitePlugin({
   const pendingResults = new Map<string, { result: VirtualModuleLoadResult; epoch: number }>()
   let modelEpoch = 0
 
+  /**
+   * Modules loaded at least once (even if the load failed).
+   * Vite adds the targets of dynamic imports to the module graph before anything loads them,
+   * so being imported does not mean being used: e.g. `likec4:dot/<projectId>` of a page that was never opened.
+   */
+  const requestedModules = new Set<string>()
+
   const mainPlugin: Plugin = {
     name: VITE_PLUGIN_LIKEC4,
 
@@ -333,6 +340,7 @@ export function LikeC4VitePlugin({
         id: /^\0likec4:/,
       },
       async handler(id) {
+        requestedModules.add(id)
         const pending = pendingResults.get(id)
         if (pending) {
           pendingResults.delete(id)
@@ -399,7 +407,8 @@ export function LikeC4VitePlugin({
            * @returns `false` if the model changed meanwhile, and the module has to be reloaded again
            */
           const reloadModule = async (id: string): Promise<boolean> => {
-            if (!isModuleImported(server, id)) {
+            // A module that was not requested yet is generated when it is
+            if (!requestedModules.has(id) || !isModuleImported(server, id)) {
               return true
             }
             const epoch = modelEpoch
