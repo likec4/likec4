@@ -20,12 +20,15 @@ import {
 import { config } from '../config'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
 import { isLikeC4Source } from '../utils.ts'
+import { cacheDirEnv } from './cacheDirEnv.ts'
 import { describeChecked, MINIMUM_NODE_MAJOR, PREFERRED_NODE_MAJOR } from './resolveNodeRuntime.ts'
+import { useCacheDir } from './useCacheDir.ts'
 import { useNodeRuntime } from './useNodeRuntime.ts'
 
 const useLanguageClient = defineService(() => {
   const { output } = useExtensionLogger()
   const { resolveNodeRuntime } = useNodeRuntime()
+  const cacheDir = useCacheDir()
 
   const serverModule = vscode.Uri.joinPath(
     extensionContext.value!.extensionUri,
@@ -125,7 +128,7 @@ const useLanguageClient = defineService(() => {
         options.runtime = runtime.command
         options.options = {
           ...options.options,
-          env: { ...options.options?.env, ...runtime.env },
+          env: { ...options.options?.env, ...runtime.env, ...cacheDirEnv(cacheDir) },
         }
       }
       await super.start()

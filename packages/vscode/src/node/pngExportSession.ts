@@ -5,6 +5,7 @@ import type { ExportViewPngParams } from './exportViewPng'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createImageExportSession } from '@likec4/cli-services'
+import { cacheDirEnv } from './cacheDirEnv'
 import { exportViewPng } from './exportViewPng'
 import { resolveLikec4Cli, resolveNodeBinary } from './resolveLikec4Cli'
 
@@ -41,6 +42,7 @@ export const pngExportSessions = createImageExportSession<SessionRenderParams>({
           version: cli.version,
           source: cli.source,
           stamp: await fileStamp(cli.entry),
+          env: cacheDirEnv(params.cacheDir),
         }
       case 'command': {
         const cwd = cli.cwd ?? params.workspacePath
@@ -52,6 +54,7 @@ export const pngExportSessions = createImageExportSession<SessionRenderParams>({
           cwd,
           source: cli.source,
           stamp: await fileStamp(stampPath),
+          env: cacheDirEnv(params.cacheDir),
         }
       }
     }

@@ -40,6 +40,8 @@ export type LikeC4Command =
     source?: string | undefined
     /** mtime and size of the file that changes when this CLI is replaced. */
     stamp?: string | undefined
+    /** Additional environment variables. */
+    env?: Record<string, string> | undefined
   }
   | {
     kind: 'command'
@@ -49,6 +51,8 @@ export type LikeC4Command =
     source?: string | undefined
     /** mtime and size of the file that changes when this CLI is replaced. */
     stamp?: string | undefined
+    /** Additional environment variables. */
+    env?: Record<string, string> | undefined
   }
 
 /** Fields every host must provide. Extra host fields ride along on the request type. */
@@ -253,6 +257,7 @@ async function launchLikeC4(command: LikeC4Command, args: readonly string[]): Pr
     preferLocal: true,
     windowsHide: true,
     env: {
+      ...command.env,
       CI: process.env['CI'] ?? '1',
     },
   })

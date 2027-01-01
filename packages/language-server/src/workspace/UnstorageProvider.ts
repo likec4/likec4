@@ -1,6 +1,6 @@
 import type { LikeC4SharedServices } from '../module'
 import { LRUMapWithDelete } from '@likec4/core/utils'
-import { type Storage, createStorage, defineDriver } from 'unstorage'
+import { type Driver, type Storage, createStorage } from 'unstorage'
 import { logger } from '../logger'
 
 export interface UnstorageModuleContext {
@@ -20,7 +20,7 @@ const MEMORY_CAPACITY = 3000
  * Reports (once) when an evicted entry is requested again, i.e. the capacity is not enough.
  * The size alone does not tell it: the storage also fills up with outdated entries during editing.
  */
-const lruDriver = defineDriver(({ capacity }: { capacity: number }) => {
+const lruDriver = ({ capacity }: { capacity: number }): Driver => {
   let data = new LRUMapWithDelete<string, any>(capacity)
   // `LRUMapWithDelete` keeps references to the removed values until their slots are reused,
   // so they are released explicitly here and in `removeItem`
@@ -69,7 +69,7 @@ const lruDriver = defineDriver(({ capacity }: { capacity: number }) => {
     clear,
     dispose: clear,
   }
-})
+}
 
 export const MemoryUnstorage: UnstorageModuleContext = {
   unstorage: () => createStorage({ driver: lruDriver({ capacity: MEMORY_CAPACITY }) }),

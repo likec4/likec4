@@ -3,8 +3,9 @@
 import type { ExportViewPngParams } from './exportViewPng'
 import { copyPngToClipboard } from './copyPngToClipboard'
 import { pngExportSessions } from './pngExportSession'
+import { useCacheDir } from './useCacheDir'
 
-export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs'> & {
+export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs' | 'cacheDir'> & {
   /**
    * Minutes to keep the CLI and browser open for the next export.
    * `0` or omitted exports once and exits.
@@ -26,6 +27,7 @@ export type RenderViewPngResult = {
 export async function renderViewPng(params: RenderViewPngParams): Promise<RenderViewPngResult> {
   const rendered = await pngExportSessions.render({
     ...params,
+    cacheDir: useCacheDir(),
     sessionTimeoutMinutes: params.sessionTimeoutMinutes ?? 0,
   })
   return {

@@ -1,5 +1,4 @@
 import type { LikeC4Langium } from '../common/LikeC4'
-import { join } from 'node:path'
 import { WithFileSystem, WithLikeC4ManualLayouts, WithUnstorageCache } from '@likec4/language-server/filesystem'
 import {
   createLanguageServices as createCustomLanguageServices,
@@ -13,7 +12,6 @@ import { rootLogger } from '@likec4/log'
 import defu from 'defu'
 import { isTruthy } from 'remeda'
 import k from 'tinyrainbow'
-import packageJson from '../../package.json' with { type: 'json' }
 
 export type CreateLanguageServiceOptions = {
   /**
@@ -79,9 +77,7 @@ export function createLanguageServices(
         ...WithFileSystem(options.watch),
         ...options.manualLayouts ? WithLikeC4ManualLayouts : NoLikeC4ManualLayouts,
       }),
-      // Layouts depend on the version of LikeC4 and on Graphviz, but their keys have neither
-      ...(isTruthy(options.cacheDir) &&
-        WithUnstorageCache(join(options.cacheDir, `${packageJson.version}-${useDotBin ? 'binary' : 'wasm'}`))),
+      ...(isTruthy(options.cacheDir) && WithUnstorageCache(options.cacheDir)),
       ...WithGraphviz(useDotBin ? new GraphvizBinaryAdapter() : new GraphvizWasmAdapter()),
       workspaceSettings: {
         includeProjects: options.includeProjects,

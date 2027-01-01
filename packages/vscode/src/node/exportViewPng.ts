@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import spawn, { SubprocessError } from 'nano-spawn'
 import { Likec4CliNotFoundError } from '../likec4CliNotFoundError'
 import { type PngExportNotation, pngExportNotationArgs } from '../pngExportNotation'
+import { cacheDirEnv } from './cacheDirEnv'
 import {
   type ResolvedLikec4Cli,
   describeLikec4Cli,
@@ -27,6 +28,8 @@ export type ExportViewPngParams = {
   cliPath?: string | undefined
   /** `likec4.export.notation.*` */
   notation?: PngExportNotation | undefined
+  /** Directory with layouts shared with the language server, see `useCacheDir`. */
+  cacheDir?: string | undefined
   /** Extra CLI args (tests / advanced). */
   extraArgs?: string[] | undefined
 }
@@ -105,6 +108,7 @@ async function runCli(cli: ResolvedLikec4Cli, exportArgs: string[], params: Expo
     cwd: params.workspacePath,
     timeout: EXPORT_PROCESS_TIMEOUT_MS,
     env: {
+      ...cacheDirEnv(params.cacheDir),
       // Avoid interactive prompts from ensure-libs when deps are missing.
       CI: process.env['CI'] ?? '1',
     },

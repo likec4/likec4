@@ -128,6 +128,9 @@ export const publicDir = {
 export const cacheDir = {
   string: true,
   desc: 'directory to keep computed layouts between runs (kept in memory by default)',
+  // Set by the VSCode extension: an older CLI would fail on an unknown option, but ignores the variable.
+  // Without `default: undefined`, as yargs would call `coerce` with it
+  ...(process.env['LIKEC4_CACHE_DIR'] && { default: process.env['LIKEC4_CACHE_DIR'] }),
   normalize: true,
   nargs: 1,
   coerce: resolve,
