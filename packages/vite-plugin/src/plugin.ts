@@ -182,6 +182,23 @@ export function LikeC4VitePlugin({
   }
 
   /**
+   * Whether the plugin works with the project, see {@link LikeC4VitePluginOptions.includeProjects}.
+   * Not limited with the deprecated `languageServices` option.
+   */
+  function isProjectIncluded(projectId: ProjectId): boolean {
+    if (!instance) {
+      return true
+    }
+    try {
+      // Same check as in `generate`. Not `instance.projects()`: it misses projects without own documents
+      instance.ensureProjectId(projectId)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /**
    * Generates code of the virtual module by its resolved id
    */
   async function generate(id: string): Promise<VirtualModuleLoadResult | null> {
@@ -379,31 +396,33 @@ export function LikeC4VitePlugin({
           /**
            * Reloads the module in every environment that imports it,
            * but only where the served code differs from the generated one
+           * @returns `false` if the model changed meanwhile, and the module has to be reloaded again
            */
           const reloadModule = async (id: string): Promise<boolean> => {
             if (!isModuleImported(server, id)) {
-              return false
+              return true
             }
             const epoch = modelEpoch
             try {
               const result = await generate(id)
               if (!result || epoch !== modelEpoch) {
                 pendingResults.delete(id)
-                return false
+                return epoch === modelEpoch
               }
               const hash = codeHash(codeOf(result))
               if (!hasOutdatedModule(server, id, hash)) {
                 // drop the result of a change that was reverted before the module was loaded
                 pendingResults.delete(id)
                 logger.trace(k.dim('unchanged ') + id.slice(1))
-                return false
+                return true
               }
               pendingResults.set(id, { result, epoch })
-              return await reloadModuleInEnvironments(server, id, hash)
+              await reloadModuleInEnvironments(server, id, hash)
+              return true
             } catch (err) {
               pendingResults.delete(id)
               logger.error(loggable(err))
-              return false
+              return epoch === modelEpoch
             }
           }
 
@@ -424,53 +443,64 @@ export function LikeC4VitePlugin({
             return true
           }
 
-          const reloadAllProjects = limitFunction(async () => {
-            if (hasErrors()) {
+          // Updates not yet applied: kept while the workspace has validation errors, or if the model changes
+          // during the reload. The next event may be about another project, so it does not cover them.
+          let isProjectsListOutdated = false
+          const outdatedProjects = new Set<ProjectId>()
+          let isStopped = false
+
+          const reloadOutdated = limitFunction(async () => {
+            if (isStopped || hasErrors()) {
               return
             }
-            logger.trace(
-              k.dim('onProjectsUpdate - change detected'),
-            )
-            for (const module of virtuals.values()) {
-              if (module.hmr) {
-                await reloadModule(toVirtualId(module.name))
+            if (isProjectsListOutdated) {
+              isProjectsListOutdated = false
+              logger.trace(
+                k.dim('onProjectsUpdate - change detected'),
+              )
+              for (const module of virtuals.values()) {
+                if (module.hmr && !await reloadModule(toVirtualId(module.name))) {
+                  isProjectsListOutdated = true
+                }
               }
             }
-          }, { concurrency: 1 })
-
-          const reloadModels = limitFunction(async (projects: ReadonlySet<ProjectId>) => {
-            if (hasErrors()) {
-              return
-            }
-            for (const projectId of projects) {
+            for (const projectId of [...outdatedProjects]) {
+              outdatedProjects.delete(projectId)
               logger.trace(
                 k.dim('onModelParsed project') + ' ' + k.cyan(projectId),
               )
               for (const module of projectVirtuals.values()) {
-                if (module.hmr) {
-                  await reloadModule(toVirtualId(module.name, projectId))
+                if (module.hmr && !await reloadModule(toVirtualId(module.name, projectId))) {
+                  outdatedProjects.add(projectId)
                 }
               }
             }
+            if (isProjectsListOutdated || outdatedProjects.size > 0) {
+              scheduleReload()
+            }
           }, { concurrency: 1 })
+
+          const scheduleReload = batched(reloadOutdated)
 
           disposeOnStop(
             () => {
-              reloadAllProjects.clearQueue()
-              reloadModels.clearQueue()
+              isStopped = true
+              reloadOutdated.clearQueue()
             },
             likec4.projectsManager.onProjectsUpdate(() => {
               modelEpoch++
+              isProjectsListOutdated = true
+              scheduleReload()
             }),
-            likec4.projectsManager.onProjectsUpdate(
-              onProjectsUpdateBatched(reloadAllProjects),
-            ),
-            likec4.builder.onModelParsed(() => {
+            likec4.builder.onModelParsed((projectId) => {
+              // A change in an excluded project is also reported for the projects that import from it
+              if (!isProjectIncluded(projectId)) {
+                return
+              }
               modelEpoch++
+              outdatedProjects.add(projectId)
+              scheduleReload()
             }),
-            likec4.builder.onModelParsed(
-              onModelParsedBatched(reloadModels),
-            ),
           )
         }
       },
@@ -497,9 +527,10 @@ export function LikeC4VitePlugin({
   ]
 }
 
-function onProjectsUpdateBatched(
-  callback: () => Promise<void>,
-): () => void {
+/**
+ * Batches the calls that come close to each other into one
+ */
+function batched(callback: () => Promise<void>): () => void {
   return funnel(
     () => {
       callback().catch((error) => {
@@ -507,27 +538,6 @@ function onProjectsUpdateBatched(
       })
     },
     {
-      minGapMs: 300,
-      triggerAt: 'both',
-    },
-  ).call
-}
-
-function onModelParsedBatched(
-  callback: (projects: ReadonlySet<ProjectId>) => Promise<void>,
-): (project: ProjectId) => void {
-  return funnel(
-    (accumulator: Set<ProjectId>) => {
-      callback(accumulator).catch((error) => {
-        logger.error(loggable(error))
-      })
-    },
-    {
-      reducer: (accumulator, project: ProjectId) => {
-        accumulator ??= new Set<ProjectId>()
-        accumulator.add(project)
-        return accumulator
-      },
       triggerAt: 'end',
       minQuietPeriodMs: 50,
       maxBurstDurationMs: 300,
