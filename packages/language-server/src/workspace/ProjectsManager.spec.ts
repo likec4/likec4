@@ -1362,6 +1362,107 @@ describe('ProjectsManager', () => {
     })
   })
 
+  describe('dependencies of a project', () => {
+    it('resolves a name from dependencies to the project at the folder of the entry', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+
+      const shared = await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('libs/shared') })
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../libs/shared' } },
+        ...folderAt('one'),
+      })
+      // the same project under another name
+      const two = await projectsManager.registerProject({
+        config: { name: 'two', dependencies: { base: '..\\libs\\shared\\' } },
+        ...folderAt('two'),
+      })
+
+      expect(one.dependency('common')).toBe(shared)
+      expect(two.dependency('base')).toBe(shared)
+      // the name of one project means nothing in the other
+      expect(one.dependency('base')).toBeUndefined()
+    })
+
+    it('resolves a name without an entry to the project of the workspace with this id', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+
+      const shared = await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { other: '../other' } },
+        ...folderAt('one'),
+      })
+      const plain = await projectsManager.registerProject({ config: { name: 'plain' }, ...folderAt('plain') })
+
+      expect(one.dependency('shared')).toBe(shared)
+      expect(plain.dependency('shared')).toBe(shared)
+      expect(plain.dependency('unknown')).toBeUndefined()
+      // the default project has no config, so it has the names of the workspace only
+      expect(projectsManager.getProject('default' as ProjectId).dependency('shared')).toBe(shared)
+    })
+
+    it('prefers the entry to the project with the same name', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      const next = await projectsManager.registerProject({ config: { name: 'shared-next' }, ...folderAt('next') })
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { shared: '../next', missing: '../nothing-here' } },
+        ...folderAt('one'),
+      })
+      await projectsManager.registerProject({ config: { name: 'missing' }, ...folderAt('missing') })
+
+      expect(one.dependency('shared')).toBe(next)
+      // an entry that leads to no project is not looked up by name
+      expect(one.dependency('missing')).toBeUndefined()
+    })
+
+    it('follows the projects', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../shared' } },
+        ...folderAt('one'),
+      })
+      expect(one.dependency('common')).toBeUndefined()
+
+      const shared = await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      expect(one.dependency('common')).toBe(shared)
+
+      // the project at the folder is replaced, also when it gets another name
+      const renamed = await projectsManager.registerProject({ config: { name: 'renamed' }, ...folderAt('shared') })
+      expect(renamed).not.toBe(shared)
+      expect(one.dependency('common')).toBe(renamed)
+
+      // the entry is removed from the config
+      const changed = await projectsManager.registerProject({ config: { name: 'one' }, ...folderAt('one') })
+      expect(changed.dependency('common')).toBeUndefined()
+      expect(changed.dependency('renamed')).toBe(renamed)
+    })
+
+    it('exports its root elements', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument, validateAll } = t
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../shared' } },
+        ...folderAt('one'),
+      })
+      await addDocument(
+        'shared/model.c4',
+        'specification { element component } model { component api { component handler } component db }',
+      )
+      await validateAll()
+
+      expect(one.dependency('common')?.exports.map(el => el.name).toArray()).toEqual(['api', 'db'])
+      expect(one.exports.toArray()).toEqual([])
+    })
+  })
+
   describe('project of a document', () => {
     it('follows the projects without a rebuild', async ({ expect }) => {
       await using t = await createMultiProjectTestServices({})

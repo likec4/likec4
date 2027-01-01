@@ -6,7 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ProjectId } from '@likec4/core/types'
-import type { URI } from 'langium'
+import { type URI, UriUtils } from 'langium'
 import { unique } from 'remeda'
 import { isLikeC4Builtin } from '../likec4lib'
 import {
@@ -80,6 +80,11 @@ export class ProjectsState {
    * for every reference in it, and this spares making a string of the URI each time
    */
   readonly #membershipsOf = new WeakMap<object, Membership>()
+  /**
+   * What the names in the `dependencies` of a project stand for, by the id of the project.
+   * A name that stands for no project is kept with null: it is declared, so it is not looked up elsewhere.
+   */
+  readonly #dependencies = new Map<ProjectId, ReadonlyMap<string, Project | null>>()
 
   constructor({
     sources,
@@ -123,6 +128,35 @@ export class ProjectsState {
       this.#byId.set(project.id, project)
     }
     this.#byId.set(this.default.id, this.default)
+
+    // Resolved here, once for a change of the projects, and not when a reference is linked
+    for (const project of this.registered) {
+      const declared = Object.entries(project.config.dependencies ?? {})
+      if (declared.length === 0) {
+        continue
+      }
+      this.#dependencies.set(
+        project.id,
+        new Map(declared.map(([name, path]) => {
+          const folder = ProjectFolder(UriUtils.resolvePath(project.folderUri, path))
+          return [name, this.registered.find(other => other.folder === folder) ?? null]
+        })),
+      )
+    }
+  }
+
+  /**
+   * The project that the name stands for in `import … from 'name'` of the given project:
+   * - the project at the folder of the `dependencies` entry with this name,
+   *   undefined if there is no project at that folder,
+   * - without an entry, the project of the workspace with this id.
+   */
+  dependency(project: Project, name: string): Project | undefined {
+    const declared = this.#dependencies.get(project.id)?.get(name)
+    if (declared !== undefined) {
+      return declared ?? undefined
+    }
+    return this.#byId.get(name as ProjectId)
   }
 
   get(id: ProjectId): Project | undefined {

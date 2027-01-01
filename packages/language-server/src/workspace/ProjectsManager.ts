@@ -782,6 +782,13 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
     return this.likec4.likec4.DeploymentsIndex.of(project)
   }
 
+  /**
+   * The project a name stands for in the imports of the project, see {@link Project.dependency}
+   */
+  dependencyOf(project: Project, name: string): Project | undefined {
+    return this.#state.dependency(project, name)
+  }
+
   #likec4: LikeC4Services | undefined
   /**
    * Services of the language: what a project has is read from its documents.

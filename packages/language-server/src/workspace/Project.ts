@@ -237,6 +237,7 @@ export interface ProjectHost {
   documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument>
   elementsOf(project: Project): ProjectElements
   deploymentsOf(project: Project): ProjectElements
+  dependencyOf(project: Project, name: string): Project | undefined
 }
 
 /**
@@ -370,6 +371,25 @@ export class Project {
    */
   get deployments(): ProjectElements {
     return this.#host.deploymentsOf(this)
+  }
+
+  /**
+   * What other projects can import from this project: its root elements, their descendants come with them.
+   */
+  get exports(): Stream<AstNodeDescriptionWithFqn> {
+    return this.elements.roots()
+  }
+
+  /**
+   * The project that the name stands for in `import … from 'name'` of this project:
+   * - if the name is in `dependencies` of the config, the project at the folder of the entry
+   *   (undefined when there is no project there, the name is not looked up elsewhere),
+   * - otherwise the project of the workspace with this id.
+   *
+   * Follows the projects as they are now, also when asked from a replaced project.
+   */
+  dependency(name: string): Project | undefined {
+    return this.#host.dependencyOf(this, name)
   }
 
   /**
