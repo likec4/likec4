@@ -6,8 +6,9 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { NonEmptyReadonlyArray } from '@likec4/core'
+import type { ProjectId } from '@likec4/core/types'
 import type { LikeC4LangiumDocument } from '../ast'
-import type { LikeC4Services, LikeC4SharedServices, WorkspaceSettings } from '../module'
+import type { LikeC4Services, LikeC4SharedServices } from '../module'
 import {
   type IncludeConfig,
   type LikeC4ProjectConfig,
@@ -15,7 +16,6 @@ import {
   isLikeC4Config,
   LikeC4ProjectConfigOps,
 } from '@likec4/config'
-import { ProjectId } from '@likec4/core/types'
 import {
   compareNaturalHierarchically,
   delay,
@@ -156,11 +156,6 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
   #updateListeners = [] as Array<() => void>
 
   /**
-   * The single project from {@link WorkspaceSettings.includeProjects}
-   */
-  readonly #defaultFromSettings: ProjectId | undefined
-
-  /**
    * Workspace-level exclude matcher from VS Code settings (likec4.exclude).
    */
   #workspaceExclude: PathMatcher | undefined = undefined
@@ -175,10 +170,8 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    */
   #current: ProjectsState | undefined = undefined
 
-  constructor(protected services: LikeC4SharedServices, settings?: WorkspaceSettings) {
+  constructor(protected services: LikeC4SharedServices) {
     super(services)
-    const [single, ...rest] = settings?.includeProjects ?? []
-    this.#defaultFromSettings = single && rest.length === 0 ? ProjectId(single) : undefined
     this.onDispose(
       Disposable.create(async () => {
         this.cancelScheduledReloads()
@@ -239,7 +232,6 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
       workspaceFolder: workspaceReady ? this.getWorkspaceFolder() : URI.file('/'),
       workspaceReady,
       workspaceExclude: this.#workspaceExclude,
-      configuredDefault: this.#defaultFromSettings,
       host: this,
       previous: this.#current,
     })
@@ -297,16 +289,12 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
 
   /**
    * Returns:
-   *  - configured default project ID if set
    *  - the default project ID if there are no projects.
    *  - the ID of the only project
    *  - undefined if there are multiple projects.
    */
   get defaultProjectId(): ProjectId | undefined {
-    const { configuredDefault, registered } = this.#state
-    if (configuredDefault) {
-      return configuredDefault.id
-    }
+    const { registered } = this.#state
     if (hasAtLeast(registered, 1)) {
       if (registered.length > 1) {
         return undefined
@@ -321,17 +309,10 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
   }
 
   /**
-   * Ids of all projects: the configured default project first (if set), the default project last.
+   * Ids of all projects, the default project is last.
    */
   get all(): NonEmptyReadonlyArray<ProjectId> {
-    const { configuredDefault, registered } = this.#state
-    const ids = map(registered, prop('id'))
-    // if default project is set, ensure it is first
-    const idx = configuredDefault ? ids.indexOf(configuredDefault.id) : -1
-    if (configuredDefault && idx > 0) {
-      ids.splice(idx, 1)
-      ids.unshift(configuredDefault.id)
-    }
+    const ids = map(this.#state.registered, prop('id'))
     return hasAtLeast(ids, 1) ? [...ids, DefaultProjectId] : [DefaultProjectId]
   }
 
@@ -395,7 +376,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    */
   ownerOf(document: DocOrUri): Project {
     const state = this.#state
-    return state.membership(document).owner ?? state.configuredDefault ?? state.default
+    return state.membership(document).owner ?? state.default
   }
 
   /**

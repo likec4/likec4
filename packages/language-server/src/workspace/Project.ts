@@ -181,8 +181,8 @@ export interface ProjectSurroundings {
    */
   readonly nested: ReadonlyArray<ProjectFolder>
   /**
-   * Folders and include paths of all projects. When set, the project also takes
-   * the documents outside of them: the ones that no project has in its folder or include paths.
+   * Folders and include paths of all projects, given to the default project:
+   * it takes the documents outside of them, the ones that no project has in its folder or include paths.
    */
   readonly claimed?: ReadonlyArray<ProjectFolder> | undefined
   /**
@@ -325,6 +325,8 @@ export class Project {
    * Whether the document is part of the model of the project:
    * - it is in the folder, but not in a nested project, or it is in an include path,
    * - and it is not excluded.
+   *
+   * The default project has no folder of its own: it includes what no project has in its folder or include paths.
    */
   includes(document: DocOrUri | DocumentRef): boolean {
     const ref = DocumentRef.of(document)
@@ -333,21 +335,18 @@ export class Project {
       return false
     }
     const { nested, claimed, workspaceExclude } = this.#around
-    const own = this.#isInIncludePath(uri) || (
-      !this.isDefault && uri.startsWith(this.folder) && !nested.some(folder => uri.startsWith(folder))
-    )
-    const unclaimed = !own && !!claimed && !claimed.some(folder => uri.startsWith(folder))
-    if (!own && !unclaimed) {
+    const inProject = this.isDefault
+      ? !claimed?.some(folder => uri.startsWith(folder))
+      : this.#isInIncludePath(uri)
+        || (uri.startsWith(this.folder) && !nested.some(folder => uri.startsWith(folder)))
+    if (!inProject) {
       return false
     }
     const path = ref.path
     if (workspaceExclude?.(path)) {
       return false
     }
-    // The patterns of the project are anchored to its folder and include paths,
-    // a document outside of them is checked against the default ones
-    const exclude = own ? this.#exclude : DefaultExclude.matches
-    return !(exclude?.(path) ?? false)
+    return !(this.#exclude?.(path) ?? false)
   }
 
   /**

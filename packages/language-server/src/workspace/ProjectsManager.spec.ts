@@ -1559,65 +1559,22 @@ describe('ProjectsManager', () => {
       expect(projectsManager.all).toEqual(['p1', 'p2', 'default'])
     })
 
-    it('should use the single project from includeProjects as default and make it first in all()', async ({ expect }) => {
-      await using t = await createMultiProjectTestServices(
-        {},
-        { workspaceSettings: { includeProjects: ['p2'] } },
-      )
+    it('keeps documents outside of every project in the default project', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
       const { projectsManager } = t
-
-      await projectsManager.registerProject({
-        config: { name: 'p1' },
-        folderUri: URI.parse('file:///test/workspace/src/p1'),
-      })
-      await projectsManager.registerProject({
-        config: { name: 'p2' },
-        folderUri: URI.parse('file:///test/workspace/src/p2'),
-      })
-
-      expect(projectsManager.defaultProjectId).toBe('p2')
-      expect(projectsManager.all).toEqual(['p2', 'p1', 'default'])
-      // documents outside of every project belong to the default project
-      expect(projectsManager.ownerProjectId(URI.parse('file:///test/workspace/orphan.c4'))).toBe('p2')
-      expect(projectsManager.isIncluded('p2' as ProjectId, 'file:///test/workspace/orphan.c4')).toBe(true)
-      expect(projectsManager.isIncluded('default' as ProjectId, 'file:///test/workspace/orphan.c4')).toBe(false)
-    })
-
-    it('should not pick default project when includeProjects has several projects', async ({ expect }) => {
-      await using t = await createMultiProjectTestServices(
-        {},
-        { workspaceSettings: { includeProjects: ['p1', 'p2'] } },
-      )
-      const { projectsManager } = t
-
-      await projectsManager.registerProject({
-        config: { name: 'p1' },
-        folderUri: URI.parse('file:///test/workspace/src/p1'),
-      })
-      await projectsManager.registerProject({
-        config: { name: 'p2' },
-        folderUri: URI.parse('file:///test/workspace/src/p2'),
-      })
-
-      expect(projectsManager.defaultProjectId).toBeUndefined()
-      expect(projectsManager.ownerProjectId(URI.parse('file:///test/workspace/orphan.c4'))).toBe('default')
-    })
-
-    it('should ignore not registered project from includeProjects', async ({ expect }) => {
-      await using t = await createMultiProjectTestServices(
-        {},
-        { workspaceSettings: { includeProjects: ['unknown'] } },
-      )
-      const { projectsManager } = t
+      const orphan = 'file:///test/workspace/orphan.c4'
 
       await projectsManager.registerProject({
         config: { name: 'solo' },
         folderUri: URI.parse('file:///test/workspace/src/solo'),
       })
 
-      // With one project, getter returns that id
+      // The only project is used when no project is specified, but it does not take the documents outside of it
       expect(projectsManager.defaultProjectId).toBe('solo')
-      expect(projectsManager.ownerProjectId(URI.parse('file:///test/workspace/orphan.c4'))).toBe('default')
+      expect(projectsManager.all).toEqual(['solo', 'default'])
+      expect(projectsManager.ownerProjectId(orphan)).toBe('default')
+      expect(projectsManager.isIncluded('solo' as ProjectId, orphan)).toBe(false)
+      expect(projectsManager.isIncluded('default' as ProjectId, orphan)).toBe(true)
     })
   })
 

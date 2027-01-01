@@ -48,7 +48,7 @@ export async function fromWorkspace(path: string, options?: FromWorkspaceOptions
   const includedProjects = normalizeIncludeProjects(options?.includeProjects)
 
   const opts = defu(
-    { ...options, includeProjects: includedProjects },
+    { ...options },
     {
       ...DefaultInitOptions,
       useFileSystem: true,

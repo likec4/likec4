@@ -7,7 +7,6 @@
 
 import type { ProjectId } from '@likec4/core/types'
 import type { URI } from 'langium'
-import { LikeC4ProjectConfigOps } from '@likec4/config'
 import { unique } from 'remeda'
 import { isLikeC4Builtin } from '../likec4lib'
 import {
@@ -22,7 +21,6 @@ import {
   normalizeUri,
   Project,
   ProjectFolder,
-  resolveIncludePaths,
 } from './Project'
 
 /**
@@ -52,10 +50,6 @@ export interface ProjectsStateParams {
    */
   workspaceReady: boolean
   workspaceExclude: PathMatcher | undefined
-  /**
-   * The project that takes the documents outside of all projects, instead of the default one
-   */
-  configuredDefault: ProjectId | undefined
   host: ProjectHost
   /**
    * The projects that did not change are taken from the previous state
@@ -76,10 +70,6 @@ export class ProjectsState {
    * The project of the documents that no project has in its folder or include paths
    */
   readonly default: Project
-  /**
-   * The registered project that takes these documents instead, if configured
-   */
-  readonly configuredDefault: Project | undefined
   readonly workspaceReady: boolean
 
   readonly #defaultSource: ProjectSource
@@ -96,7 +86,6 @@ export class ProjectsState {
     workspaceFolder,
     workspaceReady,
     workspaceExclude,
-    configuredDefault,
     host,
     previous,
   }: ProjectsStateParams) {
@@ -107,26 +96,14 @@ export class ProjectsState {
       return existing?.isUpToDate(source, around) ? existing : new Project(source, around, host)
     }
 
-    // Folders and include paths of all projects
-    const claimed = unique(sources.flatMap((source): ProjectFolder[] => {
-      const includeConfig = LikeC4ProjectConfigOps.normalizeInclude(source.config.include)
-      const includePaths = resolveIncludePaths(source.folderUri, includeConfig) ?? []
-      return [source.folder, ...includePaths.map(includePath => includePath.folder)]
-    }))
-    const hasConfiguredDefault = !!configuredDefault && sources.some(source => source.id === configuredDefault)
-
     this.registered = sources.map(source =>
       create(source, {
         nested: sources.flatMap(other =>
           other !== source && other.folder.startsWith(source.folder) ? other.folder : []
         ),
-        claimed: hasConfiguredDefault && source.id === configuredDefault ? claimed : undefined,
         workspaceExclude,
       })
     )
-    this.configuredDefault = hasConfiguredDefault
-      ? this.registered.find(project => project.id === configuredDefault)
-      : undefined
 
     const defaultFolder = ProjectFolder(workspaceFolder)
     this.#defaultSource = previous && previous.#defaultSource.folder === defaultFolder
@@ -134,7 +111,11 @@ export class ProjectsState {
       : defaultProjectSource(workspaceFolder)
     this.default = create(this.#defaultSource, {
       nested: [],
-      claimed: hasConfiguredDefault ? undefined : claimed,
+      // Folders and include paths of all projects, the default project takes what is outside of them
+      claimed: unique(this.registered.flatMap((project): ProjectFolder[] => [
+        project.folder,
+        ...(project.includePaths ?? []).map(includePath => includePath.folder),
+      ])),
       workspaceExclude,
     })
 
@@ -174,18 +155,12 @@ export class ProjectsState {
     if (isLikeC4Builtin(uri)) {
       return NoMembership
     }
-    const configuredDefault = this.configuredDefault
     // Of the projects that have the document in their folder only the nested one may include it,
-    // the others are asked when they may have it in an include path, or take what no project has
+    // the others are asked when they may have it in an include path
     const inFolder = this.registered.find(project => uri.startsWith(project.folder))
     const projects = this.registered.filter(project =>
-      (project === inFolder || !!project.includePaths || project === configuredDefault) && project.includes(document)
+      (project === inFolder || !!project.includePaths) && project.includes(document)
     )
-    const idx = configuredDefault ? projects.indexOf(configuredDefault) : -1
-    if (configuredDefault && idx > 0) {
-      projects.splice(idx, 1)
-      projects.unshift(configuredDefault)
-    }
     if (this.default.includes(document)) {
       projects.push(this.default)
     }

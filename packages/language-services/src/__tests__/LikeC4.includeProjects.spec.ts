@@ -75,10 +75,10 @@ describe('LikeC4 includeProjects', () => {
     expect(model.findElement('beta')).toBeNull()
   })
 
-  it('with a single project, it owns sources outside of every project', async ({ expect }) => {
+  it('with a single project, sources outside of every project stay in default', async ({ expect }) => {
     await using likec4 = await open('alpha')
     const model = await likec4.computedModel()
-    expect(model.findElement('orphan')).not.toBeNull()
+    expect(model.findElement('orphan')).toBeNull()
   })
 
   it('with several projects, sources outside of every project stay in default', async ({ expect }) => {

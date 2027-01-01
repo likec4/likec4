@@ -81,8 +81,9 @@ export type FromWorkspaceOptions = InitOptions & {
    *
    * - {@link LikeC4.projects} returns only these projects
    * - methods that accept a project reject the others
-   * - with a single project, it is used when no project is given,
-   *   and also owns sources that are outside of every project
+   * - with a single project, it is used when no project is given
+   *
+   * Sources outside of every project stay in the default project, also with a single project.
    *
    * Unknown ids make initialization fail.
    * If not set, all projects of the workspace are available.
