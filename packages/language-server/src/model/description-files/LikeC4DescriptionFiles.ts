@@ -113,10 +113,11 @@ export class LikeC4DescriptionFiles extends AutoDispose {
     // (the owner of a document is asked when a file changes), and only the documents of the updated
     // project are parsed again - the files of the other projects would not be followed anymore.
     this.onDispose(
+      // Disposed in reverse order: the caches are cleared before `docReferences` is disposed
+      this.docReferences,
       Disposable.create(() => {
         this.clearCaches()
       }),
-      this.docReferences,
       this.descriptionFileUpdatedEmitter = new Emitter<DidDescriptionFileUpdated>(),
       // Forget the references of a document when it is unlinked: they are recorded again when it is parsed
       services.shared.workspace.DocumentBuilder.onDocumentResetBelow(

@@ -567,7 +567,7 @@ function getOrCreate<V>(params: {
   capacity?: number
   onReset?: () => void
 }) {
-  const map = new LRUMap<string, Hashed<V>>(params.capacity ?? 50)
+  const map = new LRUMap<string, Hashed<V>>(params.capacity ?? 10)
 
   let latest: Hashed<V> | undefined | null
 
