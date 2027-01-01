@@ -260,8 +260,6 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     const langiumDocuments = this.services.shared.workspace.LangiumDocuments
     // Documents grouped by owner project
     const ownedDocuments = langiumDocuments.groupedByProject()
-    // Lazily evaluated, only needed for projects with include paths
-    let userDocuments: LikeC4LangiumDocument[] | undefined
 
     const projectsWithDocs = [] as LikeC4ProjectData[]
     for (const id of projectsManager.all) {
@@ -270,8 +268,7 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
       if (includePaths) {
         // Included documents are owned by another project,
         // check each document without re-assigning its project
-        userDocuments ??= langiumDocuments.userDocuments.toArray()
-        docs = userDocuments.filter(doc => projectsManager.isIncluded(id, doc))
+        docs = langiumDocuments.userDocuments.filter(doc => projectsManager.isIncluded(id, doc))
       } else {
         docs = ownedDocuments[id] ?? []
       }
@@ -304,7 +301,7 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
   project(projectId?: ProjectId): LikeC4ProjectData {
     const { id, folderUri, config } = this.projectsManager.ensureProject(projectId)
     const documents = map(
-      this.services.shared.workspace.LangiumDocuments.projectDocuments(id).toArray(),
+      this.services.shared.workspace.LangiumDocuments.projectDocuments(id),
       prop('uri'),
     )
     return {
@@ -399,7 +396,7 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     sourceFsPath: string
   }> {
     return pipe(
-      this.services.shared.workspace.LangiumDocuments.userDocuments.toArray(),
+      this.services.shared.workspace.LangiumDocuments.userDocuments,
       flatMap(doc => {
         return pipe(
           doc.diagnostics ?? [],
@@ -456,7 +453,6 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
     const fmtOptions = buildFormattingOptions(options)
 
     const documents = this.collectDocumentsToFormat(langiumDocuments, options)
-    documents.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
 
     const result = new Map<string, string>()
     for (const doc of documents) {
@@ -529,22 +525,7 @@ export class DefaultLikeC4LanguageServices implements LikeC4LanguageServices {
   async dispose(): Promise<void> {
     try {
       logger.debug('disposing LikeC4LanguageServices')
-      this.services.likec4.FqnIndex.dispose()
-      this.services.likec4.DeploymentsIndex.dispose()
-      this.services.likec4.ModelParser.dispose()
-      this.services.likec4.ModelBuilder.dispose()
-      this.services.likec4.Views.dispose()
-      this.services.likec4.DescriptionFiles.dispose()
-      this.services.likec4.LastSeen.dispose()
-      this.services.Rpc.dispose()
-      this.services.shared.workspace.ManualLayouts.dispose()
-      this.services.shared.workspace.ProjectsManager.dispose()
-      await this.services.shared.workspace.Unstorage.dispose()
-    } catch (e) {
-      logger.error(loggable(e))
-    }
-    try {
-      await this.services.shared.workspace.FileSystemWatcher.dispose()
+      await this.services.shared.workspace.Disposables.dispose()
     } catch (e) {
       logger.error(loggable(e))
     } finally {

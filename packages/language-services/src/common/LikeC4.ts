@@ -13,11 +13,11 @@ import type {
   LikeC4Views,
   ProjectsManager,
 } from '@likec4/language-server'
-import { DocumentState, type LangiumDocument } from 'langium'
 import type { URI } from 'vscode-uri'
 import { assertSpecificationCompatible, Builder } from '@likec4/core/builder'
 import { generate as generateLikeC4Source } from '@likec4/generators/likec4'
 import { type Logger, rootLogger } from '@likec4/log'
+import { type LangiumDocument, DocumentState } from 'langium'
 import { flatMap, hasAtLeast, join, map, pipe, prop } from 'remeda'
 import k from 'tinyrainbow'
 
@@ -426,7 +426,7 @@ Please specify a project folder`)
    * Documents to check for diagnostics, see {@link LikeC4DiagnosticsOptions.scope}
    */
   private diagnosticDocuments(options?: LikeC4DiagnosticsOptions) {
-    const docs = this.LangiumDocuments.userDocuments.toArray()
+    const docs = this.LangiumDocuments.userDocuments
     const included = this.includedProjects
     if (options?.scope !== 'included' || !included) {
       return docs
@@ -506,14 +506,14 @@ Please specify a project folder`)
    * Returns the number of parsed documents in the workspace
    */
   documentCount(): number {
-    return [...this.LangiumDocuments.userDocuments].length
+    return this.LangiumDocuments.userDocuments.length
   }
 
   /**
    * Returns the file system paths of the parsed documents in the workspace
    */
   documentPaths(): string[] {
-    return [...this.LangiumDocuments.userDocuments].map(doc => doc.uri.fsPath)
+    return this.LangiumDocuments.userDocuments.map(doc => doc.uri.fsPath)
   }
 
   /**
@@ -575,7 +575,7 @@ Please specify a project folder`)
    * File documents in the workspace.
    */
   private fileDocuments(): LangiumDocument[] {
-    return [...this.LangiumDocuments.userDocuments].filter(doc => doc.uri.scheme === 'file')
+    return this.LangiumDocuments.userDocuments.filter(doc => doc.uri.scheme === 'file')
   }
 
   /**
@@ -646,7 +646,6 @@ Please specify a project folder`)
    */
   private async sourceRevision(): Promise<string> {
     const docs = this.fileDocuments()
-    docs.sort((a, b) => a.uri.toString().localeCompare(b.uri.toString()))
     const framed = docs.map((doc) => {
       const uri = doc.uri.toString()
       const text = documentText(doc)
@@ -721,7 +720,11 @@ export interface LikeC4FormatOptions {
 }
 
 function builderPhase(builder: { currentPhase?: unknown }): number | undefined {
-  return typeof builder.currentPhase === 'number' ? builder.currentPhase : undefined
+  const currentPhase = builder.currentPhase
+  if (typeof currentPhase !== 'number') {
+    return undefined
+  }
+  return currentPhase
 }
 
 function documentText(doc: LangiumDocument): string {

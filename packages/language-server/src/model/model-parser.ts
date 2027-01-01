@@ -8,7 +8,7 @@
 import type { ProjectId } from '@likec4/core'
 import type { LikeC4Services } from '../module'
 import { hasProp, invariant, MultiMap, objectHash } from '@likec4/core/utils'
-import { type LangiumDocument, type Stream, Disposable, DocumentState, Emitter } from 'langium'
+import { type LangiumDocument, Disposable, DocumentState, Emitter } from 'langium'
 import { pipe } from 'remeda'
 import {
   type LikeC4DocumentProps,
@@ -20,7 +20,7 @@ import {
   LikeC4DocumentPropKeys,
 } from '../ast'
 import { logger as rootLogger } from '../logger'
-import { ADisposable, stringHash } from '../utils'
+import { AutoDispose, stringHash } from '../utils'
 import { BaseParser } from './parser/Base'
 import { DeploymentModelParser } from './parser/DeploymentModelParser'
 import { DeploymentViewParser } from './parser/DeploymentViewParser'
@@ -62,13 +62,13 @@ type DidParsedLikeC4LangiumDocument = {
 
 type ParsedListener = (event: DidParsedLikeC4LangiumDocument) => void
 
-export class LikeC4ModelParser extends ADisposable {
+export class LikeC4ModelParser extends AutoDispose {
   #logger = rootLogger.getChild('parser')
 
   private readonly onDidParsedEmitter: Emitter<DidParsedLikeC4LangiumDocument>
 
   constructor(private services: LikeC4Services) {
-    super()
+    super(services.shared)
 
     this.onDispose(
       this.onDidParsedEmitter = new Emitter<DidParsedLikeC4LangiumDocument>(),
@@ -115,6 +115,13 @@ export class LikeC4ModelParser extends ADisposable {
           this.notifyListeners(doc, true)
         },
       ),
+      () => {
+        services.shared.workspace.LangiumDocuments.sorted.forEach(doc => {
+          if (isLikeC4LangiumDocument(doc)) {
+            this.cleanParserState(doc)
+          }
+        })
+      },
     )
   }
 
@@ -149,10 +156,10 @@ export class LikeC4ModelParser extends ADisposable {
     }
   }
 
-  documents(projectId: ProjectId): Stream<ParsedLikeC4LangiumDocument> {
-    return this.services.shared.workspace.LangiumDocuments.projectDocuments(projectId).map(
-      d => this.parse(d),
-    )
+  documents(projectId: ProjectId): ParsedLikeC4LangiumDocument[] {
+    return this.services.shared.workspace.LangiumDocuments
+      .projectDocuments(projectId)
+      .map(doc => this.parse(doc))
   }
 
   parse(doc: LangiumDocument): ParsedLikeC4LangiumDocument {

@@ -12,7 +12,7 @@ import { Disposable, DocumentState, Emitter, SimpleCache, URI } from 'langium'
 import { forEach, forEachObj, groupBy, map, mapValues, pipe, prop, reduce, unique } from 'remeda'
 import { type FileEvent, FileChangeType } from 'vscode-languageserver-protocol'
 import { logger as rootLogger } from '../../logger'
-import { ADisposable } from '../../utils'
+import { AutoDispose } from '../../utils'
 import { stripFrontMatter } from './stripFrontMatter'
 
 type DescriptionFileURI = Tagged<string, 'DescriptionFileURI'>
@@ -90,7 +90,7 @@ function hasError(file: DescriptionFile): file is DescriptionFileWithErrorConten
  * workspace, and symbolic links are not resolved: a link inside the workspace is followed wherever
  * it points to.
  */
-export class LikeC4DescriptionFiles extends ADisposable {
+export class LikeC4DescriptionFiles extends AutoDispose {
   protected files = new Map<DescriptionFileURI, DescriptionFile>()
 
   /**
@@ -104,7 +104,7 @@ export class LikeC4DescriptionFiles extends ADisposable {
   private descriptionFileUpdatedEmitter: Emitter<DidDescriptionFileUpdated>
 
   constructor(private services: LikeC4Services) {
-    super()
+    super(services.shared)
     // Disposing drops the listeners too: a listener registered by a disposed service can never be
     // unsubscribed. A cache clear is not a disposal — `onForceCleanCache` clears the caches while the
     // services keep running, and the model builder does not register its listener a second time.

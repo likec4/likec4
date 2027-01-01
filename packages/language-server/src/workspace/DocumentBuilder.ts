@@ -76,6 +76,10 @@ export class LikeC4DocumentBuilder extends DefaultDocumentBuilder {
 
   constructor(protected services: LikeC4SharedServices) {
     super(services)
+    services.workspace.autoDispose(() => {
+      this.stateResetListeners.clear()
+      this.validationChangedListeners.clear()
+    })
     this.documentPhaseListeners.add(DocumentState.Validated, (doc) => {
       if (isValidatedLikeC4LangiumDocument(doc) && isNotLikeC4Builtin(doc)) {
         // For each listener, check if result changed

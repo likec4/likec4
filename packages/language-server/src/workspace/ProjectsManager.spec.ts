@@ -420,10 +420,10 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(child.id, childDoc)).toBe(true)
 
       const documents = services.shared.workspace.LangiumDocuments
-      expect(documents.projectDocuments(parent.id).toArray().map(d => d.uri.path)).toEqual([
+      expect(documents.projectDocuments(parent.id).map(d => d.uri.path)).toEqual([
         '/test/workspace/src/parent/model.c4',
       ])
-      expect(documents.projectDocuments(child.id).toArray().map(d => d.uri.path)).toEqual([
+      expect(documents.projectDocuments(child.id).map(d => d.uri.path)).toEqual([
         '/test/workspace/src/parent/child/model.c4',
       ])
 
@@ -507,7 +507,7 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -544,7 +544,7 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -642,7 +642,6 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(projectA.id, includedExcludedDoc)).toBe(false)
 
       const projectADocs = services.shared.workspace.LangiumDocuments.projectDocuments(projectA.id)
-        .toArray()
         .map(d => d.uri.toString())
 
       expect(projectADocs).toContain(projectDoc.uri.toString())
@@ -919,8 +918,8 @@ describe('ProjectsManager', () => {
       // Both projects should be able to access documents from the shared folder
       // when collecting their project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const project1Docs = documents.projectDocuments(project1.id).toArray().map(d => d.uri.path)
-      const project2Docs = documents.projectDocuments(project2.id).toArray().map(d => d.uri.path)
+      const project1Docs = documents.projectDocuments(project1.id).map(d => d.uri.path)
+      const project2Docs = documents.projectDocuments(project2.id).map(d => d.uri.path)
 
       expect(project1Docs).toEqual([
         '/test/workspace/src/a-project1/model.c4',
@@ -1031,8 +1030,8 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
-      const projectBDocs = documents.projectDocuments(projectB.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
+      const projectBDocs = documents.projectDocuments(projectB.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -1075,7 +1074,7 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(projectB.id, templateDoc)).toBe(false)
 
       const documents = services.shared.workspace.LangiumDocuments
-      const projectBDocs = documents.projectDocuments(projectB.id).toArray().map(d => d.uri.path)
+      const projectBDocs = documents.projectDocuments(projectB.id).map(d => d.uri.path)
 
       expect(projectBDocs).toEqual([
         '/test/workspace/src/projectA/projects/model.c4',
@@ -1106,7 +1105,7 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded('default' as ProjectId, templateDoc)).toBe(false)
 
       const documents = services.shared.workspace.LangiumDocuments
-      const userDocs = documents.userDocuments.toArray().map(d => d.uri.path)
+      const userDocs = documents.userDocuments.map(d => d.uri.path)
 
       expect(userDocs).toEqual([
         '/test/workspace/src/projectA/projects/model.c4',
@@ -1432,7 +1431,6 @@ describe('ProjectsManager', () => {
         expect(projectsManager.isIncluded(project.id, excludedDoc)).toBe(false)
 
         const projectDocs = services.shared.workspace.LangiumDocuments.projectDocuments(project.id)
-          .toArray()
           .map(doc => doc.uri.toString())
 
         expect(projectDocs).toContain(modelDocUri.toString())

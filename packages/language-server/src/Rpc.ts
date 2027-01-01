@@ -36,13 +36,14 @@ import {
   RollbackModelEdit,
   ValidateLayout,
 } from './protocol'
-import { ADisposable } from './utils'
+import { AutoDispose } from './utils'
 
 const logger = rootLogger.getChild('rpc')
 
-export class Rpc extends ADisposable {
+export class Rpc extends AutoDispose {
   constructor(private services: LikeC4Services) {
-    super()
+
+    super(services.shared)
   }
 
   init = once(() => {
@@ -252,7 +253,6 @@ export class Rpc extends ADisposable {
         const deleted = LangiumDocuments.userDocuments
           .map(d => d.uri)
           .filter(isNotChanged)
-          .toArray()
 
         logger.debug(
           `[ServerRpc] received request to build:

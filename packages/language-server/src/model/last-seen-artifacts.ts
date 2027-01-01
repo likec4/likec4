@@ -3,20 +3,20 @@ import type { LikeC4Model } from '@likec4/core/model'
 import type { LikeC4Styles } from '@likec4/core/styles'
 import type { LikeC4Services } from '../module'
 import { Disposable } from 'langium'
-import { ADisposable } from '../utils'
+import { AutoDispose } from '../utils'
 import { MergedSpecification } from './builder/MergedSpecification'
 
 /**
  * Provides access to "last seen artifacts" for a given project,
  * (Results of the last successful parsing)
  */
-export class LastSeenArtifacts extends ADisposable {
+export class LastSeenArtifacts extends AutoDispose {
   #specs = new Map<c4.ProjectId, MergedSpecification>()
   #styles = new Map<c4.ProjectId, LikeC4Styles>()
   #models = new Map<c4.ProjectId, LikeC4Model.Computed>()
 
   constructor(services: LikeC4Services) {
-    super()
+    super(services.shared)
 
     const clearCache = () => {
       this.#specs.clear()

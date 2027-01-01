@@ -22,7 +22,7 @@ import {
   Range,
 } from 'vscode-languageserver-types'
 import { logger as rootLogger } from '../logger'
-import { ADisposable, compareByUri, safeCall } from '../utils'
+import { AutoDispose, compareByUri, safeCall } from '../utils'
 
 const layoutsLogger = rootLogger.getChild('manual-layouts')
 
@@ -59,7 +59,7 @@ export const WithLikeC4ManualLayouts: LikeC4ManualLayoutsModuleContext = {
 
 const RELATIVE_PATH_PREFIX = 'file://./'
 
-export class DefaultLikeC4ManualLayouts extends ADisposable implements LikeC4ManualLayouts {
+export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4ManualLayouts {
   protected cache: SimpleCache<ProjectId, ManualLayoutsSnapshot | null>
 
   private listeners: ManualLayoutUpdateListener[] = []
@@ -70,7 +70,7 @@ export class DefaultLikeC4ManualLayouts extends ADisposable implements LikeC4Man
   #limit = pLimit(1)
 
   constructor(private services: LikeC4SharedServices) {
-    super()
+    super(services)
 
     this.onDispose(
       this.cache = new SimpleCache(),

@@ -67,8 +67,8 @@ export class IndexManager extends DefaultIndexManager {
     }
     // Get all documents in the project
     // (sorted by URI for consistent results)
-    return this.documents.projectDocuments(projectId)
-      .flatMap(doc => {
+    return stream(this.documents.projectDocuments(projectId))
+      .flatMap((doc: LangiumDocument) => {
         const uri = doc.uri.toString()
         if (uris && !uris.has(uri)) {
           return []

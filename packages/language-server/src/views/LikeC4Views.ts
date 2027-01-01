@@ -28,7 +28,7 @@ import { type WorkspaceCache, Disposable, interruptAndCheck } from 'langium'
 import { isPlainObject, isTruthy, values } from 'remeda'
 import { type Storage, prefixStorage } from 'unstorage'
 import { logger as rootLogger, logWarnError } from '../logger'
-import { ADisposable, performanceMark } from '../utils'
+import { AutoDispose, performanceMark } from '../utils'
 
 export type GraphvizOut = {
   readonly dot: string
@@ -117,7 +117,7 @@ export interface LikeC4Views extends Disposable {
 
 const viewsLogger = rootLogger.getChild('views')
 
-export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
+export class DefaultLikeC4Views extends AutoDispose implements LikeC4Views {
   #storage: Storage
   #projectStorages = new DefaultMap((projectId: ProjectId) =>
     new ProjectStorage({
@@ -130,7 +130,7 @@ export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
   private ModelBuilder: LikeC4ModelBuilder
 
   constructor(private services: LikeC4Services) {
-    super()
+    super(services.shared)
     this.ModelBuilder = services.likec4.ModelBuilder
     this.#storage = prefixStorage(services.shared.workspace.Unstorage, 'views')
 

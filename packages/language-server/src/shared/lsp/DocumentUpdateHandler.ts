@@ -1,4 +1,11 @@
 import type { NonEmptyArray } from '@likec4/core'
+import type {
+  DidChangeWatchedFilesParams,
+  Disposable,
+  FileEvent,
+  FileSystemWatcher,
+  TextDocumentChangeEvent,
+} from 'vscode-languageserver'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { LikeC4SharedServices } from '../../module'
 import type { DocOrUri } from '../../workspace'
@@ -6,13 +13,6 @@ import { DefaultDocumentUpdateHandler } from 'langium/lsp'
 import { basename, extname } from 'pathe'
 import { hasAtLeast } from 'remeda'
 import { withTrailingSlash } from 'ufo'
-import {
-  type DidChangeWatchedFilesParams,
-  type FileEvent,
-  type FileSystemWatcher,
-  type TextDocumentChangeEvent,
-  Disposable,
-} from 'vscode-languageserver'
 import { URI } from 'vscode-uri'
 import { hasLikeC4Ext, insideNodeModulesOrRepo } from '../../filesystem/utils'
 import { LikeC4LanguageMetaData } from '../../generated/module'
@@ -23,6 +23,9 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
 
   constructor(protected services: LikeC4SharedServices) {
     super(services)
+    services.workspace.autoDispose(
+      this.onWatchedFilesChangeEmitter,
+    )
   }
 
   /**
@@ -96,7 +99,7 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
    */
   protected hasDocumentsIn(folder: URI): boolean {
     const prefix = withTrailingSlash(folder.toString())
-    return this.services.workspace.LangiumDocuments.all.some(doc => doc.uri.toString().startsWith(prefix))
+    return this.services.workspace.LangiumDocuments.sorted.some(doc => doc.uri.toString().startsWith(prefix))
   }
 
   protected async filterDirectories(uris: URI[]): Promise<URI[]> {

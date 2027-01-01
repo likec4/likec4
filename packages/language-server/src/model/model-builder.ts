@@ -5,7 +5,6 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { ParsedLikeC4LangiumDocument } from '../ast'
 import type {
   LikeC4ManualLayouts,
   ManualLayoutsSnapshot,
@@ -55,9 +54,9 @@ import {
   values,
 } from 'remeda'
 import { CancellationToken } from 'vscode-jsonrpc'
-import { isNotLikeC4Builtin } from '../likec4lib'
+import { type ParsedLikeC4LangiumDocument, isLikeC4UserDocument } from '../ast'
 import { logger as mainLogger } from '../logger'
-import { ADisposable, performanceMark } from '../utils'
+import { AutoDispose, performanceMark } from '../utils'
 import { assignNavigateTo } from '../view-utils'
 import { type LikeC4DocumentBuilder, type ProjectData, ProjectsManager } from '../workspace'
 import { type BuildModelData, buildModelData } from './builder/buildModel'
@@ -134,7 +133,7 @@ export interface LikeC4ModelBuilder extends Disposable {
 
 type Hashed<T> = { readonly hash: string; readonly value: T }
 
-export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4ModelBuilder {
+export class DefaultLikeC4ModelBuilder extends AutoDispose implements LikeC4ModelBuilder {
   private readonly projects: ProjectsManager
   private readonly parser: LikeC4ModelParser
   private readonly listeners: ModelParsedListener[] = []
@@ -147,7 +146,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
   private readonly log: Logger
 
   constructor(protected services: LikeC4Services) {
-    super()
+    super(services.shared)
     this.log = mainLogger.getChild('builder')
     this.projects = services.shared.workspace.ProjectsManager
     this.parser = services.likec4.ModelParser
@@ -186,7 +185,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
 
     const filterValidatedDocs = piped(
       identity()<LangiumDocument[]>,
-      filter(d => isNotLikeC4Builtin(d) && !this.projects.isExcluded(d)),
+      filter(d => isLikeC4UserDocument(d) && !this.projects.isExcluded(d)),
       map(d => d.uri),
     )
 

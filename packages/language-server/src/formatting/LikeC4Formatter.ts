@@ -58,8 +58,10 @@ export class LikeC4Formatter extends AbstractFormatter {
   constructor(services: LikeC4Services) {
     super()
 
-    services.shared.workspace.ConfigurationProvider.onConfigurationSectionUpdate(update =>
-      this.onConfigurationUpdate(update.configuration.formatting)
+    services.shared.workspace.autoDispose(
+      services.shared.workspace.ConfigurationProvider.onConfigurationSectionUpdate(update =>
+        this.onConfigurationUpdate(update.configuration.formatting)
+      ),
     )
   }
 

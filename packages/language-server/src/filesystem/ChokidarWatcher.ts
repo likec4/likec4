@@ -10,6 +10,7 @@ import { extname } from 'pathe'
 import { funnel } from 'remeda'
 import { type FileEvent, FileChangeType } from 'vscode-languageserver-protocol'
 import { logger as mainLogger } from '../logger'
+import { AutoDispose } from '../utils'
 import { isManualLayoutFile } from './LikeC4ManualLayouts'
 import { hasLikeC4Ext, insideNodeModulesOrRepo } from './utils'
 
@@ -27,7 +28,8 @@ const isAnyLikeC4File = (path: string) => {
 /**
  * File system watcher based on chokidar (used when there is no LSP client to watch files)
  */
-export class ChokidarFileSystemWatcher implements FileSystemWatcher {
+export class ChokidarFileSystemWatcher extends AutoDispose implements FileSystemWatcher {
+
   private watcher?: FSWatcher | undefined
 
   /**
@@ -55,7 +57,12 @@ export class ChokidarFileSystemWatcher implements FileSystemWatcher {
   )
 
   constructor(protected services: LikeC4SharedServices) {
+    super(services)
     logger.trace`ChokidarFileSystemWatcher created`
+
+    this.onDispose(() => {
+      this.notifyChanges.cancel()
+    })
   }
 
   watch(folder: string): void {
@@ -64,7 +71,15 @@ export class ChokidarFileSystemWatcher implements FileSystemWatcher {
       this.watcher.add(folder)
       return
     }
-    this.watcher = this.createWatcher(folder)
+    const watcher = this.watcher = this.createWatcher(folder)
+    this.onDispose(async () => {
+      this.watcher = undefined
+      try {
+        await watcher.close()
+      } catch {
+        // Ignore errors during close
+      }
+    })
   }
 
   /**
@@ -73,20 +88,6 @@ export class ChokidarFileSystemWatcher implements FileSystemWatcher {
    */
   private isWatchedFile(path: string): boolean {
     return isAnyLikeC4File(path) || extname(path) === '.md'
-  }
-
-  async dispose(): Promise<void> {
-    this.notifyChanges.cancel()
-    if (this.watcher) {
-      const watcher = this.watcher
-      this.watcher = undefined
-      try {
-        await watcher.close()
-      } catch {
-        // Ignore errors during close
-      }
-    }
-    return
   }
 
   private createWatcher(folder: string): FSWatcher {
