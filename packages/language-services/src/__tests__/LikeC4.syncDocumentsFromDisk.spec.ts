@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { fromWorkspace } from '../node/index'
 
 const source = (name: string) => `
@@ -13,19 +13,24 @@ model {
 }
 `
 
-describe('LikeC4.syncDocumentsFromDisk', () => {
-  let root: string | undefined
-
-  afterEach(async () => {
-    if (root) {
+/**
+ * Each test needs its own folder: tests of the file run concurrently, so they must not share variables
+ */
+async function createWorkspace() {
+  const root = await mkdtemp(join(tmpdir(), 'likec4-sync-'))
+  return {
+    root,
+    file: join(root, 'model.c4'),
+    [Symbol.asyncDispose]: async () => {
       await rm(root, { recursive: true, force: true })
-      root = undefined
-    }
-  })
+    },
+  }
+}
 
+describe('LikeC4.syncDocumentsFromDisk', () => {
   it('re-reads a file that was saved after the workspace was opened', async () => {
-    root = await mkdtemp(join(tmpdir(), 'likec4-sync-'))
-    const file = join(root, 'model.c4')
+    await using workspace = await createWorkspace()
+    const { root, file } = workspace
     await writeFile(file, source('cloud'))
     await using likec4 = await fromWorkspace(root, { printErrors: false, watch: false })
 
@@ -43,8 +48,8 @@ describe('LikeC4.syncDocumentsFromDisk', () => {
   })
 
   it('changes the revision when the new text would collide under a rolling hash', async () => {
-    root = await mkdtemp(join(tmpdir(), 'likec4-sync-'))
-    const file = join(root, 'model.c4')
+    await using workspace = await createWorkspace()
+    const { root, file } = workspace
     const titled = (title: string) => `
 specification {
   element component
