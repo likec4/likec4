@@ -12,6 +12,7 @@ const { getDocument } = AstUtils
 
 export const deploymentNodeChecks = (services: LikeC4Services): ValidationCheck<ast.DeploymentNode> => {
   const DeploymentsIndex = services.likec4.DeploymentsIndex
+  const projects = services.shared.workspace.ProjectsManager
   const Names = services.references.NameProvider
   return tryOrLog((el, accept) => {
     const nodeName = Names.getName(el)
@@ -32,7 +33,7 @@ export const deploymentNodeChecks = (services: LikeC4Services): ValidationCheck<
     const projectId = projectIdFrom(el)
     const fqnName = DeploymentsIndex.getFqn(el)
 
-    const withSameName = DeploymentsIndex.byFqn(projectId, fqnName).limit(2).toArray()
+    const withSameName = projects.projectOfId(projectId).deployments.byFqn(fqnName).limit(2).toArray()
     if (withSameName.length > 1) {
       accept(
         'error',
@@ -48,6 +49,7 @@ export const deploymentNodeChecks = (services: LikeC4Services): ValidationCheck<
 
 export const deployedInstanceChecks = (services: LikeC4Services): ValidationCheck<ast.DeployedInstance> => {
   const DeploymentsIndex = services.likec4.DeploymentsIndex
+  const projects = services.shared.workspace.ProjectsManager
   const Names = services.references.NameProvider as LikeC4NameProvider
   // const Locator = services.workspace.AstNodeLocator
   return tryOrLog((el, accept) => {
@@ -69,7 +71,7 @@ export const deployedInstanceChecks = (services: LikeC4Services): ValidationChec
     const projectId = projectIdFrom(el)
     const fqnName = DeploymentsIndex.getFqn(el)
 
-    const withSameName = DeploymentsIndex.byFqn(projectId, fqnName).limit(2).toArray()
+    const withSameName = projects.projectOfId(projectId).deployments.byFqn(fqnName).limit(2).toArray()
     if (withSameName.length > 1) {
       accept(
         'error',

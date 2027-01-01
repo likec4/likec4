@@ -265,7 +265,7 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
       return CompletionList.create(items, true)
     }
 
-    for (const desc of this.services.likec4.FqnIndex.elements(projectId)) {
+    for (const desc of this.services.shared.workspace.ProjectsManager.projectOfId(projectId).elements.all()) {
       accept(desc, desc.id, elementDetail(desc))
     }
 

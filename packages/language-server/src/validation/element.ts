@@ -10,6 +10,7 @@ export const checkElement = (services: LikeC4Services): ValidationCheck<ast.Elem
   const fqnIndex = services.likec4.FqnIndex
   const locator = services.workspace.AstNodeLocator
   const documents = services.shared.workspace.LangiumDocuments
+  const projects = services.shared.workspace.ProjectsManager
   return tryOrLog((el, accept) => {
     const fqn = fqnIndex.getFqn(el)
     if (!fqn) {
@@ -33,8 +34,8 @@ export const checkElement = (services: LikeC4Services): ValidationCheck<ast.Elem
       const other = documents.getDocument(uri)
       return other && getContainerOfType(locator.getAstNode(other.parseResult.value, path), ast.isModelDiff)?.name
     }
-    const withSameFqn = fqnIndex
-      .byFqn(projectIdFrom(doc), fqn)
+    const withSameFqn = projects.projectOfId(projectIdFrom(doc)).elements
+      .byFqn(fqn)
       .filter(v => v.documentUri !== docUri || v.path !== elPath)
       // Two diffs may propose the same element: reported as an overlap of the diffs
       .filter(v => !diff || [diff, undefined].includes(diffOf(v.documentUri, v.path)))

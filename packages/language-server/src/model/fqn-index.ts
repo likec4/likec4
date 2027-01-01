@@ -6,12 +6,12 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4Services } from '../module'
+import type { Project, ProjectElements } from '../workspace'
 import { invariant, nonNullable } from '@likec4/core'
-import { type NonEmptyArray, type ProjectId, Fqn, isAnyOf } from '@likec4/core/types'
+import { type NonEmptyArray, Fqn, isAnyOf } from '@likec4/core/types'
 import {
   ancestorsFqn,
   compareNatural,
-  DefaultMap,
   ifilter,
   imap,
   MultiMap,
@@ -22,7 +22,6 @@ import {
   type LangiumDocument,
   type Stream,
   AstUtils,
-  ContextCache,
   DocumentState,
   SimpleCache,
   stream,
@@ -39,18 +38,16 @@ import {
 import { logger } from '../logger'
 import { AutoDispose, UniqueSingleMap } from '../utils'
 import { readStrictFqn } from '../utils/elementRef'
-import { type LangiumDocuments, ProjectsManager } from '../workspace'
 
 const isIndexableElement = isAnyOf(ast.isElement, ast.isExtendElement)
 
 export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
-  protected langiumDocuments: LangiumDocuments
   protected documentCache: SimpleCache<string, DocumentFqnIndex>
-  protected workspaceCache: ContextCache<ProjectId, string, AstNodeDescriptionWithFqn[]>
   /**
-   * All elements of the project by FQN, cleared together with {@link workspaceCache}
+   * What is computed for a project from the indexes of its documents, see {@link of}.
+   * Kept by the project, so a replaced project starts anew.
    */
-  protected projectByFqnCache: SimpleCache<ProjectId, DefaultMap<Fqn, AstNodeDescriptionWithFqn[]>>
+  protected projectIndexes = new WeakMap<Project, ProjectFqnIndex>()
 
   protected logger = logger.getChild('fqn-index')
 
@@ -58,12 +55,9 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     protected services: LikeC4Services,
   ) {
     super(services.shared)
-    this.langiumDocuments = services.shared.workspace.LangiumDocuments
 
     this.onDispose(
       this.documentCache = new SimpleCache(),
-      this.workspaceCache = new ContextCache(),
-      this.projectByFqnCache = new SimpleCache(),
       services.shared.workspace.DocumentBuilder.onDocumentResetBelow(
         DocumentState.IndexedContent,
         ({ doc }) => {
@@ -79,9 +73,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
         (doc) => {
           if (isLikeC4LangiumDocument(doc)) {
             this.documentCache.set(doc.textDocument.uri, this.createDocumentIndex(doc))
-
-            // Clear workspace cache for this document's project
-            this.clearWorkspaceCache(doc.likec4ProjectId)
+            this.clearProjectIndexes(doc)
           }
         },
       ),
@@ -89,25 +81,41 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
         if (deleted.length > 0) { // react only on deleted documents
           forEach(deleted, uri => this.documentCache.delete(uri.toString()))
         }
-        this.clearWorkspaceCache()
+        this.clearProjectIndexes()
       }),
     )
   }
 
-  protected clearWorkspaceCache(projectId?: ProjectId): void {
-    if (projectId) {
-      this.workspaceCache.clear(projectId)
-      this.projectByFqnCache.delete(projectId)
-    } else {
-      this.workspaceCache.clear()
-      this.projectByFqnCache.clear()
+  /**
+   * Clears what is computed for the projects of the document, or for all projects
+   */
+  protected clearProjectIndexes(document?: LangiumDocument): void {
+    if (!document) {
+      this.projectIndexes = new WeakMap()
+      return
+    }
+    const projects = this.services.shared.workspace.ProjectsManager
+    this.projectIndexes.delete(projects.ownerOf(document))
+    for (const project of projects.projectsOf(document)) {
+      this.projectIndexes.delete(project)
     }
   }
 
-  private documents(projectId: ProjectId) {
-    return this.langiumDocuments
-      .projectDocuments(projectId)
-      .filter(d => d.state >= DocumentState.IndexedContent)
+  /**
+   * The elements of the project: everything this index knows about its documents, put together.
+   * Ask the project for it, {@link Project.elements} or {@link Project.deployments}.
+   */
+  public of(project: Project): ProjectElements {
+    let index = this.projectIndexes.get(project)
+    if (!index) {
+      index = new ProjectFqnIndex(() =>
+        project.documents
+          .filter(doc => doc.state >= DocumentState.IndexedContent)
+          .map(doc => this.get(doc))
+      )
+      this.projectIndexes.set(project, index)
+    }
+    return index
   }
 
   public get(document: LikeC4LangiumDocument): DocumentFqnIndex {
@@ -123,7 +131,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     }
     return this.documentCache.get(document.textDocument.uri, () => {
       const index = this.createDocumentIndex(document)
-      this.clearWorkspaceCache(index.projectId)
+      this.clearProjectIndexes(document)
       return index
     })
   }
@@ -161,112 +169,12 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     return nonNullable(ElementOps.readId(el), 'Element fqn must be set, invalid state')
   }
 
-  public byFqn(projectId: ProjectId, fqn: Fqn): Stream<AstNodeDescriptionWithFqn> {
-    const byFqn = this.projectByFqnCache.get(projectId, () => {
-      const map = new DefaultMap<Fqn, AstNodeDescriptionWithFqn[]>(() => [])
-      for (const doc of this.documents(projectId)) {
-        for (const el of this.get(doc).elements()) {
-          map.get(el.id).push(el)
-        }
-      }
-      return map
-    })
-    return stream(byFqn.get(fqn) ?? [])
-  }
-
-  /**
-   * Returns all elements of the project (from all documents, including nested
-   * elements and elements added in `extend` blocks), in document order.
-   * The same FQN may appear more than once if it is defined in several documents.
-   */
-  public elements(projectId: ProjectId): Stream<AstNodeDescriptionWithFqn> {
-    return stream(this.workspaceCache.get(projectId, `elements`, () => {
-      return this
-        .documents(projectId)
-        .flatMap(doc => this.get(doc).elements())
-    }))
-  }
-
-  /**
-   * Returns root elements of the project, from all documents, in document order.
-   *
-   * Unlike {@link directChildrenOf}, the result is neither deduplicated nor sorted (and not cached):
-   * if the same name is declared in several documents, all declarations are returned,
-   * and scope lookup takes the first one (duplicates are reported by validation).
-   */
-  public rootElements(projectId: ProjectId): Stream<AstNodeDescriptionWithFqn> {
-    return stream(
-      this.documents(projectId).flatMap(doc => this.get(doc).rootElements()),
-    )
-  }
-
-  /**
-   * Returns direct children of the element, collected from all documents of the project
-   * (including children added in `extend` blocks), sorted by name.
-   * Names declared more than once are ambiguous and excluded.
-   */
-  public directChildrenOf(projectId: ProjectId, parent: Fqn): Stream<AstNodeDescriptionWithFqn> {
-    return stream(
-      this.workspaceCache.get(projectId, `directChildrenOf:${parent}`, () => {
-        const allchildren = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>()
-        for (const doc of this.documents(projectId)) {
-          for (const child of this.get(doc).children(parent)) {
-            allchildren.set(child.name, child)
-          }
-        }
-        return Array.from(allchildren.uniqueValues()).toSorted(compareNaturalByName)
-      }),
-    )
-  }
-
-  /**
-   * Returns descedant elements with unique names in the scope:
-   * first direct children (sorted by name), then deeper descendants (sorted by FQN).
-   *
-   * A name is excluded if it is ambiguous - declared by several children or by several deeper descendants.
-   * Direct child always wins over deeper descendant with the same name
-   * (even if the child itself is ambiguous and excluded).
-   */
-  public uniqueDescedants(projectId: ProjectId, parent: Fqn): Stream<AstNodeDescriptionWithFqn> {
-    return stream(
-      this.workspaceCache.get(projectId, `uniqueDescedants:${parent}`, () => {
-        const children = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>(),
-          descendants = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>()
-
-        for (const doc of this.documents(projectId)) {
-          const docIndex = this.get(doc)
-          for (const child of docIndex.children(parent)) {
-            children.set(child.name, child)
-          }
-          for (const desc of docIndex.descendants(parent)) {
-            descendants.set(desc.name, desc)
-          }
-        }
-
-        const uniqueDescendants = pipe(
-          descendants.uniqueEntries(),
-          // Exclude descendants if there is a child with the same name
-          imap(([name, desc]) => children.has(name) ? null : desc),
-          ifilter(isTruthy),
-          toArray(),
-          sortNaturalByFqn(),
-        )
-
-        return [
-          ...Array.from(children.uniqueValues()).toSorted(compareNaturalByName),
-          ...uniqueDescendants,
-        ]
-      }),
-    )
-  }
-
   protected updateDocumentIndex(doc: LangiumDocument): asserts doc is LikeC4LangiumDocument {
     invariant(isLikeC4LangiumDocument(doc))
     const index = this.createDocumentIndex(doc)
     this.documentCache.set(doc.textDocument.uri, index)
 
-    // Clear workspace cache for this document's project
-    this.clearWorkspaceCache(index.projectId)
+    this.clearProjectIndexes(doc)
 
     if (doc.state < DocumentState.IndexedContent) {
       this.logger.warn(
@@ -287,7 +195,6 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     if (rootElements.length === 0) {
       return DocumentFqnIndex.EMPTY
     }
-    const projectId = document.likec4ProjectId
     const root = new Array<AstNodeDescriptionWithFqn>()
     const children = new MultiMap<Fqn, AstNodeDescriptionWithFqn>()
     const descendants = new MultiMap<Fqn, AstNodeDescriptionWithFqn>()
@@ -297,10 +204,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     const createAndSaveDescription = (node: ast.Element, name: string, fqn: Fqn): AstNodeDescriptionWithFqn => {
       const desc = Object.assign(
         Descriptions.createDescription(node, name, document),
-        {
-          id: fqn,
-          likec4ProjectId: projectId,
-        },
+        { id: fqn },
       )
       ElementOps.writeId(node, fqn)
       byfqn.set(fqn, desc)
@@ -365,7 +269,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
       }
     }
 
-    return new DocumentFqnIndex(root, children, descendants, byfqn, projectId)
+    return new DocumentFqnIndex(root, children, descendants, byfqn)
   }
 }
 
@@ -379,7 +283,6 @@ export class DocumentFqnIndex {
     new MultiMap(),
     new MultiMap(),
     new MultiMap(),
-    ProjectsManager.DefaultProjectId,
   )
 
   constructor(
@@ -396,7 +299,6 @@ export class DocumentFqnIndex {
      * All elements by FQN
      */
     private _byfqn: MultiMap<Fqn, AstNodeDescriptionWithFqn>,
-    public readonly projectId: ProjectId,
   ) {}
 
   public rootElements(): readonly AstNodeDescriptionWithFqn[] {
@@ -420,5 +322,98 @@ export class DocumentFqnIndex {
 
   public descendants(nodeName: Fqn): readonly AstNodeDescriptionWithFqn[] {
     return this._descendants.get(nodeName) ?? []
+  }
+}
+
+/**
+ * The elements of one project, from the indexes of its documents.
+ * Created again when a document of the project is indexed, so everything asked is kept.
+ */
+class ProjectFqnIndex implements ProjectElements {
+  #all: AstNodeDescriptionWithFqn[] | undefined
+  #roots: AstNodeDescriptionWithFqn[] | undefined
+  #byFqn: Map<Fqn, AstNodeDescriptionWithFqn[]> | undefined
+  readonly #children = new Map<Fqn, AstNodeDescriptionWithFqn[]>()
+  readonly #uniqueDescendants = new Map<Fqn, AstNodeDescriptionWithFqn[]>()
+
+  constructor(
+    /**
+     * Indexes of the documents of the project, in document order
+     */
+    private readonly documents: () => DocumentFqnIndex[],
+  ) {}
+
+  all(): Stream<AstNodeDescriptionWithFqn> {
+    return stream(this.#all ??= this.documents().flatMap(doc => doc.elements()))
+  }
+
+  roots(): Stream<AstNodeDescriptionWithFqn> {
+    return stream(this.#roots ??= this.documents().flatMap(doc => doc.rootElements()))
+  }
+
+  byFqn(fqn: Fqn): Stream<AstNodeDescriptionWithFqn> {
+    let byFqn = this.#byFqn
+    if (!byFqn) {
+      byFqn = this.#byFqn = new Map()
+      for (const doc of this.documents()) {
+        for (const el of doc.elements()) {
+          const same = byFqn.get(el.id)
+          if (same) {
+            same.push(el)
+          } else {
+            byFqn.set(el.id, [el])
+          }
+        }
+      }
+    }
+    return stream(byFqn.get(fqn) ?? [])
+  }
+
+  childrenOf(parent: Fqn): Stream<AstNodeDescriptionWithFqn> {
+    let children = this.#children.get(parent)
+    if (!children) {
+      const allchildren = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>()
+      for (const doc of this.documents()) {
+        for (const child of doc.children(parent)) {
+          allchildren.set(child.name, child)
+        }
+      }
+      children = Array.from(allchildren.uniqueValues()).toSorted(compareNaturalByName)
+      this.#children.set(parent, children)
+    }
+    return stream(children)
+  }
+
+  uniqueDescendantsOf(parent: Fqn): Stream<AstNodeDescriptionWithFqn> {
+    let unique = this.#uniqueDescendants.get(parent)
+    if (!unique) {
+      const children = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>(),
+        descendants = new UniqueSingleMap<string, AstNodeDescriptionWithFqn>()
+
+      for (const doc of this.documents()) {
+        for (const child of doc.children(parent)) {
+          children.set(child.name, child)
+        }
+        for (const desc of doc.descendants(parent)) {
+          descendants.set(desc.name, desc)
+        }
+      }
+
+      const uniqueDescendants = pipe(
+        descendants.uniqueEntries(),
+        // Exclude descendants if there is a child with the same name
+        imap(([name, desc]) => children.has(name) ? null : desc),
+        ifilter(isTruthy),
+        toArray(),
+        sortNaturalByFqn(),
+      )
+
+      unique = [
+        ...Array.from(children.uniqueValues()).toSorted(compareNaturalByName),
+        ...uniqueDescendants,
+      ]
+      this.#uniqueDescendants.set(parent, unique)
+    }
+    return stream(unique)
   }
 }

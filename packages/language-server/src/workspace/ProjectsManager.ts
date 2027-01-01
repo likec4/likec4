@@ -7,7 +7,7 @@
 
 import type { NonEmptyReadonlyArray } from '@likec4/core'
 import type { LikeC4LangiumDocument } from '../ast'
-import type { LikeC4SharedServices, WorkspaceSettings } from '../module'
+import type { LikeC4Services, LikeC4SharedServices, WorkspaceSettings } from '../module'
 import {
   type IncludeConfig,
   type LikeC4ProjectConfig,
@@ -54,6 +54,7 @@ import { AutoDispose } from '../utils'
 import {
   type DocOrUri,
   type PathMatcher,
+  type ProjectElements,
   type ProjectHost,
   type ProjectSource,
   computeProjectHash,
@@ -784,6 +785,32 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    */
   documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument> {
     return this.services.workspace.LangiumDocuments.projectDocuments(project)
+  }
+
+  /**
+   * Elements of the model of the project, see {@link Project.elements}
+   */
+  elementsOf(project: Project): ProjectElements {
+    return this.likec4.likec4.FqnIndex.of(project)
+  }
+
+  /**
+   * Elements of the deployment model of the project, see {@link Project.deployments}
+   */
+  deploymentsOf(project: Project): ProjectElements {
+    return this.likec4.likec4.DeploymentsIndex.of(project)
+  }
+
+  #likec4: LikeC4Services | undefined
+  /**
+   * Services of the language: what a project has is read from its documents.
+   * Kept here, the projects are asked for every reference.
+   */
+  protected get likec4(): LikeC4Services {
+    return this.#likec4 ??= nonNullable(
+      this.services.ServiceRegistry.all.find((services): services is LikeC4Services => 'likec4' in services),
+      'LikeC4 services are not registered',
+    )
   }
 
   private getWorkspaceFolder(): URI {

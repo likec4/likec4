@@ -129,11 +129,11 @@ export function findElementDefinitions(
   projectId: ProjectId,
   fqns: ReadonlyArray<Fqn>,
 ): ast.Element[] {
-  const fqnIndex = services.likec4.FqnIndex
+  const elements = services.shared.workspace.ProjectsManager.projectOfId(projectId).elements
   const documents = services.shared.workspace.LangiumDocuments
   const locator = services.workspace.AstNodeLocator
   return fqns.flatMap(fqn =>
-    fqnIndex.byFqn(projectId, fqn).toArray().flatMap(description => {
+    elements.byFqn(fqn).toArray().flatMap(description => {
       const document = documents.getDocument(description.documentUri)
       const node = document ? locator.getAstNode(document.parseResult.value, description.path) : undefined
       return node && ast.isElement(node) && !AstUtils.hasContainerOfType(node, ast.isModelDiff) ? [node] : []

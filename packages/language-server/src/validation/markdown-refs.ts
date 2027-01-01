@@ -10,7 +10,7 @@ import { tryOrLog } from './_shared'
  * Broken refs are warnings, never errors: a broken link must not break the model.
  */
 export const markdownRefsChecks = (services: LikeC4Services): ValidationCheck<ast.MarkdownOrString> => {
-  const fqnIndex = services.likec4.FqnIndex
+  const projects = services.shared.workspace.ProjectsManager
   const index = services.shared.workspace.IndexManager
   return tryOrLog((node, accept) => {
     if (!hasProp(node, 'markdown')) {
@@ -25,7 +25,7 @@ export const markdownRefsChecks = (services: LikeC4Services): ValidationCheck<as
     for (const { ref, targetRange, namespaceRange, range } of refs) {
       switch (ref.kind) {
         case 'element': {
-          if (fqnIndex.byFqn(projectId, Fqn(ref.target)).isEmpty()) {
+          if (projects.projectOfId(projectId).elements.byFqn(Fqn(ref.target)).isEmpty()) {
             accept('warning', `Element '${ref.target}' not found`, {
               node,
               range: targetRange,

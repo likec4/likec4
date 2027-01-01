@@ -6,12 +6,12 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { NonEmptyReadonlyArray } from '@likec4/core'
-import type { ProjectId } from '@likec4/core/types'
+import type { Fqn, ProjectId } from '@likec4/core/types'
 import type { Tagged } from 'type-fest'
-import type { LikeC4LangiumDocument } from '../ast'
+import type { AstNodeDescriptionWithFqn, LikeC4LangiumDocument } from '../ast'
 import { type IncludeConfig, type LikeC4ProjectConfig, LikeC4ProjectConfigOps } from '@likec4/config'
 import { invariant, objectHash, stringHash } from '@likec4/core/utils'
-import { type LangiumDocument, type TextDocument, URI, UriUtils } from 'langium'
+import { type LangiumDocument, type Stream, type TextDocument, URI, UriUtils } from 'langium'
 import picomatch from 'picomatch'
 import { hasAtLeast, isNullish, map, omit } from 'remeda'
 import { cleanDoubleSlashes, hasProtocol, isRelative, joinRelativeURL, joinURL, withTrailingSlash } from 'ufo'
@@ -192,10 +192,51 @@ export interface ProjectSurroundings {
 }
 
 /**
+ * The elements of a project, of its model or of its deployment model.
+ *
+ * Collected from all documents of the project, including the elements added in `extend` blocks.
+ */
+export interface ProjectElements {
+  /**
+   * All elements, also the nested ones, in document order.
+   * The same FQN may appear more than once if it is defined in several documents.
+   */
+  all(): Stream<AstNodeDescriptionWithFqn>
+  /**
+   * The elements with the given FQN, in document order: more than one if it is defined in several documents.
+   */
+  byFqn(fqn: Fqn): Stream<AstNodeDescriptionWithFqn>
+  /**
+   * Root elements, in document order.
+   *
+   * Unlike {@link childrenOf}, the result is neither deduplicated nor sorted:
+   * if the same name is declared in several documents, all declarations are returned,
+   * and scope lookup takes the first one (duplicates are reported by validation).
+   */
+  roots(): Stream<AstNodeDescriptionWithFqn>
+  /**
+   * Direct children of the element, sorted by name.
+   * Names declared more than once are ambiguous and excluded.
+   */
+  childrenOf(parent: Fqn): Stream<AstNodeDescriptionWithFqn>
+  /**
+   * Descendants of the element with unique names:
+   * first direct children (sorted by name), then deeper descendants (sorted by FQN).
+   *
+   * A name is excluded if it is ambiguous - declared by several children or by several deeper descendants.
+   * Direct child always wins over deeper descendant with the same name
+   * (even if the child itself is ambiguous and excluded).
+   */
+  uniqueDescendantsOf(parent: Fqn): Stream<AstNodeDescriptionWithFqn>
+}
+
+/**
  * What a project asks from the workspace.
  */
 export interface ProjectHost {
   documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument>
+  elementsOf(project: Project): ProjectElements
+  deploymentsOf(project: Project): ProjectElements
 }
 
 /**
@@ -314,6 +355,22 @@ export class Project {
    */
   get documents(): ReadonlyArray<LikeC4LangiumDocument> {
     return this.#host.documentsOf(this)
+  }
+
+  /**
+   * Elements of the model of the project.
+   * Read it again after the documents change, it is not kept up to date.
+   */
+  get elements(): ProjectElements {
+    return this.#host.elementsOf(this)
+  }
+
+  /**
+   * Elements of the deployment model of the project: deployment nodes and deployed instances.
+   * Read it again after the documents change, it is not kept up to date.
+   */
+  get deployments(): ProjectElements {
+    return this.#host.deploymentsOf(this)
   }
 
   /**

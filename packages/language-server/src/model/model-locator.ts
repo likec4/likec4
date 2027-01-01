@@ -4,7 +4,6 @@ import type { Location, Range } from 'vscode-languageserver-types'
 import type { LikeC4AstNode, ParsedAstElement, ParsedAstView, ParsedLikeC4LangiumDocument } from '../ast'
 import type { LikeC4Services } from '../module'
 import type { ProjectsManager } from '../workspace'
-import type { DeploymentsIndex } from './deployments-index'
 import type { FqnIndex } from './fqn-index'
 import type { LikeC4ModelParser } from './model-parser'
 import { type Tag, splitGlobalFqn } from '@likec4/core'
@@ -36,14 +35,12 @@ export type ViewLocateResult = {
  */
 export class LikeC4ModelLocator {
   private fqnIndex: FqnIndex
-  private deploymentsIndex: DeploymentsIndex
   private langiumDocuments: LangiumDocuments
   private parser: LikeC4ModelParser
   private projects: ProjectsManager
 
   constructor(private services: LikeC4Services) {
     this.fqnIndex = services.likec4.FqnIndex
-    this.deploymentsIndex = services.likec4.DeploymentsIndex
     this.langiumDocuments = services.shared.workspace.LangiumDocuments
     this.parser = services.likec4.ModelParser
     this.projects = services.shared.workspace.ProjectsManager
@@ -81,7 +78,7 @@ export class LikeC4ModelLocator {
 
       if (isString(astNodeOrFqn)) {
         const fqn = astNodeOrFqn
-        const entry = this.fqnIndex.byFqn(projectId, fqn).head()
+        const entry = this.projects.projectOfId(projectId).elements.byFqn(fqn).head()
         if (!entry) {
           return null
         }
@@ -121,7 +118,7 @@ export class LikeC4ModelLocator {
   ): Location | null {
     let [_projectId, _fqn] = splitGlobalFqn(fqn)
     _projectId ??= this.projects.ensureProjectId(projectId)
-    const entry = this.fqnIndex.byFqn(_projectId, _fqn).head()
+    const entry = this.projects.projectOfId(_projectId).elements.byFqn(_fqn).head()
     const docsegment = entry?.nameSegment ?? entry?.selectionSegment
     if (!entry || !docsegment) {
       return null
@@ -195,7 +192,7 @@ export class LikeC4ModelLocator {
     const _projectId = this.projects.ensureProjectId(projectId)
     // TODO: remove this cast to Fqn
     const fqn = deploymentFqn as unknown as c4.Fqn
-    const entry = this.deploymentsIndex.byFqn(_projectId, fqn).head()
+    const entry = this.projects.projectOfId(_projectId).deployments.byFqn(fqn).head()
     const docsegment = entry?.nameSegment ?? entry?.selectionSegment
     if (!entry || !docsegment) {
       return null

@@ -62,7 +62,10 @@ export class LikeC4DefinitionProvider extends DefaultDefinitionProvider {
     let targets: AstNodeDescription[]
     switch (ref.kind) {
       case 'element': {
-        targets = this.services.likec4.FqnIndex.byFqn(projectId, Fqn(ref.target)).toArray()
+        targets = this.services.shared.workspace.ProjectsManager
+          .projectOfId(projectId)
+          .elements.byFqn(Fqn(ref.target))
+          .toArray()
         break
       }
       case 'view': {

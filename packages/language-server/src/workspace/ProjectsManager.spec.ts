@@ -6,7 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4ProjectJsonConfig } from '@likec4/config'
-import type { ProjectId } from '@likec4/core'
+import type { Fqn, ProjectId } from '@likec4/core'
 import type { LogRecord } from '@likec4/log'
 import { configureLogger, getNoopSink } from '@likec4/log'
 import { TextDocument, UriUtils } from 'langium'
@@ -1261,6 +1261,104 @@ describe('ProjectsManager', () => {
       expect(projectsManager.ownerOf(outside)).toBe(defaultProject)
       expect(projectsManager.projectsOf(outside)).toEqual([defaultProject])
       expect(defaultProject.includes(model)).toBe(false)
+    })
+  })
+
+  describe('elements of a project', () => {
+    const spec = `
+      specification {
+        element component
+        deploymentNode node
+      }
+    `
+    const fqns = (elements: { map: <T>(fn: (el: { id: string }) => T) => { toArray: () => T[] } }) =>
+      elements.map(el => el.id).toArray()
+
+    it('are the elements of its documents, also of the included ones', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument, validateAll } = t
+
+      await projectsManager.registerProject({
+        config: { name: 'one', include: { paths: ['../shared'] } },
+        ...folderAt('one'),
+      })
+      await projectsManager.registerProject({
+        config: { name: 'two', include: { paths: ['../shared'] } },
+        ...folderAt('two'),
+      })
+      await addDocument('shared/spec.c4', spec)
+      await addDocument('shared/model.c4', 'model { component common { component part } }')
+      await addDocument('one/model.c4', 'model { component a { component a1 } extend common { component fromOne } }')
+      await addDocument('two/model.c4', 'model { component b } deployment { node prod { instanceOf b } }')
+      const { errors } = await validateAll()
+      expect(errors).toEqual([])
+
+      const one = projectsManager.getProject('one' as ProjectId)
+      const two = projectsManager.getProject('two' as ProjectId)
+
+      expect(fqns(one.elements.roots())).toEqual(['a', 'common'])
+      expect(fqns(two.elements.roots())).toEqual(['common', 'b'])
+      expect(fqns(one.elements.all()).sort()).toEqual(['a', 'a.a1', 'common', 'common.fromOne', 'common.part'])
+      // the shared element is extended in one project only
+      expect(fqns(one.elements.childrenOf('common' as Fqn))).toEqual(['common.fromOne', 'common.part'])
+      expect(fqns(two.elements.childrenOf('common' as Fqn))).toEqual(['common.part'])
+      expect(fqns(one.elements.uniqueDescendantsOf('a' as Fqn))).toEqual(['a.a1'])
+      expect(fqns(one.elements.byFqn('common.part' as Fqn))).toEqual(['common.part'])
+      expect(fqns(two.elements.byFqn('a' as Fqn))).toEqual([])
+
+      expect(fqns(one.deployments.roots())).toEqual([])
+      expect(fqns(two.deployments.roots())).toEqual(['prod'])
+      expect(fqns(two.deployments.childrenOf('prod' as Fqn))).toEqual(['prod.b'])
+    })
+
+    it('follow a document that several projects include', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
+
+      await projectsManager.registerProject({
+        config: { name: 'one', include: { paths: ['../shared'] } },
+        ...folderAt('one'),
+      })
+      await projectsManager.registerProject({
+        config: { name: 'two', include: { paths: ['../shared'] } },
+        ...folderAt('two'),
+      })
+      await addDocument('shared/spec.c4', spec)
+      const shared = await addDocument('shared/model.c4', 'model { component common }')
+      await validateAll()
+
+      const one = projectsManager.getProject('one' as ProjectId)
+      const two = projectsManager.getProject('two' as ProjectId)
+      expect(fqns(one.elements.roots())).toEqual(['common'])
+      expect(fqns(two.elements.roots())).toEqual(['common'])
+
+      const text = 'model { component common component added }'
+      services.shared.workspace.TextDocuments?.set(TextDocument.create(shared.uri.toString(), 'likec4', 2, text))
+      await services.shared.workspace.DocumentBuilder.update([shared.uri], [])
+
+      expect(fqns(one.elements.roots())).toEqual(['common', 'added'])
+      expect(fqns(two.elements.roots())).toEqual(['common', 'added'])
+    })
+
+    it('are not the elements of a nested project', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
+      // registering a project rebuilds its documents: the text is read again, and the test services have no file system
+      const addOpenDocument = async (path: string, text: string) => {
+        const doc = await addDocument(path, text)
+        services.shared.workspace.TextDocuments?.set(TextDocument.create(doc.uri.toString(), 'likec4', 1, text))
+      }
+
+      const before = await projectsManager.registerProject({ config: { name: 'parent' }, ...folderAt('parent') })
+      await addOpenDocument('parent/model.c4', `${spec} model { component p }`)
+      await addOpenDocument('parent/child/model.c4', `${spec} model { component c }`)
+      await validateAll()
+      expect(fqns(before.elements.roots())).toEqual(['c', 'p'])
+
+      const child = await projectsManager.registerProject({ config: { name: 'child' }, ...folderAt('parent/child') })
+
+      expect(fqns(projectsManager.getProject(before.id).elements.roots())).toEqual(['p'])
+      expect(fqns(child.elements.roots())).toEqual(['c'])
     })
   })
 

@@ -1,7 +1,7 @@
 import type { AstNode, LangiumDocument, WorkspaceCache } from 'langium'
 import type { DeploymentsIndex, FqnIndex } from '../model'
 import type { LikeC4Services } from '../module'
-import type { IndexManager } from '../workspace'
+import type { IndexManager, Project, ProjectsManager } from '../workspace'
 import { type ProjectId, invariant, nonexhaustive } from '@likec4/core'
 import {
   type AstNodeDescription,
@@ -53,6 +53,19 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
     return this.services.likec4.DeploymentsIndex
   }
 
+  #projects: ProjectsManager | undefined
+  protected get projects(): ProjectsManager {
+    return this.#projects ??= this.services.shared.workspace.ProjectsManager
+  }
+
+  /**
+   * The project elements are looked up in.
+   * The id of an import comes from the source: an unknown one throws, and the scope is empty.
+   */
+  protected projectOf(projectId: ProjectId): Project {
+    return this.projects.projectOfId(projectId)
+  }
+
   /**
    * Entry point for the linker and completion.
    *
@@ -79,7 +92,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
       if (ast.isImported(container)) {
         // Project ID here is the project we import from, not the project of the document
         const projectId = projectIdFrom(container)
-        return scope(this.fqnIndex.rootElements(projectId))
+        return scope(this.projectOf(projectId).elements.roots())
       }
 
       if (ast.isTagRef(container)) {
@@ -105,7 +118,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
   }
 
   /**
-   * Yields children of the element and its descendants with unique names (see `FqnIndex.uniqueDescedants`).
+   * Yields children of the element and its descendants with unique names (see `ProjectElements.uniqueDescendantsOf`).
    * Generator on purpose: FQN of the element is resolved lazily, only when the scope is actually queried.
    *
    * Pass `referencingProject`, the project of the reference, unless the element is imported:
@@ -126,12 +139,12 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
 
     if (ast.isElement(element)) {
       const fqn = this.fqnIndex.getFqn(element)
-      yield* this.fqnIndex.uniqueDescedants(projectId, fqn)
+      yield* this.projectOf(projectId).elements.uniqueDescendantsOf(fqn)
       return
     }
     if (ast.isDeploymentNode(element)) {
       const fqn = this.deploymentsIndex.getFqn(element)
-      yield* this.deploymentsIndex.uniqueDescedants(projectId, fqn)
+      yield* this.projectOf(projectId).deployments.uniqueDescendantsOf(fqn)
     }
   }
 
@@ -140,7 +153,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
    * A document included by several projects can be extended in any of them, so the referencing project wins.
    */
   protected descendantsProjectOf(element: AstNode, projectId: ProjectId): ProjectId {
-    return this.services.shared.workspace.ProjectsManager.isIncluded(projectId, getDocument(element))
+    return this.projects.isIncluded(projectId, getDocument(element))
       ? projectId
       : projectIdFrom(element)
   }
@@ -198,19 +211,19 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
     const projectId = projectIdFrom(container)
     if (ast.isStrictFqnElementRef(container)) {
       return parent
-        ? scope(this.fqnIndex.directChildrenOf(projectId, readStrictFqn(parent)))
-        : scope(this.fqnIndex.rootElements(projectId))
+        ? scope(this.projectOf(projectId).elements.childrenOf(readStrictFqn(parent)))
+        : scope(this.projectOf(projectId).elements.roots())
     }
     invariant(ast.isStrictFqnRef(container))
     return parent
       ? scope(
-        this.deploymentsIndex
-          .directChildrenOf(projectId, readStrictFqn(parent))
+        this.projectOf(projectId).deployments
+          .childrenOf(readStrictFqn(parent))
           .filter(desc => this.reflection.isSubtype(desc.type, ast.DeploymentNode.$type)),
       )
       // By grammar, only deployment nodes can be at the root of deployment model, so no filter needed
       : scope(
-        this.deploymentsIndex.rootElements(projectId),
+        this.projectOf(projectId).deployments.roots(),
       )
   }
 
@@ -308,7 +321,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
       // Inside model scope we only need to resolve elements
       yield* this.computeScope(context, ast.Element.$type)
       yield* this.genImportedScope(getDocument(container))
-      yield* this.fqnIndex.rootElements(projectId)
+      yield* this.projectOf(projectId).elements.roots()
       return
     }
 
@@ -318,22 +331,22 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
       yield* this.computeScope(context, ast.Element.$type)
       yield* this.computeScope(context, ast.DeploymentElement.$type)
       yield* this.genImportedScope(getDocument(container))
-      yield* this.fqnIndex.rootElements(projectId)
-      yield* this.deploymentsIndex.rootElements(projectId)
+      yield* this.projectOf(projectId).elements.roots()
+      yield* this.projectOf(projectId).deployments.roots()
       return
     }
 
     // Deployment model or deployment view
     // First preference for deployment elements
     yield* this.computeScope(context, ast.DeploymentElement.$type)
-    yield* this.deploymentsIndex.rootElements(projectId)
+    yield* this.projectOf(projectId).deployments.roots()
 
     // Second preference for model elements, but only if we are in deployment view
     // (deployment model refers to model elements via `ElementRef`, handled above)
     if (AstUtils.hasContainerOfType(container, ast.isDeploymentViewBody)) {
       yield* this.computeScope(context, ast.Element.$type)
       yield* this.genImportedScope(getDocument(container))
-      yield* this.fqnIndex.rootElements(projectId)
+      yield* this.projectOf(projectId).elements.roots()
     }
   }
   /**

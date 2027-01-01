@@ -9,8 +9,8 @@ import { createMultiProjectTestServices, test as it } from '../../test'
 function asserts(services: LikeC4Services, expect: ExpectStatic) {
   return {
     expectDirectChildrenOf(fqn: string) {
-      const projectId = services.shared.workspace.ProjectsManager.defaultProjectId!
-      const children = services.likec4.FqnIndex.directChildrenOf(projectId, fqn as Fqn).toArray().map((
+      const project = services.shared.workspace.ProjectsManager.default
+      const children = project.elements.childrenOf(fqn as Fqn).toArray().map((
         { name, id },
       ) => ({
         name,
@@ -19,8 +19,8 @@ function asserts(services: LikeC4Services, expect: ExpectStatic) {
       return expect(children)
     },
     expectDescendantsOf(fqn: string) {
-      const projectId = services.shared.workspace.ProjectsManager.defaultProjectId!
-      const children = services.likec4.FqnIndex.uniqueDescedants(projectId, fqn as Fqn).toArray().map((
+      const project = services.shared.workspace.ProjectsManager.default
+      const children = project.elements.uniqueDescendantsOf(fqn as Fqn).toArray().map((
         { name, id },
       ) => ({
         name,
@@ -214,8 +214,8 @@ describe('Fqn Index', () => {
 
   it('elements: all elements of the project, including nested and extended', async ({ expect, t }) => {
     const { parse, validateAll, services } = t
-    const projectId = services.shared.workspace.ProjectsManager.defaultProjectId!
-    const elementIds = () => services.likec4.FqnIndex.elements(projectId).map(({ id }) => id).toArray().sort()
+    const projects = services.shared.workspace.ProjectsManager
+    const elementIds = () => projects.default.elements.all().map(({ id }) => id).toArray().sort()
 
     await parse(`
         specification {
@@ -265,9 +265,9 @@ describe('Fqn Index', () => {
 
   it('byFqn: returns declarations from all documents in document order', async ({ expect, t }) => {
     const { parse, validateAll, removeDocument, services } = t
-    const projectId = services.shared.workspace.ProjectsManager.defaultProjectId!
+    const projects = services.shared.workspace.ProjectsManager
     const byFqn = (fqn: string) =>
-      services.likec4.FqnIndex.byFqn(projectId, fqn as Fqn)
+      projects.default.elements.byFqn(fqn as Fqn)
         .map(({ id, documentUri }) => `${id}@${documentUri.path.split('/').pop()}`)
         .toArray()
 
@@ -347,7 +347,7 @@ describe('Fqn Index', () => {
     })
     await validateAll()
     const byFqn = (projectId: string, fqn: string) =>
-      services.likec4.FqnIndex.byFqn(projectId as ProjectId, fqn as Fqn)
+      services.shared.workspace.ProjectsManager.getProject(projectId as ProjectId).elements.byFqn(fqn as Fqn)
         .map(({ documentUri }) => documentUri.path.split('/').slice(-2).join('/'))
         .toArray()
 

@@ -31,10 +31,6 @@ declare module 'langium' {
      */
     readonly likec4ProjectId?: c4.ProjectId
   }
-
-  export interface AstNodeDescription {
-    likec4ProjectId?: c4.ProjectId
-  }
 }
 
 const idattr = Symbol.for('idattr')
@@ -293,7 +289,6 @@ export const ElementOps = {
 }
 
 export interface AstNodeDescriptionWithFqn extends AstNodeDescription {
-  likec4ProjectId: c4.ProjectId
   id: c4.Fqn
 }
 
