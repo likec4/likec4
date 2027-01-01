@@ -56,11 +56,13 @@ export const BBox = {
       maxX = Math.max(maxX, box.x + box.width)
       maxY = Math.max(maxY, box.y + box.height)
     }
+    const x = Math.floor(minX)
+    const y = Math.floor(minY)
     return {
-      x: Math.round(minX),
-      y: Math.round(minY),
-      width: Math.ceil(maxX - minX),
-      height: Math.ceil(maxY - minY),
+      x,
+      y,
+      width: Math.ceil(maxX) - x,
+      height: Math.ceil(maxY) - y,
     }
   },
 
@@ -143,11 +145,13 @@ export const BBox = {
   },
 
   round(box: BBox): BBox {
+    const x = Math.floor(box.x)
+    const y = Math.floor(box.y)
     return {
-      x: Math.round(box.x),
-      y: Math.round(box.y),
-      width: Math.ceil(box.width),
-      height: Math.ceil(box.height),
+      x,
+      y,
+      width: Math.ceil(box.x + box.width) - x,
+      height: Math.ceil(box.y + box.height) - y,
     }
   },
 }
