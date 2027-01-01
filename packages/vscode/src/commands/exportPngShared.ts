@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 
 import type { ProjectId, ViewId } from '@likec4/core'
+import type { Logger } from '@likec4/log'
 import type { OutputLogger } from '../useExtensionLogger'
 import type { RpcClient } from './types'
 import { delay } from '@likec4/core/utils'
@@ -118,13 +119,23 @@ export function logUsedCli(output: OutputLogger, cli: string, cliVersion: string
  * Show a PNG export failure. Offer to install the CLI or the browser if it is missing,
  * and to configure `likec4.cli.path` for the CLI.
  */
-export async function showPngExportError(action: string, error: unknown, output: OutputLogger): Promise<void> {
+export async function showPngExportError(
+  action: string,
+  error: unknown,
+  { logger, output }: { logger: Logger; output: OutputLogger },
+): Promise<void> {
   const message = error instanceof Error ? error.message : String(error)
   if (!(error instanceof ExportDependencyMissingError)) {
+    logger.error(`${action} failed`, { error })
     output.show(true)
-    await vscode.window.showErrorMessage(`${action} failed: ${message}`)
+    await vscode.window.showErrorMessage(
+      // Several lines are the output of the CLI
+      message.includes('\n') ? `${action} failed, see the output for details` : `${action} failed: ${message}`,
+    )
     return
   }
+  // Not an error of the extension, so it is not sent to telemetry
+  logger.warn(`${action} failed: a dependency is missing`, { error })
   const install = 'Install'
   const configure = 'Configure Path'
   const actions = [
@@ -143,11 +154,14 @@ export async function showPngExportError(action: string, error: unknown, output:
     },
     ...actions,
   )
+  logger.info(`asked to install, picked: ${picked ?? 'nothing'}`)
   switch (picked) {
     case install: {
       const terminal = vscode.window.createTerminal({ name: 'LikeC4: install', cwd: error.cwd })
       terminal.show()
+      logInstallation(terminal, logger)
       for (const command of error.installCommands) {
+        logger.info(`install in ${error.cwd}: ${command}`)
         terminal.sendText(command, true)
       }
       return
@@ -156,6 +170,25 @@ export async function showPngExportError(action: string, error: unknown, output:
       await vscode.commands.executeCommand('workbench.action.openSettings', 'likec4.cli.path')
       return
   }
+}
+
+/**
+ * Logs how the commands in the terminal end. Needs the shell integration, otherwise only the closing is known.
+ */
+function logInstallation(terminal: vscode.Terminal, logger: Logger): void {
+  const subscriptions = [
+    vscode.window.onDidEndTerminalShellExecution(e => {
+      if (e.terminal === terminal) {
+        logger.info(`finished with code ${e.exitCode ?? 'unknown'}: ${e.execution.commandLine.value}`)
+      }
+    }),
+    vscode.window.onDidCloseTerminal(closed => {
+      if (closed === terminal) {
+        logger.info('install terminal is closed')
+        subscriptions.forEach(s => s.dispose())
+      }
+    }),
+  ]
 }
 
 function majorMinor(version: string): string {

@@ -11,8 +11,9 @@ export class ExportDependencyMissingError extends Error {
     readonly cwd: string,
     /** Shell commands, in order. */
     readonly installCommands: readonly string[],
+    options?: ErrorOptions,
   ) {
-    super(message)
+    super(message, options)
   }
 }
 
@@ -42,7 +43,17 @@ export class Likec4CliNotFoundError extends ExportDependencyMissingError {
 export class PlaywrightMissingError extends ExportDependencyMissingError {
   override readonly name = 'PlaywrightMissingError'
 
-  constructor(cwd: string, installCommands: readonly string[]) {
-    super('PNG export needs the Chromium browser of Playwright, and it is not installed.', cwd, installCommands)
+  constructor(
+    cwd: string,
+    installCommands: readonly string[],
+    /** `cause` is the failure of the CLI with its output, for the log. */
+    options?: ErrorOptions,
+  ) {
+    super(
+      'PNG export needs the Chromium browser of Playwright, and it is not installed.',
+      cwd,
+      installCommands,
+      options,
+    )
   }
 }

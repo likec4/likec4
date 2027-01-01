@@ -21,5 +21,9 @@ export async function toPlaywrightMissingError(
     workspacePath: params.workspacePath,
     searchFrom: [cwd, params.workspacePath],
   })
-  return cli && new PlaywrightMissingError(cwd, await resolvePlaywrightInstallCommands(cli, cwd, params.nodePath))
+  return cli && new PlaywrightMissingError(
+    cwd,
+    await resolvePlaywrightInstallCommands(cli, cwd, params.nodePath),
+    { cause: error },
+  )
 }

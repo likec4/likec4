@@ -30,7 +30,7 @@ export interface SaveAsPngCommandDeps {
  * CodeLens passes the view and its project, otherwise the view of the open preview is saved.
  */
 export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAsPngCommandDeps) {
-  const { logger, output } = useExtensionLogger()
+  const { logger, output } = useExtensionLogger('png')
 
   useCommand(
     commands.saveAsPng,
@@ -83,6 +83,7 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
               cliPath: config.cli.path,
               notation: config.export.notation,
               sessionTimeoutMinutes: config.export.sessionTimeout,
+              logger,
             }),
         )
         logUsedCli(output, cli, cliVersion)
@@ -98,16 +99,10 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
         }
 
         await vscode.workspace.fs.writeFile(saveUri, buffer)
+        logger.info(`saved to ${saveUri.toString()}`)
         await vscode.window.showInformationMessage(`Saved “${resolvedViewId}” as PNG.`)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        logger.error('Save as PNG failed', {
-          error,
-          viewId: resolvedViewId,
-          projectId: resolvedProjectId,
-        })
-        output.error(`Save as PNG failed for view "${resolvedViewId}": ${message}`)
-        await showPngExportError('Save as PNG', error, output)
+        await showPngExportError('Save as PNG', error, { logger, output })
       }
     },
   )

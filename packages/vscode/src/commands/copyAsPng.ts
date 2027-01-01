@@ -29,7 +29,7 @@ export interface CopyAsPngCommandDeps {
  * Uses the workspace `likec4 export png` Playwright path, then copies the PNG to the system clipboard.
  */
 export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAsPngCommandDeps) {
-  const { logger, output } = useExtensionLogger()
+  const { logger, output } = useExtensionLogger('png')
 
   useCommand(commands.previewContextCopyAsPng, async (...args: unknown[]) => {
     sendTelemetry(commands.previewContextCopyAsPng)
@@ -79,15 +79,13 @@ export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAs
             cliPath: config.cli.path,
             notation: config.export.notation,
             sessionTimeoutMinutes: config.export.sessionTimeout,
+            logger,
           }),
       )
       logUsedCli(output, cli, cliVersion)
       await vscode.window.showInformationMessage(`Copied “${viewId}” as PNG to the clipboard.`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      logger.error('Copy as PNG failed', { error, viewId, projectId })
-      output.error(`Copy as PNG failed for view "${viewId}": ${message}`)
-      await showPngExportError('Copy as PNG', error, output)
+      await showPngExportError('Copy as PNG', error, { logger, output })
     }
   })
 }

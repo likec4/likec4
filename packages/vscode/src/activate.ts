@@ -1,6 +1,8 @@
 import useTelemetry from '#useTelemetry'
 import { onDeactivate } from 'reactive-vscode'
+import * as vscode from 'vscode'
 import { registerCommands } from './commands'
+import { version } from './meta'
 import {
   activateMessenger,
   createWebviewPanelSerializer,
@@ -17,6 +19,12 @@ export function activateExtension(extensionKind: 'node' | 'web') {
   const m = performanceMark()
   const { logger, output } = useExtensionLogger()
   logger.info(`activateExtension: ${extensionKind}`)
+  // The first thing to know when the log is attached to an issue
+  logger.info(
+    `LikeC4 ${version}, ${vscode.env.appName} ${vscode.version}, ${globalThis.process?.platform ?? 'web'} ${
+      globalThis.process?.arch ?? ''
+    }, remote: ${vscode.env.remoteName ?? 'no'}`,
+  )
 
   registerBuiltinFileSystem()
   const { client, startLanguageServer } = useLanguageClient()

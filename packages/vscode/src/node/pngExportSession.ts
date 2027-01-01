@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { createImageExportSession } from '@likec4/cli-services'
 import { cacheDirEnv } from './cacheDirEnv'
 import { exportViewPng } from './exportViewPng'
-import { resolveLikec4Cli, resolveNodeBinary } from './resolveLikec4Cli'
+import { describeLikec4Cli, resolveLikec4Cli, resolveNodeBinary } from './resolveLikec4Cli'
 
 export type SessionRenderParams = ExportViewPngParams & {
   /** Minutes to keep the CLI and browser. `0` exports once and closes any open session. */
@@ -30,8 +30,14 @@ export const pngExportSessions = createImageExportSession<SessionRenderParams>({
       searchFrom,
     })
     if (!cli) {
+      params.logger.warn(`likec4 CLI not found, searched from: ${searchFrom.join(', ')}`)
       return null
     }
+    params.logger.info(
+      `use CLI ${
+        describeLikec4Cli(cli)
+      }, keep it running for ${params.sessionTimeoutMinutes} min, cwd: ${params.workspacePath}`,
+    )
     switch (cli.kind) {
       case 'node':
         return {
@@ -79,6 +85,7 @@ export const pngExportSessions = createImageExportSession<SessionRenderParams>({
     }
   },
   oneShot: async (params) => {
+    params.logger.info('run the CLI once, without a session')
     const rendered = await exportViewPng(params)
     return {
       buffer: rendered.buffer,

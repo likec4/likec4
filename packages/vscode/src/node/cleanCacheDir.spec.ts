@@ -27,12 +27,12 @@ describe('cleanCacheDir', () => {
       await utimes(join(dir, name), time, time)
     }
 
-    await cleanCacheDir(root)
+    expect(await cleanCacheDir(root)).toBe(1)
 
     expect(await readdir(dir)).toEqual(['recent'])
   })
 
   it('does nothing when the directory does not exist', async () => {
-    await expect(cleanCacheDir(join(root, 'missing'))).resolves.toBeUndefined()
+    await expect(cleanCacheDir(join(root, 'missing'))).resolves.toBe(0)
   })
 })

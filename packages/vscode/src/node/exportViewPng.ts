@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import type { Logger } from '@likec4/log'
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,6 +31,7 @@ export type ExportViewPngParams = {
   notation?: PngExportNotation | undefined
   /** Directory with layouts shared with the language server, see `useCacheDir`. */
   cacheDir?: string | undefined
+  logger: Logger
   /** Extra CLI args (tests / advanced). */
   extraArgs?: string[] | undefined
 }
@@ -104,6 +106,7 @@ export async function exportViewPng(params: ExportViewPngParams): Promise<Export
 }
 
 async function runCli(cli: ResolvedLikec4Cli, exportArgs: string[], params: ExportViewPngParams) {
+  params.logger.info(`run ${describeLikec4Cli(cli)} ${exportArgs.join(' ')}`)
   const options = {
     cwd: params.workspacePath,
     timeout: EXPORT_PROCESS_TIMEOUT_MS,
