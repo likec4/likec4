@@ -358,11 +358,6 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     }
 
     switch (true) {
-      case 'import' === keyword.value:
-        acceptSnippet({
-          insertText: `{ $0 } from '\${1|${this.importSources(context.document).map(s => s.name).join(',')}|}'`,
-        })
-        break
       case 'deployment' === keyword.value && AstUtils.hasContainerOfType(context.node, ast.isModelViews):
         acceptSnippet({
           detail: `Insert deployment view`,
