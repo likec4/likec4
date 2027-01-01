@@ -36,6 +36,8 @@ export type ExportSessionArgs = {
   path: string
   project?: string | undefined
   useDotBin: boolean
+  /** Directory to keep computed layouts, in memory if not set. */
+  cacheDir?: string | undefined
   customization?: string | undefined
   /** Playwright navigation timeout. */
   timeoutMs: number
@@ -102,6 +104,7 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
     path: args.path,
     project: args.project,
     useDotBin: args.useDotBin,
+    cacheDir: args.cacheDir,
     watch: true,
   })
   let server: ViteDevServer | undefined

@@ -3,7 +3,7 @@ import { configureLanguageServerLogger } from '@likec4/language-server'
 import { type HttpAuthOptions, httpAuthFromArgs, startLikeC4MCP } from '@likec4/mcp'
 import k from 'tinyrainbow'
 import { boxen } from '../../logger'
-import { logLevel, path, useDotBin, verbose, verboseLogLevel } from '../options'
+import { cacheDir, logLevel, path, useDotBin, verbose, verboseLogLevel } from '../options'
 
 const mcpCmd = <T>(yargs: Argv<T>) => {
   return yargs
@@ -67,6 +67,7 @@ const mcpCmd = <T>(yargs: Argv<T>) => {
             description: 'do not register the tools that write to the workspace (apply-semantic-layout)',
           })
           .option('use-dot', useDotBin)
+          .option('cache-dir', cacheDir)
           .option('log-level', logLevel)
           .option('verbose', verbose)
           .showHidden()
@@ -92,14 +93,14 @@ ${k.green('$0 mcp -p 1234')}
             clientIds: args.authClientIds,
             scopes: args.authScopes,
           })
-          await startHttpMcp(args.path, args.useDot, args.port, allowedOrigins, args.readOnly, auth)
+          await startHttpMcp(args.path, args.useDot, args.port, allowedOrigins, args.readOnly, auth, args.cacheDir)
         } else {
           configureLanguageServerLogger({
             useStdErr: true,
             colors: false,
             logLevel: args.verbose ? verboseLogLevel : args.logLevel,
           })
-          await startStdioMcp(args.path, args.useDot, args.readOnly)
+          await startStdioMcp(args.path, args.useDot, args.readOnly, args.cacheDir)
         }
       },
     })
@@ -112,6 +113,7 @@ async function startHttpMcp(
   allowedOrigins?: string[],
   readOnly = false,
   auth?: HttpAuthOptions,
+  cacheDir?: string,
 ) {
   await startLikeC4MCP({
     workspacePath: path,
@@ -119,6 +121,7 @@ async function startHttpMcp(
     watch: true,
     configureLogger: false,
     graphviz: useDotBin ? 'binary' : 'wasm',
+    cacheDir,
     readOnly,
   })
   boxen(
@@ -140,13 +143,14 @@ ${k.underline('https://likec4.dev/tooling/mcp/#using-extension')}
   )
 }
 
-async function startStdioMcp(path: string, useDotBin: boolean, readOnly = false) {
+async function startStdioMcp(path: string, useDotBin: boolean, readOnly = false, cacheDir?: string) {
   await startLikeC4MCP({
     workspacePath: path,
     mcp: 'stdio',
     watch: true,
     configureLogger: false,
     graphviz: useDotBin ? 'binary' : 'wasm',
+    cacheDir,
     readOnly,
   })
 }

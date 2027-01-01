@@ -125,6 +125,14 @@ export const publicDir = {
   coerce: resolve,
 } as const satisfies Options
 
+export const cacheDir = {
+  string: true,
+  desc: 'directory to keep computed layouts between runs (kept in memory by default)',
+  normalize: true,
+  nargs: 1,
+  coerce: resolve,
+} as const satisfies Options
+
 export const allowedHost = {
   array: true,
   string: true,

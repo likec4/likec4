@@ -146,6 +146,7 @@ Any change in the source files triggers a hot update in the browser immediately.
 | `--no-build-webcomponent`    | Do not build the [web component](/tooling/web-components/) (built by default)                                   |
 | `--webcomponent-prefix, -w`  | Prefix for web components, e.g. "c4" generates `<c4-view ../>` (default: `likec4`)                              |
 | `--use-dot`, `--use-dot-bin` | Use local Graphviz (`dot`) binaries instead of bundled WASM; `false` by default, `true` when inside container   |
+| `--cache-dir`                | Directory to keep computed layouts between runs; by default they are kept in memory                             |
 | `--public, --public-dir`     | Directory whose files are served as-is (Vite [`publicDir`](https://vite.dev/guide/assets#the-public-directory)) |
 | `--title, -t`                | Base title of the app pages (default is "LikeC4")                                                               |
 | `--theme`                    | Default color scheme of the app, `light` or `dark` (default: follows system preference)                         |
@@ -178,6 +179,7 @@ likec4 build -o ./dist
 | `--base, --base-url`         | Base URL from which the app is being served, e.g., "/", "/pages/", or "./" for a relocatable app                 |
 | `--use-hash-history`         | Hash-based navigation, e.g. "/#/view" instead of "/view"                                                         |
 | `--use-dot`, `--use-dot-bin` | Use local binaries of Graphviz ("dot") instead of bundled WASM; `false` by default, `true` when inside container |
+| `--cache-dir`                | Directory to keep computed layouts between runs; by default they are kept in memory                              |
 | `--no-build-webcomponent`    | Do not build the [web component](/tooling/web-components/) (built by default)                                    |
 | `--webcomponent-prefix, -w`  | Prefix for web components, e.g. "c4" generates `<c4-view ../>` (default: `likec4`)                               |
 | `--title, -t`                | Base title of the app pages (default is "LikeC4")                                                                |
@@ -242,6 +244,7 @@ You will be prompted with a command to install if it's not found.
 | `--dark`                     | Use dark theme, shortcut for `--theme=dark`                                                                      |
 | `--light`                    | Use light theme, shortcut for `--theme=light`                                                                    |
 | `--use-dot`, `--use-dot-bin` | Use local binaries of Graphviz ("dot") instead of bundled WASM; `false` by default, `true` when inside container |
+| `--cache-dir`                | Directory to keep computed layouts between runs; by default they are kept in memory                              |
 | `--seq, --sequence`          | Use sequence layout for all dynamic views, `--no-seq` for diagram<br/>If not specified, uses the [variant](/dsl/views/dynamic/#variants) of each view |
 | `--flat, --flatten`          | Flatten all images in outdir, ignoring source structure                                                          |
 | `--filter, -f`               | Include views with ids matching given patterns (repeatable)<br/>Multiple patterns are combined with OR           |
@@ -412,6 +415,7 @@ If any errors are found, or there are more warnings than `--max-warnings` allows
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `path`              | Path to workspace (default: current directory)                                      |
 | `--project, -p`     | Project to validate layout drifts of (in a multi-project workspace)                 |
+| `--cache-dir`       | Directory to keep computed layouts between runs; by default they are kept in memory |
 | `--file, -f`        | Only report errors and warnings from these files (repeatable)                       |
 | `--no-layout`       | Skip layout drift validation                                                        |
 | `--max-warnings`    | Fail when there are more warnings than this number, `0` fails on any warning (default: unlimited) |
@@ -605,6 +609,7 @@ likec4 mcp --port 1234
 | `--http`                     | Use streamable HTTP transport on port 33335                                                                     |
 | `--port, -p`                 | Use streamable HTTP transport on this port                                                                      |
 | `--use-dot`, `--use-dot-bin` | Use local Graphviz (`dot`) for layout instead of bundled WASM; `false` by default, `true` when inside container |
+| `--cache-dir`                | Directory to keep computed layouts between runs; by default they are kept in memory                             |
 
 ### List icons
 

@@ -1,7 +1,7 @@
 import type * as yargs from 'yargs'
 import k from 'tinyrainbow'
 import { createLikeC4Logger, startTimer } from '../../logger'
-import { path, project } from '../options'
+import { cacheDir, path, project } from '../options'
 import { initLikeC4 } from '../utils'
 import { runValidate } from './handler'
 import { parseMaxWarnings } from './result'
@@ -17,6 +17,7 @@ const validateCmd = (yargs: yargs.Argv) => {
           .positional('path', path)
           .options({
             project,
+            'cache-dir': cacheDir,
             file: {
               alias: 'f',
               array: true,
@@ -74,6 +75,7 @@ const validateCmd = (yargs: yargs.Argv) => {
         await using languageServices = await initLikeC4({
           path: args.path,
           project: args.project,
+          cacheDir: args['cache-dir'],
           printErrors: !isJson,
           throwIfInvalid: false,
           // In JSON mode, redirect logging to stderr to keep stdout clean for JSON

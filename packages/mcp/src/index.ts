@@ -50,6 +50,12 @@ export interface FromWorkspaceOptions {
   graphviz?: 'wasm' | 'binary'
 
   /**
+   * Directory to keep computed layouts between runs.
+   * If not provided, they are kept in memory.
+   */
+  cacheDir?: string | undefined
+
+  /**
    * Stdio streams used by the stdio transport.
    * @default process.stdin/process.stdout
    */
@@ -117,6 +123,7 @@ export async function initLikeC4MCP(
 
   const likec4 = await fromWorkspace(workspace, {
     graphviz: opts.graphviz,
+    cacheDir: opts.cacheDir && resolve(opts.cacheDir),
     manualLayouts: true,
     // Logger is already configured
     configureLogger: false,

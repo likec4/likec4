@@ -11,7 +11,7 @@ import { invariant } from '@likec4/core'
 import k from 'tinyrainbow'
 import { createLikeC4Logger } from '../../../logger'
 import { ensurePlaywright, ensureReact } from '../../ensure-libs'
-import { appConfig, customization, path, project, useDotBin, withoutDefault } from '../../options'
+import { appConfig, cacheDir, customization, path, project, useDotBin, withoutDefault } from '../../options'
 import {
   type ImageExportArgs,
   concurrencyOption,
@@ -72,6 +72,7 @@ export function jpgCmd(yargs: Argv) {
             conflicts: ['theme', 'dark'],
           },
           'use-dot': withoutDefault(useDotBin),
+          'cache-dir': cacheDir,
           'seq': {
             alias: ['sequence'],
             type: 'boolean',
@@ -155,6 +156,7 @@ export function jpgCmd(yargs: Argv) {
         {
           ...await resolveImageExportConfig(args, createLikeC4Logger('c4:export')),
           output: args.outdir,
+          cacheDir: args['cache-dir'],
           project: args.project,
           timeoutMs: args.timeout * 1000,
           maxAttempts: args['max-attempts'],
