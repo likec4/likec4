@@ -517,6 +517,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
 
     const project = this.#replace(existing, { id, config, configUri, folderUri, folder })
     this.warnIfIncludePathsOverlap(project)
+    this.reportDependenciesOnItself(project)
 
     if (this.isInitiatingOrReloading) {
       // Rebuild projects will notify listeners
@@ -798,10 +799,11 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    * for a file, and looks for it in the file system.
    */
   syncManifests(): { changed: URI[]; deleted: URI[] } {
+    const state = this.#state
     const manifests = new Map(
       this.projects.map(project => [
         projectManifestUri(project.id).toString(),
-        projectManifestText(project.id, Object.keys(project.config.dependencies ?? {})),
+        projectManifestText(project.id, state.dependencyNames(project)),
       ]),
     )
     const changed = [] as URI[]
@@ -910,6 +912,21 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
             )
           }
         })
+      }
+    }
+  }
+
+  /**
+   * Reports the `dependencies` entries that lead to the project itself. Projects may depend on each other,
+   * but a project has nothing to import from itself: such an entry is ignored, see {@link ProjectsState}.
+   */
+  private reportDependenciesOnItself(project: Project): void {
+    for (const [name, path] of Object.entries(project.config.dependencies ?? {})) {
+      if (ProjectFolder(UriUtils.resolvePath(project.folderUri, path)) === project.folder) {
+        logger.error(
+          'Project "{projectId}" cannot depend on itself: "{name}" in dependencies leads to its own folder and is ignored',
+          { projectId: project.id, name },
+        )
       }
     }
   }

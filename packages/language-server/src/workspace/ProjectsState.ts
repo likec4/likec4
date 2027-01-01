@@ -135,14 +135,23 @@ export class ProjectsState {
       if (declared.length === 0) {
         continue
       }
-      this.#dependencies.set(
-        project.id,
-        new Map(declared.map(([name, path]) => {
-          const folder = ProjectFolder(UriUtils.resolvePath(project.folderUri, path))
-          return [name, this.registered.find(other => other.folder === folder) ?? null]
-        })),
-      )
+      const dependencies = new Map<string, Project | null>()
+      for (const [name, path] of declared) {
+        const folder = ProjectFolder(UriUtils.resolvePath(project.folderUri, path))
+        // A project has nothing to import from itself: such an entry is ignored, as if it was not written
+        if (folder !== project.folder) {
+          dependencies.set(name, this.registered.find(other => other.folder === folder) ?? null)
+        }
+      }
+      this.#dependencies.set(project.id, dependencies)
     }
+  }
+
+  /**
+   * The names the project gave to its dependencies, without the ignored entries.
+   */
+  dependencyNames(project: Project): string[] {
+    return [...this.#dependencies.get(project.id)?.keys() ?? []]
   }
 
   /**

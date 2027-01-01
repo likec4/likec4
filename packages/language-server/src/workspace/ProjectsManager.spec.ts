@@ -1444,6 +1444,38 @@ describe('ProjectsManager', () => {
       expect(changed.dependency('renamed')).toBe(renamed)
     })
 
+    it('ignores a dependency on the project itself and reports it', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument, validateAll } = t
+      const records = captureLogRecords()
+
+      const one = await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { me: '.', again: '../one/', other: '../two' } },
+        ...folderAt('one'),
+      })
+      // projects may depend on each other
+      const two = await projectsManager.registerProject({
+        config: { name: 'two', dependencies: { back: '../one' } },
+        ...folderAt('two'),
+      })
+
+      expect(one.dependency('other')).toBe(two)
+      expect(two.dependency('back')).toBe(one)
+      expect(one.dependency('me')).toBeUndefined()
+      expect(one.dependency('again')).toBeUndefined()
+      expect(
+        records.filter(r => r.level === 'error').map(r => r.properties),
+      ).toEqual([
+        { projectId: 'one', name: 'me' },
+        { projectId: 'one', name: 'again' },
+      ])
+
+      // the ignored name is as good as not written
+      const doc = await addDocument('one/model.c4', `import { c1 } from 'me'`)
+      await validateAll()
+      expect(doc.diagnostics?.map(d => d.message)).toContain('Imported project not found')
+    })
+
     it('exports its root elements', async ({ expect }) => {
       await using t = await createMultiProjectTestServices({})
       const { projectsManager, addDocument, validateAll } = t
@@ -1562,6 +1594,35 @@ describe('ProjectsManager', () => {
 
       expect(messages(fresh)).toEqual([])
       expect(messages(old)).toEqual([`Could not resolve reference to Element named 'old'.`])
+    })
+
+    it('is linked when the dependency is added to the config of a registered project', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
+      const addOpenDocument = async (path: string, text: string) => {
+        const doc = await addDocument(path, text)
+        services.shared.workspace.TextDocuments?.set(TextDocument.create(doc.uri.toString(), 'likec4', 1, text))
+        return doc
+      }
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      await projectsManager.registerProject({ config: { name: 'one' }, ...folderAt('one') })
+      await addOpenDocument('shared/model.c4', `${spec} model { component api }`)
+      const doc = await addOpenDocument('one/model.c4', `import { api } from 'common'`)
+      await validateAll()
+      expect(messages(doc)).toContain('Imported project not found')
+
+      // the config is edited while the project is there
+      await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../shared' } },
+        ...folderAt('one'),
+      })
+      expect(messages(doc)).toEqual([])
+      expect(projectsManager.getProject('one' as ProjectId).dependency('common')?.id).toBe('shared')
+
+      // and the entry is removed again
+      await projectsManager.registerProject({ config: { name: 'one' }, ...folderAt('one') })
+      expect(messages(doc)).toContain('Imported project not found')
     })
 
     it('is linked again when the project appears and goes, without a change of the document', async ({ expect }) => {
