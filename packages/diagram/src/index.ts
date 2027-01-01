@@ -40,7 +40,7 @@ export { selectEditToggle } from './likec4diagram/state/machine.setup'
 export type { DiagramActorRef } from './likec4diagram/state/types'
 export type { OutlineSteps } from './likec4diagram/ui'
 export { SequenceOutline } from './likec4diagram/ui'
-export { EditorPanel } from './navigationpanel/editorpanel'
+export { LazyEditorPanel as EditorPanel } from './navigationpanel/editorpanel'
 export {
   type RelationshipDetailsActorRef,
   type RelationshipDetailsInput,
@@ -48,7 +48,7 @@ export {
   relationshipDetailsLogic,
   type RelationshipDetailsRequest,
 } from './overlays/relationship-details/actor'
-export { RelationshipDetails } from './overlays/relationship-details/RelationshipDetails'
+export { LazyRelationshipDetails as RelationshipDetails } from './overlays/relationship-details/LazyRelationshipDetails'
 export {
   type RelationshipsBrowserActorRef,
   type RelationshipsBrowserInput,
@@ -56,7 +56,7 @@ export {
   relationshipsBrowserLogic,
   type RelationshipsBrowserRequest,
 } from './overlays/relationships-browser/actor'
-export { RelationshipsBrowser } from './overlays/relationships-browser/RelationshipsBrowser'
+export { LazyRelationshipsBrowser as RelationshipsBrowser } from './overlays/relationships-browser/LazyRelationshipsBrowser'
 
 export type {
   ElementIconRenderer,
@@ -184,9 +184,9 @@ export { SearchPanelContent } from './search/Search'
 
 export { SearchControl } from './components/SearchControl'
 
-export { createViewSearch, viewTitleWithFolder } from './search/components/utils'
 export { createFuzzySearch, createRankedSearch, type SearchExpression } from './search/fuzzy'
 export { matchesMetadataSearch, METADATA_SEARCH_PREFIX } from './search/metadata-search'
+export { createViewSearch, viewTitleWithFolder } from './search/view-search'
 
 export { DefaultMantineProvider, LikeC4MantineProvider } from './LikeC4MantineProvider'
 

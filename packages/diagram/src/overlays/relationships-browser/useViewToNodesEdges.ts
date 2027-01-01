@@ -8,7 +8,7 @@ import {
 } from '@likec4/core'
 import { hasAtLeast } from 'remeda'
 import { ZIndexes } from '../../base/const'
-import { LayoutRelationshipsViewResult } from './layout'
+import { LayoutRelationshipsViewResult } from './layout-result'
 import { portHandles } from './ports'
 
 // const nodeZIndex = (node: DiagramNode) => node.level - (node.children.length > 0 ? 1 : 0)

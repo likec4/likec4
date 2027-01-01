@@ -6,7 +6,7 @@ import type { RelationshipsBrowserTypes } from '../../overlays/relationships-bro
 import type { TestDiagram } from './__tests__/fixtures'
 import { scalar } from '@likec4/core/types'
 import { describe } from 'vitest'
-import { LayoutRelationshipsViewResult } from '../../overlays/relationships-browser/layout'
+import { LayoutRelationshipsViewResult } from '../../overlays/relationships-browser/layout-result'
 import { defaultBounds, it, mockCanvas } from './__tests__/fixtures'
 
 /**

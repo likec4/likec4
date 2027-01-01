@@ -24,7 +24,7 @@ import { ViewIcon } from '../../components/ViewIcon'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { METADATA_SEARCH_PREFIX } from '../metadata-search'
 import { useSearchContext } from '../SearchContext'
-import { createViewSearch, viewTitleWithFolder } from './utils'
+import { createViewSearch, viewTitleWithFolder } from '../view-search'
 import * as styles from './ViewsColumn.css'
 import { VirtualResultList } from './VirtualResultList'
 

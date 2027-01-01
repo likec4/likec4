@@ -40,6 +40,11 @@ export const appChunkGroups: Rolldown.CodeSplittingGroup[] = [
     priority: 20,
   },
   {
+    name: 'likec4-search',
+    test: /[\\/]likec4[\\/]react[\\/]chunks[\\/]fuzzy-search\.mjs$/,
+    priority: 15,
+  },
+  {
     name: 'likec4-diagram',
     test: /[\\/]likec4[\\/]react[\\/]index\.mjs$/,
     priority: 10,

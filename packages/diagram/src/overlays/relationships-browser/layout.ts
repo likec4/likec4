@@ -51,6 +51,7 @@ import { useEdgeLabelFontLoader } from '../../hooks/useEdgeLabelFontLoader'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { type MeasuredEdgeLabel, measureEdgeLabel } from '../../utils/measure-edge-label'
 import { columnLayout } from './column-layout'
+import { LayoutRelationshipsViewResult } from './layout-result'
 
 /**
  * All constants related to the layout
@@ -261,37 +262,6 @@ function applyColumnLayout(g: G) {
   })
   Object.assign(g.graph(), { width: layout.width, height: layout.height })
   return graphBounds(g)
-}
-
-export type LayoutRelationshipsViewResult = {
-  subject: Fqn
-  /**
-   * The graph has too many edges to render and animate all of them
-   */
-  isLarge: boolean
-  subjectExistsInScope: boolean
-  nodes: LayoutRelationshipsViewResult.Node[]
-  edges: LayoutRelationshipsViewResult.Edge[]
-  bounds: DiagramView['bounds']
-}
-
-export namespace LayoutRelationshipsViewResult {
-  export const Empty = '@empty' as ElementKind
-
-  export type Node = Omit<DiagramNode, 'deploymentRef' | 'description' | 'inEdges' | 'outEdges'> & {
-    description: MarkdownOrString | null
-    column: RelationshipsBrowserTypes.Column
-    ports: RelationshipsBrowserTypes.Ports
-    existsInCurrentView: boolean
-  }
-  export type Edge = Omit<DiagramEdge, 'description'> & {
-    sourceFqn: Fqn
-    targetFqn: Fqn
-    sourceHandle: string
-    targetHandle: string
-    existsInCurrentView: boolean
-    // column: RelationshipsBrowserTypes.Column
-  }
 }
 
 export type LayoutRelationshipsViewOptions = {

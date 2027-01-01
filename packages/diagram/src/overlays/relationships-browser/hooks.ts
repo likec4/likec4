@@ -1,6 +1,6 @@
 import type { OverlaysActorRef } from '../overlaysActor'
 import type { RelationshipsBrowserActorRef, RelationshipsBrowserSnapshot } from './actor'
-import type { LayoutRelationshipsViewResult } from './layout'
+import type { LayoutRelationshipsViewResult } from './layout-result'
 import { type Fqn, nonNullable } from '@likec4/core'
 import { useSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'

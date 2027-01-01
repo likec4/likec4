@@ -8,11 +8,11 @@ import { isNonNullish } from 'remeda'
 import { ErrorBoundary } from '../components/ErrorFallback'
 import { DiagramFeatures } from '../context'
 import { useDiagram } from '../hooks'
-import { ElementDetails } from './element-details/ElementDetails'
+import { LazyElementDetails } from './element-details/LazyElementDetails'
 import { OverlaysActorContext, selectOverlaysSnapshot, useSelectOverlaysActor } from './hooks'
 import { Overlay } from './overlay/Overlay'
-import { RelationshipDetails } from './relationship-details/RelationshipDetails'
-import { RelationshipsBrowser } from './relationships-browser/RelationshipsBrowser'
+import { LazyRelationshipDetails } from './relationship-details/LazyRelationshipDetails'
+import { LazyRelationshipsBrowser } from './relationships-browser/LazyRelationshipsBrowser'
 
 type OverlaysProps = {
   overlaysActorRef: OverlaysActorRef
@@ -109,7 +109,7 @@ function OverlaysSurface({ overlaysActorRef }: OverlaysProps) {
             overlayLevel={index}
             onClose={onClose}>
             <ErrorBoundary onReset={onClose}>
-              <RelationshipsBrowser actorRef={overlay.actorRef} />
+              <LazyRelationshipsBrowser actorRef={overlay.actorRef} />
             </ErrorBoundary>
           </Overlay>
         )
@@ -120,7 +120,7 @@ function OverlaysSurface({ overlaysActorRef }: OverlaysProps) {
             overlayLevel={index}
             onClose={onClose}>
             <ErrorBoundary onReset={onClose}>
-              <RelationshipDetails actorRef={overlay.actorRef} />
+              <LazyRelationshipDetails actorRef={overlay.actorRef} />
             </ErrorBoundary>
           </Overlay>
         )
@@ -129,7 +129,7 @@ function OverlaysSurface({ overlaysActorRef }: OverlaysProps) {
           <ErrorBoundary
             key={overlay.actorRef.sessionId}
             onReset={onClose}>
-            <ElementDetails
+            <LazyElementDetails
               actorRef={overlay.actorRef}
               onClose={onClose} />
           </ErrorBoundary>
