@@ -248,6 +248,13 @@
       }
     },
     "menus": {
+      "editor/title": [
+        {
+          "command": "likec4.preview-context-copy-as-png",
+          "when": "activeWebviewPanelId == 'likec4-preview'",
+          "group": "1_likec4"
+        }
+      ],
       "webview/context": [
         {
           "command": "likec4.preview-context-open-source",

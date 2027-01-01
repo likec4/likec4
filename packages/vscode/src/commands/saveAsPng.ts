@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import type { ProjectId, ViewId } from '@likec4/core'
+import type { ProjectId } from '@likec4/core'
 import type { PreviewPanel, RpcClient } from './types'
 import { renderViewPng } from '#copyAsPng'
 import { toValue, useCommand } from 'reactive-vscode'
@@ -12,6 +12,7 @@ import { useExtensionLogger } from '../useExtensionLogger'
 import {
   defaultPngSaveUri,
   logUsedCli,
+  readCodeLensArgs,
   resolveExportTheme,
   resolvePngExportTarget,
   saveDirtyLikeC4Documents,
@@ -26,14 +27,14 @@ export interface SaveAsPngCommandDeps {
 
 /**
  * Register "Save as PNG" — used from CodeLens and the command palette.
- * Accepts optional `viewId` / `projectId` (CodeLens); otherwise uses the open preview.
+ * CodeLens passes the view and its project, otherwise the view of the open preview is saved.
  */
 export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAsPngCommandDeps) {
   const { logger, output } = useExtensionLogger()
 
   useCommand(
     commands.saveAsPng,
-    async (viewId?: ViewId, projectId: ProjectId = 'default' as ProjectId) => {
+    async (...args: unknown[]) => {
       sendTelemetry(commands.saveAsPng)
 
       if (isWebUi() || isVirtual()) {
@@ -43,8 +44,9 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
         return
       }
 
-      const resolvedViewId = viewId ?? toValue(preview.viewId)
-      const resolvedProjectId = viewId ? projectId : (toValue(preview.projectId) ?? projectId)
+      const fromCodeLens = readCodeLensArgs(args)
+      const resolvedViewId = fromCodeLens?.viewId ?? toValue(preview.viewId)
+      const resolvedProjectId = fromCodeLens?.projectId ?? toValue(preview.projectId) ?? 'default' as ProjectId
       if (!resolvedViewId || !resolvedProjectId) {
         await vscode.window.showInformationMessage(
           'Open a diagram preview or use the Save PNG CodeLens on a view.',

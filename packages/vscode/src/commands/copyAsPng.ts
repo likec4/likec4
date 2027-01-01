@@ -10,6 +10,7 @@ import { commands } from '../meta'
 import { useExtensionLogger } from '../useExtensionLogger'
 import {
   logUsedCli,
+  readCodeLensArgs,
   resolveExportTheme,
   resolvePngExportTarget,
   saveDirtyLikeC4Documents,
@@ -23,13 +24,14 @@ export interface CopyAsPngCommandDeps {
 }
 
 /**
- * Register the "Copy as PNG" preview context-menu command.
+ * Register the "Copy as PNG" command, used from CodeLens, the menus of the preview and the command palette.
+ * CodeLens passes the view and its project, otherwise the view of the open preview is copied.
  * Uses the workspace `likec4 export png` Playwright path, then copies the PNG to the system clipboard.
  */
 export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAsPngCommandDeps) {
   const { logger, output } = useExtensionLogger()
 
-  useCommand(commands.previewContextCopyAsPng, async () => {
+  useCommand(commands.previewContextCopyAsPng, async (...args: unknown[]) => {
     sendTelemetry(commands.previewContextCopyAsPng)
 
     if (isWebUi() || isVirtual()) {
@@ -39,10 +41,11 @@ export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAs
       return
     }
 
-    const viewId = toValue(preview.viewId)
-    const projectId = toValue(preview.projectId)
+    const fromCodeLens = readCodeLensArgs(args)
+    const viewId = fromCodeLens?.viewId ?? toValue(preview.viewId)
+    const projectId = fromCodeLens?.projectId ?? toValue(preview.projectId)
     if (!viewId || !projectId) {
-      await vscode.window.showInformationMessage('Open a diagram preview to copy it as PNG.')
+      await vscode.window.showInformationMessage('Open a diagram preview or use the Copy PNG CodeLens on a view.')
       return
     }
 

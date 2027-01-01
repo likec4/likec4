@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import type { ProjectId } from '@likec4/core'
+import type { ProjectId, ViewId } from '@likec4/core'
 import type { OutputLogger } from '../useExtensionLogger'
 import type { RpcClient } from './types'
 import { delay } from '@likec4/core/utils'
@@ -8,6 +8,17 @@ import * as vscode from 'vscode'
 import { ExportDependencyMissingError, Likec4CliNotFoundError } from '../likec4CliNotFoundError'
 import { version as extensionVersion } from '../meta'
 import { isLikeC4Source } from '../utils'
+
+/**
+ * View and project passed by CodeLens.
+ * @returns `null` if the command is called from elsewhere: menus pass their own objects as arguments
+ */
+export function readCodeLensArgs(args: readonly unknown[]): { viewId: ViewId; projectId: ProjectId } | null {
+  const [viewId, projectId] = args
+  return typeof viewId === 'string' && typeof projectId === 'string'
+    ? { viewId: viewId as ViewId, projectId: projectId as ProjectId }
+    : null
+}
 
 /**
  * Time for the export session to apply the saved files.
