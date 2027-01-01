@@ -4,7 +4,7 @@ import type { Project } from 'likec4:projects'
 import type { SetNonNullable, Simplify } from 'type-fest'
 import { useStore } from '@nanostores/react'
 import { useIsomorphicLayoutEffect } from '@react-hookz/web'
-import { notFound, useSearch } from '@tanstack/react-router'
+import { notFound, useRouteContext, useSearch } from '@tanstack/react-router'
 import { shallowEqual } from 'fast-equals'
 import { computed } from 'nanostores'
 import { useMemo } from 'react'
@@ -51,6 +51,14 @@ export function useCurrentViewModel(): LikeC4Model.View<UnknownLayouted> {
     throw notFound({ data: 'View not found' })
   }
   return viewModel
+}
+
+/**
+ * Whether the workspace has a single project: there is no workspace overview and no other project to pick.
+ * Counted by the root route.
+ */
+export function useIsSingleProject(): boolean {
+  return useRouteContext({ from: '__root__', select: c => c.isSingleProject })
 }
 
 export function useCurrentProjectId(): ProjectId {

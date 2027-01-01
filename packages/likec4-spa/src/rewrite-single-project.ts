@@ -11,7 +11,7 @@ const BARE_KEPT_SEGMENTS: ReadonlySet<string> = new Set(['next'])
 export type SingleProjectRewriteOptions = {
   /**
    * When false, helpers are no-ops (return undefined).
-   * Caller snapshots this once at router create from `isSingleProject`.
+   * True while the workspace has a single project.
    */
   enabled: boolean
   /** First project id; used to build `/project/<id>` prefix. */

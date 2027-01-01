@@ -10,6 +10,7 @@ declare module 'likec4:projects' {
   import type { ProjectId } from 'likec4/core/types'
   import type { ProjectData, ReadableAtom } from 'likec4/vite-plugin/internal'
   export type Project = ProjectData
+  /** @deprecated Not updated by the dev server when projects are added or removed, use `useLikeC4ProjectIds` */
   export const isSingleProject: boolean
   export const projects: readonly [Project, ...Project[]]
   export const $projects: ReadableAtom<readonly [Project, ...Project[]]>

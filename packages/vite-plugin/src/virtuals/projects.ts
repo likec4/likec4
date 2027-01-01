@@ -16,18 +16,21 @@ import { logGenerating, logger } from '../logger'
 import { effectiveWebappExportFormats } from './export-formats'
 
 const code = (projects: NonEmptyArray<ProjectData>, groups: ReadonlyArray<ProjectsGroup>) => `
-import { atom, computed, useStore, deepEqual } from 'likec4/vite-plugin/internal'
+import { hotAtom, keepOnHotUpdate, computed, useStore, deepEqual, shallowEqual } from 'likec4/vite-plugin/internal'
 
 export let isSingleProject = ${projects.length === 1};
-export let projects = ${JSON5.stringify(projects)};
+// The same array in all copies of the module
+export let projects = keepOnHotUpdate(import.meta.hot, 'projects', () => []);
+projects.splice(0, projects.length, ...${JSON5.stringify(projects)});
 
-export let $projects = atom([...projects])
-$projects.eq = deepEqual
-export let $projectIds = computed($projects, projects => projects.map(p => p.id))
-$projectIds.eq = deepEqual
+export let $projects = hotAtom(import.meta.hot, '$projects', [...projects], deepEqual)
+export let $projectIds = keepOnHotUpdate(import.meta.hot, '$projectIds', () => {
+  const $ids = computed($projects, projects => projects.map(p => p.id))
+  $ids.eq = shallowEqual
+  return $ids
+})
 
-export let $projectGroups = atom(${JSON5.stringify(groups)})
-$projectGroups.eq = deepEqual
+export let $projectGroups = hotAtom(import.meta.hot, '$projectGroups', ${JSON5.stringify(groups)}, deepEqual)
 
 export function useLikeC4Projects() {
   return useStore($projects)
@@ -43,19 +46,7 @@ export function useLikeC4ProjectGroups() {
 
 if (import.meta.hot) {
   import.meta.hot.accept(md => {
-    import.meta.hot.data.$update ??= (newdata) => {
-      projects.length = 0
-      projects.push(...newdata)
-      $projects.set(newdata)
-    }
-    import.meta.hot.data.$updateGroups ??= (newdata) => {
-      $projectGroups.set(newdata)
-    }
-    const update = md.$projects?.get()
-    if (update) {
-      import.meta.hot.data.$update(update)
-      import.meta.hot.data.$updateGroups(md.$projectGroups.get())
-    } else {
+    if (!md) {
       import.meta.hot.invalidate()
     }
   })

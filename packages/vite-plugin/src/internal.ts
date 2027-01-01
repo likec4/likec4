@@ -10,7 +10,7 @@ import { LikeC4Model } from '@likec4/core/model'
 import { useStore } from '@nanostores/react'
 import { createBirpc } from 'birpc'
 import { deepEqual, shallowEqual } from 'fast-equals'
-import { computed } from 'nanostores'
+import { atom, computed } from 'nanostores'
 import { useMemo } from 'react'
 
 export { atom, batch, batched, computed, map, onMount } from 'nanostores'
@@ -64,6 +64,48 @@ export function createRpc(options: LikeC4VitePluginRpcOptions): LikeC4VitePlugin
   return rpc
 }
 
+/**
+ * `import.meta.hot`, `undefined` in a build
+ */
+type HotContext = { readonly data: Record<string, unknown> } | undefined
+
+/**
+ * Creates the value once and returns it to every next copy of the module.
+ *
+ * Vite evaluates a virtual module again on each hot update, and the app may hold any of the copies: a later import
+ * gets the latest one. The state has to be the same in all of them, otherwise only one of the copies is updated.
+ */
+export function keepOnHotUpdate<T>(hot: HotContext, key: string, create: () => T): T {
+  if (!hot) {
+    return create()
+  }
+  if (!(key in hot.data)) {
+    hot.data[key] = create()
+  }
+  return hot.data[key] as T
+}
+
+/**
+ * Atom shared by all copies of the module, see {@link keepOnHotUpdate}.
+ * A new copy of the module sets its value.
+ */
+export function hotAtom<T>(
+  hot: HotContext,
+  key: string,
+  value: T,
+  eq?: (a: unknown, b: unknown) => boolean,
+): WritableAtom<T> {
+  const $atom = keepOnHotUpdate(hot, key, () => {
+    const $new: WritableAtom<T> = atom(value)
+    if (eq) {
+      $new.eq = eq
+    }
+    return $new
+  })
+  $atom.set(value)
+  return $atom
+}
+
 // This is a workaround to avoid type errors in the Vite plugin
 export function createHooksForModel($atom: WritableAtom<LayoutedLikeC4ModelData>): {
   updateModel: (data: LayoutedLikeC4ModelData) => void
@@ -111,7 +153,8 @@ export function createHooksForModel($atom: WritableAtom<LayoutedLikeC4ModelData>
     useLikeC4Model,
     useLikeC4Views,
     useLikeC4View,
-    isLikeC4ViewId: (id: unknown): id is string => typeof id === 'string' && Object.hasOwn($atom.get().views, id),
+    isLikeC4ViewId: (id: unknown): id is string =>
+      typeof id === 'string' && Object.hasOwn($atom.value?.views ?? {}, id),
   }
 }
 

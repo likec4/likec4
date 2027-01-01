@@ -1,6 +1,7 @@
 import type { LikeC4Model } from '@likec4/core/model'
 import type { LayoutType, ProjectId, ViewId } from '@likec4/core/types'
 import type { ProjectDiffs } from 'likec4:diffs'
+import type { Project } from 'likec4:projects'
 import type { ReadableAtom } from 'nanostores'
 import { DefaultMap, DefaultWeakMap, nonNullable } from '@likec4/core'
 import { deepEqual } from 'fast-equals'
@@ -59,9 +60,14 @@ export function createViewAtoms($model: ReadableAtom<LikeC4Model.Layouted>, view
 export type ViewAtoms = ReturnType<typeof createViewAtoms>
 
 const projectAtomsCache = new DefaultMap((projectId: ProjectId) => {
+  let lastKnown: Project | undefined
   const $project = computed(
     $projects,
-    projects => nonNullable(projects.find(p => p.id === projectId), `Project ${projectId} not found`),
+    projects => {
+      // Keeps the data of a project removed while its page is open: the error would leave `set` of `$projects`
+      lastKnown = projects.find(p => p.id === projectId) ?? lastKnown
+      return nonNullable(lastKnown, `Project ${projectId} not found`)
+    },
   )
   $project.eq = deepEqual
   return {

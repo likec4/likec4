@@ -7,10 +7,10 @@ import { logGenerating } from '../logger'
 import { type ProjectsOverviewExports, buildProjectsOverviewExports } from './projectsOverviewExports'
 
 const code = (view: LayoutedProjectsView, exports: ProjectsOverviewExports) => `
-import { atom, useStore } from 'likec4/vite-plugin/internal'
+import { hotAtom, useStore } from 'likec4/vite-plugin/internal'
 
-export let $viewdata = atom(${JSON5.stringify(view)})
-export let $exports = atom(${JSON5.stringify(exports)})
+export let $viewdata = hotAtom(import.meta.hot, '$viewdata', ${JSON5.stringify(view)})
+export let $exports = hotAtom(import.meta.hot, '$exports', ${JSON5.stringify(exports)})
 
 export function useLikeC4ProjectsOverview() {
   return useStore($viewdata)
@@ -22,19 +22,14 @@ export function useLikeC4ProjectsOverviewExports() {
 
 if (import.meta.hot) {
   import.meta.hot.accept(md => {
-    import.meta.hot.data.$update ??= (newdata) => {
-      $viewdata.set(newdata)
-    }
-    import.meta.hot.data.$updateExports ??= (newdata) => {
-      $exports.set(newdata)
-    }
-    const update = md.$viewdata?.get()
-    // No nodes: a single project is left, reload to leave the workspace pages
-    if (update?.nodes.length) {
-      import.meta.hot.data.$update(update)
-      import.meta.hot.data.$updateExports(md.$exports.get())
-    } else {
+    if (!md) {
       import.meta.hot.invalidate()
+      return
+    }
+    // No nodes: a single project is left, reload to leave the workspace pages.
+    // Not \`invalidate\`: Vite ignores it, as the new module does not accept updates
+    if (md.$viewdata.value.nodes.length === 0) {
+      location.reload()
     }
   })
 }
@@ -76,6 +71,7 @@ export function useLikeC4ProjectsOverviewExports() {
 export const projectsOverviewModule = {
   name: 'projects-overview',
   hmr: true,
+  usesModels: true,
   async load({ projects, likec4, projectsOverview }) {
     if (projects.length < 2) {
       return noOverview()

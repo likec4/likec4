@@ -37,7 +37,7 @@ export const Route = createFileRoute('/single-index')({
     }
   },
   loader: async ({ context }) => {
-    const projectId = context.projectId
+    const projectId = context.$projects.get()[0].id
     const [data, { $diffs }, IconRenderer] = await Promise.all([
       loadModel(projectId),
       loadDiffs(projectId),

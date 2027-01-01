@@ -17,7 +17,7 @@ import { fromWorkspace } from '@likec4/language-services/node'
 import { loggable } from '@likec4/log'
 import { limitFunction } from 'p-limit'
 import { resolve } from 'pathe'
-import { funnel, isBoolean, map } from 'remeda'
+import { funnel, isBoolean, map, uniqueBy } from 'remeda'
 import { detectAI } from './ai/detect-ai'
 import { resolveAppOptions } from './app-options'
 import { iconBundlePlugin } from './icon-bundle-plugin'
@@ -71,12 +71,11 @@ const projectVirtuals = indexByName<ProjectVirtualModule>([
 ])
 
 /**
- * Global virtual modules, imported as `likec4:<name>`
+ * Global virtual modules, imported as `likec4:<name>`.
+ * Hot updates are sent in this order.
  */
 const globalVirtuals: ReadonlyArray<VirtualModule> = [
-  projectsModule,
   modelModule,
-  projectsOverviewModule,
   singleProjectModule,
   singleProjectReactModule,
   diffsModule,
@@ -88,6 +87,9 @@ const globalVirtuals: ReadonlyArray<VirtualModule> = [
   iconsModule,
   rpcModule,
   customizationModule,
+  // After the modules that load data by project id: the app asks them about a new project as soon as it is listed
+  projectsModule,
+  projectsOverviewModule,
 ]
 
 const VITE_PLUGIN_LIKEC4 = 'vite-plugin-likec4'
@@ -226,10 +228,15 @@ export function LikeC4VitePlugin({
     }
     // Only projects with documents, or the fallback default project if the workspace is empty
     // (modules like `likec4:app-config` must still load)
+    return await module.load(moduleopts({ projects: listProjects() }))
+  }
+
+  function listProjects() {
     const projects = instance
       ? map(instance.projects(), id => likec4.project(id))
       : likec4.projects()
-    return await module.load(moduleopts({ projects }))
+    // Documents outside of any project belong to `default`, which resolves to the only project of the workspace
+    return uniqueBy(projects, p => p.id)
   }
 
   /**
@@ -456,35 +463,69 @@ export function LikeC4VitePlugin({
           // during the reload. The next event may be about another project, so it does not cover them.
           let isProjectsListOutdated = false
           const outdatedProjects = new Set<ProjectId>()
+          let isWorkspaceOutdated = false
           let isStopped = false
 
+          // Only projects with documents are listed, so a change in a document may add or remove a project
+          // without `onProjectsUpdate`, e.g. the first document of a project
+          const projectsKey = () => listProjects().map(p => p.id).join('\n')
+          let listedProjects = projectsKey()
+
+          /**
+           * Global modules, except the ones made from the models, see `reloadWorkspaceModules`
+           */
+          const reloadProjectsList = async () => {
+            isProjectsListOutdated = false
+            listedProjects = projectsKey()
+            logger.trace(
+              k.dim('onProjectsUpdate - change detected'),
+            )
+            for (const module of virtuals.values()) {
+              if (module.hmr && !module.usesModels && !await reloadModule(toVirtualId(module.name))) {
+                isProjectsListOutdated = true
+              }
+            }
+          }
+
+          const reloadProject = async (projectId: ProjectId) => {
+            outdatedProjects.delete(projectId)
+            logger.trace(
+              k.dim('onModelParsed project') + ' ' + k.cyan(projectId),
+            )
+            for (const module of projectVirtuals.values()) {
+              if (module.hmr && !await reloadModule(toVirtualId(module.name, projectId))) {
+                outdatedProjects.add(projectId)
+              }
+            }
+          }
+
+          /**
+           * Global modules made from the models of all projects: outdated after any change
+           */
+          const reloadWorkspaceModules = async () => {
+            isWorkspaceOutdated = false
+            for (const module of virtuals.values()) {
+              if (module.hmr && module.usesModels && !await reloadModule(toVirtualId(module.name))) {
+                isWorkspaceOutdated = true
+              }
+            }
+          }
+
+          // One at a time: a reload may take longer than the pause between two changes
           const reloadOutdated = limitFunction(async () => {
             if (isStopped || hasErrors()) {
               return
             }
-            if (isProjectsListOutdated) {
-              isProjectsListOutdated = false
-              logger.trace(
-                k.dim('onProjectsUpdate - change detected'),
-              )
-              for (const module of virtuals.values()) {
-                if (module.hmr && !await reloadModule(toVirtualId(module.name))) {
-                  isProjectsListOutdated = true
-                }
-              }
+            if (isProjectsListOutdated || listedProjects !== projectsKey()) {
+              await reloadProjectsList()
             }
             for (const projectId of [...outdatedProjects]) {
-              outdatedProjects.delete(projectId)
-              logger.trace(
-                k.dim('onModelParsed project') + ' ' + k.cyan(projectId),
-              )
-              for (const module of projectVirtuals.values()) {
-                if (module.hmr && !await reloadModule(toVirtualId(module.name, projectId))) {
-                  outdatedProjects.add(projectId)
-                }
-              }
+              await reloadProject(projectId)
             }
-            if (isProjectsListOutdated || outdatedProjects.size > 0) {
+            if (isWorkspaceOutdated) {
+              await reloadWorkspaceModules()
+            }
+            if (isProjectsListOutdated || outdatedProjects.size > 0 || isWorkspaceOutdated) {
               scheduleReload()
             }
           }, { concurrency: 1 })
@@ -494,11 +535,11 @@ export function LikeC4VitePlugin({
           disposeOnStop(
             () => {
               isStopped = true
-              reloadOutdated.clearQueue()
             },
             likec4.projectsManager.onProjectsUpdate(() => {
               modelEpoch++
               isProjectsListOutdated = true
+              isWorkspaceOutdated = true
               scheduleReload()
             }),
             likec4.builder.onModelParsed((projectId) => {
@@ -508,6 +549,7 @@ export function LikeC4VitePlugin({
               }
               modelEpoch++
               outdatedProjects.add(projectId)
+              isWorkspaceOutdated = true
               scheduleReload()
             }),
           )
