@@ -1,7 +1,8 @@
 import type { LangiumDocument } from 'langium'
 import type { LocationLink } from 'vscode-languageserver'
+import { isOperationCancelled, TextDocument } from 'langium'
 import { describe, expect } from 'vitest'
-import { type TestServices as Services, testFileScope as it } from '../test'
+import { type TestServices as Services, createMultiProjectTestServices, mockMethod, testFileScope as it } from '../test'
 
 const modelSource = `
   specification {
@@ -179,5 +180,115 @@ describe('LikeC4DefinitionProvider', () => {
         origin: 'backend',
       },
     ])
+  })
+
+  describe('project name of an import', () => {
+    const configs: Record<string, string> = {
+      '/test/workspace/src/shared/likec4.config.json': `{
+  "name": "shared"
+}`,
+      // with comments and without quotes, as JSON5 allows
+      '/test/workspace/src/one/.likec4rc': `{
+  // the project
+  name: 'one',
+  dependencies: {
+    other: '../other',
+    'common': '../shared',
+  },
+}`,
+      '/test/workspace/src/script/likec4.config.ts': `export default { name: 'script' }`,
+    }
+
+    async function setup() {
+      const t = await createMultiProjectTestServices({})
+      const readFile = mockMethod(t.services.shared.workspace.FileSystemProvider, 'readFile')
+        .mockImplementation(async uri => configs[uri.path] ?? '')
+      const register = (name: string, file: string, dependencies?: Record<string, string>) =>
+        t.projectsManager.registerProject({
+          config: { name, ...(dependencies && { dependencies }) },
+          configUri: `file:///test/workspace/src/${name}/${file}`,
+        })
+      await register('shared', 'likec4.config.json')
+      await register('script', 'likec4.config.ts')
+      await register('one', '.likec4rc', { common: '../shared' })
+
+      const definition = async (source: string, needle: string) => {
+        const document = await t.addDocument(`one/${needle.replaceAll(/\W/g, '')}.c4`, source)
+        await t.validateAll()
+        const position = document.textDocument.positionAt(source.indexOf(needle) + 2)
+        const links = await t.services.lsp.DefinitionProvider!.getDefinition(document, {
+          textDocument: { uri: document.uri.toString() },
+          position,
+        })
+        return links?.map(link => {
+          const path = link.targetUri.replace('file://', '')
+          const config = TextDocument.create(link.targetUri, 'json', 0, configs[path] ?? '')
+          return {
+            config: path.replace('/test/workspace/src/', ''),
+            at: config.getText(link.targetSelectionRange),
+            line: link.targetSelectionRange.start.line,
+            origin: document.textDocument.getText(link.originSelectionRange),
+          }
+        })
+      }
+      return { t, definition, readFile }
+    }
+
+    it('leads to the entry in dependencies of the importing project', async ({ expect }) => {
+      const { t, definition } = await setup()
+      await using _ = t
+
+      expect(await definition(`import { api } from 'common'`, `'common'`)).toEqual([
+        { config: 'one/.likec4rc', at: 'common', line: 5, origin: `'common'` },
+      ])
+    })
+
+    it('leads to the name in the config of the imported project', async ({ expect }) => {
+      const { t, definition } = await setup()
+      await using _ = t
+
+      expect(await definition(`import { api } from "shared"`, `"shared"`)).toEqual([
+        { config: 'shared/likec4.config.json', at: 'name', line: 1, origin: `"shared"` },
+      ])
+    })
+
+    it('leads to the start of a config that is a script', async ({ expect }) => {
+      const { t, definition } = await setup()
+      await using _ = t
+
+      expect(await definition(`import { api } from 'script'`, `'script'`)).toEqual([
+        { config: 'script/likec4.config.ts', at: '', line: 0, origin: `'script'` },
+      ])
+    })
+
+    it('stops when the request is cancelled', async ({ expect }) => {
+      const { t, readFile } = await setup()
+      await using _ = t
+      const source = `import { api } from 'common'`
+      const document = await t.addDocument('one/cancelled.c4', source)
+      await t.validateAll()
+      readFile.mockClear()
+      const request = (isCancellationRequested: boolean) =>
+        t.services.lsp.DefinitionProvider!.getDefinition(
+          document,
+          { textDocument: { uri: document.uri.toString() }, position: document.textDocument.positionAt(22) },
+          { isCancellationRequested, onCancellationRequested: () => ({ dispose() {} }) },
+        )
+
+      await expect(request(true)).rejects.toSatisfy(isOperationCancelled)
+      // the config is not read for a request that is cancelled already
+      expect(readFile).not.toHaveBeenCalled()
+
+      await expect(request(false)).resolves.toHaveLength(1)
+      expect(readFile).toHaveBeenCalledTimes(1)
+    })
+
+    it('leads nowhere from the default project and from an unknown name', async ({ expect }) => {
+      const { t, definition } = await setup()
+      await using _ = t
+
+      expect(await definition(`import { api } from 'default'`, `'default'`)).toBeUndefined()
+      expect(await definition(`import { api } from 'unknown'`, `'unknown'`)).toBeUndefined()
+    })
   })
 })
