@@ -11,7 +11,7 @@ import type { Rolldown } from 'vite'
  * - Groups list the packages by name. The installed `likec4` is in `node_modules` itself, as are the icons,
  *   which are loaded on demand; a group for all `node_modules` moves them to the first load.
  */
-export const appChunkGroups: Array<Rolldown.CodeSplittingGroup & { name: string; test: RegExp }> = [
+export const appChunkGroups: Rolldown.CodeSplittingGroup[] = [
   {
     name: 'react',
     test: /[\\/]node_modules[\\/](?:react|react-dom|scheduler)[\\/]/,
