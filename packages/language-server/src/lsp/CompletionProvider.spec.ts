@@ -1125,6 +1125,47 @@ describe('LikeC4CompletionProvider', () => {
     // })
   })
 
+  it('should suggest project names of an import', async ({ expect }) => {
+    await using t = await createMultiProjectTestServices({})
+    const { projectsManager, services, addDocument, validateAll } = t
+    const at = (folder: string) => ({ folderUri: `file:///test/workspace/src/${folder}` })
+
+    await projectsManager.registerProject({ config: { name: 'shared' }, ...at('shared') })
+    await projectsManager.registerProject({ config: { name: 'other' }, ...at('other') })
+    await projectsManager.registerProject({
+      config: { name: 'one', dependencies: { common: '../shared', nowhere: '../nothing-here' } },
+      ...at('one'),
+    })
+    await addDocument('shared/model.c4', 'specification { element component } model { component api }')
+    await validateAll()
+    const completion = langiumExpectCompletion(services)
+
+    const suggested = async (text: string) => {
+      let items: Array<{ label: string; text: string | undefined; detail: string | undefined }> = []
+      await completion({
+        text,
+        index: 0,
+        parseOptions: { documentUri: 'file:///test/workspace/src/one/doc.c4' },
+        assert: list => {
+          items = list.items.map(item => ({ label: item.label, text: item.textEdit?.newText, detail: item.detail }))
+        },
+        disposeAfterCheck: true,
+      })
+      return items
+    }
+
+    // the names the project chose go first; the project itself and a name that leads nowhere are not offered
+    expect(await suggested(`import { api } from '<|>'`)).toEqual([
+      { label: 'common', text: `'common'`, detail: 'Dependency, project shared' },
+      { label: 'default', text: `'default'`, detail: 'Project' },
+      { label: 'shared', text: `'shared'`, detail: 'Project' },
+      { label: 'other', text: `'other'`, detail: 'Project' },
+    ])
+    // the quotes are added, and kept as they are written
+    expect((await suggested(`import { api } from <|>`)).map(item => item.text)).toContain(`'common'`)
+    expect((await suggested(`import { api } from "<|>co"`)).map(item => item.text)).toContain(`"common"`)
+  })
+
   it('should suggest imports', async ({ expect }) => {
     const { services, validateAll } = await createMultiProjectTestServices({
       project1: {

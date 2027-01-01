@@ -36,8 +36,8 @@ import { projectIdFrom } from '../utils'
 function isCompletionForPojectName(
   context: CompletionContext,
   next: NextFeature,
-): next is NextFeature<GrammarAST.RuleCall> {
-  return GrammarAST.isRuleCall(next.feature)
+): boolean {
+  return GrammarAST.isCrossReference(next.feature)
     && next.property === 'project'
     && ast.isImportsFromPoject(context.node)
 }
@@ -297,11 +297,13 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
       case GrammarAST.isKeyword(next.feature):
         return this.completionForKeyword(context, next.feature, acceptor)
 
-      case GrammarAST.isCrossReference(next.feature) && !!context.node:
-        return this.completionForCrossReference(context, next as NextFeature<GrammarAST.CrossReference>, acceptor)
-
+      // The project name is a reference written as a string: the candidates come from its scope,
+      // but the text is inserted with quotes, which the completion of references does not know about
       case isCompletionForPojectName(context, next):
         return this.completionForImportedProject(context, acceptor)
+
+      case GrammarAST.isCrossReference(next.feature) && !!context.node:
+        return this.completionForCrossReference(context, next as NextFeature<GrammarAST.CrossReference>, acceptor)
     }
   }
 
@@ -358,7 +360,7 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     switch (true) {
       case 'import' === keyword.value:
         acceptSnippet({
-          insertText: `{ $0 } from '\${1|${this.services.shared.workspace.ProjectsManager.all.join(',')}|}'`,
+          insertText: `{ $0 } from '\${1|${this.importSources(context.document).map(s => s.name).join(',')}|}'`,
         })
         break
       case 'deployment' === keyword.value && AstUtils.hasContainerOfType(context.node, ast.isModelViews):
@@ -503,11 +505,34 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     }
   }
 
+  /**
+   * What a document can import from, as the names to write in `from '…'`:
+   * the names its project gave to its dependencies, then the other projects of the workspace.
+   *
+   * Taken from the scope of the project name, so what is offered is what is linked.
+   * A name that leads to no project, or to the project of the document, is left out.
+   */
+  protected importSources(
+    document: LangiumDocument,
+  ): Array<{ name: string; project: ProjectId; isDependency: boolean }> {
+    const consumer = this.services.shared.workspace.ProjectsManager.ownerOf(document)
+    const candidates = this.services.references.ScopeProvider.importSourcesOf(document).getAllElements()
+    const sources = new Map<string, { name: string; project: ProjectId; isDependency: boolean }>()
+    for (const { name, type } of candidates) {
+      const project = consumer.dependency(name)
+      // The first one with the name is the one that is linked
+      if (!project || project === consumer || sources.has(name)) {
+        continue
+      }
+      sources.set(name, { name, project: project.id, isDependency: type === ast.ProjectDependency.$type })
+    }
+    return [...sources.values()]
+  }
+
   protected completionForImportedProject(
     context: CompletionContext,
     acceptor: CompletionAcceptor,
   ) {
-    const projectsManager = this.services.shared.workspace.ProjectsManager
     const txtDoc = context.document.textDocument
     const range = {
       start: txtDoc.positionAt(context.tokenOffset),
@@ -517,16 +542,17 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     // What is the current character used for quoting
     const currentQuote = isEmpty(txt) ? `'` : txt.substring(0, 1)
 
-    for (const projectId of projectsManager.all) {
-      const insertText = currentQuote + projectId + currentQuote
+    for (const { name, project, isDependency } of this.importSources(context.document)) {
+      const insertText = currentQuote + name + currentQuote
       acceptor(context, {
-        label: projectId,
+        label: name,
         kind: CompletionItemKind.Folder,
         insertText,
         filterText: insertText,
         textEdit: TextEdit.replace(range, insertText),
-        detail: 'Project',
-        sortText: '0_' + projectId,
+        detail: isDependency ? `Dependency, project ${project}` : 'Project',
+        // dependencies first: the project chose these names itself
+        sortText: (isDependency ? '0_' : '1_') + name,
       })
     }
   }

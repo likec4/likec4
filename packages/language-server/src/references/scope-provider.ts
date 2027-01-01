@@ -91,7 +91,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
       }
 
       if (ast.isImportsFromPoject(container)) {
-        return this.scopeForImportSource(container)
+        return this.importSourcesOf(getDocument(container))
       }
 
       if (ast.isImported(container)) {
@@ -123,15 +123,15 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
   }
 
   /**
-   * Scope for the project name in `import … from 'name'`: the names the importing project gave
+   * Scope for the project name in `import … from 'name'` of a document: the names the importing project gave
    * to its dependencies, then the projects of the workspace. The first one with the name is taken,
    * so a dependency goes before a project with the same name.
    *
    * The candidates are declared by the documents of the projects (see `projectManifestUri`),
    * so the import is linked again when the projects change.
    */
-  protected scopeForImportSource(container: ast.ImportsFromPoject): Scope {
-    const consumer = this.projects.ownerOf(getDocument(container))
+  public importSourcesOf(document: LangiumDocument): Scope {
+    const consumer = this.projects.ownerOf(document)
     return scope(
       this.indexManager
         .allElements(ast.ProjectDependency.$type, new Set([projectManifestUri(consumer.id).toString()]))
