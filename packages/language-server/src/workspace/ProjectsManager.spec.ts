@@ -1501,6 +1501,49 @@ describe('ProjectsManager', () => {
       expect(imports?.imports.imported.ref?.name).toBe('api')
     })
 
+    it('brings the elements into the model under the name from dependencies', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, buildModel, validateAll } = t
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('libs/shared') })
+      await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../libs/shared' } },
+        ...folderAt('one'),
+      })
+      const source = await addDocument(
+        'libs/shared/model.c4',
+        `${spec} model { component api 'API' { component handler } }`,
+      )
+      await addDocument(
+        'one/model.c4',
+        `import { api } from 'common'
+         ${spec}
+         model {
+           component web
+           web -> api
+           web -> api.handler
+         }`,
+      )
+      const { errors } = await validateAll()
+      expect(errors).toEqual([])
+
+      const model = await buildModel('one')
+      // the project is known to the model by the name it has in this project
+      expect(Object.keys(model.imports)).toEqual(['common'])
+      expect(model.imports['common' as ProjectId]?.map(el => el.id)).toEqual(['api', 'api.handler'])
+      expect(Object.values(model.relations).map(r => [r.source.model, r.target])).toEqual([
+        ['web', { project: 'common', model: 'api' }],
+        ['web', { project: 'common', model: 'api.handler' }],
+      ])
+
+      // the model follows the documents of the project behind the name
+      const text = `${spec} model { component api 'Public API' { component handler } }`
+      services.shared.workspace.TextDocuments?.set(TextDocument.create(source.uri.toString(), 'likec4', 2, text))
+      await services.shared.workspace.DocumentBuilder.update([source.uri], [])
+      const updated = await buildModel('one')
+      expect(updated.imports['common' as ProjectId]?.map(el => el.title)).toEqual(['Public API', 'handler'])
+    })
+
     it('prefers the name from dependencies to a project with this name', async ({ expect }) => {
       await using t = await createMultiProjectTestServices({})
       const { projectsManager, addDocument, validateAll } = t

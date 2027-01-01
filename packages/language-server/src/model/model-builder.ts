@@ -300,27 +300,30 @@ export class DefaultLikeC4ModelBuilder extends AutoDispose implements LikeC4Mode
           this.cache.setImports(projectId, [])
           return null
         }
+        // The names are the ones this project knows the other projects by (see `Project.dependency`),
+        // and they stay the keys of `imports` in its model
+        const project = this.projects.projectOfId(projectId)
         const importedProjects = [...value.imports.associations()]
           .filter(([, fqns]) => fqns.size > 0)
-          .map(([importedProjectId]) => importedProjectId)
+          .map(([name]) => ({ name, source: project.dependency(name) }))
         // Track dependencies, so that changes in imported projects invalidate this project
-        this.cache.setImports(projectId, importedProjects)
+        this.cache.setImports(projectId, importedProjects.flatMap(({ source }) => source?.id ?? []))
         if (importedProjects.length === 0) {
           return { hash, value: { data: value.data, imports: null } }
         }
 
-        const imports = importedProjects.reduce((acc, projectId) => {
-          const fqns = value.imports.get(projectId)
-          if (!fqns || fqns.size === 0) {
+        const imports = importedProjects.reduce((acc, { name, source }) => {
+          const fqns = value.imports.get(name)
+          if (!source || !fqns || fqns.size === 0) {
             return acc
           }
-          const anotherProject = this.buildModelData(projectId)?.value?.data
+          const anotherProject = this.buildModelData(source.id)?.value?.data
           if (anotherProject) {
             const imported = values(anotherProject.elements).filter(element =>
               isRequestedImportedElement(fqns, element)
             )
             if (hasAtLeast(imported, 1)) {
-              acc[projectId] = imported
+              acc[name] = imported
             }
           }
           return acc
