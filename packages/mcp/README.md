@@ -52,6 +52,7 @@ OPTIONS
     `--auth-audience=<string>`    expected audience of the access tokens (default: the resource)
       `--auth-client-ids=<ids>`    comma-separated OAuth clients whose tokens are accepted (default: any)
       `--auth-scopes=<scopes>`    comma-separated scopes advertised to clients
+      `--cache-dir=<directory>`    directory to keep computed layouts between runs (kept in memory by default)
                    `--no-watch`    disable watch for changes (consume less resources if you have static workspace)
                   `--read-only`    do not register the tools that write to the workspace (apply-semantic-layout)
 ```

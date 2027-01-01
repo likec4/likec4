@@ -36,13 +36,14 @@ import {
   RollbackModelEdit,
   ValidateLayout,
 } from './protocol'
-import { ADisposable } from './utils'
+import { AutoDispose } from './utils'
 
 const logger = rootLogger.getChild('rpc')
 
-export class Rpc extends ADisposable {
+export class Rpc extends AutoDispose {
   constructor(private services: LikeC4Services) {
-    super()
+
+    super(services.shared)
   }
 
   init = once(() => {
@@ -88,8 +89,8 @@ export class Rpc extends ADisposable {
           return new Set([accumulator, project])
         },
         triggerAt: 'end',
-        minQuietPeriodMs: 130,
-        maxBurstDurationMs: 400,
+        minQuietPeriodMs: 100,
+        maxBurstDurationMs: 200,
       },
     )
     // ----------
@@ -108,8 +109,8 @@ export class Rpc extends ADisposable {
       {
         reducer: (accumulator, req: number) => (accumulator ?? 0) + req,
         triggerAt: 'end',
-        minQuietPeriodMs: 250,
-        maxBurstDurationMs: 700,
+        minQuietPeriodMs: 50,
+        maxBurstDurationMs: 150,
       },
     )
 
@@ -131,7 +132,7 @@ export class Rpc extends ADisposable {
           logger.debug`cleanCaches: ${cleanCaches}`
           if (projectId) {
             workspace.ManualLayouts.clearCaches()
-            await workspace.ProjectsManager.rebuildProject(projectId as ProjectId)
+            await workspace.ProjectsManager.rebuildProjects([projectId as ProjectId])
           } else {
             await workspace.WorkspaceManager.rebuildAll()
           }
@@ -252,7 +253,6 @@ export class Rpc extends ADisposable {
         const deleted = LangiumDocuments.userDocuments
           .map(d => d.uri)
           .filter(isNotChanged)
-          .toArray()
 
         logger.debug(
           `[ServerRpc] received request to build:

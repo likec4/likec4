@@ -53,14 +53,14 @@ describe('projects virtual module capabilities', () => {
   }
 
   it('publishes the groups of the projects overview', async ({ expect }) => {
-    expect(await groupsCode('area')).toContain('$projectGroups = atom([{title:\'Sales\',projects:[\'cart\']}])')
+    expect(await groupsCode('area')).toContain(`'$projectGroups', [{title:'Sales',projects:['cart']}], deepEqual)`)
   })
 
   it('when groupBy throws then the projects are not grouped', async ({ expect }) => {
     const code = await groupsCode(() => {
       throw new Error('boom')
     })
-    expect(code).toContain('$projectGroups = atom([])')
+    expect(code).toContain(`'$projectGroups', [], deepEqual)`)
     expect(code).toContain('id:\'cart\'')
   })
 
@@ -98,6 +98,25 @@ describe('projects virtual module capabilities', () => {
     expect(code).toContain('return Promise.reject(new Error(message))')
     expect(code).not.toContain('Falling back to project')
     expect(code).not.toContain('??=')
+  })
+
+  it('makes a new project available to the first copy of the combined module after a hot update', async ({ expect }) => {
+    const hot = { data: {}, accept: () => {} }
+    const evaluate = async (ids: string[]) => {
+      const result = await generateCombinedProjects('model', 'loadModel').load.call({} as any, {
+        projects: ids.map(id => ({ id, config: {} })),
+      } as any)
+      const code = (typeof result === 'string' ? result : result.code)
+        .replace(/^export /gm, '')
+        .replaceAll('import.meta.hot', 'hot')
+        .replace(/import\(("[^"]+")\)/g, 'Promise.resolve($1)')
+      return new Function('hot', `${code}\nreturn loadModel`)(hot) as (id: string) => Promise<string>
+    }
+
+    const first = await evaluate(['a'])
+    await evaluate(['a', 'b'])
+
+    await expect(first('b')).resolves.toBe('likec4:model/b')
   })
 
   it('generates parseable combined export modules for escaped project ids', async ({ expect }) => {

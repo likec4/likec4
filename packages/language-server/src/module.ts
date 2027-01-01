@@ -1,3 +1,4 @@
+import type { NonEmptyArray } from '@likec4/core/types'
 import type { Module } from 'langium'
 import type {
   DefaultSharedModuleContext,
@@ -64,6 +65,7 @@ import {
   NodeKindProvider,
   WorkspaceSymbolProvider,
 } from './shared'
+import { type AnyDisposable, GlobalDisposable } from './utils'
 import { LikeC4DocumentValidator, registerValidationChecks } from './validation'
 import { DefaultLikeC4Views, WithWasmGraphviz } from './views'
 import {
@@ -102,6 +104,9 @@ interface LikeC4AddedSharedServices {
     FileSystemWatcher: FileSystemWatcher
     ManualLayouts: LikeC4ManualLayouts
     Unstorage: Unstorage
+    Disposables: GlobalDisposable
+    autoDispose: GlobalDisposable['onDispose']
+    workspaceCache: <K, V>(state?: DocumentState) => WorkspaceCache<K, V>
   }
 }
 
@@ -142,7 +147,7 @@ function createLikeC4SharedModule(context: LikeC4SharedModuleContext): Module<
       ExecuteCommandHandler: services => new LikeC4ExecuteCommandHandler(services),
     },
     workspace: {
-      Cache: services => new WorkspaceCache(services, DocumentState.Validated),
+      Cache: services => services.workspace.workspaceCache(DocumentState.Validated),
       IndexManager: services => new IndexManager(services),
       LangiumDocuments: services => new LangiumDocuments(services),
       ProjectsManager: services => new ProjectsManager(services, context.workspaceSettings),
@@ -151,7 +156,16 @@ function createLikeC4SharedModule(context: LikeC4SharedModuleContext): Module<
       FileSystemProvider: services => context.fileSystemProvider(services),
       FileSystemWatcher: services => context.fileSystemWatcher(services),
       ManualLayouts: services => context.manualLayouts(services),
-      Unstorage: services => context.unstorage(services),
+      Unstorage: services => services.workspace.autoDispose(context.unstorage(services)),
+      Disposables: () => new GlobalDisposable(),
+      autoDispose: (services) => (...disposables: NonEmptyArray<AnyDisposable>) => {
+        return services.workspace.Disposables.onDispose(...disposables as any)
+      },
+      workspaceCache: services => <K, V>(state?: DocumentState) => {
+        return services.workspace.autoDispose(
+          new WorkspaceCache<K, V>(services, state),
+        )
+      },
     },
   })
 }
@@ -237,9 +251,11 @@ export function createLikeC4Module(
       LanguageServices: bind(DefaultLikeC4LanguageServices),
       Graphviz: (services: LikeC4Services) => context.graphviz(services),
       Layouter: (services: LikeC4Services) => {
-        return new QueueGraphvizLayoter({
-          graphviz: services.likec4.Graphviz,
-        })
+        return services.shared.workspace.autoDispose(
+          new QueueGraphvizLayoter({
+            graphviz: services.likec4.Graphviz,
+          }),
+        )
       },
       Views: bind(DefaultLikeC4Views),
       DeploymentsIndex: bind(DeploymentsIndex),

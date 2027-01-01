@@ -5,7 +5,7 @@ import { tryNext } from 'likec4:app-config'
 export const Route = createFileRoute('/')({
   beforeLoad: ({ context }) => {
     const projects = context.$projects.get()
-    if (projects.length > 1) {
+    if (!context.isSingleProject) {
       throw redirect({
         to: tryNext ? '/next/' : '/projects/',
         mask: {

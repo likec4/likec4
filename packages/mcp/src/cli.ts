@@ -69,6 +69,12 @@ const main = defineCommand({
       default: 'wasm',
       required: false,
     },
+    'cache-dir': {
+      type: 'string',
+      description: 'directory to keep computed layouts between runs (kept in memory by default)',
+      valueHint: 'directory',
+      required: false,
+    },
     watch: {
       type: 'boolean',
       description: 'disable watch for changes',
@@ -115,6 +121,7 @@ const main = defineCommand({
     await startLikeC4MCP({
       workspacePath,
       graphviz: args.graphviz,
+      cacheDir: args['cache-dir'],
       mcp: useStdio ? 'stdio' : { port, allowedOrigins, auth },
       configureLogger: true,
       watch: args.watch,

@@ -22,7 +22,9 @@ describe('diffs virtual module', () => {
     } as any)
 
     const code = typeof result === 'string' ? result : result.code
-    const inlined = JSON5.parse(code.match(/export let \$diffs = atom\((.*)\)\n/)?.[1] ?? 'null')
+    const inlined = JSON5.parse(
+      code.match(/export let \$diffs = hotAtom\(import\.meta\.hot, '\$diffs', (.*)\)\n/)?.[1] ?? 'null',
+    )
     expect(layoutCompareView).toHaveBeenCalledWith({ projectId: 'default', diffId: 'rfc1', viewId: 'index' })
     expect(inlined).toEqual({
       diffs: [diff],

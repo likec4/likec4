@@ -5,24 +5,31 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { basepath, isDevelopment, useHashHistory } from 'likec4:app-config'
-import { $projects, isSingleProject } from 'likec4:projects'
+import { $projects } from 'likec4:projects'
 import { NotFound } from './components/NotFound'
-import { rewriteSingleProjectInput, rewriteSingleProjectOutput } from './rewrite-single-project'
+import {
+  type SingleProjectRewriteOptions,
+  rewriteSingleProjectInput,
+  rewriteSingleProjectOutput,
+} from './rewrite-single-project'
 import { routeTree } from './routeTree.gen'
 
 type RouteTree = typeof routeTree
 
-// Snapshot once at router create; HMR 1↔2 project count changes are ignored.
-const firstProjectId = $projects.get()[0].id
-const rewriteOptions = {
-  enabled: isSingleProject,
-  firstProjectId,
+/**
+ * Read on every rewrite: projects are added and removed while the dev server runs
+ */
+const rewriteOptions = (): SingleProjectRewriteOptions => {
+  const projects = $projects.get()
+  return {
+    enabled: projects.length === 1,
+    firstProjectId: projects[0].id,
+  }
 }
 
 const router = createTanstackRouter<RouteTree, 'always', true>({
   routeTree,
   context: {
-    projectId: firstProjectId,
     $projects,
   },
   basepath,
@@ -34,14 +41,23 @@ const router = createTanstackRouter<RouteTree, 'always', true>({
   defaultNotFoundComponent: () => {
     return <NotFound />
   },
-  ...(isSingleProject
-    ? {
-      rewrite: {
-        input: ({ url }: { url: URL }) => rewriteSingleProjectInput(url, rewriteOptions),
-        output: ({ url }: { url: URL }) => rewriteSingleProjectOutput(url, rewriteOptions),
-      },
-    }
-    : {}),
+  rewrite: {
+    input: ({ url }) => rewriteSingleProjectInput(url, rewriteOptions()),
+    output: ({ url }) => rewriteSingleProjectOutput(url, rewriteOptions()),
+  },
+})
+
+// Dev only: the public URL has the project id with several projects, and has not with a single one,
+// so the URL of the open page changes with the number of projects
+$projects.listen((projects, previous) => {
+  const { location } = router.state
+  if ((projects.length === 1) === (previous?.length === 1) || location.maskedLocation) {
+    return
+  }
+  router.history.replace(
+    router.buildLocation({ to: './', search: prev => prev, hash: true }).publicHref,
+    location.state,
+  )
 })
 
 declare module '@tanstack/react-router' {

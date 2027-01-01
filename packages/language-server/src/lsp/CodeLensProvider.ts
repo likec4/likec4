@@ -58,6 +58,14 @@ export class LikeC4CodeLensProvider implements CodeLensProvider {
             title: 'save png',
           },
         },
+        {
+          range: lensRange,
+          command: {
+            command: 'likec4.preview-context-copy-as-png',
+            arguments: [viewId, projectId],
+            title: 'copy png',
+          },
+        },
       ]
     })
   }

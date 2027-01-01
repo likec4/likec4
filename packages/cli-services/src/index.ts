@@ -37,7 +37,9 @@ export type {
 export {
   describeLikec4Cli,
   isLikec4CliInstalled,
+  isPlaywrightMissing,
   resolveInstallCommands,
   resolveLikec4Cli,
   resolveNodeBinary,
+  resolvePlaywrightInstallCommands,
 } from './resolveLikec4Cli'

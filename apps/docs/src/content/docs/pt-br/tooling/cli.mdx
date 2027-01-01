@@ -146,6 +146,7 @@ Qualquer alteração nos arquivos-fonte atualiza imediatamente a visualização 
 | `--no-build-webcomponent`    | Não gera o [web component](/pt-br/tooling/web-components/) (gerado por padrão)                                   |
 | `--webcomponent-prefix, -w`  | Prefixo para web components; por exemplo, "c4" gera `<c4-view ../>` (padrão: `likec4`)                          |
 | `--use-dot`, `--use-dot-bin` | Utiliza o executável local Graphviz (`dot`) em vez do WASM incluído; padrão `false`, ou `true` em contêineres   |
+| `--cache-dir`                | Diretório para manter os layouts calculados entre execuções; por padrão, ficam na memória                       |
 | `--public, --public-dir`     | Diretório cujos arquivos são disponibilizados sem alterações (Vite [`publicDir`](https://vite.dev/guide/assets#the-public-directory)) |
 | `--title, -t`                | Título base das páginas da aplicação (padrão: "LikeC4")                                                         |
 | `--theme`                    | Esquema de cores padrão da aplicação, `light` ou `dark` (padrão: segue a preferência do sistema)                |
@@ -178,6 +179,7 @@ likec4 build -o ./dist
 | `--base, --base-url`         | URL base da aplicação, por exemplo, "/", "/pages/" ou "./" para permitir mudança de caminho                      |
 | `--use-hash-history`         | Navegação baseada em hash, por exemplo, "/#/view" em vez de "/view"                                              |
 | `--use-dot`, `--use-dot-bin` | Utiliza os executáveis locais Graphviz ("dot") em vez do WASM incluído; padrão `false`, ou `true` em contêineres |
+| `--cache-dir`                | Diretório para manter os layouts calculados entre execuções; por padrão, ficam na memória                        |
 | `--no-build-webcomponent`    | Não gera o [web component](/pt-br/tooling/web-components/) (gerado por padrão)                                    |
 | `--webcomponent-prefix, -w`  | Prefixo para web components; por exemplo, "c4" gera `<c4-view ../>` (padrão: `likec4`)                           |
 | `--title, -t`                | Título base das páginas da aplicação (padrão: "LikeC4")                                                          |
@@ -242,6 +244,7 @@ Se ele não estiver instalado, será exibido um comando de instalação.
 | `--dark`                     | Utiliza o tema escuro; atalho para `--theme=dark`                                                                |
 | `--light`                    | Utiliza o tema claro; atalho para `--theme=light`                                                                |
 | `--use-dot`, `--use-dot-bin` | Utiliza os executáveis locais Graphviz ("dot") em vez do WASM incluído; padrão `false`, ou `true` em contêineres |
+| `--cache-dir`                | Diretório para manter os layouts calculados entre execuções; por padrão, ficam na memória                        |
 | `--seq, --sequence`          | Utiliza layout sequencial para todas as visões dinâmicas, `--no-seq` para diagrama<br/>Se omitido, utiliza a [variante](/pt-br/dsl/views/dynamic/#variantes) de cada visão |
 | `--flat, --flatten`          | Coloca todas as imagens diretamente no diretório de saída, ignorando a estrutura original                        |
 | `--filter, -f`               | Inclui visões cujos IDs correspondam aos padrões informados (repetível)<br/>Vários padrões são combinados com OU |
@@ -412,6 +415,7 @@ Se houver erros, ou mais avisos do que `--max-warnings` permite, o comando termi
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `path`              | Caminho do workspace (padrão: diretório atual)                                      |
 | `--project, -p`     | Projeto cujas divergências de layout são validadas (em um workspace com vários projetos) |
+| `--cache-dir`       | Diretório para manter os layouts calculados entre execuções; por padrão, ficam na memória |
 | `--file, -f`        | Informa apenas erros e avisos destes arquivos (repetível)                           |
 | `--no-layout`       | Ignora a validação de divergências de layout                                        |
 | `--max-warnings`    | Falha quando há mais avisos do que este número; `0` falha com qualquer aviso (padrão: ilimitado) |
@@ -605,6 +609,7 @@ likec4 mcp --port 1234
 | `--http`                     | Utiliza transporte HTTP streamable na porta 33335                                                               |
 | `--port, -p`                 | Utiliza transporte HTTP streamable nesta porta                                                                  |
 | `--use-dot`, `--use-dot-bin` | Utiliza Graphviz (`dot`) local para layout em vez do WASM incluído; padrão `false`, ou `true` em contêineres    |
+| `--cache-dir`                | Diretório para manter os layouts calculados entre execuções; por padrão, ficam na memória                       |
 
 ### Listar ícones
 

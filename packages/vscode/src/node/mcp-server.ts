@@ -58,6 +58,7 @@ startLikeC4MCP({
   workspacePath,
   watch: true,
   configureLogger: false,
+  cacheDir: process.env['LIKEC4_CACHE_DIR'],
   mcp: 'stdio',
 }).then(
   ({ server }) =>

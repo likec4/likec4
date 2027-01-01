@@ -20,6 +20,7 @@ import {
   compareNaturalHierarchically,
   DefaultMap,
   delay,
+  getOrCreate,
   invariant,
   isString,
   nonNullable,
@@ -34,6 +35,7 @@ import {
   type TextDocument,
   Disposable,
   isOperationCancelled,
+  OperationCancelled,
   URI,
   UriUtils,
 } from 'langium'
@@ -50,6 +52,7 @@ import {
   map,
   omit,
   pipe,
+  piped,
   prop,
   purry,
   sort,
@@ -66,7 +69,7 @@ import {
 import { FileChangeType } from 'vscode-languageserver-protocol'
 import { isLikeC4Builtin } from '../likec4lib'
 import { logger as mainLogger } from '../logger'
-import { ADisposable, safeCall } from '../utils'
+import { AutoDispose, safeCall } from '../utils'
 
 const logger = mainLogger.getChild('projects')
 
@@ -75,30 +78,37 @@ export type NormalizedUri = Tagged<string, 'NormalizedUri'>
 
 export type DocOrUri = LangiumDocument | TextDocument | string | URI
 
-function isTextDocument(doc: DocOrUri): doc is TextDocument {
-  return typeof doc === 'object' && 'uri' in doc && 'languageId' in doc && 'getText' in doc &&
-    typeof doc.getText === 'function'
-}
-
 function isLangiumDocument(doc: DocOrUri): doc is LangiumDocument {
-  return typeof doc === 'object' && 'uri' in doc && 'textDocument' in doc
+  return typeof doc === 'object' && 'uri' in doc && URI.isUri(doc.uri)
 }
 
 function normalizeUri(uri: DocOrUri): NormalizedUri {
+  uri = isLangiumDocument(uri) ? uri.uri : uri
+  if (URI.isUri(uri)) {
+    return uri.toString() as NormalizedUri
+  }
   if (typeof uri === 'string') {
     if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
       return uri as NormalizedUri
     }
     return URI.file(uri).toString() as NormalizedUri
   }
-  if (isLangiumDocument(uri)) {
-    return uri.uri.toString() as NormalizedUri
-  }
-  if (isTextDocument(uri)) {
-    return uri.uri as NormalizedUri
-  }
+  invariant(typeof uri.uri === 'string', 'Expected document to have uri')
+  return uri.uri as NormalizedUri
+}
 
-  return uri.toString() as NormalizedUri
+function docToUri(uri: DocOrUri): URI | NormalizedUri {
+  if (typeof uri === 'string') {
+    if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
+      return uri as NormalizedUri
+    }
+    return URI.file(uri).toString() as NormalizedUri
+  }
+  // We may receive URI object from some other sources, i.e new instances
+  if (URI.isUri(uri)) {
+    return uri.toString() as NormalizedUri
+  }
+  return typeof uri.uri === 'string' ? uri.uri as NormalizedUri : uri.uri
 }
 
 const windowsDrivePath = /^\/?([A-Za-z]):(?=\/|$)/
@@ -107,11 +117,14 @@ function normalizeWindowsDrivePath(path: string): string {
   return path.replace(windowsDrivePath, (_, drive: string) => `/${drive.toLowerCase()}:`)
 }
 
-function uriPathForMatcher(uri: NormalizedUri | URI): string {
+function uriPathForMatcher(uri: DocOrUri): string {
+  uri = isLangiumDocument(uri) ? uri.uri : uri
   if (URI.isUri(uri)) {
     return normalizeWindowsDrivePath(uri.path)
   }
+  uri = typeof uri === 'string' ? uri : uri.uri
   return normalizeWindowsDrivePath(URI.parse(uri).path)
+
 }
 
 /**
@@ -260,7 +273,7 @@ const DefaultProject = {
   includeConfig: { paths: [], maxDepth: 3, fileThreshold: 30 } as IncludeConfig,
 }
 
-function isExcludedByDefault(uri: NormalizedUri): boolean {
+function isExcludedByDefault(uri: DocOrUri): boolean {
   return DefaultProject.exclude(uriPathForMatcher(uri))
 }
 
@@ -304,7 +317,7 @@ function parseRegisterOptions(
   return { configUri, folder, folderUri }
 }
 
-export class ProjectsManager extends ADisposable {
+export class ProjectsManager extends AutoDispose {
   /**
    * The global project ID used for all documents
    * that are not part of a specific project.
@@ -361,7 +374,10 @@ export class ProjectsManager extends ADisposable {
     return nonNullable(this.#projects.find(p => p.id === id), `Project ${id} not found`)
   })
 
-  #excludedDocuments = new DefaultMap((docuri: NormalizedUri) => {
+  #excludedDocuments = new DefaultMap((docuri: NormalizedUri | URI): boolean => {
+    if (typeof docuri !== 'string') {
+      return this.#excludedDocuments.get(normalizeUri(docuri))
+    }
     // Workspace-level excludes (from VS Code settings) take precedence
     if (this.isExcludedByWorkspace(docuri)) {
       return true
@@ -381,13 +397,22 @@ export class ProjectsManager extends ADisposable {
     return false
   })
 
+  #includedByProject = new DefaultMap((_key: ProjectId) => new Map<NormalizedUri | URI, boolean>())
+
+  #uriToProjects = new Map<NormalizedUri, ProjectData[]>()
+
   /**
    * This is a cached lookup for performance.
    */
-  #ownerOf = new DefaultMap((docuri: NormalizedUri) => this.findOwnerProject(docuri) ?? null)
+  #ownerOf = new DefaultMap((docuri: NormalizedUri | URI): ProjectData | null => {
+    if (typeof docuri !== 'string') {
+      return this.#ownerOf.get(normalizeUri(docuri))
+    }
+    return this.findOwnerProject(docuri) ?? null
+  })
 
   constructor(protected services: LikeC4SharedServices, settings?: WorkspaceSettings) {
-    super()
+    super(services)
     const [single, ...rest] = settings?.includeProjects ?? []
     this.#defaultFromSettings = single && rest.length === 0 ? ProjectId(single) : undefined
     this.onDispose(
@@ -401,7 +426,7 @@ export class ProjectsManager extends ADisposable {
         this.#updateListeners.length = 0
       }),
     )
-    onNextTick(() =>
+    onNextTick(() => {
       this.onDispose(
         services.lsp.DocumentUpdateHandler.onWatchedFilesChangeBy(
           // Process like-c4 config files and deleted folders with projects (or their include paths)
@@ -423,8 +448,17 @@ export class ProjectsManager extends ADisposable {
           },
         ),
       )
-    )
+    })
     logger.trace`created`
+  }
+
+  clearCaches(): void {
+    logger.trace('clearCaches')
+    this.#projectById.clear()
+    this.#ownerOf.clear()
+    this.#excludedDocuments.clear()
+    this.#includedByProject.clear()
+    this.#uriToProjects.clear()
   }
 
   /**
@@ -435,7 +469,7 @@ export class ProjectsManager extends ADisposable {
     if (!this.#workspaceExclude) {
       return false
     }
-    return this.#workspaceExclude(uriPathForMatcher(normalizeUri(uri)))
+    return this.#workspaceExclude(uriPathForMatcher(uri))
   }
 
   /**
@@ -443,6 +477,7 @@ export class ProjectsManager extends ADisposable {
    * Called during initial server startup; dynamic changes restart the server.
    */
   public setWorkspaceExcludePatterns(patterns: string[] | undefined): void {
+    const before = this.#workspaceExclude
     try {
       if (!Array.isArray(patterns)) {
         this.#workspaceExclude = undefined
@@ -465,10 +500,13 @@ export class ProjectsManager extends ADisposable {
       }
       logger.debug`set workspace exclude patterns: ${normalizedPatterns}`
       this.#workspaceExclude = picomatch(normalizedPatterns, { dot: true })
-      this.clearCaches()
     } catch (e) {
       logger.warn('Failed to set workspace exclude patterns', { error: e })
       this.#workspaceExclude = undefined
+    } finally {
+      if (before !== this.#workspaceExclude) {
+        this.clearCaches()
+      }
     }
   }
 
@@ -484,10 +522,10 @@ export class ProjectsManager extends ADisposable {
     if (configured) {
       return configured
     }
-    if (this.#projects.length > 1) {
-      return undefined
-    }
     if (hasAtLeast(this.#projects, 1)) {
+      if (this.#projects.length > 1) {
+        return undefined
+      }
       return this.#projects[0].id
     }
     return ProjectsManager.DefaultProjectId
@@ -585,7 +623,7 @@ export class ProjectsManager extends ADisposable {
       return true
     }
     if (args.length === 1) {
-      return this.#excludedDocuments.get(normalizeUri(doc))
+      return this.#excludedDocuments.get(docToUri(doc))
     }
     const project = this.#projectById.get(args[0])
     return excludes(project, normalizeUri(doc))
@@ -597,39 +635,86 @@ export class ProjectsManager extends ADisposable {
    * - if the document is included by the project
    */
   isIncluded(projectId: ProjectId, document: LangiumDocument | URI | string): boolean {
-    if (isLangiumDocument(document) && isLikeC4Builtin(document)) {
+    if (isLikeC4Builtin(document)) {
       return false
     }
-    const uri = normalizeUri(document)
+    const key = docToUri(document)
+
     // Workspace-level excludes (from VS Code settings) take precedence
-    if (this.isExcludedByWorkspace(uri)) {
-      return false
-    }
     // If there are no projects, check if document is not excluded
     if (!hasAtLeast(this.#projects, 1)) {
-      return !isExcludedByDefault(uri)
+      return !(this.isExcludedByWorkspace(key) || isExcludedByDefault(key))
     }
-    // If context is default project
-    // - document does not belong to any project
-    // - document is not excluded
-    const configuredDefault = this.#configuredDefault
-    if (projectId === ProjectsManager.DefaultProjectId || projectId === configuredDefault) {
-      // Documents outside of every project belong to the configured default project (if any)
-      const isOrphan = !this.#ownerOf.get(uri) && !this.#excludedDocuments.get(uri)
-      if (projectId === ProjectsManager.DefaultProjectId) {
-        return isOrphan && !configuredDefault
+
+    const cache = this.#includedByProject.get(projectId)
+    return getOrCreate(
+      cache,
+      key,
+      piped(
+        (_doc: URI | NormalizedUri): { uri: NormalizedUri; included: boolean } => {
+          const uri = typeof _doc === 'string' ? _doc : normalizeUri(_doc)
+
+          const result = (included: boolean) => ({ uri, included })
+
+          if (this.isExcludedByWorkspace(uri)) {
+            return result(false)
+          }
+          // If context is default project
+          // - document does not belong to any project
+          // - document is not excluded
+          const configuredDefault = this.#configuredDefault
+          if (projectId === ProjectsManager.DefaultProjectId || projectId === configuredDefault) {
+            // Documents outside of every project belong to the configured default project (if any)
+            const isOrphan = !this.#ownerOf.get(uri) && !this.#excludedDocuments.get(uri)
+            if (projectId === ProjectsManager.DefaultProjectId) {
+              return result(isOrphan && !configuredDefault)
+            }
+            if (isOrphan) {
+              return result(true)
+            }
+          }
+          const project = this.#projectById.get(projectId)
+          if (!includes(project, uri)) {
+            return result(false)
+          }
+          // A document of a nested project belongs to that project only, unless this project includes it explicitly
+          const owner = this.#ownerOf.get(uri)
+          return result(!owner || owner.id === project.id || !!project.includePaths?.some(isParentFolderFor(uri)))
+        },
+        ({ uri, included }): boolean => {
+          // If the normalized URI is different from the key, cache the result
+          if (uri !== key) {
+            cache.set(uri, included)
+          }
+          return included
+        },
+      ),
+    )
+  }
+
+  /**
+   * Returns all projects that include the given document:
+   * the owner and the projects that have it in their include paths.
+   * Returns an empty array if the document is excluded.
+   *
+   * The result is cached until projects change, do not mutate it.
+   */
+  projectsForDocument(document: LangiumDocument | URI | string): ProjectData[] {
+    return getOrCreate(this.#uriToProjects, normalizeUri(document), (uri) => {
+      const found = [] as ProjectData[]
+      if (this.isExcluded(uri)) {
+        return found
       }
-      if (isOrphan) {
-        return true
+      for (const projectId of this.all) {
+        if (this.isIncluded(projectId, uri)) {
+          found.push(this.getProject(projectId))
+        }
       }
-    }
-    const project = this.#projectById.get(projectId)
-    if (!includes(project, uri)) {
-      return false
-    }
-    // A document of a nested project belongs to that project only, unless this project includes it explicitly
-    const owner = this.#ownerOf.get(uri)
-    return !owner || owner.id === project.id || !!project.includePaths?.some(isParentFolderFor(uri))
+      if (logger.isEnabledFor('trace')) {
+        logger.trace`projects including ${uri.toString()}: ${found.map(p => p.id)}`
+      }
+      return found
+    })
   }
 
   /**
@@ -641,8 +726,7 @@ export class ProjectsManager extends ADisposable {
         `Skipping project config, path ${configUri.fsPath} is excluded by editor settings`,
       )
     }
-    const normalizedUri = normalizeUri(configUri)
-    if (isExcludedByDefault(normalizedUri)) {
+    if (isExcludedByDefault(configUri)) {
       throw new Error(
         `Failed to register project config, path ${configUri.fsPath} is excluded by default: ${
           DefaultProject.config.exclude.map(p => `"${p}"`).join(', ')
@@ -739,20 +823,20 @@ export class ProjectsManager extends ADisposable {
     this.notifyListeners()
 
     // Projects around a nested project change their documents too, so they are rebuilt as well
-    const affected = this.#projects.filter(p => p.id === project.id || project.folder.startsWith(p.folder))
-    for (const { id } of affected) {
-      await this.rebuildProject(id, cancelToken).catch(error => {
-        if (isOperationCancelled(error)) {
-          return Promise.reject(error)
-        }
-        logger.warn('Failed to rebuild project {projectId} after config change', {
-          projectId: id,
-          error,
-        })
-        // ignore error, we logged it
-        return Promise.resolve()
+    const affected = this.#projects
+      .filter(p => p.id === project.id || project.folder.startsWith(p.folder))
+      .map(p => p.id)
+    await this.rebuildProjects(affected, cancelToken).catch(error => {
+      if (isOperationCancelled(error)) {
+        return Promise.reject(error)
+      }
+      logger.warn('Failed to rebuild projects {projects} after config change', {
+        projects: affected,
+        error,
       })
-    }
+      // ignore error, we logged it
+      return Promise.resolve()
+    })
     return project
   }
 
@@ -761,7 +845,7 @@ export class ProjectsManager extends ADisposable {
    * If the document does not belong to any project, returns the default project ID.
    */
   ownerProjectId(document: LangiumDocument | URI | string): ProjectId {
-    return this.#ownerOf.get(normalizeUri(document))?.id
+    return this.#ownerOf.get(docToUri(document))?.id
       // if no owner, return default project
       ?? this.#configuredDefault
       ?? ProjectsManager.DefaultProjectId
@@ -772,7 +856,8 @@ export class ProjectsManager extends ADisposable {
       return undefined
     }
     const hasThisDoc = isParentFolderFor(uri)
-    // first check if the document is part of the project
+
+    // first find the first parent project
     return this.#projects.find(hasThisDoc)
       // Otherwise, check if the document is included by any project
       ?? this.#projects.find(includes(uri))
@@ -785,12 +870,12 @@ export class ProjectsManager extends ADisposable {
    * If the document does not belong to any project, returns the document URI as string.
    */
   relativePath(document: LangiumDocument | URI | string): string {
-    const documentUri = normalizeUri(document)
+    const documentUri = docToUri(document)
     const project = this.#ownerOf.get(documentUri)
     if (!project) {
-      return documentUri
+      return isString(documentUri) ? documentUri : documentUri.toString()
     }
-    return UriUtils.relative(project.folderUri, URI.parse(documentUri))
+    return UriUtils.relative(project.folderUri, documentUri)
   }
 
   /**
@@ -901,44 +986,39 @@ export class ProjectsManager extends ADisposable {
     return id
   }
 
-  clearCaches(): void {
-    logger.trace('clearCaches')
-    this.#projectById.clear()
-    this.#ownerOf.clear()
-    this.#excludedDocuments.clear()
-  }
-
-  public async rebuildProject(projectId: ProjectId, cancelToken?: Cancellation.CancellationToken): Promise<void> {
-    const project = this.#projects.find(p => p.id === projectId)
-    if (!project) {
-      if (projectId !== ProjectsManager.DefaultProjectId) {
-        logger.warn`Project ${projectId} not found, rebuilding all`
-      } else {
-        logger.info`Rebuilding all documents `
+  public async rebuildProjects(projectIds: ProjectId[], cancelToken?: Cancellation.CancellationToken): Promise<void> {
+    const projects = projectIds.flatMap(id => {
+      if (id === ProjectsManager.DefaultProjectId) {
+        return this.getProject(id)
       }
+      return this.#projects.find(p => p.id === id) ?? []
+    })
+    if (projects.length === 0) {
+      logger.info`Rebuilding all documents `
       return await this.services.workspace.WorkspaceManager.rebuildAll(cancelToken)
     }
 
-    const log = logger.getChild(project.id)
-    const _includes = (doc: DocOrUri) => includes(project, normalizeUri(doc))
+    const _includes = (doc: LangiumDocument) => {
+      const uri = normalizeUri(doc.uri)
+      return projects.some(project => isInScope(project, uri))
+    }
 
     const docs = this.services.workspace.LangiumDocuments
-      .userDocuments
+      .sorted
       .filter(_includes)
       .map(doc => doc.uri)
-      .toArray()
     // If no documents are found, return early
     if (docs.length === 0) {
-      log.trace`no documents found for project ${project.id}, skipping rebuild`
+      logger.trace`no documents found for projects ${projects.map(p => p.id)}, skipping rebuild`
       return
     }
 
-    log.info`rebuild project (documents: ${docs.length})`
+    logger.info`rebuild projects (documents: ${docs.length})`
     this.clearCaches()
     await this.services.workspace.DocumentBuilder
       .update(docs, [], cancelToken)
       .catch(error => {
-        log.warn('Failed to rebuild project', {
+        logger.warn('Failed to rebuild project', {
           error,
         })
       })
@@ -1123,13 +1203,18 @@ export class ProjectsManager extends ADisposable {
       }
     })
     void this.#reloadQueue.add(async () => {
+      // Check if aborted before starting the reload
       if (signal.aborted) {
+        this.#pendingReloads.delete(projectConfigUri)
         return
       }
       try {
         await this.services.workspace.WorkspaceLock.write(async (token) => {
           // Remove before reading the config, so changes made during the reload schedule a new one
           this.#pendingReloads.delete(projectConfigUri)
+          if (signal.aborted) {
+            throw OperationCancelled
+          }
           await this.registerConfigFile(URI.parse(projectConfigUri), token)
         })
       } catch (error) {

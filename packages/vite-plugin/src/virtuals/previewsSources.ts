@@ -41,8 +41,8 @@ if (import.meta.hot) {
       if (!import.meta.hot.data.$current) {
         import.meta.hot.data.$current = $previews
       }
-      const oldKeys = new Set([...Object.keys(import.meta.hot.data.$current.get())])
-      for (const [id, view] of Object.entries(update.get())) {
+      const oldKeys = new Set([...Object.keys(import.meta.hot.data.$current.value)])
+      for (const [id, view] of Object.entries(update.value)) {
         oldKeys.delete(id)
         import.meta.hot.data.$current.setKey(id, view)
       }

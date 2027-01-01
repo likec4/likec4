@@ -3,6 +3,7 @@ export {
   DefaultWeakMap,
   LinkedList,
   LRUMap,
+  LRUMapWithDelete,
   MultiMap,
   Queue,
   Stack,

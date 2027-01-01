@@ -75,7 +75,7 @@ export async function fromWorkspace(path: string, options?: FromWorkspaceOptions
   })
   await WorkspaceManager.initialized({})
 
-  const userDocuments = langium.shared.workspace.LangiumDocuments.userDocuments.toArray()
+  const userDocuments = langium.shared.workspace.LangiumDocuments.userDocuments
 
   if (userDocuments.length === 0) {
     logger.error(`no LikeC4 sources found`)

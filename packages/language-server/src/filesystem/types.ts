@@ -40,10 +40,13 @@ export interface FileSystemProvider extends LangiumFileSystemProvider {
 
   /**
    * Finds all files in the given directory, matching the given filter.
+   *
+   * @param options.recursive If false, nested directories are skipped (default: true)
    */
   scanDirectory(
     directory: URI,
     filter: (filepath: string, isDirectory: boolean) => boolean,
+    options?: { recursive?: boolean },
   ): Promise<FileNode[]>
 
   /**

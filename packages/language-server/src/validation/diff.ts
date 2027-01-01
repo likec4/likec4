@@ -1,6 +1,6 @@
 import type { LikeC4Services } from '../module'
 import { type ProjectId, DiffId, FqnRef } from '@likec4/core'
-import { type ValidationCheck, AstUtils, DocumentState, WorkspaceCache } from 'langium'
+import { type ValidationCheck, AstUtils, DocumentState } from 'langium'
 import { ast } from '../ast'
 import { type DiffOverlap, findDiffOverlaps, overlapsOf } from '../model-diff/overlaps'
 import { relationFingerprint } from '../model/relationFingerprint'
@@ -12,13 +12,13 @@ function hasChanges(diff: ast.ModelDiff): boolean {
 }
 
 export const modelDiffChecks = (services: LikeC4Services): ValidationCheck<ast.ModelDiff> => {
-  const cache = new WorkspaceCache<ProjectId, DiffOverlap[]>(services.shared, DocumentState.Linked)
+  const cache = services.shared.workspace.workspaceCache<ProjectId, DiffOverlap[]>(DocumentState.Linked)
   const overlapsIn = (projectId: ProjectId) =>
-    cache.get(projectId, () => findDiffOverlaps(services.likec4.ModelParser.documents(projectId).toArray()))
+    cache.get(projectId, () => findDiffOverlaps(services.likec4.ModelParser.documents(projectId)))
 
   // Diffs with the same name are merged, so a part with only a title or description is fine
   // as long as another part of the same diff has changes
-  const changedCache = new WorkspaceCache<ProjectId, Set<string>>(services.shared, DocumentState.Linked)
+  const changedCache = services.shared.workspace.workspaceCache<ProjectId, Set<string>>(DocumentState.Linked)
   const changedDiffsIn = (projectId: ProjectId) =>
     changedCache.get(projectId, () =>
       new Set(
@@ -66,7 +66,7 @@ export const diffRemoveEntryChecks = (services: LikeC4Services): ValidationCheck
   const modelParser = services.likec4.ModelParser
 
   // Relations of the model before any diff is applied (relations added by diffs are not in c4Relations)
-  const cache = new WorkspaceCache<ProjectId, Set<string>>(services.shared, DocumentState.Linked)
+  const cache = services.shared.workspace.workspaceCache<ProjectId, Set<string>>(DocumentState.Linked)
   function getProjectFingerprints(projectId: ProjectId): Set<string> {
     return cache.get(projectId, () =>
       new Set(

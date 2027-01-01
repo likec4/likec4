@@ -28,7 +28,7 @@ import { type WorkspaceCache, Disposable, interruptAndCheck } from 'langium'
 import { isPlainObject, isTruthy, values } from 'remeda'
 import { type Storage, prefixStorage } from 'unstorage'
 import { logger as rootLogger, logWarnError } from '../logger'
-import { ADisposable, performanceMark } from '../utils'
+import { AutoDispose, performanceMark } from '../utils'
 
 export type GraphvizOut = {
   readonly dot: string
@@ -117,20 +117,20 @@ export interface LikeC4Views extends Disposable {
 
 const viewsLogger = rootLogger.getChild('views')
 
-export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
+export class DefaultLikeC4Views extends AutoDispose implements LikeC4Views {
   #storage: Storage
   #projectStorages = new DefaultMap((projectId: ProjectId) =>
     new ProjectStorage({
       projectId,
       storage: prefixStorage(this.#storage, projectId),
-      layouter: (task) => this.layouter.layout(task),
+      layouter: () => this.layouter,
     })
   )
 
   private ModelBuilder: LikeC4ModelBuilder
 
   constructor(private services: LikeC4Services) {
-    super()
+    super(services.shared)
     this.ModelBuilder = services.likec4.ModelBuilder
     this.#storage = prefixStorage(services.shared.workspace.Unstorage, 'views')
 
@@ -140,6 +140,7 @@ export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
       }),
       services.shared.workspace.WorkspaceManager.onForceCleanCache(() => {
         viewsLogger.info`force clean cache`
+        this.#projectStorages.clear()
         clearStorage(this.#storage).catch(err => viewsLogger.warn(loggable(err)))
       }),
       services.shared.workspace.ManualLayouts.onManualLayoutUpdate(({ projectId, viewId }) => {
@@ -201,13 +202,14 @@ export class DefaultLikeC4Views extends ADisposable implements LikeC4Views {
     }
     if (tasks.length > 0) {
       const m0 = performanceMark()
+      const engine = this.layouter.graphvizPort.name
       logger.debug` -> layouting ${tasks.length} views`
       await this.layouter.batchLayout({
         batch: tasks,
         cancelToken,
         onSuccess: (task, result) => {
           results.push(
-            projectScope.remember(task, result),
+            projectScope.remember(task, result, engine),
           )
         },
         onError: (task, error) => {
@@ -424,12 +426,14 @@ class ProjectStorage {
   #logger: Logger
 
   #storage: Storage<GraphvizOut>
-  #layouter: (task: LayoutTaskParams) => Promise<GraphvizOut>
+  #layouter: () => QueueGraphvizLayoter
+  // Not in the storage: it may be on disk, and the error would not be shown after a restart
+  #reportedErrors = new Set<ViewId>()
 
   constructor(opts: {
     projectId: ProjectId
     storage: Storage<any>
-    layouter: (task: LayoutTaskParams) => Promise<GraphvizOut>
+    layouter: () => QueueGraphvizLayoter
   }) {
     this.#logger = viewsLogger.getChild(opts.projectId)
     this.#storage = opts.storage
@@ -437,7 +441,7 @@ class ProjectStorage {
   }
 
   async get(task: LayoutTaskParams): Promise<GraphvizOut | undefined> {
-    const key = cacheKey(task)
+    const key = this.#cacheKey(task)
     const fromCache = await this.#fromCache(key, task)
     if (fromCache) {
       return fromCache
@@ -447,20 +451,17 @@ class ProjectStorage {
   }
 
   async getOrExecute(task: LayoutTaskParams): Promise<GraphvizOut> {
-    const key = cacheKey(task)
+    const key = this.#cacheKey(task)
     const fromCache = await this.#fromCache(key, task)
     if (fromCache) {
       return fromCache
     }
     this.#logger.trace`cache miss for ${task.view.id}`
     const m0 = performanceMark()
-    const result = await this.#layouter(task)
+    const engine = this.#layouter().graphvizPort.name
+    const result = await this.#layouter().layout(task)
     this.#logger.trace(`layouted {view} in ${m0.pretty}`, { view: task.view.id })
-    this.#storage.set(key, result).catch(err => {
-      this.#logger.warn(err)
-    })
-    this.resetViewError(task.view)
-    return result
+    return this.remember(task, result, engine)
   }
 
   /**
@@ -485,25 +486,29 @@ class ProjectStorage {
     return undefined
   }
 
-  remember = <A extends GraphvizOut | undefined>(task: LayoutTaskParams, result: A): A => {
-    const key = cacheKey(task)
-    if (result) {
-      this.#storage.set(key, result).catch(err => {
-        this.#logger.error(err)
+  /**
+   * @param engine - Graphviz engine when the layout was requested. If it was changed meanwhile (the language server
+   *   receives the settings after the start), it is not known which one made the layout, so it is not stored.
+   */
+  remember(task: LayoutTaskParams, result: GraphvizOut, engine: string): GraphvizOut {
+    if (engine === this.#layouter().graphvizPort.name) {
+      this.#storage.set(this.#cacheKey(task), result).catch(err => {
+        this.#logger.warn(loggable(err))
       })
-      this.resetViewError(task.view)
     }
+    this.resetViewError(task.view)
     return result
   }
 
+  #cacheKey(task: LayoutTaskParams): string {
+    return `v:${task.view.id}:${task.view.hash}:${task.styles.fingerprint}:${this.#layouter().graphvizPort.name}`
+  }
+
   reportViewError(view: ComputedView, execIfNotReported: () => unknown) {
-    const key = `error:${view.id}`
-    this.#storage.has(key).then(yes => {
-      if (!yes) {
-        this.#storage.set<any>(key, 'true')
-        execIfNotReported()
-      }
-    })
+    if (!this.#reportedErrors.has(view.id)) {
+      this.#reportedErrors.add(view.id)
+      execIfNotReported()
+    }
   }
 
   /**
@@ -524,12 +529,12 @@ class ProjectStorage {
    */
   clearAll() {
     this.#logger.trace`clear caches`
+    this.#reportedErrors.clear()
     clearStorage(this.#storage).catch(err => this.#logger.warn(loggable(err)))
   }
 
   private resetViewError(view: ComputedView | ViewId) {
-    const id = typeof view === 'string' ? view : view.id
-    this.#storage.del(`error:${id}`)
+    this.#reportedErrors.delete(typeof view === 'string' ? view : view.id)
   }
 }
 
@@ -552,10 +557,6 @@ function isCachedLayout(value: unknown): value is GraphvizOut {
     && isPlainObject(value['diagram'])
     && Array.isArray(value['diagram']['nodes'])
     && Array.isArray(value['diagram']['edges'])
-}
-
-function cacheKey(task: LayoutTaskParams) {
-  return `v:${task.view.id}:${task.view.hash}:${task.styles.fingerprint}`
 }
 
 function mergeWithCachedLayout(current: ComputedView, cached: GraphvizOut): GraphvizOut {

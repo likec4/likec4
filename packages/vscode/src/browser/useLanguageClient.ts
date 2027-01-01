@@ -11,6 +11,7 @@ import * as vscode from 'vscode'
 import { LanguageClient as BrowserLanguageClient } from 'vscode-languageclient/browser'
 import { useExtensionLogger } from '../useExtensionLogger'
 import { isLikeC4Source } from '../utils'
+import { codeLensMiddleware } from './codeLensMiddleware'
 
 const useLanguageClient = defineService(() => {
   const { output } = useExtensionLogger()
@@ -52,6 +53,7 @@ const useLanguageClient = defineService(() => {
       },
     },
     documentSelector: toValue(documentSelector),
+    middleware: codeLensMiddleware,
   }
 
   // Create and start the language client.

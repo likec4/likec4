@@ -50,6 +50,8 @@ export type ImageExportArgs = {
   serverUrl?: string | undefined
   theme?: 'light' | 'dark'
   useDotBin: boolean
+  /** Directory to keep computed layouts, in memory if not set. */
+  cacheDir?: string | undefined
   timeoutMs?: number
   maxAttempts?: number
   /** Number of views captured in parallel. */
@@ -246,6 +248,7 @@ export async function runExport(args: ImageExportArgs, logger: ViteLogger): Prom
   const {
     path: workspacePath,
     useDotBin,
+    cacheDir,
     project,
     theme = 'light',
     output: outputArg,
@@ -267,7 +270,7 @@ export async function runExport(args: ImageExportArgs, logger: ViteLogger): Prom
     customization,
   } = args
 
-  await using likec4 = await initLikeC4({ path: workspacePath, project, useDotBin })
+  await using likec4 = await initLikeC4({ path: workspacePath, project, useDotBin, cacheDir })
 
   const output = outputArg ?? likec4.workspace
   let server: ViteDevServer | undefined

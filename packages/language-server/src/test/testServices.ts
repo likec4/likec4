@@ -2,7 +2,6 @@ import type { LikeC4ProjectJsonConfig } from '@likec4/config'
 import type { ComputedLikeC4ModelData, ProjectId } from '@likec4/core'
 import type { LikeC4Model } from '@likec4/core/model'
 import type { LiteralUnion } from 'type-fest'
-import type { LikeC4LangiumDocument } from '../ast'
 import * as assert from 'node:assert'
 import { configureLogger, getNoopSink } from '@likec4/log'
 import { type LangiumDocument, DocumentState, TextDocument, UriUtils } from 'langium'
@@ -10,7 +9,7 @@ import { entries, flatMap, join, once, pipe } from 'remeda'
 import stripIndent from 'strip-indent'
 import { DiagnosticSeverity } from 'vscode-languageserver-types'
 import { URI, Utils } from 'vscode-uri'
-import { isNotLikeC4Builtin } from '../likec4lib'
+import { type LikeC4LangiumDocument, isLikeC4UserDocument } from '../ast'
 import { type LanguageServicesContext, createLanguageServices } from '../module'
 
 const messageText = (message: string | { value: string }): string =>
@@ -41,6 +40,14 @@ export function createTestServices(options?: {
     uri: workspaceUri.toString(),
   }
   let documentIndex = 1
+
+  const resolveUri = (uri: string) => {
+    return Utils.resolvePath(
+      workspaceUri,
+      './src/',
+      uri,
+    )
+  }
 
   const initialize = once(async () => {
     services.shared.workspace.ConfigurationProvider.updateConfiguration({
@@ -74,9 +81,7 @@ export function createTestServices(options?: {
 
   const addDocument = async (input: string, uri?: string) => {
     await initialize()
-    const docUri = Utils.resolvePath(
-      workspaceUri,
-      './src/',
+    const docUri = resolveUri(
       uri ?? `${documentIndex++}${metaData.fileExtensions[0]}`,
     )
     const document = services.shared.workspace.LangiumDocumentFactory.fromString(
@@ -87,8 +92,8 @@ export function createTestServices(options?: {
     return document as LikeC4LangiumDocument
   }
 
-  const removeDocument = async (doc: LangiumDocument | URI) => {
-    const uri = doc instanceof URI ? doc : doc.uri
+  const removeDocument = async (doc: LangiumDocument | URI | string) => {
+    const uri = typeof doc === 'string' ? resolveUri(doc) : (doc instanceof URI ? doc : doc.uri)
     await documentBuilder.update([], [uri])
   }
 
@@ -167,7 +172,7 @@ export function createTestServices(options?: {
   }
 
   const validateAll = async () => {
-    const docs = langiumDocuments.all.toArray()
+    const docs = [...langiumDocuments.all]
     assert.ok(docs.length > 0, 'no documents to validate')
     await documentBuilder.build(docs, { validation: true })
     const diagnostics = docs.flatMap(doc => doc.diagnostics ?? [])
@@ -184,7 +189,6 @@ export function createTestServices(options?: {
     if (langiumDocuments.all.some(doc => doc.state < DocumentState.Validated)) {
       await validateAll()
     }
-    await documentBuilder.waitUntil(DocumentState.Validated)
     const likec4model = await modelBuilder.computeModel()
     if (!likec4model) throw new Error('No model found')
     return likec4model.$data
@@ -204,7 +208,7 @@ export function createTestServices(options?: {
    */
   const resetState = async () => {
     documentIndex = 1
-    const docs = langiumDocuments.all.filter(doc => isNotLikeC4Builtin(doc)).map(doc => doc.uri).toArray()
+    const docs = langiumDocuments.sorted.filter(doc => isLikeC4UserDocument(doc)).map(doc => doc.uri)
     await documentBuilder.update([], docs)
     services.shared.workspace.WorkspaceManager.forceCleanCaches()
   }
