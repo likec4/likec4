@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { loadMarkdownToHtml } from '../utils/markdown'
 import { RichText } from './RichText'
 
 describe('RichText', () => {
@@ -138,6 +139,29 @@ describe('RichText', () => {
       const empty1 = RichText.EMPTY
       const empty2 = RichText.from('')
       expect(empty1.equals(empty2)).toBe(true)
+    })
+  })
+
+  describe('code blocks', () => {
+    const md = 'See [[cloud]]\n\n```ts\nconst a = 1\n```'
+    const withRefs = RichText.from({ md }, () => 'Cloud System')
+
+    it('are not highlighted in html', ({ expect }) => {
+      const html = RichText.from({ md }).html
+      expect(html).toContain('<code class="language-ts">const a = 1')
+      expect(html).not.toContain('token')
+      expect(withRefs.html).not.toContain('token')
+    })
+
+    it('are highlighted by markdownToHtml loaded on demand', async ({ expect }) => {
+      const html = withRefs.renderHtml(await loadMarkdownToHtml())
+      expect(html).toContain('<span class="token keyword">const</span>')
+      // refs are resolved as in `html`
+      expect(html).toContain('>Cloud System</a>')
+    })
+
+    it('renderHtml returns plain text as it is', async ({ expect }) => {
+      expect(RichText.from('```ts').renderHtml(await loadMarkdownToHtml())).toBe('```ts')
     })
   })
 })

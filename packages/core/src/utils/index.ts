@@ -82,6 +82,7 @@ export { stringHash } from './string-hash'
 export {
   escapeInlineMarkdown,
   extractRefs,
+  loadMarkdownToHtml,
   type MarkdownRef,
   markdownRefText,
   type MarkdownRefTitleResolver,

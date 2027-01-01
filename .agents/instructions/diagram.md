@@ -22,6 +22,13 @@ Imports flow upward only; never have a lower layer import from a higher one. The
 - The exception is a context: keep it, its provider and its hooks in one `.tsx` file, do not split it. Files in `src/context/` are allowed, add one from another folder to the config.
 - A function that returns a component, such as `customizable`, must be listed there in `wrappers`, or the linter does not see a component.
 
+## Loading on demand
+
+- The search results, the overlays and the editor and compare panels are loaded on first use, through `Lazy*` components next to them (`lazy` with `Suspense`). Render and export the `Lazy*` one; a static import of the component itself from code that is not lazy puts it back into the first load of the built app.
+- Only components are lazy. Their state machines are static, because actors are spawned synchronously: a machine must not import, even for a constant, the files with heavy libraries, such as `relationships-browser/layout.ts` with dagre.
+- `html` of a rich text has no highlighted code. Show Markdown with `Markdown` or `MarkdownWithRefs`, or use `useRichTextHtml`: they load the highlighter for a code block.
+- `e2e/tests/app-config-on-demand.spec.ts` checks it in the built site.
+
 ## State management
 
 - XState machines are the default for coordinated or persistent state. Use file patterns such as `actor.ts`, `*Actor.ts`, and `state/machine.ts`.

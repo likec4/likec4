@@ -8,6 +8,7 @@ import {
   type ComponentPropsWithoutRef,
   forwardRef,
 } from 'react'
+import { useRichTextHtml } from '../hooks/useRichTextHtml'
 
 export type MarkdownProps =
   & Omit<ComponentPropsWithoutRef<'div'>, 'dangerouslySetInnerHTML' | 'children' | 'color' | 'translate'>
@@ -53,6 +54,8 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
   fontSize,
   ...props
 }, ref) => {
+  const html = useRichTextHtml(value)
+
   if (isRichText(value) && value.isEmpty && hideIfEmpty) {
     return null
   }
@@ -63,7 +66,7 @@ export const Markdown = forwardRef<HTMLDivElement, MarkdownProps>(({
   let content
   switch (true) {
     case isMarkdown:
-      content = { dangerouslySetInnerHTML: { __html: nonNullable(value.html, 'Markdown html is required') } }
+      content = { dangerouslySetInnerHTML: { __html: nonNullable(html, 'Markdown html is required') } }
       break
     case isRichText(value) && value.nonEmpty:
       content = { children: <p>{value.text}</p> }

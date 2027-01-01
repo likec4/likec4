@@ -35,6 +35,13 @@ export const appChunkGroups: Rolldown.CodeSplittingGroup[] = [
     priority: 30,
   },
   {
+    name: 'code-highlight',
+    test: /[\\/]likec4[\\/]dist[\\/]core[\\/]chunks[\\/]markdown-to-html\.mjs$/,
+    priority: 25,
+    // The rest of the Markdown pipeline is in the first load
+    includeDependenciesRecursively: false,
+  },
+  {
     name: 'likec4-core',
     test: /[\\/]likec4[\\/](?:dist[\\/](?:core|layouts)|styles)[\\/].+\.mjs$/,
     priority: 20,

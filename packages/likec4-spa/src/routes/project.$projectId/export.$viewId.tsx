@@ -6,6 +6,7 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { ViewId } from '@likec4/core/types'
+import { preloadCodeHighlighter } from '@likec4/diagram/custom'
 import { createFileRoute, notFound, stripSearchParams } from '@tanstack/react-router'
 import { loadModel } from 'likec4:model'
 import { z } from 'zod'
@@ -50,6 +51,9 @@ export const Route = createFileRoute('/project/$projectId/export/$viewId')({
     if (!data) {
       throw notFound()
     }
+    // The page is captured as soon as the diagram is ready, code blocks must be highlighted by then.
+    // If the highlighter fails to load, they are exported as plain text
+    await preloadCodeHighlighter().catch(console.error)
   },
   component: ExportRoute,
   errorComponent: ErrorComponent,

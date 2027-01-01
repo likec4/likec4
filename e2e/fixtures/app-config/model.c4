@@ -11,6 +11,14 @@ model {
   customer = actor 'Customer'
   shop = system 'Shop'
   warehouse = system 'Warehouse' {
+    summary 'Keeps the goods'
+    description '''
+      Reserves the goods of an order:
+
+      ```ts
+      const reserved: boolean = true
+      ```
+    '''
     style {
       shape storage
     }
