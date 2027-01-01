@@ -98,3 +98,12 @@ A document has exactly one owner, also when several projects include it, and whe
 
 **Excluded document**:
 A document that no project includes. It is not validated and is part of no model.
+
+**Dependency**:
+A project whose elements another project uses in its model, with `import { … } from 'name'` in a document.
+It stays a project of its own: its model and its views are not changed by the import.
+_Avoid_: Import (that is the statement in a document, and what it brings into the document)
+
+**Dependency name**:
+The name a project gives to a dependency, in `dependencies` of its config. A project of the workspace can also be
+imported by its own name, without an entry in `dependencies`. When both exist, the dependency name is taken.
