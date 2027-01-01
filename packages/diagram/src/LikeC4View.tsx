@@ -361,196 +361,198 @@ const cssInteractive = css({
  *
  * Component is wrapped in ShadowRoot to isolate styles.
  */
-export const LikeC4View = customizable('LikeC4View')(<A extends t.Any = t.Any>(properties: LikeC4ViewProps<A>) => {
-  let {
-    viewId,
-    className,
-    pannable = false,
-    zoomable = false,
-    keepAspectRatio = true,
-    colorScheme,
-    injectFontCss = true,
-    controls = false,
-    layoutType: initialLayoutType = 'manual',
-    background = 'transparent',
-    browser = true,
-    showNavigationButtons = false,
-    enableNotations,
-    enableFocusMode = false,
-    enableDynamicViewWalkthrough = false,
-    enableElementDetails = false,
-    enableRelationshipDetails = false,
-    enableRelationshipBrowser = enableRelationshipDetails,
-    enableNotes = false,
-    reduceGraphics = 'auto',
-    mantineTheme,
-    styleNonce,
-    style,
-    reactFlowProps,
-    renderNodes,
-    children,
-    ...props
-  } = properties
-  const likec4model = useOptionalLikeC4Model()
-  const [layoutType, setLayoutType] = useState(initialLayoutType)
-  const [browserViewId, _onNavigateTo] = useState(null as t.aux.ViewId<t.aux.UnknownLayouted> | null)
-  const onNavigateTo = (viewId: t.aux.ViewId<t.aux.UnknownLayouted> | null) => {
-    // reset layout type if we navigate to a different view
-    if (viewId && viewId !== browserViewId) {
-      setLayoutType(initialLayoutType)
+export const LikeC4View = /* @__PURE__ */ customizable('LikeC4View')(
+  <A extends t.Any = t.Any>(properties: LikeC4ViewProps<A>) => {
+    let {
+      viewId,
+      className,
+      pannable = false,
+      zoomable = false,
+      keepAspectRatio = true,
+      colorScheme,
+      injectFontCss = true,
+      controls = false,
+      layoutType: initialLayoutType = 'manual',
+      background = 'transparent',
+      browser = true,
+      showNavigationButtons = false,
+      enableNotations,
+      enableFocusMode = false,
+      enableDynamicViewWalkthrough = false,
+      enableElementDetails = false,
+      enableRelationshipDetails = false,
+      enableRelationshipBrowser = enableRelationshipDetails,
+      enableNotes = false,
+      reduceGraphics = 'auto',
+      mantineTheme,
+      styleNonce,
+      style,
+      reactFlowProps,
+      renderNodes,
+      children,
+      ...props
+    } = properties
+    const likec4model = useOptionalLikeC4Model()
+    const [layoutType, setLayoutType] = useState(initialLayoutType)
+    const [browserViewId, _onNavigateTo] = useState(null as t.aux.ViewId<t.aux.UnknownLayouted> | null)
+    const onNavigateTo = (viewId: t.aux.ViewId<t.aux.UnknownLayouted> | null) => {
+      // reset layout type if we navigate to a different view
+      if (viewId && viewId !== browserViewId) {
+        setLayoutType(initialLayoutType)
+      }
+      _onNavigateTo(viewId)
     }
-    _onNavigateTo(viewId)
-  }
-  const onNavigateToThisView = () => {
-    onNavigateTo(viewId)
-  }
-  const closeBrowser = () => {
-    onNavigateTo(null)
-  }
+    const onNavigateToThisView = () => {
+      onNavigateTo(viewId)
+    }
+    const closeBrowser = () => {
+      onNavigateTo(null)
+    }
 
-  if (!likec4model) {
+    if (!likec4model) {
+      return (
+        <ErrorMessage>
+          LikeC4Model not found. Make sure you have LikeC4ModelProvider in the component tree.
+        </ErrorMessage>
+      )
+    }
+
+    const projectId = likec4model.projectId
+    const viewModel = likec4model.findView(viewId)
+
+    if (!viewModel) {
+      return (
+        <ErrorMessage>
+          LikeC4 View <code>{viewId}</code> not found in LikeC4Model.<br />
+          Available views: {[...likec4model.views()].map(v => v.id).join(', ')}
+        </ErrorMessage>
+      )
+    }
+
+    if (!viewModel.isLayouted()) {
+      return (
+        <ErrorMessage>
+          LikeC4 View <code>{viewId}</code> is not layouted.<br />
+          Make sure you have LikeC4ModelProvider with layouted model.
+        </ErrorMessage>
+      )
+    }
+
+    // Use initialLayoutType to determine which view to use
+
+    const view = initialLayoutType !== 'auto'
+      ? viewModel.$layouted
+      : viewModel.$view
+
+    const browserViewModel = browserViewId ? likec4model.findView(browserViewId) : null
+
+    const browserView = layoutType !== 'auto'
+      ? browserViewModel?.$layouted
+      : browserViewModel?.$view
+
+    const hasNotations = !!enableNotations && (view.notation?.nodes?.length ?? 0) > 0
+
+    const browserViewHasNotations = (browserView?.notation?.nodes?.length ?? 0) > 0
+
+    const isBrowserEnabled = browser !== false
+
+    const browserProps = isBoolean(browser) ? {} : browser
+
+    const bounds = pickViewBounds(view, props.dynamicViewVariant)
+
     return (
-      <ErrorMessage>
-        LikeC4Model not found. Make sure you have LikeC4ModelProvider in the component tree.
-      </ErrorMessage>
-    )
-  }
-
-  const projectId = likec4model.projectId
-  const viewModel = likec4model.findView(viewId)
-
-  if (!viewModel) {
-    return (
-      <ErrorMessage>
-        LikeC4 View <code>{viewId}</code> not found in LikeC4Model.<br />
-        Available views: {[...likec4model.views()].map(v => v.id).join(', ')}
-      </ErrorMessage>
-    )
-  }
-
-  if (!viewModel.isLayouted()) {
-    return (
-      <ErrorMessage>
-        LikeC4 View <code>{viewId}</code> is not layouted.<br />
-        Make sure you have LikeC4ModelProvider with layouted model.
-      </ErrorMessage>
-    )
-  }
-
-  // Use initialLayoutType to determine which view to use
-
-  const view = initialLayoutType !== 'auto'
-    ? viewModel.$layouted
-    : viewModel.$view
-
-  const browserViewModel = browserViewId ? likec4model.findView(browserViewId) : null
-
-  const browserView = layoutType !== 'auto'
-    ? browserViewModel?.$layouted
-    : browserViewModel?.$view
-
-  const hasNotations = !!enableNotations && (view.notation?.nodes?.length ?? 0) > 0
-
-  const browserViewHasNotations = (browserView?.notation?.nodes?.length ?? 0) > 0
-
-  const isBrowserEnabled = browser !== false
-
-  const browserProps = isBoolean(browser) ? {} : browser
-
-  const bounds = pickViewBounds(view, props.dynamicViewVariant)
-
-  return (
-    <ShadowRoot
-      injectFontCss={injectFontCss}
-      theme={mantineTheme}
-      colorScheme={colorScheme}
-      styleNonce={styleNonce}
-      keepAspectRatio={keepAspectRatio ? bounds : false}
-      className={cx(
-        'likec4-view',
-        className,
-      )}
-      style={style}>
-      <LikeC4Diagram<A>
-        view={view}
-        projectId={projectId}
-        pannable={pannable}
-        zoomable={zoomable}
-        background={background}
-        fitView
-        fitViewPadding={FitViewPaddings.default}
-        enableNotations={hasNotations}
-        enableDynamicViewWalkthrough={enableDynamicViewWalkthrough}
-        showNavigationButtons={showNavigationButtons}
-        enableCompareWithLatest={false}
-        enableFocusMode={enableFocusMode}
-        enableRelationshipDetails={enableRelationshipDetails}
-        enableElementDetails={enableElementDetails}
-        enableRelationshipBrowser={enableRelationshipBrowser}
-        enableElementTags={false}
-        enableNotes={enableNotes}
-        controls={controls}
-        reduceGraphics={reduceGraphics}
+      <ShadowRoot
+        injectFontCss={injectFontCss}
+        theme={mantineTheme}
+        colorScheme={colorScheme}
+        styleNonce={styleNonce}
+        keepAspectRatio={keepAspectRatio ? bounds : false}
         className={cx(
-          'likec4-static-view',
-          isBrowserEnabled && cssInteractive,
+          'likec4-view',
+          className,
         )}
-        // We may have multiple embedded views on the same page
-        // so we don't want enable search and hotkeys
-        enableSearch={false}
-        {...isBrowserEnabled && {
-          onCanvasClick: onNavigateToThisView,
-          onNodeClick: onNavigateToThisView,
-          onEdgeClick: onNavigateToThisView,
-        }}
-        reactFlowProps={reactFlowProps}
-        renderNodes={renderNodes}
-        {...props}
-      >
-        {children}
-      </LikeC4Diagram>
-      {browserView && (
-        <Overlay onClose={closeBrowser}>
-          <LikeC4Diagram<A>
-            view={browserView}
-            projectId={projectId}
-            pannable
-            zoomable
-            background="dots"
-            onNavigateTo={onNavigateTo}
-            showNavigationButtons
-            enableDynamicViewWalkthrough
-            enableFocusMode
-            enableRelationshipBrowser
-            enableElementDetails
-            enableRelationshipDetails
-            enableSearch
-            enableElementTags
-            enableNotes
-            enableCompareWithLatest
-            controls
-            fitView
-            {...props}
-            fitViewPadding={FitViewPaddings.withControls}
-            {...browserProps}
-            enableNotations={browserViewHasNotations && (browserProps.enableNotations ?? true)}
-            renderNodes={renderNodes}
-            onLayoutTypeChange={setLayoutType}
-          />
-          <Box
-            pos="absolute"
-            top={'4'}
-            right={'4'}
-            zIndex={'dropdown'}
-            onClick={stopPropagation}>
-            <ActionIcon
-              variant="default"
-              onClick={closeBrowser}>
-              <IconX />
-            </ActionIcon>
-          </Box>
-        </Overlay>
-      )}
-    </ShadowRoot>
-  )
-})
+        style={style}>
+        <LikeC4Diagram<A>
+          view={view}
+          projectId={projectId}
+          pannable={pannable}
+          zoomable={zoomable}
+          background={background}
+          fitView
+          fitViewPadding={FitViewPaddings.default}
+          enableNotations={hasNotations}
+          enableDynamicViewWalkthrough={enableDynamicViewWalkthrough}
+          showNavigationButtons={showNavigationButtons}
+          enableCompareWithLatest={false}
+          enableFocusMode={enableFocusMode}
+          enableRelationshipDetails={enableRelationshipDetails}
+          enableElementDetails={enableElementDetails}
+          enableRelationshipBrowser={enableRelationshipBrowser}
+          enableElementTags={false}
+          enableNotes={enableNotes}
+          controls={controls}
+          reduceGraphics={reduceGraphics}
+          className={cx(
+            'likec4-static-view',
+            isBrowserEnabled && cssInteractive,
+          )}
+          // We may have multiple embedded views on the same page
+          // so we don't want enable search and hotkeys
+          enableSearch={false}
+          {...isBrowserEnabled && {
+            onCanvasClick: onNavigateToThisView,
+            onNodeClick: onNavigateToThisView,
+            onEdgeClick: onNavigateToThisView,
+          }}
+          reactFlowProps={reactFlowProps}
+          renderNodes={renderNodes}
+          {...props}
+        >
+          {children}
+        </LikeC4Diagram>
+        {browserView && (
+          <Overlay onClose={closeBrowser}>
+            <LikeC4Diagram<A>
+              view={browserView}
+              projectId={projectId}
+              pannable
+              zoomable
+              background="dots"
+              onNavigateTo={onNavigateTo}
+              showNavigationButtons
+              enableDynamicViewWalkthrough
+              enableFocusMode
+              enableRelationshipBrowser
+              enableElementDetails
+              enableRelationshipDetails
+              enableSearch
+              enableElementTags
+              enableNotes
+              enableCompareWithLatest
+              controls
+              fitView
+              {...props}
+              fitViewPadding={FitViewPaddings.withControls}
+              {...browserProps}
+              enableNotations={browserViewHasNotations && (browserProps.enableNotations ?? true)}
+              renderNodes={renderNodes}
+              onLayoutTypeChange={setLayoutType}
+            />
+            <Box
+              pos="absolute"
+              top={'4'}
+              right={'4'}
+              zIndex={'dropdown'}
+              onClick={stopPropagation}>
+              <ActionIcon
+                variant="default"
+                onClick={closeBrowser}>
+                <IconX />
+              </ActionIcon>
+            </Box>
+          </Overlay>
+        )}
+      </ShadowRoot>
+    )
+  },
+)

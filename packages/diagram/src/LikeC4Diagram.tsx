@@ -50,7 +50,7 @@ const noop = () => {}
  *
  * Use {@link ReactLikeC4} or {@link LikeC4View} for ready-to-use component
  */
-export const LikeC4Diagram = customizable('LikeC4Diagram')(
+export const LikeC4Diagram = /* @__PURE__ */ customizable('LikeC4Diagram')(
   <A extends t.Any = t.Any>({ children, background, reactFlowProps, renderNodes, ...props }: LikeC4DiagramProps<A>) => {
     return (
       <Profiler id="LikeC4Diagram" onRender={noop}>
