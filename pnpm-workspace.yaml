@@ -34,6 +34,17 @@ overrides:
   "vscode-uri": "catalog:vscode"
   "type-fest": "catalog:externals"
   "turbo": "catalog:"
+  # Security floors for vulnerable transitives that stay within the same major.
+  "ip-address": "10.7.8"
+  "undici@7": "7.30.5"
+  "undici@8": "8.14.1"
+  # openai accepts undici 5-8; keep the previously resolved 8.x line.
+  "openai>undici": "8.14.1"
+  "ws": "8.23.4"
+  "sharp": "0.35.6"
+  "yaml": "2.9.1"
+  "semver@6": "6.3.2"
+  "semver@7": "7.8.6"
 
 patchedDependencies:
   "chroma-js@3.2.0": "patches/chroma-js@3.2.0.patch"
