@@ -3,6 +3,7 @@
 import type { ExportViewPngParams } from './exportViewPng'
 import { copyPngToClipboard } from './copyPngToClipboard'
 import { pngExportSessions } from './pngExportSession'
+import { toPlaywrightMissingError } from './toPlaywrightMissingError'
 import { useCacheDir } from './useCacheDir'
 
 export type RenderViewPngParams = Omit<ExportViewPngParams, 'extraArgs' | 'cacheDir'> & {
@@ -23,12 +24,15 @@ export type RenderViewPngResult = {
 /**
  * Render a view via `likec4 export png` and return the PNG bytes.
  * @throws {Likec4CliNotFoundError} When the CLI cannot be resolved.
+ * @throws {PlaywrightMissingError} When Playwright has no browser.
  */
 export async function renderViewPng(params: RenderViewPngParams): Promise<RenderViewPngResult> {
   const rendered = await pngExportSessions.render({
     ...params,
     cacheDir: useCacheDir(),
     sessionTimeoutMinutes: params.sessionTimeoutMinutes ?? 0,
+  }).catch(async (error: unknown) => {
+    throw await toPlaywrightMissingError(error, params) ?? error
   })
   return {
     buffer: rendered.buffer,

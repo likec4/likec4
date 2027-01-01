@@ -5,7 +5,7 @@ import type { OutputLogger } from '../useExtensionLogger'
 import type { RpcClient } from './types'
 import { delay } from '@likec4/core/utils'
 import * as vscode from 'vscode'
-import { Likec4CliNotFoundError } from '../likec4CliNotFoundError'
+import { ExportDependencyMissingError, Likec4CliNotFoundError } from '../likec4CliNotFoundError'
 import { version as extensionVersion } from '../meta'
 import { isLikeC4Source } from '../utils'
 
@@ -104,21 +104,37 @@ export function logUsedCli(output: OutputLogger, cli: string, cliVersion: string
 }
 
 /**
- * Show a PNG export failure. For a missing CLI, offer to install it or configure `likec4.cli.path`.
+ * Show a PNG export failure. Offer to install the CLI or the browser if it is missing,
+ * and to configure `likec4.cli.path` for the CLI.
  */
-export async function showPngExportError(action: string, error: unknown): Promise<void> {
+export async function showPngExportError(action: string, error: unknown, output: OutputLogger): Promise<void> {
   const message = error instanceof Error ? error.message : String(error)
-  if (!(error instanceof Likec4CliNotFoundError)) {
+  if (!(error instanceof ExportDependencyMissingError)) {
+    output.show(true)
     await vscode.window.showErrorMessage(`${action} failed: ${message}`)
     return
   }
   const install = 'Install'
   const configure = 'Configure Path'
-  const actions = error.installCommands.length > 0 ? [install, configure] : [configure]
-  const picked = await vscode.window.showErrorMessage(`${action} failed: ${message}`, ...actions)
+  const actions = [
+    ...(error.installCommands.length > 0 ? [install] : []),
+    ...(error instanceof Likec4CliNotFoundError ? [configure] : []),
+  ]
+  // A dialog: nothing works until it is installed, and a notification in the corner is easy to miss
+  const picked = await vscode.window.showErrorMessage(
+    `${action} failed`,
+    {
+      modal: true,
+      detail: [
+        message,
+        ...(error.installCommands.length > 0 ? ['', 'Install runs in the terminal:', ...error.installCommands] : []),
+      ].join('\n'),
+    },
+    ...actions,
+  )
   switch (picked) {
     case install: {
-      const terminal = vscode.window.createTerminal({ name: 'LikeC4: install CLI', cwd: error.cwd })
+      const terminal = vscode.window.createTerminal({ name: 'LikeC4: install', cwd: error.cwd })
       terminal.show()
       for (const command of error.installCommands) {
         terminal.sendText(command, true)

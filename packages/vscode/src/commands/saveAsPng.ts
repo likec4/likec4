@@ -105,8 +105,7 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
           projectId: resolvedProjectId,
         })
         output.error(`Save as PNG failed for view "${resolvedViewId}": ${message}`)
-        output.show(true)
-        await showPngExportError('Save as PNG', error)
+        await showPngExportError('Save as PNG', error, output)
       }
     },
   )

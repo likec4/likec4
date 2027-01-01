@@ -84,8 +84,7 @@ export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAs
       const message = error instanceof Error ? error.message : String(error)
       logger.error('Copy as PNG failed', { error, viewId, projectId })
       output.error(`Copy as PNG failed for view "${viewId}": ${message}`)
-      output.show(true)
-      await showPngExportError('Copy as PNG', error)
+      await showPngExportError('Copy as PNG', error, output)
     }
   })
 }
