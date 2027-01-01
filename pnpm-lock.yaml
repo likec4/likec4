@@ -416,7 +416,7 @@ catalogs:
       specifier: ^2.1.11
       version: 2.1.11
     '@hono/oauth-providers':
-      specifier: ^0.9.2
+      specifier: ^0.9.4
       version: 0.9.4
     '@hono/zod-validator':
       specifier: ^0.9.3
