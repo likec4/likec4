@@ -337,7 +337,6 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
         this.#logger.warn('Error in cache evicter', { error })
       }
     }
-    this.services.workspace.ProjectsManager.clearCaches()
     this.services.workspace.ManualLayouts.clearCaches()
     this.services.workspace.Cache.clear()
   }

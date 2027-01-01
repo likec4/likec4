@@ -58,7 +58,7 @@ import { type ParsedLikeC4LangiumDocument, isLikeC4UserDocument } from '../ast'
 import { logger as mainLogger } from '../logger'
 import { AutoDispose, performanceMark } from '../utils'
 import { assignNavigateTo } from '../view-utils'
-import { type LikeC4DocumentBuilder, type ProjectData, ProjectsManager } from '../workspace'
+import { type LikeC4DocumentBuilder, type Project, ProjectsManager } from '../workspace'
 import { type BuildModelData, buildModelData } from './builder/buildModel'
 
 type ModelParsedListener = (projectId: ProjectId, docs: URI[]) => void
@@ -106,12 +106,12 @@ function withImportedScopedViewTitles(
 
 type ProjectDocuments =
   | {
-    project: ProjectData
+    project: Project
     hash: string
     docs: c4.NonEmptyArray<ParsedLikeC4LangiumDocument>
   }
   | {
-    project: ProjectData
+    project: Project
     hash: null
     docs?: never
   }

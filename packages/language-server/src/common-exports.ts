@@ -46,6 +46,7 @@ export type {
   LikeC4WorkspaceManager,
   Project,
   ProjectData,
+  ProjectInfo,
   ProjectsManager,
 } from './workspace'
 

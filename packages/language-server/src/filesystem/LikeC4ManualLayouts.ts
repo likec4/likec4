@@ -1,5 +1,5 @@
 import type { LikeC4SharedServices } from '../module'
-import type { Project } from '../workspace/ProjectsManager'
+import type { ProjectInfo } from '../workspace/Project'
 import type {
   LikeC4ManualLayouts,
   LikeC4ManualLayoutsModuleContext,
@@ -46,7 +46,7 @@ function viewIdFromURI(uri: URI): ViewId | null {
   return fileName.slice(0, -extension.length) as ViewId
 }
 
-function getManualLayoutsOutDir(project: Project): URI {
+function getManualLayoutsOutDir(project: ProjectInfo): URI {
   return UriUtils.resolvePath(
     project.folderUri,
     project.config.manualLayouts?.outDir ?? '.likec4',
@@ -197,7 +197,7 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     }
   }
 
-  protected async readManualLayouts(project: Project): Promise<ManualLayoutsSnapshot | null> {
+  protected async readManualLayouts(project: ProjectInfo): Promise<ManualLayoutsSnapshot | null> {
     const logger = layoutsLogger.getChild(project.id)
     const fs = this.services.workspace.FileSystemProvider
     const outDir = getManualLayoutsOutDir(project)
@@ -251,7 +251,7 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     }
   }
 
-  async readSnapshot(uri: URI, project?: Project): Promise<LayoutedView | null> {
+  async readSnapshot(uri: URI, project?: ProjectInfo): Promise<LayoutedView | null> {
     const fs = this.services.workspace.FileSystemProvider
     try {
       const content = await fs.readFile(uri)
@@ -271,7 +271,7 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     }
   }
 
-  async read(project: Project): Promise<ManualLayoutsSnapshot | null> {
+  async read(project: ProjectInfo): Promise<ManualLayoutsSnapshot | null> {
     return await this.#limit(
       async () => {
         const cached = this.cache.get(project.id)
@@ -286,7 +286,7 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     )
   }
 
-  async write(project: Project, layouted: LayoutedView): Promise<Location> {
+  async write(project: ProjectInfo, layouted: LayoutedView): Promise<Location> {
     return await this.#limit(
       async () => {
         const logger = layoutsLogger.getChild(project.id)
@@ -337,11 +337,11 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     )
   }
 
-  async remove(project: Project, view: ViewId): Promise<Location | null> {
+  async remove(project: ProjectInfo, view: ViewId): Promise<Location | null> {
     return await this.#limit(() => this.removeSnapshot(project, view))
   }
 
-  private async removeSnapshot(project: Project, view: ViewId): Promise<Location | null> {
+  private async removeSnapshot(project: ProjectInfo, view: ViewId): Promise<Location | null> {
     const logger = layoutsLogger.getChild(project.id)
     const outDir = getManualLayoutsOutDir(project)
     const file = UriUtils.joinPath(outDir, fileName(view))

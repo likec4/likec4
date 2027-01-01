@@ -5,8 +5,8 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { NonEmptyArray, NonEmptyReadonlyArray } from '@likec4/core'
-import type { SetOptional, Tagged } from 'type-fest'
+import type { NonEmptyReadonlyArray } from '@likec4/core'
+import type { LikeC4LangiumDocument } from '../ast'
 import type { LikeC4SharedServices, WorkspaceSettings } from '../module'
 import {
   type IncludeConfig,
@@ -18,21 +18,15 @@ import {
 import { ProjectId } from '@likec4/core/types'
 import {
   compareNaturalHierarchically,
-  DefaultMap,
   delay,
-  getOrCreate,
   invariant,
-  isString,
   nonNullable,
-  objectHash,
   onNextTick,
-  stringHash,
 } from '@likec4/core/utils'
 import { loggable, wrapError } from '@likec4/log'
 import {
   type Cancellation,
   type LangiumDocument,
-  type TextDocument,
   Disposable,
   isOperationCancelled,
   OperationCancelled,
@@ -44,88 +38,37 @@ import { isAbsolute } from 'pathe'
 import picomatch from 'picomatch'
 import {
   filter,
-  find,
   hasAtLeast,
   isEmptyish,
-  isNullish,
   isTruthy,
   map,
-  omit,
   pipe,
-  piped,
   prop,
-  purry,
   sort,
 } from 'remeda'
-import {
-  cleanDoubleSlashes,
-  hasProtocol,
-  isRelative,
-  joinRelativeURL,
-  joinURL,
-  withoutTrailingSlash,
-  withTrailingSlash,
-} from 'ufo'
+import { joinURL, withoutTrailingSlash } from 'ufo'
 import { FileChangeType } from 'vscode-languageserver-protocol'
 import { isLikeC4Builtin } from '../likec4lib'
 import { logger as mainLogger } from '../logger'
-import { AutoDispose, safeCall } from '../utils'
+import { AutoDispose } from '../utils'
+import {
+  type DocOrUri,
+  type PathMatcher,
+  type ProjectHost,
+  type ProjectSource,
+  computeProjectHash,
+  DefaultExclude,
+  DefaultProjectId,
+  isLangiumDocument,
+  normalizeUri,
+  normalizeWindowsDrivePath,
+  Project,
+  ProjectFolder,
+  uriPathForMatcher,
+} from './Project'
+import { ProjectsSnapshot } from './ProjectsSnapshot'
 
 const logger = mainLogger.getChild('projects')
-
-// string containing URI with protocol and path
-export type NormalizedUri = Tagged<string, 'NormalizedUri'>
-
-export type DocOrUri = LangiumDocument | TextDocument | string | URI
-
-function isLangiumDocument(doc: DocOrUri): doc is LangiumDocument {
-  return typeof doc === 'object' && 'uri' in doc && URI.isUri(doc.uri)
-}
-
-function normalizeUri(uri: DocOrUri): NormalizedUri {
-  uri = isLangiumDocument(uri) ? uri.uri : uri
-  if (URI.isUri(uri)) {
-    return uri.toString() as NormalizedUri
-  }
-  if (typeof uri === 'string') {
-    if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
-      return uri as NormalizedUri
-    }
-    return URI.file(uri).toString() as NormalizedUri
-  }
-  invariant(typeof uri.uri === 'string', 'Expected document to have uri')
-  return uri.uri as NormalizedUri
-}
-
-function docToUri(uri: DocOrUri): URI | NormalizedUri {
-  if (typeof uri === 'string') {
-    if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
-      return uri as NormalizedUri
-    }
-    return URI.file(uri).toString() as NormalizedUri
-  }
-  // We may receive URI object from some other sources, i.e new instances
-  if (URI.isUri(uri)) {
-    return uri.toString() as NormalizedUri
-  }
-  return typeof uri.uri === 'string' ? uri.uri as NormalizedUri : uri.uri
-}
-
-const windowsDrivePath = /^\/?([A-Za-z]):(?=\/|$)/
-
-function normalizeWindowsDrivePath(path: string): string {
-  return path.replace(windowsDrivePath, (_, drive: string) => `/${drive.toLowerCase()}:`)
-}
-
-function uriPathForMatcher(uri: DocOrUri): string {
-  uri = isLangiumDocument(uri) ? uri.uri : uri
-  if (URI.isUri(uri)) {
-    return normalizeWindowsDrivePath(uri.path)
-  }
-  uri = typeof uri === 'string' ? uri : uri.uri
-  return normalizeWindowsDrivePath(URI.parse(uri).path)
-
-}
 
 /**
  * Compare function to ensure consistent order
@@ -133,148 +76,29 @@ function uriPathForMatcher(uri: DocOrUri): string {
 const compare = compareNaturalHierarchically('/', true)
 const compareUri = (a: URI, b: URI) => compare(withoutTrailingSlash(a.path), withoutTrailingSlash(b.path))
 
-type WithFolder = ProjectFolder | {
-  folder: ProjectFolder
-}
-
 /**
- * Returns a predicate that checks if the given path is included in the project folder.
+ * Sort projects by folder, the nested ones before the projects around them (deepest first).
+ * This ensures that the most specific project is found first for a document.
  */
-function isParentFolderFor(uri: NormalizedUri) {
-  return (withFolder: WithFolder) => uri.startsWith(isString(withFolder) ? withFolder : withFolder.folder)
-}
-
-function _overlaps(folderA: WithFolder, folderB: WithFolder): boolean {
-  const a = isString(folderA) ? folderA : folderA.folder
-  const b = isString(folderB) ? folderB : folderB.folder
-  return a === b || a.startsWith(b) || b.startsWith(a)
-}
-
-function sameFolder(folderA: WithFolder, folderB: WithFolder): boolean {
-  const a = isString(folderA) ? folderA : folderA.folder
-  const b = isString(folderB) ? folderB : folderB.folder
-  return a === b
-}
-
-function hasAmbiguousIncludePathOverlap(
-  includePath: { folder: ProjectFolder },
-  otherIncludePath: { folder: ProjectFolder },
-): boolean {
-  return _overlaps(includePath, otherIncludePath) && !sameFolder(includePath, otherIncludePath)
-}
-
-function overlaps(folderA: WithFolder, folderB: WithFolder): boolean
-function overlaps(folderA: WithFolder): (folderB: WithFolder) => boolean
-function overlaps(...args: unknown[]) {
-  return purry(_overlaps, args)
-}
-
-function _includes(project: ProjectData, docUri: NormalizedUri): boolean {
-  if (docUri.startsWith(project.folder) || (project.includePaths?.some(isParentFolderFor(docUri)))) {
-    return !_excludes(project, docUri)
+function inProjectsOrder(sources: ReadonlyArray<ProjectSource>): ReadonlyArray<ProjectSource> {
+  if (sources.length <= 1) {
+    return sources
   }
-  return false
-}
-function _isInScope(project: ProjectData, docUri: NormalizedUri): boolean {
-  return docUri.startsWith(project.folder) || (project.includePaths?.some(isParentFolderFor(docUri)) ?? false)
-}
-function _excludes(project: ProjectData, docUri: NormalizedUri): boolean {
-  return project.exclude?.(uriPathForMatcher(docUri)) ?? false
+  return sort(sources, (a, b) => compareUri(a.folderUri, b.folderUri))
 }
 
-/**
- * Returns true if the document is part of the project.
- */
-function includes(project: ProjectData, doc: NormalizedUri): boolean
-function includes(doc: NormalizedUri): (project: ProjectData) => boolean
-function includes(...args: unknown[]) {
-  return purry(_includes, args)
+type WithFolder = { folder: ProjectFolder }
+
+function overlaps(a: WithFolder, b: WithFolder): boolean {
+  return a.folder === b.folder || a.folder.startsWith(b.folder) || b.folder.startsWith(a.folder)
 }
 
-function isInScope(project: ProjectData, doc: NormalizedUri): boolean
-function isInScope(doc: NormalizedUri): (project: ProjectData) => boolean
-function isInScope(...args: unknown[]) {
-  return purry(_isInScope, args)
-}
-
-/**
- * Returns true if the document is excluded from the project.
- */
-function excludes(project: ProjectData, doc: NormalizedUri): boolean
-function excludes(doc: NormalizedUri): (project: ProjectData) => boolean
-function excludes(...args: unknown[]) {
-  return purry(_excludes, args)
-}
-
-/**
- * A tagged string that represents a project folder URI (with trailing slash).
- * Used in `startsWith` checks to determine if a document belongs to a project.
- */
-export type ProjectFolder = Tagged<string, 'ProjectFolder'>
-export function ProjectFolder(folder: URI | string): ProjectFolder {
-  folder = normalizeUri(folder)
-  return withTrailingSlash(folder) as ProjectFolder
-}
-
-export interface Project {
-  id: ProjectId
-  folderUri: URI
-  config: LikeC4ProjectConfig
-}
-
-export interface ProjectData extends Project {
-  id: ProjectId
-  folder: ProjectFolder
-  config: LikeC4ProjectConfig
-
-  configUri: URI
-  folderUri: URI
-
-  exclude?: {
-    (test: string): boolean
-  }
-  /**
-   * Resolved include paths with both URI and folder string representations.
-   * These are additional directories that are part of this project.
-   */
-  includePaths?: NonEmptyArray<{
-    uri: URI
-    folder: ProjectFolder
-  }>
-  /**
-   * Normalized include configuration (paths, maxDepth, fileThreshold).
-   */
-  includeConfig: IncludeConfig
-
-  /**
-   * Hash of the project configuration
-   */
-  hash: string
-}
-
-const compareProjectByFolder = (a: ProjectData, b: ProjectData) => compareUri(a.folderUri, b.folderUri)
-/**
- * Sort projects by the number of segments in the folder path (deepest first).
- */
-function ensureProjectsOrder(projects: ProjectData[]): ReadonlyArray<ProjectData> {
-  if (projects.length <= 1) {
-    return projects
-  }
-  return sort(projects, compareProjectByFolder)
-}
-
-const DefaultProject = {
-  id: 'default' as ProjectId,
-  config: {
-    name: 'default',
-    exclude: ['**/node_modules/**'],
-  },
-  exclude: picomatch('**/node_modules/**', { dot: true }),
-  includeConfig: { paths: [], maxDepth: 3, fileThreshold: 30 } as IncludeConfig,
+function hasAmbiguousIncludePathOverlap(includePath: WithFolder, otherIncludePath: WithFolder): boolean {
+  return overlaps(includePath, otherIncludePath) && includePath.folder !== otherIncludePath.folder
 }
 
 function isExcludedByDefault(uri: DocOrUri): boolean {
-  return DefaultProject.exclude(uriPathForMatcher(uri))
+  return DefaultExclude.matches(uriPathForMatcher(uri))
 }
 
 type RegisterProjectOptions =
@@ -317,23 +141,18 @@ function parseRegisterOptions(
   return { configUri, folder, folderUri }
 }
 
-export class ProjectsManager extends AutoDispose {
+/**
+ * Knows all projects of the workspace: registers and reloads them, and answers
+ * which project a document belongs to. What a project includes is answered by the {@link Project} itself.
+ */
+export class ProjectsManager extends AutoDispose implements ProjectHost {
   /**
    * The global project ID used for all documents
    * that are not part of a specific project.
    */
-  static readonly DefaultProjectId = DefaultProject.id
+  static readonly DefaultProjectId = DefaultProjectId
 
   #updateListeners = [] as Array<() => void>
-
-  /**
-   * Configured default project ID - the single project from {@link WorkspaceSettings.includeProjects},
-   * if it is registered
-   */
-  get #configuredDefault(): ProjectId | undefined {
-    const id = this.#defaultFromSettings
-    return id && this.#projects.some(p => p.id === id) ? id : undefined
-  }
 
   /**
    * The single project from {@link WorkspaceSettings.includeProjects}
@@ -343,73 +162,17 @@ export class ProjectsManager extends AutoDispose {
   /**
    * Workspace-level exclude matcher from VS Code settings (likec4.exclude).
    */
-  #workspaceExclude: ((test: string) => boolean) | undefined = undefined
+  #workspaceExclude: PathMatcher | undefined = undefined
 
   /**
-   * Registered projects.
-   * Sorted descending by the number of segments in the folder path.
-   * This ensures that the most specific project is used for a document.
+   * What the projects are registered with, in the projects order.
    */
-  #projects = [] as ReadonlyArray<ProjectData>
+  #sources = [] as ReadonlyArray<ProjectSource>
 
   /**
-   * This is a cached lookup for performance.
+   * The projects built from {@link #sources}, replaced on every change
    */
-  #projectById = new DefaultMap((id: ProjectId): ProjectData => {
-    if (id === ProjectsManager.DefaultProjectId) {
-      const workspaceFolder = this.getWorkspaceFolder()
-      const configUri = UriUtils.joinPath(workspaceFolder, 'likec4.config.json')
-      const folder = ProjectFolder(workspaceFolder)
-      return {
-        id,
-        config: DefaultProject.config,
-        folder,
-        folderUri: URI.parse(folder),
-        configUri,
-        exclude: DefaultProject.exclude,
-        includeConfig: { ...DefaultProject.includeConfig },
-        hash: stringHash(folder || 'default'),
-      }
-    }
-    return nonNullable(this.#projects.find(p => p.id === id), `Project ${id} not found`)
-  })
-
-  #excludedDocuments = new DefaultMap((docuri: NormalizedUri | URI): boolean => {
-    if (typeof docuri !== 'string') {
-      return this.#excludedDocuments.get(normalizeUri(docuri))
-    }
-    // Workspace-level excludes (from VS Code settings) take precedence
-    if (this.isExcludedByWorkspace(docuri)) {
-      return true
-    }
-    const owner = this.findOwnerProject(docuri)
-    if (!owner) {
-      if (this.#projects.some(isInScope(docuri))) {
-        return !this.#projects.some(includes(docuri))
-      }
-      return isExcludedByDefault(docuri)
-    }
-    // if the document is excluded by the owner project
-    if (excludes(owner, docuri)) {
-      // and not included explicitly by another project (projects around the owner do not own its files)
-      return !this.#projects.some(p => includes(p, docuri) && !!p.includePaths?.some(isParentFolderFor(docuri)))
-    }
-    return false
-  })
-
-  #includedByProject = new DefaultMap((_key: ProjectId) => new Map<NormalizedUri | URI, boolean>())
-
-  #uriToProjects = new Map<NormalizedUri, ProjectData[]>()
-
-  /**
-   * This is a cached lookup for performance.
-   */
-  #ownerOf = new DefaultMap((docuri: NormalizedUri | URI): ProjectData | null => {
-    if (typeof docuri !== 'string') {
-      return this.#ownerOf.get(normalizeUri(docuri))
-    }
-    return this.findOwnerProject(docuri) ?? null
-  })
+  #snapshot: ProjectsSnapshot | undefined = undefined
 
   constructor(protected services: LikeC4SharedServices, settings?: WorkspaceSettings) {
     super(services)
@@ -421,8 +184,8 @@ export class ProjectsManager extends AutoDispose {
         if (this.#reloadQueue.pending) {
           await this.#reloadQueue.onIdle()
         }
-        this.clearCaches()
-        ;(this.#projects as any[]).length = 0
+        this.#sources = []
+        this.#snapshot = undefined
         this.#updateListeners.length = 0
       }),
     )
@@ -452,13 +215,33 @@ export class ProjectsManager extends AutoDispose {
     logger.trace`created`
   }
 
-  clearCaches(): void {
-    logger.trace('clearCaches')
-    this.#projectById.clear()
-    this.#ownerOf.clear()
-    this.#excludedDocuments.clear()
-    this.#includedByProject.clear()
-    this.#uriToProjects.clear()
+  /**
+   * The current projects
+   */
+  get #state(): ProjectsSnapshot {
+    const snapshot = this.#snapshot
+    // Built again once the workspace folder is known: the default project is in it
+    if (!snapshot || (!snapshot.workspaceReady && this.services.workspace.WorkspaceManager.isReady)) {
+      return this.#rebuild()
+    }
+    return snapshot
+  }
+
+  /**
+   * Builds the projects from {@link #sources}.
+   * The projects that did not change are taken from the previous snapshot.
+   */
+  #rebuild(): ProjectsSnapshot {
+    const workspaceReady = this.services.workspace.WorkspaceManager.isReady
+    return this.#snapshot = new ProjectsSnapshot({
+      sources: this.#sources,
+      workspaceFolder: workspaceReady ? this.getWorkspaceFolder() : URI.file('/'),
+      workspaceReady,
+      workspaceExclude: this.#workspaceExclude,
+      configuredDefault: this.#defaultFromSettings,
+      host: this,
+      previous: this.#snapshot,
+    })
   }
 
   /**
@@ -505,7 +288,8 @@ export class ProjectsManager extends AutoDispose {
       this.#workspaceExclude = undefined
     } finally {
       if (before !== this.#workspaceExclude) {
-        this.clearCaches()
+        // every project is created again with the new patterns
+        this.#snapshot = undefined
       }
     }
   }
@@ -518,59 +302,49 @@ export class ProjectsManager extends AutoDispose {
    *  - undefined if there are multiple projects.
    */
   get defaultProjectId(): ProjectId | undefined {
-    const configured = this.#configuredDefault
-    if (configured) {
-      return configured
+    const { configuredDefault, registered } = this.#state
+    if (configuredDefault) {
+      return configuredDefault.id
     }
-    if (hasAtLeast(this.#projects, 1)) {
-      if (this.#projects.length > 1) {
+    if (hasAtLeast(registered, 1)) {
+      if (registered.length > 1) {
         return undefined
       }
-      return this.#projects[0].id
+      return registered[0].id
     }
     return ProjectsManager.DefaultProjectId
   }
 
-  get default(): ProjectData {
-    return this.#projectById.get(this.defaultProjectId ?? ProjectsManager.DefaultProjectId)
-  }
-
-  get all(): NonEmptyReadonlyArray<ProjectId> {
-    if (hasAtLeast(this.#projects, 1)) {
-      const ids: NonEmptyArray<ProjectId> = [
-        ...map(this.#projects, prop('id')),
-        DefaultProject.id,
-      ]
-      // if default project is set, ensure it is first
-      const configured = this.#configuredDefault
-      if (configured) {
-        const idx = ids.findIndex(p => p === configured)
-        if (idx > 0) {
-          ids.splice(idx, 1)
-          ids.unshift(configured)
-        }
-      }
-      return ids
-    }
-    return [DefaultProject.id]
-  }
-
-  getProject(arg: ProjectId | LangiumDocument): ProjectData {
-    const id = typeof arg === 'string' ? arg : this.ownerProjectId(arg)
-    return this.#projectById.get(id)
+  get default(): Project {
+    return this.getProject(this.defaultProjectId ?? ProjectsManager.DefaultProjectId)
   }
 
   /**
-   * Returns all projects that overlap with the specified folder (is parent or child)
+   * Ids of all projects: the configured default project first (if set), the default project last.
    */
-  findOverlaped(folder: URI | string): ReadonlyArray<ProjectData> {
-    if (this.#projects.length === 0) {
-      return []
+  get all(): NonEmptyReadonlyArray<ProjectId> {
+    const { configuredDefault, registered } = this.#state
+    const ids = map(registered, prop('id'))
+    // if default project is set, ensure it is first
+    const idx = configuredDefault ? ids.indexOf(configuredDefault.id) : -1
+    if (configuredDefault && idx > 0) {
+      ids.splice(idx, 1)
+      ids.unshift(configuredDefault.id)
     }
-    const overlapsWith = overlaps(ProjectFolder(folder))
-    const isInsideOrIncludes = (p: ProjectData) =>
-      overlapsWith(p) || (!!p.includePaths && !!find(p.includePaths, overlapsWith))
-    return this.#projects.filter(isInsideOrIncludes)
+    return hasAtLeast(ids, 1) ? [...ids, DefaultProjectId] : [DefaultProjectId]
+  }
+
+  /**
+   * All projects, in the order of {@link all}.
+   */
+  get projects(): NonEmptyReadonlyArray<Project> {
+    const ids = this.all
+    return map(ids, id => this.getProject(id))
+  }
+
+  getProject(arg: ProjectId | LangiumDocument): Project {
+    const id = typeof arg === 'string' ? arg : this.ownerProjectId(arg)
+    return nonNullable(this.#state.get(id), `Project ${id} not found`)
   }
 
   /**
@@ -582,38 +356,79 @@ export class ProjectsManager extends AutoDispose {
     if (projectId === ProjectsManager.DefaultProjectId) {
       return this.defaultProjectId ?? ProjectsManager.DefaultProjectId
     }
+    const { registered } = this.#state
     if (projectId) {
-      invariant(this.#projects.some(p => projectId === p.id), `Project ID ${projectId} is not registered`)
+      invariant(registered.some(p => projectId === p.id), `Project ID ${projectId} is not registered`)
       return projectId
     }
     return nonNullable(
       this.defaultProjectId,
-      () => `Specify exact project, known: [${map(this.#projects, prop('id')).join(', ')}]`,
+      () => `Specify exact project, known: [${map(registered, prop('id')).join(', ')}]`,
     )
   }
   /**
-   * Validates and ensures the project data.
+   * Validates and ensures the project.
    * If projectId is not specified, returns default project
    *
    * If there are multiple projects and default project is not set, throws an error
    *
    * @see ensureProjectId - to validate project ID only
    */
-  ensureProject(projectId?: ProjectId | undefined): ProjectData {
+  ensureProject(projectId?: ProjectId | undefined): Project {
     projectId = this.ensureProjectId(projectId)
     return this.getProject(projectId)
   }
 
   hasMultipleProjects(): boolean {
-    return this.#projects.length > 1
+    return this.#state.registered.length > 1
   }
 
   /**
-   * Checks if given document (or URI) must be excluded from processing.
+   * The project the document is linked in, exactly one for a document:
+   * - the project that has the document in its folder (the nested one, if there are several),
+   * - otherwise the first project that includes it through an include path,
+   * - otherwise the default project.
+   *
+   * The owner is not always a project that includes the document: a document excluded by its project
+   * is still owned by it.
+   */
+  ownerOf(document: DocOrUri): Project {
+    const state = this.#state
+    return state.membership(document).owner ?? state.configuredDefault ?? state.default
+  }
+
+  /**
+   * All projects that include the given document:
+   * the owner and the projects that have it in their include paths.
+   * Returns an empty array if the document is excluded.
+   *
+   * The result is kept until projects change, do not mutate it.
+   */
+  projectsOf(document: DocOrUri): ReadonlyArray<Project> {
+    return this.#state.membership(document).projects
+  }
+
+  /**
+   * Determines which project the given document belongs to, see {@link ownerOf}.
+   * If the document does not belong to any project, returns the default project ID.
+   */
+  ownerProjectId(document: LangiumDocument | URI | string): ProjectId {
+    return this.ownerOf(document).id
+  }
+
+  /**
+   * Returns all projects that include the given document, see {@link projectsOf}.
+   */
+  projectsForDocument(document: LangiumDocument | URI | string): ReadonlyArray<Project> {
+    return this.projectsOf(document)
+  }
+
+  /**
+   * Checks if given document (or URI) must be excluded from processing: no project includes it.
    */
   isExcluded(document: DocOrUri): boolean
   /**
-   * Checks if given document (or URI) must be excluded in the context of the project.
+   * Checks if given document (or URI) matches the exclude patterns of the project.
    */
   isExcluded(projectId: ProjectId, document: DocOrUri): boolean
   isExcluded(...args: [DocOrUri] | [ProjectId, DocOrUri]): boolean {
@@ -623,104 +438,29 @@ export class ProjectsManager extends AutoDispose {
       return true
     }
     if (args.length === 1) {
-      return this.#excludedDocuments.get(docToUri(doc))
+      return this.projectsOf(doc).length === 0
     }
-    const project = this.#projectById.get(args[0])
-    return excludes(project, normalizeUri(doc))
+    return this.getProject(args[0]).excludes(doc)
   }
 
   /**
-   * Checks if the specified document is included by the project:
-   * - if the document belongs to the project and is not excluded
-   * - if the document is included by the project
+   * Checks if the specified document is included by the project, see {@link Project.includes}
    */
   isIncluded(projectId: ProjectId, document: LangiumDocument | URI | string): boolean {
     if (isLikeC4Builtin(document)) {
       return false
     }
-    const key = docToUri(document)
-
-    // Workspace-level excludes (from VS Code settings) take precedence
-    // If there are no projects, check if document is not excluded
-    if (!hasAtLeast(this.#projects, 1)) {
-      return !(this.isExcludedByWorkspace(key) || isExcludedByDefault(key))
-    }
-
-    const cache = this.#includedByProject.get(projectId)
-    return getOrCreate(
-      cache,
-      key,
-      piped(
-        (_doc: URI | NormalizedUri): { uri: NormalizedUri; included: boolean } => {
-          const uri = typeof _doc === 'string' ? _doc : normalizeUri(_doc)
-
-          const result = (included: boolean) => ({ uri, included })
-
-          if (this.isExcludedByWorkspace(uri)) {
-            return result(false)
-          }
-          // If context is default project
-          // - document does not belong to any project
-          // - document is not excluded
-          const configuredDefault = this.#configuredDefault
-          if (projectId === ProjectsManager.DefaultProjectId || projectId === configuredDefault) {
-            // Documents outside of every project belong to the configured default project (if any)
-            const isOrphan = !this.#ownerOf.get(uri) && !this.#excludedDocuments.get(uri)
-            if (projectId === ProjectsManager.DefaultProjectId) {
-              return result(isOrphan && !configuredDefault)
-            }
-            if (isOrphan) {
-              return result(true)
-            }
-          }
-          const project = this.#projectById.get(projectId)
-          if (!includes(project, uri)) {
-            return result(false)
-          }
-          // A document of a nested project belongs to that project only, unless this project includes it explicitly
-          const owner = this.#ownerOf.get(uri)
-          return result(!owner || owner.id === project.id || !!project.includePaths?.some(isParentFolderFor(uri)))
-        },
-        ({ uri, included }): boolean => {
-          // If the normalized URI is different from the key, cache the result
-          if (uri !== key) {
-            cache.set(uri, included)
-          }
-          return included
-        },
-      ),
-    )
-  }
-
-  /**
-   * Returns all projects that include the given document:
-   * the owner and the projects that have it in their include paths.
-   * Returns an empty array if the document is excluded.
-   *
-   * The result is cached until projects change, do not mutate it.
-   */
-  projectsForDocument(document: LangiumDocument | URI | string): ProjectData[] {
-    return getOrCreate(this.#uriToProjects, normalizeUri(document), (uri) => {
-      const found = [] as ProjectData[]
-      if (this.isExcluded(uri)) {
-        return found
-      }
-      for (const projectId of this.all) {
-        if (this.isIncluded(projectId, uri)) {
-          found.push(this.getProject(projectId))
-        }
-      }
-      if (logger.isEnabledFor('trace')) {
-        logger.trace`projects including ${uri.toString()}: ${found.map(p => p.id)}`
-      }
-      return found
-    })
+    const state = this.#state
+    // Without projects every document is in the default one,
+    // also when asked with the id of a project that was removed a moment ago
+    const project = hasAtLeast(state.registered, 1) ? this.getProject(projectId) : state.default
+    return state.membership(document).projects.includes(project)
   }
 
   /**
    * Registers likec4 project by config file.
    */
-  async registerConfigFile(configUri: URI, cancelToken?: Cancellation.CancellationToken): Promise<ProjectData> {
+  async registerConfigFile(configUri: URI, cancelToken?: Cancellation.CancellationToken): Promise<Project> {
     if (this.isExcludedByWorkspace(configUri)) {
       throw new Error(
         `Skipping project config, path ${configUri.fsPath} is excluded by editor settings`,
@@ -729,7 +469,7 @@ export class ProjectsManager extends AutoDispose {
     if (isExcludedByDefault(configUri)) {
       throw new Error(
         `Failed to register project config, path ${configUri.fsPath} is excluded by default: ${
-          DefaultProject.config.exclude.map(p => `"${p}"`).join(', ')
+          DefaultExclude.patterns.map(p => `"${p}"`).join(', ')
         }`,
       )
     }
@@ -745,85 +485,53 @@ export class ProjectsManager extends AutoDispose {
   }
   /**
    * Registers (or reloads) likec4 project by config file or config object.
-   * If there is some project registered at same folder, it will be reloaded.
+   * If there is some project registered at same folder, it is replaced.
    */
   async registerProject(
     opts: RegisterProjectOptions,
     cancelToken?: Cancellation.CancellationToken,
-  ): Promise<ProjectData> {
+  ): Promise<Project> {
     const config = LikeC4ProjectConfigOps.validate(opts.config)
     const {
       configUri,
       folder,
       folderUri,
     } = parseRegisterOptions(opts)
-    const includeConfig = LikeC4ProjectConfigOps.normalizeInclude(config.include)
 
     // find project by folder, config file can be renamed
-    let project = this.#projects.find(p => p.folder === folder)
-    if (!project) {
-      project = withProjectHash({
-        id: this.uniqueProjectId(config.name),
+    const existing = this.#state.registered.find(p => p.folder === folder)
+    const id = this.projectIdFor(config, existing)
+    if (existing?.id === id) {
+      // Check if project has structural changes
+      const newHash = computeProjectHash({
+        id,
         config,
-        folder,
+        includeConfig: LikeC4ProjectConfigOps.normalizeInclude(config.include),
         configUri,
-        folderUri,
-        includeConfig,
+        folder,
       })
-
-      // add new project and sort
-      this.#projects = ensureProjectsOrder([...this.#projects, project])
-      logger.info`add ${project.id}`
-    } else {
-      // if project name is changed, unregister and re-register
-      if (project.config.name !== config.name) {
-        logger
-          .info`project name changed from ${project.config.name} to ${config.name}`
-        logger.info`remove ${project.id}`
-        project.id = this.uniqueProjectId(config.name)
-        logger.info`add ${project.id}`
-      } else {
-        // Check if project has structural changes
-        const newHash = computeProjectHash({
-          id: project.id,
-          config,
-          includeConfig,
-          configUri,
-          folder,
-        })
-        if (project.hash === newHash) {
-          // Update reference to config object to avoid stale config
-          project.config = config
-          logger.trace`project ${project.id} has no structural changes, skipping reload`
-          return project
-        }
+      if (existing.hash === newHash) {
+        logger.trace`project ${id} has no structural changes, skipping reload`
+        // Still replaced, to avoid stale config: the hash does not cover all of it
+        return this.#replace(existing, { id, config, configUri, folderUri, folder })
       }
-
-      this.warnIfConfigOverride(project, configUri)
-
-      // update fields
-      project.config = config
-      project.folder = folder
-      project.folderUri = folderUri
-      project.configUri = configUri
-      project.includeConfig = includeConfig
-      project.hash = computeProjectHash(project)
+    }
+    if (existing) {
+      this.warnIfConfigOverride(existing, configUri)
     }
 
-    // Ignore Errors if any
-    safeCall(() => this.updateIncludesExcludes(project))
+    const project = this.#replace(existing, { id, config, configUri, folderUri, folder })
+    this.warnIfIncludePathsOverlap(project)
 
     if (this.isInitiatingOrReloading) {
       // Rebuild projects will notify listeners
       return project
     }
 
-    // Reset cached data
-    this.clearCaches()
     this.notifyListeners()
 
     // Projects around a nested project change their documents too, so they are rebuilt as well
-    const affected = this.#projects
+    const affected = this.#state.registered
       .filter(p => p.id === project.id || project.folder.startsWith(p.folder))
       .map(p => p.id)
     await this.rebuildProjects(affected, cancelToken).catch(error => {
@@ -841,41 +549,15 @@ export class ProjectsManager extends AutoDispose {
   }
 
   /**
-   * Determines which project the given document belongs to.
-   * If the document does not belong to any project, returns the default project ID.
+   * Registers the source instead of the project at the same folder (or as a new project),
+   * and returns the project created for it.
    */
-  ownerProjectId(document: LangiumDocument | URI | string): ProjectId {
-    return this.#ownerOf.get(docToUri(document))?.id
-      // if no owner, return default project
-      ?? this.#configuredDefault
-      ?? ProjectsManager.DefaultProjectId
-  }
-
-  protected findOwnerProject(uri: NormalizedUri): ProjectData | undefined {
-    if (this.#projects.length === 0) {
-      return undefined
-    }
-    const hasThisDoc = isParentFolderFor(uri)
-
-    // first find the first parent project
-    return this.#projects.find(hasThisDoc)
-      // Otherwise, check if the document is included by any project
-      ?? this.#projects.find(includes(uri))
-      // if not part of any project, return undefined
-      ?? undefined
-  }
-
-  /**
-   * Returns path to the document relative to the project folder.
-   * If the document does not belong to any project, returns the document URI as string.
-   */
-  relativePath(document: LangiumDocument | URI | string): string {
-    const documentUri = docToUri(document)
-    const project = this.#ownerOf.get(documentUri)
-    if (!project) {
-      return isString(documentUri) ? documentUri : documentUri.toString()
-    }
-    return UriUtils.relative(project.folderUri, documentUri)
+  #replace(existing: Project | undefined, source: ProjectSource): Project {
+    const sources = existing
+      ? this.#sources.map(s => s.id === existing.id ? source : s)
+      : [...this.#sources, source]
+    this.#sources = inProjectsOrder(sources)
+    return nonNullable(this.#rebuild().get(source.id), `Project ${source.id} not found`)
   }
 
   /**
@@ -931,13 +613,14 @@ export class ProjectsManager extends AutoDispose {
         logger.warn('Failed on scanProjectFiles in {folder}', { folder: folderUri.fsPath, error })
       }
     }
+    const registered = this.#state.registered
     if (configFiles.length === 0) {
-      if (this.#projects.length === 0) {
+      if (registered.length === 0) {
         logger.warning('No config files found')
         return
       }
       logger.warning('no config files found, but {count} projects were registered before', {
-        count: this.#projects.length,
+        count: registered.length,
       })
       logger.warning('reset')
     }
@@ -946,10 +629,10 @@ export class ProjectsManager extends AutoDispose {
     configFiles.sort(compareUri)
 
     // Existing projects before reload, by config file URI
-    const existing = new Map(this.#projects.map(p => [p.configUri.toString(), p]))
+    const existing = new Map(registered.map(p => [p.configUri.toString(), p]))
 
-    this.#projects = []
-    this.#projectById.clear()
+    this.#sources = []
+    this.#rebuild()
     for (const uri of configFiles) {
       try {
         await this.registerConfigFile(uri)
@@ -959,21 +642,40 @@ export class ProjectsManager extends AutoDispose {
         const restore = existing.get(uri.toString())
         if (restore) {
           logger.debug`Update failed, restore project ${restore.id}`
-          await this.registerProject(restore).catch(error => {
+          await this.registerProject({ config: restore.config, configUri: restore.configUri }).catch(error => {
             logger.warn(`fail to restore project ${restore.id}, ignoring`, { error })
           })
         }
       }
     }
-    this.clearCaches()
     this.notifyListeners()
     if (this.services.workspace.WorkspaceManager.isReady) {
       await this.services.workspace.WorkspaceManager.rebuildAll(cancelToken)
     }
   }
 
+  /**
+   * The id of the project registered with the config: the one it has already,
+   * or a new one if the project is new or its name is changed.
+   */
+  protected projectIdFor(config: LikeC4ProjectConfig, existing: Project | undefined): ProjectId {
+    if (!existing) {
+      const id = this.uniqueProjectId(config.name)
+      logger.info`add ${id}`
+      return id
+    }
+    if (existing.config.name === config.name) {
+      return existing.id
+    }
+    logger.info`project name changed from ${existing.config.name} to ${config.name}`
+    logger.info`remove ${existing.id}`
+    const id = this.uniqueProjectId(config.name)
+    logger.info`add ${id}`
+    return id
+  }
+
   protected uniqueProjectId(name: string): ProjectId {
-    const currentIds = new Set(map(this.#projects, prop('id')))
+    const currentIds = new Set(map(this.#sources, prop('id')))
     let id = name as ProjectId
     if (!currentIds.has(id)) {
       return id
@@ -987,25 +689,24 @@ export class ProjectsManager extends AutoDispose {
   }
 
   public async rebuildProjects(projectIds: ProjectId[], cancelToken?: Cancellation.CancellationToken): Promise<void> {
+    const state = this.#state
     const projects = projectIds.flatMap(id => {
       if (id === ProjectsManager.DefaultProjectId) {
-        return this.getProject(id)
+        return state.default
       }
-      return this.#projects.find(p => p.id === id) ?? []
+      return state.registered.find(p => p.id === id) ?? []
     })
     if (projects.length === 0) {
       logger.info`Rebuilding all documents `
       return await this.services.workspace.WorkspaceManager.rebuildAll(cancelToken)
     }
 
-    const _includes = (doc: LangiumDocument) => {
-      const uri = normalizeUri(doc.uri)
-      return projects.some(project => isInScope(project, uri))
-    }
-
     const docs = this.services.workspace.LangiumDocuments
       .sorted
-      .filter(_includes)
+      .filter(doc => {
+        const uri = normalizeUri(doc.uri)
+        return projects.some(project => project.isInScope(uri))
+      })
       .map(doc => doc.uri)
     // If no documents are found, return early
     if (docs.length === 0) {
@@ -1014,7 +715,6 @@ export class ProjectsManager extends AutoDispose {
     }
 
     logger.info`rebuild projects (documents: ${docs.length})`
-    this.clearCaches()
     await this.services.workspace.DocumentBuilder
       .update(docs, [], cancelToken)
       .catch(error => {
@@ -1038,7 +738,7 @@ export class ProjectsManager extends AutoDispose {
       includePath: URI
       includeConfig: IncludeConfig
     }> = []
-    for (const project of this.#projects) {
+    for (const project of this.#state.registered) {
       if (project.includePaths) {
         for (const includePath of project.includePaths) {
           result.push({
@@ -1066,6 +766,13 @@ export class ProjectsManager extends AutoDispose {
     })
   }
 
+  /**
+   * Documents the project includes, see {@link Project.documents}
+   */
+  documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument> {
+    return this.services.workspace.LangiumDocuments.projectDocuments(project.id)
+  }
+
   private getWorkspaceFolder(): URI {
     try {
       return this.services.workspace.WorkspaceManager.workspaceUri
@@ -1088,56 +795,16 @@ export class ProjectsManager extends AutoDispose {
     }
   }
 
-  private updateIncludesExcludes(project: ProjectData): ProjectData {
-    const config = project.config
-    // Reset first
-    delete project.includePaths
-    delete project.exclude
-
-    const paths = project.includeConfig.paths
-    if (hasAtLeast(paths, 1)) {
-      // Resolve include paths relative to project folder
-      project.includePaths = map(
-        paths,
-        includePath => {
-          const uri = UriUtils.resolvePath(project.folderUri, includePath)
-          return {
-            uri,
-            folder: ProjectFolder(uri),
-          }
-        },
-      )
-      logger.debug`project ${project.id} include paths: ${project.includePaths.map(p => p.uri.fsPath).join(', ')}`
-    }
-
-    // Update exclude patterns
-    const exclude = config.exclude
-    if (isNullish(exclude)) {
-      project.exclude = DefaultProject.exclude
-    } else if (hasAtLeast(exclude, 1)) {
-      const roots = [project.folderUri, ...map(project.includePaths ?? [], prop('uri'))]
-      const patterns = roots.flatMap(root =>
-        map(exclude, p => {
-          if (!isRelative(p) && !p.startsWith('**')) {
-            p = joinURL('**', p)
-          }
-          return cleanDoubleSlashes(joinRelativeURL(uriPathForMatcher(root), p))
-        })
-      )
-      project.exclude = picomatch(patterns, {
-        contains: true,
-        dot: true,
-      })
-    }
-
+  /**
+   * Warns when the include paths of the project overlap with other projects
+   */
+  private warnIfIncludePathsOverlap(project: Project): void {
     if (!project.includePaths) {
-      return project
+      return
     }
-
-    // Check for overlapping include paths with other projects
     for (const includePath of project.includePaths) {
       // Check if this include path overlaps with another project's folder
-      for (const otherProject of this.#projects) {
+      for (const otherProject of this.#state.registered) {
         if (otherProject.id === project.id) continue
 
         if (overlaps(includePath, otherProject)) {
@@ -1165,10 +832,9 @@ export class ProjectsManager extends AutoDispose {
         })
       }
     }
-    return project
   }
 
-  private warnIfConfigOverride(project: ProjectData, configUri: URI): void {
+  private warnIfConfigOverride(project: Project, configUri: URI): void {
     try {
       const [prev, next] = map([project.configUri, configUri], UriUtils.basename)
       if (prev !== next) {
@@ -1229,7 +895,7 @@ export class ProjectsManager extends AutoDispose {
    */
   private hasProjectsInside(folder: string): boolean {
     const parent = ProjectFolder(folder)
-    return this.#projects.some(p =>
+    return this.#state.registered.some(p =>
       p.folder.startsWith(parent) || (p.includePaths?.some(i => i.folder.startsWith(parent)) ?? false)
     )
   }
@@ -1242,26 +908,5 @@ export class ProjectsManager extends AutoDispose {
     this.#reloadAbort.abort()
     this.#reloadAbort = new AbortController()
     this.#pendingReloads.clear()
-  }
-}
-
-function computeProjectHash(
-  project: Pick<ProjectData, 'id' | 'config' | 'includeConfig' | 'folder' | 'configUri'>,
-): string {
-  return objectHash([
-    project.id + project.folder + project.configUri.toString(),
-    omit(project.config, [
-      // These fields are not used for hash calculation
-      'generators',
-      'include', // include is already in includeConfig
-    ]),
-    project.includeConfig,
-  ])
-}
-
-function withProjectHash(project: SetOptional<ProjectData, 'hash'>): ProjectData {
-  return {
-    ...project,
-    hash: computeProjectHash(project),
   }
 }

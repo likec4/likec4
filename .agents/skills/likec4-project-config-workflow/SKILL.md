@@ -9,7 +9,8 @@ Project ownership and exclusion rules are subtle. Preserve the distinction betwe
 
 ## Ground rules
 
-- Start in `packages/language-server/src/workspace/ProjectsManager.ts`.
+- Start in `packages/language-server/src/workspace/`: `Project.ts` answers what a project includes, `ProjectsSnapshot.ts` which project owns a document, `ProjectsManager.ts` registers and reloads the projects.
+- A `Project` is immutable: a change of a config, or of the projects around, replaces the instance. Do not add caches that have to be cleared when projects change.
 - Check callers in `WorkspaceManager.ts`, `LangiumDocuments.ts`, and model parsing before changing semantics.
 - Prefer focused `ProjectsManager.spec.ts` coverage before implementation.
 - Keep Windows path behavior covered when touching path normalization or folder matching.
@@ -25,9 +26,10 @@ Project ownership and exclusion rules are subtle. Preserve the distinction betwe
 
 Important distinction:
 
-- `ownerProjectId(document)` answers ownership.
-- `isExcluded(projectId, document)` answers exclusion for a specific project.
-- `isExcluded(document)` answers whether the document should be skipped in the effective owner context.
+- `ownerOf(document)` (and `ownerProjectId`) answers ownership, always one project. The owner does not have to include the document.
+- `Project.includes(document)` (and `isIncluded(projectId, document)`) answers whether the document is part of the model of the project.
+- `isExcluded(projectId, document)` answers whether the document matches the exclude patterns of the project.
+- `isExcluded(document)` answers whether the document is skipped: no project includes it.
 
 ## Regression matrix
 

@@ -11,7 +11,7 @@ import type {
   ParsedLikeC4LangiumDocument,
 } from '../../ast'
 import type { LikeC4Services } from '../../module'
-import type { Project } from '../../workspace/ProjectsManager'
+import type { ProjectInfo } from '../../workspace/Project'
 import {
   type MultiMap,
   type ViewId,
@@ -67,7 +67,7 @@ export type BuildModelData = {
  */
 export function buildModelData(
   services: LikeC4Services,
-  project: Project,
+  project: ProjectInfo,
   docs: ReadonlyArray<ParsedLikeC4LangiumDocument>,
 ): BuildModelData {
   const descriptionFileResolver = createDescriptionFileResolver(services)

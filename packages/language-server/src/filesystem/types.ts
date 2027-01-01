@@ -9,7 +9,7 @@ import type {
 } from 'langium'
 import type { Location } from 'vscode-languageserver-types'
 import type { LikeC4SharedServices } from '../module'
-import type { Project } from '../workspace/ProjectsManager'
+import type { ProjectInfo } from '../workspace/Project'
 
 export interface FileNode extends FileSystemNode {
   readonly isFile: true
@@ -109,9 +109,9 @@ export interface LikeC4ManualLayouts extends Disposable {
    * Used by the language server to get the current layout state.
    */
   readSnapshot(uri: URI): Promise<LayoutedView | null>
-  read(project: Project): Promise<ManualLayoutsSnapshot | null>
-  write(project: Project, layouted: LayoutedView): Promise<Location>
-  remove(project: Project, view: ViewId): Promise<Location | null>
+  read(project: ProjectInfo): Promise<ManualLayoutsSnapshot | null>
+  write(project: ProjectInfo, layouted: LayoutedView): Promise<Location>
+  remove(project: ProjectInfo, view: ViewId): Promise<Location | null>
   clearCaches(): void
   /**
    * Registers a listener for manual layout updates.

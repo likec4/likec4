@@ -1,6 +1,7 @@
 export * from './DocumentBuilder'
 export * from './IndexManager'
 export * from './LangiumDocuments'
+export * from './Project'
 export * from './ProjectsManager'
 export * from './UnstorageProvider'
 export * from './WorkspaceManager'

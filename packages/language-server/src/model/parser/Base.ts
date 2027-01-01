@@ -1,6 +1,6 @@
 import type * as c4 from '@likec4/core'
 import type { LikeC4Services } from '../../module'
-import type { Project } from '../../workspace/ProjectsManager'
+import type { ProjectInfo } from '../../workspace/Project'
 import {
   type MarkdownOrString,
   exact,
@@ -210,7 +210,7 @@ export class BaseParser {
   constructor(
     public services: LikeC4Services,
     public doc: ParsedLikeC4LangiumDocument,
-    public project: Project,
+    public project: ProjectInfo,
   ) {
     this.validationHash = calcValidationHash(doc)
     this.hash = ''

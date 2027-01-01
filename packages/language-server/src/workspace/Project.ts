@@ -1,0 +1,371 @@
+// SPDX-License-Identifier: MIT
+//
+// Copyright (c) 2023-2026 Denis Davydkov
+// Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+//
+// Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
+
+import type { NonEmptyReadonlyArray } from '@likec4/core'
+import type { ProjectId } from '@likec4/core/types'
+import type { Tagged } from 'type-fest'
+import type { LikeC4LangiumDocument } from '../ast'
+import { type IncludeConfig, type LikeC4ProjectConfig, LikeC4ProjectConfigOps } from '@likec4/config'
+import { invariant, objectHash, stringHash } from '@likec4/core/utils'
+import { type LangiumDocument, type TextDocument, URI, UriUtils } from 'langium'
+import picomatch from 'picomatch'
+import { hasAtLeast, isNullish, map, omit } from 'remeda'
+import { cleanDoubleSlashes, hasProtocol, isRelative, joinRelativeURL, joinURL, withTrailingSlash } from 'ufo'
+import { isLikeC4Builtin } from '../likec4lib'
+import { logger as mainLogger } from '../logger'
+
+const logger = mainLogger.getChild('projects')
+
+// string containing URI with protocol and path
+export type NormalizedUri = Tagged<string, 'NormalizedUri'>
+
+export type DocOrUri = LangiumDocument | TextDocument | string | URI
+
+export function isLangiumDocument(doc: DocOrUri): doc is LangiumDocument {
+  return typeof doc === 'object' && 'uri' in doc && URI.isUri(doc.uri)
+}
+
+export function normalizeUri(uri: DocOrUri): NormalizedUri {
+  uri = isLangiumDocument(uri) ? uri.uri : uri
+  if (URI.isUri(uri)) {
+    return uri.toString() as NormalizedUri
+  }
+  if (typeof uri === 'string') {
+    if (hasProtocol(uri, { acceptRelative: false, strict: true })) {
+      return uri as NormalizedUri
+    }
+    return URI.file(uri).toString() as NormalizedUri
+  }
+  invariant(typeof uri.uri === 'string', 'Expected document to have uri')
+  return uri.uri as NormalizedUri
+}
+
+const windowsDrivePath = /^\/?([A-Za-z]):(?=\/|$)/
+
+export function normalizeWindowsDrivePath(path: string): string {
+  return path.replace(windowsDrivePath, (_, drive: string) => `/${drive.toLowerCase()}:`)
+}
+
+/**
+ * Path of the URI as the exclude patterns are matched against it
+ */
+export function uriPathForMatcher(uri: DocOrUri): string {
+  uri = isLangiumDocument(uri) ? uri.uri : uri
+  if (URI.isUri(uri)) {
+    return normalizeWindowsDrivePath(uri.path)
+  }
+  uri = typeof uri === 'string' ? uri : uri.uri
+  return normalizeWindowsDrivePath(URI.parse(uri).path)
+}
+
+/**
+ * A tagged string that represents a project folder URI (with trailing slash).
+ * Used in `startsWith` checks to determine if a document belongs to a project.
+ */
+export type ProjectFolder = Tagged<string, 'ProjectFolder'>
+export function ProjectFolder(folder: URI | string): ProjectFolder {
+  folder = normalizeUri(folder)
+  return withTrailingSlash(folder) as ProjectFolder
+}
+
+export type PathMatcher = (path: string) => boolean
+
+/**
+ * The global project ID used for all documents
+ * that are not part of a specific project.
+ */
+export const DefaultProjectId = 'default' as ProjectId
+
+const DefaultExcludePatterns = ['**/node_modules/**']
+
+const DefaultProjectConfig: LikeC4ProjectConfig = {
+  name: DefaultProjectId,
+  exclude: DefaultExcludePatterns,
+}
+
+/**
+ * The excludes of a project that has none in its config
+ */
+export const DefaultExclude = {
+  patterns: DefaultExcludePatterns as ReadonlyArray<string>,
+  matches: picomatch(DefaultExcludePatterns, { dot: true }) as PathMatcher,
+}
+
+/**
+ * What a project is registered with.
+ */
+export interface ProjectSource {
+  readonly id: ProjectId
+  readonly config: LikeC4ProjectConfig
+  readonly configUri: URI
+  readonly folderUri: URI
+  readonly folder: ProjectFolder
+  /**
+   * The default project does not own its folder:
+   * it takes only the documents that no project has in its folder or include paths.
+   */
+  readonly isDefault?: boolean
+}
+
+/**
+ * The source of the default project, for the workspace without projects
+ * and for the documents that no project has in its folder or include paths.
+ */
+export function defaultProjectSource(workspaceFolder: URI): ProjectSource {
+  const folder = ProjectFolder(workspaceFolder)
+  return {
+    id: DefaultProjectId,
+    config: DefaultProjectConfig,
+    configUri: UriUtils.joinPath(workspaceFolder, 'likec4.config.json'),
+    folderUri: URI.parse(folder),
+    folder,
+    isDefault: true,
+  }
+}
+
+export interface ProjectIncludePath {
+  readonly uri: URI
+  readonly folder: ProjectFolder
+}
+
+/**
+ * Resolves the include paths of the config relative to the project folder.
+ */
+export function resolveIncludePaths(
+  folderUri: URI,
+  includeConfig: IncludeConfig,
+): NonEmptyReadonlyArray<ProjectIncludePath> | undefined {
+  const paths = includeConfig.paths
+  if (!hasAtLeast(paths, 1)) {
+    return undefined
+  }
+  return map(paths, (includePath): ProjectIncludePath => {
+    const uri = UriUtils.resolvePath(folderUri, includePath)
+    return { uri, folder: ProjectFolder(uri) }
+  })
+}
+
+/**
+ * What a project has to know about the workspace around it, to tell its documents on its own.
+ * Given by {@link ProjectsManager}, the only one who sees all projects.
+ */
+export interface ProjectSurroundings {
+  /**
+   * Folders of the projects inside the folder of this project.
+   * Their documents are not documents of this project, unless an include path reaches them.
+   */
+  readonly nested: ReadonlyArray<ProjectFolder>
+  /**
+   * Folders and include paths of all projects. When set, the project also takes
+   * the documents outside of them: the ones that no project has in its folder or include paths.
+   */
+  readonly claimed?: ReadonlyArray<ProjectFolder> | undefined
+  /**
+   * Workspace-level excludes (from the editor settings), they take precedence over the config of the project.
+   */
+  readonly workspaceExclude?: PathMatcher | undefined
+}
+
+/**
+ * What a project asks from the workspace.
+ */
+export interface ProjectHost {
+  documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument>
+}
+
+/**
+ * The part of a project needed to read and write what belongs to it.
+ */
+export type ProjectInfo = Pick<Project, 'id' | 'folderUri' | 'config'>
+
+/**
+ * @deprecated use {@link Project}
+ */
+export type ProjectData = Project
+
+/**
+ * A LikeC4 project: the folder with a config file, everything below it and its include paths.
+ *
+ * Immutable. When the config changes, or the projects around, {@link ProjectsManager} replaces the instance,
+ * so what is kept for a project does not outlive what it was computed from.
+ *
+ * A project answers which documents it includes, see {@link includes}. A document may be included by several
+ * projects (through include paths), which one of them owns it is answered by {@link ProjectsManager.ownerOf}.
+ */
+export class Project {
+  readonly id: ProjectId
+  readonly config: LikeC4ProjectConfig
+  readonly configUri: URI
+  readonly folderUri: URI
+  /**
+   * The folder as a string with trailing slash, documents of the project start with it.
+   */
+  readonly folder: ProjectFolder
+  /**
+   * True for the project of the documents that no project has in its folder or include paths.
+   */
+  readonly isDefault: boolean
+  /**
+   * Resolved include paths, additional directories that are part of this project.
+   */
+  readonly includePaths: NonEmptyReadonlyArray<ProjectIncludePath> | undefined
+  /**
+   * Normalized include configuration (paths, maxDepth, fileThreshold).
+   */
+  readonly includeConfig: IncludeConfig
+  /**
+   * Hash of the project configuration
+   */
+  readonly hash: string
+
+  readonly #source: ProjectSource
+  readonly #around: ProjectSurroundings
+  readonly #host: ProjectHost
+  readonly #exclude: PathMatcher | undefined
+
+  constructor(source: ProjectSource, around: ProjectSurroundings, host: ProjectHost) {
+    this.#source = source
+    this.#around = around
+    this.#host = host
+    this.id = source.id
+    this.config = source.config
+    this.configUri = source.configUri
+    this.folderUri = source.folderUri
+    this.folder = source.folder
+    this.isDefault = source.isDefault === true
+    this.includeConfig = LikeC4ProjectConfigOps.normalizeInclude(source.config.include)
+    this.includePaths = resolveIncludePaths(source.folderUri, this.includeConfig)
+    this.hash = this.isDefault ? stringHash(this.folder || DefaultProjectId) : computeProjectHash(this)
+    this.#exclude = this.isDefault ? DefaultExclude.matches : buildExcludeMatcher(this)
+  }
+
+  /**
+   * Whether the document is in the folder or in an include path of the project.
+   * Says nothing about excludes and nested projects, see {@link includes}.
+   */
+  isInScope(document: DocOrUri): boolean {
+    const uri = normalizeUri(document)
+    return uri.startsWith(this.folder) || this.#isInIncludePath(uri)
+  }
+
+  /**
+   * Whether the document matches the exclude patterns of the project.
+   */
+  excludes(document: DocOrUri): boolean {
+    return this.#exclude?.(uriPathForMatcher(document)) ?? false
+  }
+
+  /**
+   * Whether the document is part of the model of the project:
+   * - it is in the folder, but not in a nested project, or it is in an include path,
+   * - and it is not excluded.
+   */
+  includes(document: DocOrUri): boolean {
+    const uri = normalizeUri(document)
+    if (isLikeC4Builtin(uri)) {
+      return false
+    }
+    const { nested, claimed, workspaceExclude } = this.#around
+    const own = this.#isInIncludePath(uri) || (
+      !this.isDefault && uri.startsWith(this.folder) && !nested.some(folder => uri.startsWith(folder))
+    )
+    const unclaimed = !own && !!claimed && !claimed.some(folder => uri.startsWith(folder))
+    if (!own && !unclaimed) {
+      return false
+    }
+    const path = uriPathForMatcher(uri)
+    if (workspaceExclude?.(path)) {
+      return false
+    }
+    // The patterns of the project are anchored to its folder and include paths,
+    // a document outside of them is checked against the default ones
+    const exclude = own ? this.#exclude : DefaultExclude.matches
+    return !(exclude?.(path) ?? false)
+  }
+
+  /**
+   * Documents the project includes, sorted by URI.
+   */
+  get documents(): ReadonlyArray<LikeC4LangiumDocument> {
+    return this.#host.documentsOf(this)
+  }
+
+  /**
+   * Whether an instance created from the given arguments would answer the same.
+   */
+  isUpToDate(source: ProjectSource, around: ProjectSurroundings): boolean {
+    return this.#source === source
+      && this.#around.workspaceExclude === around.workspaceExclude
+      && sameFolders(this.#around.nested, around.nested)
+      && sameFolders(this.#around.claimed, around.claimed)
+  }
+
+  #isInIncludePath(uri: NormalizedUri): boolean {
+    return this.includePaths?.some(includePath => uri.startsWith(includePath.folder)) ?? false
+  }
+}
+
+function sameFolders(
+  a: ReadonlyArray<ProjectFolder> | undefined,
+  b: ReadonlyArray<ProjectFolder> | undefined,
+): boolean {
+  if (a === b) {
+    return true
+  }
+  return !!a && !!b && a.length === b.length && a.every((folder, i) => folder === b[i])
+}
+
+/**
+ * The matcher for the exclude patterns of the config, anchored to the folder and the include paths.
+ */
+function buildExcludeMatcher(project: Project): PathMatcher | undefined {
+  const exclude = project.config.exclude
+  if (isNullish(exclude)) {
+    return DefaultExclude.matches
+  }
+  if (!hasAtLeast(exclude, 1)) {
+    return undefined
+  }
+  try {
+    const roots = [project.folderUri, ...map(project.includePaths ?? [], includePath => includePath.uri)]
+    const patterns = roots.flatMap(root =>
+      map(exclude, p => {
+        if (!isRelative(p) && !p.startsWith('**')) {
+          p = joinURL('**', p)
+        }
+        return cleanDoubleSlashes(joinRelativeURL(uriPathForMatcher(root), p))
+      })
+    )
+    return picomatch(patterns, {
+      contains: true,
+      dot: true,
+    })
+  } catch (error) {
+    logger.warn('Failed to read exclude patterns of project {projectId}, nothing is excluded', {
+      projectId: project.id,
+      error,
+    })
+    return undefined
+  }
+}
+
+/**
+ * The hash of what a project is registered with. The same hash means nothing has to be rebuilt.
+ */
+export function computeProjectHash(
+  project: Pick<Project, 'id' | 'config' | 'includeConfig' | 'folder' | 'configUri'>,
+): string {
+  return objectHash([
+    project.id + project.folder + project.configUri.toString(),
+    omit(project.config, [
+      // These fields are not used for hash calculation
+      'generators',
+      'include', // include is already in includeConfig
+    ]),
+    project.includeConfig,
+  ])
+}

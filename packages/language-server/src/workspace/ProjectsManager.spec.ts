@@ -13,7 +13,7 @@ import { TextDocument, UriUtils } from 'langium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { URI } from 'vscode-uri'
 import { createMultiProjectTestServices, mockMethod } from '../test'
-import { ProjectFolder } from './ProjectsManager'
+import { ProjectFolder } from './Project'
 
 const isWin = process.platform === 'win32'
 
@@ -213,15 +213,15 @@ describe('ProjectsManager', () => {
       // no new project registered
       expect(projectsManager.all).toEqual(['tst', 'default'])
 
-      // same project instance
-      expect(project2).toBe(project1)
-      expect(project2.config).toBe(project1.config)
-      // different config object
-      expect(project2.config).not.toBe(project1Config)
+      // the project is replaced, the previous instance is not changed
+      expect(project2).not.toBe(project1)
+      expect(project2.id).toBe(project1.id)
+      expect(project1.config).toBe(project1Config)
       expect(project2.config).toEqual({
         name: 'tst',
         title: 'Test Project',
       })
+      expect(projectsManager.getProject(project2.id)).toBe(project2)
     })
 
     it('should re-register project if name is changed', async ({ expect }) => {
@@ -251,15 +251,16 @@ describe('ProjectsManager', () => {
       // no new project registered
       expect(t.projectsManager.all).toEqual(['tst2', 'default'])
 
-      // same project instance
-      expect(project2).toBe(project1)
-      expect(project2.config).toBe(project1.config)
-      // different config object
-      expect(project2.config).not.toBe(project1Config)
+      // the project is replaced, the previous instance is not changed
+      expect(project2).not.toBe(project1)
+      expect(project2.id).toBe('tst2')
+      expect(project1.id).toBe('tst')
+      expect(project1.config).toBe(project1Config)
       expect(project2.config).toEqual({
         name: 'tst2',
         title: 'Test Project',
       })
+      expect(t.projectsManager.getProject(project2.id)).toBe(project2)
     })
 
     it.runIf(!isWin)('should fail to register project with empty name', async ({ expect }) => {
@@ -1177,6 +1178,89 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(projectA.id, projectTestDoc)).toBe(false)
       expect(projectsManager.isIncluded(projectB.id, includedDoc)).toBe(true)
       expect(projectsManager.isIncluded(projectB.id, includedTestDoc)).toBe(false)
+    })
+  })
+
+  describe('Project', () => {
+    it('keeps the projects that did not change', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+
+      const parent = await projectsManager.registerProject({ config: { name: 'parent' }, ...folderAt('parent') })
+      const other = await projectsManager.registerProject({ config: { name: 'other' }, ...folderAt('other') })
+
+      const child = await projectsManager.registerProject({ config: { name: 'child' }, ...folderAt('parent/child') })
+
+      // the nested project takes documents from the parent, so the parent is replaced
+      expect(projectsManager.getProject(parent.id)).not.toBe(parent)
+      expect(projectsManager.getProject(other.id)).toBe(other)
+      expect(projectsManager.projects).toEqual([
+        other,
+        child,
+        projectsManager.getProject(parent.id),
+        projectsManager.getProject('default' as ProjectId),
+      ])
+    })
+
+    it('answers for the projects as they were when it was created', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
+      const doc = 'file:///test/workspace/src/parent/child/model.c4'
+
+      const before = await projectsManager.registerProject({ config: { name: 'parent' }, ...folderAt('parent') })
+      expect(before.includes(doc)).toBe(true)
+
+      await projectsManager.registerProject({ config: { name: 'child' }, ...folderAt('parent/child') })
+
+      expect(before.includes(doc)).toBe(true)
+      expect(projectsManager.getProject(before.id).includes(doc)).toBe(false)
+    })
+
+    it('tells its documents', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument } = t
+
+      const project1 = await projectsManager.registerProject({
+        config: { name: 'project1', include: { paths: ['../shared'] }, exclude: ['draft/'] },
+        ...folderAt('project1'),
+      })
+      const project2 = await projectsManager.registerProject({
+        config: { name: 'project2', include: { paths: ['../shared'] } },
+        ...folderAt('project2'),
+      })
+
+      const model = await addDocument('project1/model.c4', 'model { }')
+      const draft = await addDocument('project1/draft/model.c4', 'model { }')
+      const shared = await addDocument('shared/spec.c4', 'specification { element component }')
+      const outside = await addDocument('outside/model.c4', 'model { }')
+
+      expect(project1.includes(model)).toBe(true)
+      expect(project1.isInScope(draft)).toBe(true)
+      expect(project1.excludes(draft)).toBe(true)
+      expect(project1.includes(draft)).toBe(false)
+      expect(project1.includes(shared)).toBe(true)
+      expect(project2.includes(shared)).toBe(true)
+      expect(project1.includes(outside)).toBe(false)
+
+      expect(project1.documents.map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/project1/model.c4',
+        '/test/workspace/src/shared/spec.c4',
+      ])
+      expect(project2.documents.map(d => d.uri.path)).toEqual([
+        '/test/workspace/src/shared/spec.c4',
+      ])
+
+      // one owner, also for a document that several projects include, or none
+      expect(projectsManager.ownerOf(shared)).toBe(project1)
+      expect(projectsManager.projectsOf(shared)).toEqual([project1, project2])
+      expect(projectsManager.ownerOf(draft)).toBe(project1)
+      expect(projectsManager.projectsOf(draft)).toEqual([])
+
+      const defaultProject = projectsManager.getProject('default' as ProjectId)
+      expect(defaultProject.isDefault).toBe(true)
+      expect(projectsManager.ownerOf(outside)).toBe(defaultProject)
+      expect(projectsManager.projectsOf(outside)).toEqual([defaultProject])
+      expect(defaultProject.includes(model)).toBe(false)
     })
   })
 

@@ -1,7 +1,7 @@
 import type { CstNode } from 'langium'
 import type { LikeC4Services } from '../module'
 import type { ChangeView } from '../protocol'
-import type { ProjectData } from '../workspace/ProjectsManager'
+import type { Project } from '../workspace/Project'
 import { type scalar, type ViewChange, type ViewId, nonNullable } from '@likec4/core'
 import { splitViewFolderPath, VIEW_FOLDERS_SEPARATOR } from '@likec4/core/model'
 import {
@@ -17,7 +17,7 @@ import { type ParsedLikeC4LangiumDocument, ast } from '../ast'
 
 export type ViewChangePayload<Op extends ViewChange['op']> = {
   viewId: ViewId
-  project: ProjectData
+  project: Project
   doc: ParsedLikeC4LangiumDocument
   viewAst: ast.LikeC4View
   change: Extract<ViewChange, { op: Op }>
