@@ -10,6 +10,7 @@ import { useMessenger } from '../useMessenger'
 import { useRpc } from '../useRpc'
 import { performanceMark, showEditorNextToPreview } from '../utils'
 import { type BootstrapIconResult, createBootstrapIconLoader } from './bootstrapIcon'
+import { type LocalLinkUri, prepareLocalLink } from './localLink'
 import { useDiagramPanel } from './useDiagramPanel'
 
 export function activateMessenger() {
@@ -122,6 +123,92 @@ export function activateMessenger() {
       await vscode.env.openExternal(uri)
     } catch (err) {
       logger.warn('Failed to open external URL', { url, err })
+    }
+  })
+
+  messenger.onWebviewOpenLocalLink(async ({ url, sourcePath, projectId }) => {
+    const toParts = (uri: vscode.Uri): LocalLinkUri => ({
+      scheme: uri.scheme,
+      authority: uri.authority,
+      path: uri.path,
+      query: uri.query,
+      fragment: uri.fragment,
+    })
+    const warn = (message: string) => {
+      logger.warn(message, { url, sourcePath })
+      void vscode.window.showWarningMessage(message)
+    }
+
+    let resolved: string | null
+    try {
+      resolved = await rpc.resolveLink({
+        projectId: projectId ?? toValue(preview.projectId),
+        sourcePath,
+        url,
+      })
+    } catch (err) {
+      logger.warn('Failed to resolve local link', { url, sourcePath, err })
+      void vscode.window.showWarningMessage(`LikeC4: Cannot open link: ${url}`)
+      return
+    }
+    if (!resolved) {
+      warn(`LikeC4: Cannot open link: ${url}`)
+      return
+    }
+
+    let parsed: vscode.Uri
+    try {
+      parsed = vscode.Uri.parse(resolved, true)
+    } catch (err) {
+      logger.warn('Failed to parse local link', { url, sourcePath, resolved, err })
+      void vscode.window.showWarningMessage(`LikeC4: Cannot open link: ${url}`)
+      return
+    }
+
+    const result = await prepareLocalLink(
+      toParts(parsed),
+      (vscode.workspace.workspaceFolders ?? []).map(folder => toParts(folder.uri)),
+      async (uri) => {
+        try {
+          await vscode.workspace.fs.stat(vscode.Uri.from(uri))
+          return true
+        } catch {
+          return false
+        }
+      },
+    )
+
+    if (!result.ok) {
+      const requested = parsed.with({ query: '', fragment: '' })
+      switch (result.reason) {
+        case 'not-local':
+          warn(`LikeC4: Cannot open link: ${url}`)
+          return
+        case 'outside-workspace':
+          warn(`LikeC4: Cannot open link outside the workspace: ${url}`)
+          return
+        case 'not-found':
+          warn(`LikeC4: Cannot open link: file not found: ${requested.fsPath || requested.path}`)
+          return
+      }
+    }
+
+    const targetUri = vscode.Uri.from(result.target.uri)
+    const selection = result.target.selection
+    const range = selection
+      ? new vscode.Range(selection.startLine, 0, selection.endLine, Number.MAX_SAFE_INTEGER)
+      : new vscode.Range(0, 0, 0, 0)
+    try {
+      await showEditorNextToPreview({
+        previewColumn: toValue(preview.panelViewColumn),
+        location: new vscode.Location(targetUri, range),
+        preserveFocus: true,
+        applySelection: selection !== null,
+        reveal: selection !== null,
+      })
+    } catch (err) {
+      logger.warn('Failed to open local link', { url, err })
+      void vscode.window.showWarningMessage(`LikeC4: Cannot open link: ${targetUri.fsPath || targetUri.path}`)
     }
   })
 

@@ -739,6 +739,100 @@ describe('LikeC4ModelBuilder', () => {
     })
   })
 
+  it('records the declaring document as a project-relative source path for resolved links', async ({ expect, create }) => {
+    const { addDocument, validateAll, buildModel } = create({ workspace: 'file:///test/workspace' })
+    await addDocument(
+      `
+      specification {
+        element component {
+          link ./kind.ts
+        }
+        relationship uses {
+          link ../shared/uses.ts
+        }
+      }
+    `,
+      'spec/spec.c4',
+    )
+    await addDocument(
+      `
+      model {
+        component app {
+          link ../shared/app.ts#L10-L30
+          link @shared/util.ts
+          link https://example.com
+          link /root/link
+        }
+        component backend
+        component plain
+        app .uses backend {
+          link ./rel.ts
+        }
+        backend .uses plain
+      }
+    `,
+      'model/app.c4',
+    )
+    await addDocument(
+      `
+      model {
+        extend app {
+          link ./extended.ts
+        }
+      }
+    `,
+      'extend/extra.c4',
+    )
+
+    const { errors } = await validateAll()
+    expect(errors).toHaveLength(0)
+    const model = await buildModel()
+
+    expect(model.elements['app']?.links).toEqual([
+      {
+        url: '../shared/app.ts#L10-L30',
+        relative: 'src/shared/app.ts#L10-L30',
+        sourcePath: 'src/model/app.c4',
+        sourceProjectId: 'default',
+      },
+      { url: '@shared/util.ts', sourcePath: 'src/model/app.c4', sourceProjectId: 'default' },
+      { url: 'https://example.com' },
+      { url: '/root/link', relative: 'root/link' },
+      {
+        url: './extended.ts',
+        relative: 'src/extend/extended.ts',
+        sourcePath: 'src/extend/extra.c4',
+        sourceProjectId: 'default',
+      },
+    ])
+    expect(model.elements['plain']?.links).toEqual([
+      { url: './kind.ts', relative: 'src/spec/kind.ts', sourcePath: 'src/spec/spec.c4', sourceProjectId: 'default' },
+    ])
+
+    const relationLinks = Object.values(model.relations).map(r => r.links)
+    expect(relationLinks).toContainEqual([
+      {
+        url: './rel.ts',
+        relative: 'src/model/rel.ts',
+        sourcePath: 'src/model/app.c4',
+        sourceProjectId: 'default',
+      },
+    ])
+    expect(relationLinks).toContainEqual([
+      {
+        url: '../shared/uses.ts',
+        relative: 'src/shared/uses.ts',
+        sourcePath: 'src/spec/spec.c4',
+        sourceProjectId: 'default',
+      },
+    ])
+
+    // model data must not carry resolved absolute paths or machine-specific URIs
+    const serialized = JSON.stringify(model)
+    expect(serialized).not.toContain('file:///test/workspace')
+    expect(serialized).not.toContain('"resolved"')
+  })
+
   it('builds model with relative links inside virtual workspace', async ({ expect, create }) => {
     const { addDocument, validateAll, buildModel } = create({ workspace: 'vscode-vfs://host/virtual' })
     // vscode-vfs://host/virtual/src/index.c4

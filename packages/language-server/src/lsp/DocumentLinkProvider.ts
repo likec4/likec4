@@ -1,3 +1,4 @@
+import type { ProjectId } from '@likec4/core'
 import type { LangiumDocument } from 'langium'
 import type { DocumentLinkProvider } from 'langium/lsp'
 import type { LikeC4Services } from '../module'
@@ -66,6 +67,24 @@ export class LikeC4DocumentLinkProvider implements DocumentLinkProvider {
     }
     const base = this.services.shared.workspace.ProjectsManager.getProject(doc).folderUri.toString()
     return joinRelativeURL(base, link)
+  }
+
+  /**
+   * Resolves a link declared in a document identified by its declaring project id
+   * and project-relative path (`Link.sourceProjectId` and `Link.sourcePath`).
+   * When `projectId` is given, only a document in that project matches; otherwise
+   * the first document at `sourcePath` is used. Returns null when no such document is loaded.
+   */
+  resolveLinkBySourcePath(projectId: ProjectId | undefined, sourcePath: string, link: string): string | null {
+    const projectsManager = this.services.shared.workspace.ProjectsManager
+    const sourcePathOf = (doc: LangiumDocument) => UriUtils.relative(projectsManager.getProject(doc).folderUri, doc.uri)
+    const matches = this.services.shared.workspace.LangiumDocuments.userDocuments
+      .filter(doc => sourcePathOf(doc) === sourcePath)
+      .toArray()
+    const doc = projectId
+      ? matches.find(doc => projectsManager.getProject(doc).id === projectId)
+      : matches[0]
+    return doc ? this.resolveLink(doc, link) : null
   }
 
   relativeLink(doc: LangiumDocument, link: string): string | null {

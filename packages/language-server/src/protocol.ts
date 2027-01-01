@@ -224,6 +224,29 @@ export namespace BuildDocuments {
 }
 
 /**
+ * Request to resolve a link from a model document the same way the language server resolves
+ * document links (`LikeC4DocumentLinkProvider.resolveLink`).
+ * Used by the preview to open local source links without storing absolute paths in model data.
+ */
+export namespace ResolveLink {
+  export type Params = {
+    /** Project that declares the source document */
+    projectId?: ProjectId | undefined
+    /** Path of the declaring document, relative to its project root */
+    sourcePath: string
+    url: string
+  }
+
+  export type Res = {
+    /** Resolved target URI, or null if the declaring document is not found */
+    resolved: string | null
+  }
+
+  export const req = new RequestType<Params, Res, void>('likec4/resolve-link')
+  export type Req = typeof req
+}
+
+/**
  * Request to locate an element, relation, deployment or view.
  * If LSP has multiple projects, the projectId is required.
  */

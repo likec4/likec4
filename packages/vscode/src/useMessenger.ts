@@ -142,6 +142,7 @@ export const useMessenger = defineService(() => {
     onWebviewLocate: notificationHandler(WebviewMsgs.Locate),
     onWebviewNavigateTo: notificationHandler(WebviewMsgs.NavigateTo),
     onWebviewOpenExternalUrl: notificationHandler(WebviewMsgs.OpenExternalUrl),
+    onWebviewOpenLocalLink: notificationHandler(WebviewMsgs.OpenLocalLink),
     onWebviewUpdateMyTitle: notificationHandler(WebviewMsgs.UpdateMyTitle),
     onWebviewEnhanceWithAI: notificationHandler(WebviewMsgs.SemanticLayout),
 
