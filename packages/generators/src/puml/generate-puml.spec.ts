@@ -2,7 +2,13 @@ import type { LikeC4ViewModel } from '@likec4/core/model'
 import type { aux, ProcessedView } from '@likec4/core/types'
 import { LikeC4Styles } from '@likec4/core/styles'
 import { expect, test, vi } from 'vitest'
-import { fakeComputedView3Levels, fakeComputedViewWithAllShapes, fakeDiagram, fakeDiagram2 } from '../__mocks__/data'
+import {
+  fakeComputedView3Levels,
+  fakeComputedViewWithAllShapes,
+  fakeComputedViewWithGroups,
+  fakeDiagram,
+  fakeDiagram2,
+} from '../__mocks__/data'
 import { generatePuml } from './generate-puml'
 
 const mockViewModel = vi.fn(function($view: ProcessedView) {
@@ -162,4 +168,21 @@ test('generate puml - keeps a multi-line view title on the title line', () => {
   const puml = generatePuml(mockViewModel(view))
   // a raw line break would end the title line and make the rest a syntax error
   expect(puml).toContain('title "Line one\\nline two"\n')
+})
+
+test('generate puml - groups without a title', () => {
+  const [app, group, ...children] = fakeComputedViewWithGroups.nodes
+  const view = {
+    ...fakeComputedViewWithGroups,
+    nodes: [
+      app,
+      { ...group, title: '', children: ['@gr2'] },
+      { ...group, id: '@gr2', parent: '@gr1', title: '' },
+      ...children.map(node => ({ ...node, parent: '@gr2' })),
+    ],
+  } as ProcessedView
+  const puml = generatePuml(mockViewModel(view))
+  // PlantUML fails to parse an empty label
+  expect(puml).toContain('rectangle " " <<@gr1>> as @gr1 {\n')
+  expect(puml).toContain('rectangle " " <<@gr2>> as @gr2 {\n')
 })
