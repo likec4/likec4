@@ -251,7 +251,7 @@
       "editor/title": [
         {
           "command": "likec4.preview-context-copy-as-png",
-          "when": "activeWebviewPanelId == 'likec4-preview'",
+          "when": "activeWebviewPanelId == 'likec4-preview' && !isWeb && !virtualWorkspace",
           "group": "1_likec4"
         }
       ],
@@ -262,7 +262,7 @@
         },
         {
           "command": "likec4.preview-context-copy-as-png",
-          "when": "activeWebviewPanelId == 'likec4-preview'"
+          "when": "activeWebviewPanelId == 'likec4-preview' && !isWeb && !virtualWorkspace"
         }
       ],
       "commandPalette": [
@@ -328,11 +328,13 @@
       {
         "command": "likec4.preview-context-copy-as-png",
         "title": "%ext.cmd.preview-context-copy-as-png%",
+        "enablement": "!isWeb && !virtualWorkspace",
         "category": "%ext.title%"
       },
       {
         "command": "likec4.save-as-png",
         "title": "%ext.cmd.save-as-png%",
+        "enablement": "!isWeb && !virtualWorkspace",
         "category": "%ext.title%"
       },
       {

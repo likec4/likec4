@@ -5,7 +5,7 @@ import { exportCurrentViewAsPng } from '#copyAsPng'
 import { toValue, useCommand } from 'reactive-vscode'
 import * as vscode from 'vscode'
 import { config } from '../config'
-import { isVirtual, isWebUi } from '../const'
+import { canExportPng } from '../const'
 import { commands } from '../meta'
 import { useExtensionLogger } from '../useExtensionLogger'
 import {
@@ -34,7 +34,7 @@ export function registerCopyAsPngCommand({ sendTelemetry, preview, rpc }: CopyAs
   useCommand(commands.previewContextCopyAsPng, async (...args: unknown[]) => {
     sendTelemetry(commands.previewContextCopyAsPng)
 
-    if (isWebUi() || isVirtual()) {
+    if (!canExportPng()) {
       await vscode.window.showWarningMessage(
         'Copy as PNG requires the desktop VS Code extension with a local (file) workspace.',
       )

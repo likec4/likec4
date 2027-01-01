@@ -6,7 +6,7 @@ import { renderViewPng } from '#copyAsPng'
 import { toValue, useCommand } from 'reactive-vscode'
 import * as vscode from 'vscode'
 import { config } from '../config'
-import { isVirtual, isWebUi } from '../const'
+import { canExportPng } from '../const'
 import { commands } from '../meta'
 import { useExtensionLogger } from '../useExtensionLogger'
 import {
@@ -37,7 +37,7 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
     async (...args: unknown[]) => {
       sendTelemetry(commands.saveAsPng)
 
-      if (isWebUi() || isVirtual()) {
+      if (!canExportPng()) {
         await vscode.window.showWarningMessage(
           'Save as PNG requires the desktop VS Code extension with a local (file) workspace.',
         )
