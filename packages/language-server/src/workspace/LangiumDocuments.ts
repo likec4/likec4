@@ -24,8 +24,13 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
     })
   }
 
+  #projectsManager: ProjectsManager | undefined
+  /**
+   * Kept here: the documents of a project are asked for every reference,
+   * and a service is looked up by name on each access
+   */
   protected get projectsManager(): ProjectsManager {
-    return this.services.workspace.ProjectsManager
+    return this.#projectsManager ??= this.services.workspace.ProjectsManager
   }
 
   /**
@@ -105,7 +110,7 @@ export class LangiumDocuments extends DefaultLangiumDocuments {
 
   groupedByProject(): Record<ProjectId, NonEmptyReadonlyArray<LikeC4LangiumDocument>> {
     return pipe(
-      this.services.workspace.ProjectsManager.projects,
+      this.projectsManager.projects,
       reduce((acc, project) => {
         const docs = this.projectDocuments(project)
         if (hasAtLeast(docs, 1)) {

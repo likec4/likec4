@@ -63,6 +63,27 @@ export function uriPathForMatcher(uri: DocOrUri): string {
 }
 
 /**
+ * A document as the projects see it: its normalized URI and its path for the exclude patterns.
+ * Several projects are asked about the same document, so it is resolved once and handed to each of them.
+ */
+export class DocumentRef {
+  static of(document: DocOrUri | DocumentRef): DocumentRef {
+    return document instanceof DocumentRef ? document : new DocumentRef(normalizeUri(document))
+  }
+
+  #path: string | undefined
+
+  constructor(readonly uri: NormalizedUri) {}
+
+  /**
+   * Path of the URI as the exclude patterns are matched against it
+   */
+  get path(): string {
+    return this.#path ??= uriPathForMatcher(this.uri)
+  }
+}
+
+/**
  * A tagged string that represents a project folder URI (with trailing slash).
  * Used in `startsWith` checks to determine if a document belongs to a project.
  */
@@ -247,16 +268,16 @@ export class Project {
    * Whether the document is in the folder or in an include path of the project.
    * Says nothing about excludes and nested projects, see {@link includes}.
    */
-  isInScope(document: DocOrUri): boolean {
-    const uri = normalizeUri(document)
+  isInScope(document: DocOrUri | DocumentRef): boolean {
+    const { uri } = DocumentRef.of(document)
     return uri.startsWith(this.folder) || this.#isInIncludePath(uri)
   }
 
   /**
    * Whether the document matches the exclude patterns of the project.
    */
-  excludes(document: DocOrUri): boolean {
-    return this.#exclude?.(uriPathForMatcher(document)) ?? false
+  excludes(document: DocOrUri | DocumentRef): boolean {
+    return this.#exclude?.(DocumentRef.of(document).path) ?? false
   }
 
   /**
@@ -264,8 +285,9 @@ export class Project {
    * - it is in the folder, but not in a nested project, or it is in an include path,
    * - and it is not excluded.
    */
-  includes(document: DocOrUri): boolean {
-    const uri = normalizeUri(document)
+  includes(document: DocOrUri | DocumentRef): boolean {
+    const ref = DocumentRef.of(document)
+    const uri = ref.uri
     if (isLikeC4Builtin(uri)) {
       return false
     }
@@ -277,7 +299,7 @@ export class Project {
     if (!own && !unclaimed) {
       return false
     }
-    const path = uriPathForMatcher(uri)
+    const path = ref.path
     if (workspaceExclude?.(path)) {
       return false
     }

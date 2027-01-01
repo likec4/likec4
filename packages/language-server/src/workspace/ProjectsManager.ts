@@ -344,7 +344,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
 
   getProject(arg: ProjectId | LangiumDocument): Project {
     const id = typeof arg === 'string' ? arg : this.ownerProjectId(arg)
-    return nonNullable(this.#state.get(id), `Project ${id} not found`)
+    return nonNullable(this.#state.get(id), () => `Project ${id} not found`)
   }
 
   /**

@@ -18,6 +18,7 @@ import {
   type ProjectSource,
   type ProjectSurroundings,
   defaultProjectSource,
+  DocumentRef,
   normalizeUri,
   Project,
   ProjectFolder,
@@ -84,6 +85,11 @@ export class ProjectsSnapshot {
   readonly #defaultSource: ProjectSource
   readonly #byId = new Map<ProjectId, Project>()
   readonly #memberships = new Map<NormalizedUri, Membership>()
+  /**
+   * The same answers by the document (or URI) object: the project of a document is asked
+   * for every reference in it, and this spares making a string of the URI each time
+   */
+  readonly #membershipsOf = new WeakMap<object, Membership>()
 
   constructor({
     sources,
@@ -143,34 +149,74 @@ export class ProjectsSnapshot {
   }
 
   membership(document: DocOrUri): Membership {
-    const uri = normalizeUri(document)
+    if (typeof document === 'string') {
+      return this.#membership(normalizeUri(document))
+    }
+    let membership = this.#membershipsOf.get(document)
+    if (!membership) {
+      membership = this.#membership(normalizeUri(document))
+      this.#membershipsOf.set(document, membership)
+    }
+    return membership
+  }
+
+  #membership(uri: NormalizedUri): Membership {
     let membership = this.#memberships.get(uri)
     if (!membership) {
-      membership = this.#resolve(uri)
+      membership = this.#resolve(new DocumentRef(uri))
       this.#memberships.set(uri, membership)
     }
     return membership
   }
 
-  #resolve(uri: NormalizedUri): Membership {
+  #resolve(document: DocumentRef): Membership {
+    const uri = document.uri
     if (isLikeC4Builtin(uri)) {
       return NoMembership
     }
-    const projects = this.registered.filter(project => project.includes(uri))
     const configuredDefault = this.configuredDefault
+    // Of the projects that have the document in their folder only the nested one may include it,
+    // the others are asked when they may have it in an include path, or take what no project has
+    const inFolder = this.registered.find(project => uri.startsWith(project.folder))
+    const projects = this.registered.filter(project =>
+      (project === inFolder || !!project.includePaths || project === configuredDefault) && project.includes(document)
+    )
     const idx = configuredDefault ? projects.indexOf(configuredDefault) : -1
     if (configuredDefault && idx > 0) {
       projects.splice(idx, 1)
       projects.unshift(configuredDefault)
     }
-    if (this.default.includes(uri)) {
+    if (this.default.includes(document)) {
       projects.push(this.default)
     }
     // The project that has the document in its folder,
-    const owner = this.registered.find(project => uri.startsWith(project.folder))
+    const owner = inFolder
       // otherwise the first one that includes it through an include path
-      ?? this.registered.find(project => project.isInScope(uri) && !project.excludes(uri))
+      ?? this.registered.find(project =>
+        !!project.includePaths && project.isInScope(document) && !project.excludes(document)
+      )
       ?? null
-    return { owner, projects }
+    return this.#shared(owner, projects)
+  }
+
+  /**
+   * Many documents have the same projects, and every path the file watcher sees is asked once:
+   * the same answer is kept as one object
+   */
+  readonly #sharedMemberships = new Map<Project | null, Membership[]>()
+  #shared(owner: Project | null, projects: ReadonlyArray<Project>): Membership {
+    let sameOwner = this.#sharedMemberships.get(owner)
+    if (!sameOwner) {
+      sameOwner = []
+      this.#sharedMemberships.set(owner, sameOwner)
+    }
+    let membership = sameOwner.find(known =>
+      known.projects.length === projects.length && known.projects.every((project, i) => project === projects[i])
+    )
+    if (!membership) {
+      membership = { owner, projects }
+      sameOwner.push(membership)
+    }
+    return membership
   }
 }

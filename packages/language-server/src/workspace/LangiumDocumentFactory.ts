@@ -1,5 +1,6 @@
 import type { AstNode, LangiumDocument, ParseResult, TextDocument, URI } from 'langium'
 import type { LikeC4SharedServices } from '../module'
+import type { ProjectsManager } from './ProjectsManager'
 import { DefaultLangiumDocumentFactory } from 'langium'
 
 /**
@@ -21,11 +22,19 @@ export class LikeC4DocumentFactory extends DefaultLangiumDocumentFactory {
     text?: string,
   ): LangiumDocument<T> {
     const document = super.createLangiumDocument(parseResult, uri, textDocument, text)
-    const workspace = this.services.workspace
     Object.defineProperty(document, 'likec4ProjectId', {
-      get: () => workspace.ProjectsManager.ownerOf(document).id,
+      get: () => this.projects.ownerOf(document).id,
       enumerable: true,
     })
     return document
+  }
+
+  #projects: ProjectsManager | undefined
+  /**
+   * Kept here: the getter is read for every reference in a document,
+   * and a service is looked up by name on each access
+   */
+  protected get projects(): ProjectsManager {
+    return this.#projects ??= this.services.workspace.ProjectsManager
   }
 }
