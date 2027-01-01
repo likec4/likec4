@@ -3,7 +3,9 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 
 import { access, readFile, realpath } from 'node:fs/promises'
+import { findPackageJSON } from 'node:module'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveCommand } from 'package-manager-detector/commands'
 import { detect } from 'package-manager-detector/detect'
 
@@ -100,6 +102,53 @@ export async function resolveInstallCommands(cwd: string): Promise<string[]> {
   return [add, chromium]
     .filter((cmd) => cmd !== null)
     .map(({ command, args }) => [command, ...args].join(' '))
+}
+
+/**
+ * Commands that install what Playwright needs to export images: Chromium, and Playwright itself if it is missing.
+ *
+ * Every version of Playwright needs its own build of Chromium, so the one used by the CLI installs it.
+ * The package manager may not see it: `playwright` is not always a direct dependency of the project.
+ */
+export async function resolvePlaywrightInstallCommands(
+  cli: ResolvedLikec4Cli,
+  cwd: string,
+  nodePath?: string | undefined,
+): Promise<string[]> {
+  const playwright = cli.kind === 'node' ? resolvePlaywrightCli(cli.entry) : null
+  if (playwright) {
+    const node = resolveNodeBinary(nodePath)
+    // A quoted command does not run in PowerShell
+    return [`${/\s/.test(node) ? 'node' : node} "${playwright}" install chromium`]
+  }
+  const pm = await detect({ cwd }).catch(() => null)
+  const agent = pm?.agent ?? 'npm'
+  return [
+    resolveCommand(agent, 'add', ['-D', 'playwright']),
+    resolveCommand(agent, 'execute-local', ['playwright', 'install', 'chromium']),
+  ]
+    .filter((cmd) => cmd !== null)
+    .map(({ command, args }) => [command, ...args].join(' '))
+}
+
+/** Path to the `playwright` command the CLI at `entry` uses, `null` if the package is not installed. */
+function resolvePlaywrightCli(entry: string): string | null {
+  try {
+    // Same lookup as `import('playwright')` in the CLI: `require.resolve` also searches in `NODE_PATH`
+    const packageJson = findPackageJSON('playwright', pathToFileURL(entry))
+    return packageJson ? join(dirname(packageJson), 'cli.js') : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Whether the output of the CLI says that Playwright or its browser is not installed.
+ * Matches the texts, as they are the same in the CLI versions already installed.
+ */
+export function isPlaywrightMissing(output: string): boolean {
+  return /Executable doesn't exist at/.test(output)
+    || /install dependencies manually:[^\n]*playwright/.test(output)
 }
 
 /**

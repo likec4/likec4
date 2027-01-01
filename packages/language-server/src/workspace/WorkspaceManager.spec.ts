@@ -175,7 +175,6 @@ describe('WorkspaceManager', () => {
       expect(services.shared.workspace.ProjectsManager.ownerProjectId(sharedDocUri)).toBe('projectA')
 
       const projectDocs = services.shared.workspace.LangiumDocuments.projectDocuments('projectA' as ProjectId)
-        .toArray()
         .map(doc => doc.uri.toString())
 
       expect(projectDocs).toContain(projectDocUri.toString())
@@ -241,7 +240,6 @@ describe('WorkspaceManager', () => {
 
       const allDocs = services.shared.workspace.LangiumDocuments.all.toArray().map(doc => doc.uri.toString())
       const projectDocs = services.shared.workspace.LangiumDocuments.projectDocuments('projectA' as ProjectId)
-        .toArray()
         .map(doc => doc.uri.toString())
 
       expect(allDocs.filter(uri => uri === sharedDocUri.toString())).toHaveLength(1)

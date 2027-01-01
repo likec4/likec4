@@ -14,6 +14,10 @@ type HandlerParams = {
   path: string
   useDotBin: boolean
   /**
+   * Directory to keep computed layouts, in memory if not set
+   */
+  cacheDir?: string | undefined
+  /**
    * base url the app is being served from
    * @default '/'
    */
@@ -101,6 +105,7 @@ type HandlerParams = {
 export async function handler({
   path,
   useDotBin,
+  cacheDir,
   webcomponentPrefix,
   title,
   theme,
@@ -122,7 +127,7 @@ export async function handler({
   if (enableHMR) {
     process.env['NODE_ENV'] = 'development'
   }
-  const languageServices = await initLikeC4({ path, useDotBin, watch: enableHMR })
+  const languageServices = await initLikeC4({ path, useDotBin, cacheDir, watch: enableHMR })
 
   const server = await startDev({
     app: appFromPackage(),

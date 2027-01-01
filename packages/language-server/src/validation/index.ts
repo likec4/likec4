@@ -51,7 +51,7 @@ import {
   checkTag,
 } from './specification'
 import { viewChecks, viewOrderChecks, viewRuleAutoLayoutChecks } from './view'
-import { viewRuleRankChecks } from './view-checks'
+import { viewRuleRankChecks, viewRuleRelationshipStyleChecks } from './view-checks'
 import {
   checkFqnExprWith,
   checkFqnRefExpr,
@@ -204,6 +204,7 @@ export function registerValidationChecks(services: LikeC4Services) {
     ColorLiteral: colorLiteralRuleChecks(services),
     DynamicViewDisplayVariantProperty: dynamicViewDisplayVariant(services),
     ViewRuleRank: viewRuleRankChecks(services),
+    ViewRuleRelationshipStyle: viewRuleRelationshipStyleChecks(services),
     ViewOrderProperty: viewOrderChecks(services),
     ModelDiff: modelDiffChecks(services),
     DiffRemoveEntry: diffRemoveEntryChecks(services),
@@ -215,15 +216,17 @@ export function registerValidationChecks(services: LikeC4Services) {
     // delay initialization
     onNextTick(() => {
       // workaround for bug in langium
-      services.shared.workspace.DocumentBuilder.onUpdate((_, deleted) => {
-        for (const uri of deleted) {
-          logger.debug(`clear diagnostics for deleted ${uri.path}`)
-          connection.sendDiagnostics({
-            uri: uri.toString(),
-            diagnostics: [],
-          }).catch(e => logger.error(loggable(e)))
-        }
-      })
+      services.shared.workspace.autoDispose(
+        services.shared.workspace.DocumentBuilder.onUpdate((_, deleted) => {
+          for (const uri of deleted) {
+            logger.debug(`clear diagnostics for deleted ${uri.path}`)
+            connection.sendDiagnostics({
+              uri: uri.toString(),
+              diagnostics: [],
+            }).catch(e => logger.error(loggable(e)))
+          }
+        }),
+      )
     })
   }
 }

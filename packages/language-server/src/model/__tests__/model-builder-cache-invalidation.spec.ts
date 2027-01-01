@@ -16,7 +16,7 @@ const spec = `
  * Builds the model from scratch with fresh services, used as an oracle
  */
 async function freshModel(sources: Map<string, string>) {
-  await using t = createTestServices()
+  using t = createTestServices()
   for (const [uri, text] of sources) {
     await t.addDocument(text, uri)
   }
@@ -96,7 +96,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
     ]
 
     it('after each step', async ({ expect }) => {
-      await using t = createTestServices()
+      using t = createTestServices()
       const sources = new Map<string, string>()
 
       for (const [name, apply] of steps) {
@@ -106,9 +106,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
         // Sync documents with sources
         for (const uri of before.keys()) {
           if (!sources.has(uri) || sources.get(uri) !== before.get(uri)) {
-            await t.removeDocument(
-              t.services.shared.workspace.LangiumDocuments.all.find(d => d.uri.path.endsWith(`/src/${uri}`))!,
-            )
+            await t.removeDocument(uri)
           }
         }
         for (const [uri, text] of sources) {
@@ -125,7 +123,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
   })
 
   it('returns same instance when nothing changed', async ({ expect }) => {
-    await using t = createTestServices()
+    using t = createTestServices()
     await t.validate(`
       ${spec}
       model {
@@ -396,7 +394,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
     `
 
     it('keeps same instance if user edits text and error remains', async ({ expect }) => {
-      await using t = createTestServices()
+      using t = createTestServices()
       const { document } = await t.validate(`
         ${spec}
         model {
@@ -425,7 +423,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
     })
 
     it('reparses document when its validation changes, but text does not', async ({ expect }) => {
-      await using t = createTestServices()
+      using t = createTestServices()
       // relations.c4 is never edited, it changes validation state only because of elements.c4
       const elementsDoc = await t.addDocument(elements('sys1', 'sys2'), 'elements.c4')
       await t.addDocument(relations, 'relations.c4')
@@ -452,7 +450,7 @@ describe('LikeC4ModelBuilder -- cache invalidation', () => {
     })
 
     it('model requested between Linked and Validated is consistent after validation', async ({ expect }) => {
-      await using t = createTestServices()
+      using t = createTestServices()
       const mb = t.services.likec4.ModelBuilder
       const builder = t.services.shared.workspace.DocumentBuilder
       // At Linked phase there are no diagnostics yet, parser considers everything valid

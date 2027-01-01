@@ -6,9 +6,9 @@
 import { createContext, useContext } from 'react'
 
 /**
- * How much of the nodes is rendered:
+ * All modes render ports for React Flow to measure.
  * - `full`: everything, with transitions between layouts
- * - `static`: a node of a large graph, without transitions, its ports are known from the layout
+ * - `static`: a node of a large graph, without transitions
  * - `title`: same, and only what is readable from far away
  */
 export type NodeDetail = 'full' | 'static' | 'title'

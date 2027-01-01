@@ -1,3 +1,4 @@
+import type { ElementViewRule, Tag } from '@likec4/core/types'
 import type * as z from 'zod/v4'
 import { type ViewsBuilder, Builder } from '@likec4/core/builder'
 import { describe, expect as viExpect, it } from 'vitest'
@@ -420,6 +421,80 @@ describe('view', () => {
         }
       }"
     `)
+  })
+
+  it('should print relationship style rules', () => {
+    const data = builder
+      .with(
+        // @ts-ignore
+        views(view('index', $rules($include('*')))),
+      )
+      .build()
+    const index = data.views['index']
+    if (!index || index._type !== 'element') {
+      throw new Error('Element view index not found')
+    }
+    const rules: ElementViewRule[] = [
+      ...index.rules,
+      { relationshipStyle: { where: { tag: { eq: 'tag1' as Tag } }, color: 'red', line: 'solid' } },
+      {
+        relationshipStyle: {
+          where: { or: [{ tag: { neq: 'tag2' as Tag } }, { kind: { eq: 'uses' } }] },
+          head: 'diamond',
+          tail: 'dot',
+        },
+      },
+    ]
+    viExpect(materialize(viewsOp(), { index: { ...index, rules } })).toMatchInlineSnapshot(`
+      "views {
+        view index {
+          include *
+          style relationship.tag = #tag1 {
+            color red
+            line solid
+          }
+          style relationship.tag != #tag2, relationship.kind = uses {
+            head diamond
+            tail dot
+          }
+        }
+      }"
+    `)
+  })
+
+  it('should print braces for a relationship style without properties', () => {
+    const data = builder
+      .with(
+        // @ts-ignore
+        views(view('index', $rules($include('*')))),
+      )
+      .build()
+    const index = data.views['index']
+    if (!index || index._type !== 'element') {
+      throw new Error('Element view index not found')
+    }
+    const rules: ElementViewRule[] = [
+      ...index.rules,
+      { relationshipStyle: { where: { kind: { eq: 'uses' } } } },
+    ]
+    viExpect(materialize(viewsOp(), { index: { ...index, rules } })).toMatchInlineSnapshot(`
+      "views {
+        view index {
+          include *
+          style relationship.kind = uses {}
+        }
+      }"
+    `)
+  })
+
+  it('should accept only tag and kind conditions in relationship styles', () => {
+    const accepts = (where: unknown) =>
+      schemas.views.viewRuleRelationshipStyle.safeParse({ relationshipStyle: { where } }).success
+    viExpect(accepts({ tag: 'tag1' })).toBe(true)
+    viExpect(accepts({ or: [{ tag: { neq: 'tag2' } }, { kind: 'uses' }] })).toBe(true)
+    viExpect(accepts({ and: [{ tag: 'tag1' }, { kind: 'uses' }] })).toBe(false)
+    viExpect(accepts({ metadata: { key: 'env', value: 'prod' } })).toBe(false)
+    viExpect(accepts({ or: [] })).toBe(false)
   })
 
   it('should print style rule notation', () => {

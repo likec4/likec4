@@ -83,7 +83,7 @@ function errorKey(document: LangiumDocument, { range, message }: Diagnostic): st
 
 function errorKeys(services: LikeC4Services): Set<string> {
   return new Set(
-    services.shared.workspace.LangiumDocuments.all.toArray().flatMap(d => errorsOf(d).map(e => errorKey(d, e))),
+    services.shared.workspace.LangiumDocuments.sorted.flatMap(d => errorsOf(d).map(e => errorKey(d, e))),
   )
 }
 
@@ -103,7 +103,7 @@ function collectErrors(
   before: ReadonlySet<string>,
 ): RemainingError[] {
   const changed = new Set(uris.map(uri => uri.toString()))
-  return services.shared.workspace.LangiumDocuments.all.toArray().flatMap(document =>
+  return services.shared.workspace.LangiumDocuments.sorted.flatMap(document =>
     errorsOf(document)
       .filter(e => changed.has(document.uri.toString()) || !before.has(errorKey(document, e)))
       .map(e => {

@@ -36,6 +36,8 @@ export type ExportSessionArgs = {
   path: string
   project?: string | undefined
   useDotBin: boolean
+  /** Directory to keep computed layouts, in memory if not set. */
+  cacheDir?: string | undefined
   customization?: string | undefined
   /** Playwright navigation timeout. */
   timeoutMs: number
@@ -73,7 +75,6 @@ export function redirectExportSessionLogs(): void {
 }
 
 type OpenSession = {
-  syncRevision: () => Promise<string>
   capture: (request: ExportSessionRequest) => Promise<Buffer>
   close: () => Promise<void>
 }
@@ -103,6 +104,7 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
     path: args.path,
     project: args.project,
     useDotBin: args.useDotBin,
+    cacheDir: args.cacheDir,
     watch: true,
   })
   let server: ViteDevServer | undefined
@@ -126,7 +128,6 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
       buildWebcomponent: false,
       openBrowser: false,
       hmr: true,
-      theme: 'light',
       customization: args.customization,
       listen: '127.0.0.1',
       allowedHosts: ['localhost', '127.0.0.1'],
@@ -146,18 +147,11 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
     })
     await browser.warmup()
     const pages = browser
-    let revision: string | undefined
     return {
-      async syncRevision() {
-        const next = await likec4.syncDocumentsFromDisk()
-        if (next !== revision) {
-          revision = next
-          invalidateLikec4Modules(vite)
-        }
-        return next
-      },
-      capture: request =>
-        captureSessionView({
+      async capture(request) {
+        // The dev server does not reload the modules while the workspace has validation errors
+        invalidateLikec4Modules(vite)
+        return await captureSessionView({
           likec4,
           project: args.project,
           serverUrl,
@@ -167,7 +161,8 @@ async function openExportSession(args: ExportSessionArgs, logger: ViteLogger): P
           maxAttempts: args.maxAttempts,
           request,
           logger,
-        }),
+        })
+      },
       close,
     }
   } catch (error) {
@@ -344,7 +339,6 @@ async function serveExportSession(
       return
     }
     try {
-      await session.syncRevision()
       const image = await session.capture(request)
       await writeResult({ type: 'result', id: request.id, ok: true, imageBase64: image.toString('base64') })
     } catch (error) {
@@ -431,7 +425,7 @@ async function captureSessionView({
     throw new Error(`View "${request.viewId}" was not found`)
   }
   const view = viewModel.$layouted
-  if (view.hasLayoutDrift) {
+  if (viewModel.hasLayoutDrifts) {
     logger.warn(`Drift detected, manual layout can not be applied, view may be invalid: ${view.id}`)
   }
   const format = request.format

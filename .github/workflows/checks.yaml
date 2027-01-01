@@ -366,6 +366,8 @@ jobs:
   # This job depends on all the previous jobs to ensure the quality gate
   check-quality-gate:
     name: 🚦 quality gate
+    # A job skipped because a need failed counts as passed for a required check, so the gate always runs
+    if: ${{ always() }}
     runs-on: ubuntu-24.04-arm
     needs:
       - check-types
@@ -378,5 +380,8 @@ jobs:
       - check-e2e-tests
       - check-e2e-types
     steps:
+      - name: fail if a check failed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1
       - run: |
           echo "### Quality Gate Passed :rocket:" >> $GITHUB_STEP_SUMMARY

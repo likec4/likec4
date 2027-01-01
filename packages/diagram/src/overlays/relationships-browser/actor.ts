@@ -313,7 +313,7 @@ const xyflowUpdateNodeInternals = () =>
   machine.createAction(({ context }) => {
     invariant(context.xystore, 'xystore is not initialized')
     if (context.layouted?.isLarge) {
-      // Ports are known from the layout
+      // Use layout handles on hover and selection, since scale animations can skew measurements.
       return
     }
     const { domNode, updateNodeInternals } = context.xystore.getState()
@@ -335,6 +335,15 @@ const xyflowUpdateNodeInternals = () =>
 
     updateNodeInternals(updates, { triggerFitView: false })
   })
+
+const refreshLayoutHandles = (context: Context, edges: RelationshipsBrowserTypes.Edge[]) => {
+  if (!context.layouted?.isLarge || edges.length === 0) {
+    return context.xynodes
+  }
+  const endpoints = new Set(edges.flatMap(edge => [edge.source, edge.target]))
+  // React Flow rebuilds handle bounds from node.handles when the node object changes.
+  return context.xynodes.map(node => endpoints.has(node.id) ? { ...node } : node)
+}
 
 const xyflowFitDiagram = (params?: { duration?: number; bounds?: BBox }) =>
   machine.createAction(({ context, event }) => {
@@ -543,6 +552,7 @@ const _relationshipsBrowserLogic = machine.createMachine({
             'xyflow.edgeMouseEnter': {
               actions: [
                 assign({
+                  xynodes: ({ context, event }) => refreshLayoutHandles(context, [event.edge]),
                   xyedges: ({ context, event }) => {
                     const hasDimmed = context.xyedges.some(edge => edge.data.dimmed !== false || edge.selected)
                     return context.xyedges.map(edge => {
@@ -603,6 +613,9 @@ const _relationshipsBrowserLogic = machine.createMachine({
             },
             'xyflow.selectionChange': {
               actions: enqueueActions(({ event, context, enqueue }) => {
+                if (context.layouted?.isLarge && event.edges.length > 0) {
+                  enqueue.assign({ xynodes: refreshLayoutHandles(context, event.edges) })
+                }
                 if (
                   event.edges.length === 0 && context.xyedges.some(e => e.data.dimmed) &&
                   !context.xyedges.some(e => e.data.hovered)

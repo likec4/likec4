@@ -17,43 +17,48 @@ function graphvizBinPath() {
 export const ConfigurableLayouter = {
   likec4: {
     Layouter(services: LikeC4Services): QueueGraphvizLayoter {
+      const autoDispose = services.shared.workspace.autoDispose
       logger.debug('Creating ConfigurableLayouter')
       const defaultGraphviz = services.likec4.Graphviz
-      const layouter = new QueueGraphvizLayoter({
-        graphviz: defaultGraphviz,
-      })
-      services.shared.workspace.ConfigurationProvider.onConfigurationSectionUpdate((update) => {
-        logger.debug('Configuration update: {update}', { update })
-        if (update.section !== services.LanguageMetaData.languageId) {
-          logger.debug(`Ignoring configuration update as it is not for ${services.LanguageMetaData.languageId}`)
-          return
-        }
-
-        try {
-          const { mode, path } = update.configuration.graphviz ?? {
-            mode: 'wasm',
-            path: '',
+      const layouter = autoDispose(
+        new QueueGraphvizLayoter({
+          graphviz: defaultGraphviz,
+        }),
+      )
+      autoDispose(
+        services.shared.workspace.ConfigurationProvider.onConfigurationSectionUpdate((update) => {
+          logger.debug('Configuration update: {update}', { update })
+          if (update.section !== services.LanguageMetaData.languageId) {
+            logger.debug(`Ignoring configuration update as it is not for ${services.LanguageMetaData.languageId}`)
+            return
           }
 
-          if (mode !== 'wasm') {
-            let binaryPath = isEmpty(path) ? graphvizBinPath() : path
-            if (!isEmpty(binaryPath)) {
-              layouter.changePort(new GraphvizBinaryAdapter(binaryPath))
-              logger.info`use graphviz binary: ${binaryPath}`
-              return
+          try {
+            const { mode, path } = update.configuration.graphviz ?? {
+              mode: 'wasm',
+              path: '',
             }
-            logger.warn(`No Graphviz binaries found on PATH, use graphviz wasm`)
-            services.shared.lsp.Connection?.window.showWarningMessage(
-              'No Graphviz binaries found on PATH, set path to binaries in settings.',
-            )
-          }
 
-          layouter.changePort(new GraphvizWasmAdapter())
-          logger.info('use graphviz wasm')
-        } catch (error) {
-          logger.error('Failed to update configuration', { error })
-        }
-      })
+            if (mode !== 'wasm') {
+              let binaryPath = isEmpty(path) ? graphvizBinPath() : path
+              if (!isEmpty(binaryPath)) {
+                layouter.changePort(autoDispose(new GraphvizBinaryAdapter(binaryPath)))
+                logger.info`use graphviz binary: ${binaryPath}`
+                return
+              }
+              logger.warn(`No Graphviz binaries found on PATH, use graphviz wasm`)
+              services.shared.lsp.Connection?.window.showWarningMessage(
+                'No Graphviz binaries found on PATH, set path to binaries in settings.',
+              )
+            }
+
+            layouter.changePort(autoDispose(new GraphvizWasmAdapter()))
+            logger.info('use graphviz wasm')
+          } catch (error) {
+            logger.error('Failed to update configuration', { error })
+          }
+        }),
+      )
 
       return layouter
     },

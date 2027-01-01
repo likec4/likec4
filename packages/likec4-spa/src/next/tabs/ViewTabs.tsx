@@ -7,8 +7,8 @@ import { IconPlus } from '@tabler/icons-react'
 import { useNavigate } from '@tanstack/react-router'
 import { useSelector } from '@xstate/react'
 import { shallowEqual } from 'fast-equals'
-import { isSingleProject } from 'likec4:projects'
 import { useRef, useState } from 'react'
+import { useIsSingleProject } from '../../hooks'
 import { selectShellSnapshot, selectTabSnapshot, useShellActor, useShellSelector } from '../state/ctx'
 import { IconButton } from '../ui/buttons'
 import { Separator } from '../ui/Separator'
@@ -39,7 +39,7 @@ export function ViewTabs() {
   const { tabs, activeTabId } = useShellSelector(selectTabs)
   const navigate = useNavigate()
   // the workspace overview, with more than one project
-  const hasWorkspace = !isSingleProject
+  const hasWorkspace = !useIsSingleProject()
   const [browser, setBrowser] = useState<ViewsBrowserMode | null>(null)
   // a query is typed in the browser: Escape clears it, and does not close the browser
   const [searching, setSearching] = useState(false)

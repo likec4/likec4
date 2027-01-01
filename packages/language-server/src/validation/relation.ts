@@ -7,7 +7,7 @@
 
 import type { LikeC4Services } from '../module'
 import { type ProjectId, FqnRef, isSameHierarchy } from '@likec4/core'
-import { type ValidationCheck, AstUtils, DocumentState, WorkspaceCache } from 'langium'
+import { type ValidationCheck, AstUtils, DocumentState } from 'langium'
 import { flatMap, map, pipe } from 'remeda'
 import { ast } from '../ast'
 import { relationFingerprint } from '../model/relationFingerprint'
@@ -72,13 +72,13 @@ export const checkRelationBody = (_services: LikeC4Services): ValidationCheck<as
 export const extendRelationChecks = (services: LikeC4Services): ValidationCheck<ast.ExtendRelation> => {
   const modelParser = services.likec4.ModelParser
 
-  const cache = new WorkspaceCache<ProjectId, Set<string>>(services.shared, DocumentState.Linked)
+  const cache = services.shared.workspace.workspaceCache<ProjectId, Set<string>>(DocumentState.Linked)
 
   function getProjectFingerprints(projectId: ProjectId): Set<string> {
     return cache.get(projectId, () =>
       new Set(
         pipe(
-          services.shared.workspace.LangiumDocuments.projectDocuments(projectId).toArray(),
+          services.shared.workspace.LangiumDocuments.projectDocuments(projectId),
           flatMap(doc => doc.c4Relations ?? []),
           map(rel => relationFingerprint(rel)),
         ),

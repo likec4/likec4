@@ -11,6 +11,7 @@ import { type NonEmptyArray, type ProjectId, Fqn, isAnyOf } from '@likec4/core/t
 import {
   ancestorsFqn,
   compareNatural,
+  DefaultMap,
   ifilter,
   imap,
   MultiMap,
@@ -36,13 +37,13 @@ import {
   isLikeC4LangiumDocument,
 } from '../ast'
 import { logger } from '../logger'
-import { ADisposable, UniqueSingleMap } from '../utils'
+import { AutoDispose, UniqueSingleMap } from '../utils'
 import { readStrictFqn } from '../utils/elementRef'
 import { type LangiumDocuments, type ProjectsLookup, ProjectsManager } from '../workspace'
 
 const isIndexableElement = isAnyOf(ast.isElement, ast.isExtendElement)
 
-export class FqnIndex<AstNd = ast.Element> extends ADisposable {
+export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
   protected projects: ProjectsManager
   protected projectsLookup: ProjectsLookup
   protected langiumDocuments: LangiumDocuments
@@ -51,14 +52,14 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
   /**
    * All elements of the project by FQN, cleared together with {@link workspaceCache}
    */
-  protected projectByFqnCache: SimpleCache<ProjectId, Map<Fqn, AstNodeDescriptionWithFqn[]>>
+  protected projectByFqnCache: SimpleCache<ProjectId, DefaultMap<Fqn, AstNodeDescriptionWithFqn[]>>
 
   protected logger = logger.getChild('fqn-index')
 
   constructor(
     protected services: LikeC4Services,
   ) {
-    super()
+    super(services.shared)
     this.langiumDocuments = services.shared.workspace.LangiumDocuments
     this.projects = services.shared.workspace.ProjectsManager
     this.projectsLookup = services.shared.workspace.ProjectsLookup
@@ -168,15 +169,10 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
 
   public byFqn(projectId: ProjectId, fqn: Fqn): Stream<AstNodeDescriptionWithFqn> {
     const byFqn = this.projectByFqnCache.get(projectId, () => {
-      const map = new Map<Fqn, AstNodeDescriptionWithFqn[]>()
+      const map = new DefaultMap<Fqn, AstNodeDescriptionWithFqn[]>(() => [])
       for (const doc of this.documents(projectId)) {
         for (const el of this.get(doc).elements()) {
-          const existing = map.get(el.id)
-          if (existing) {
-            existing.push(el)
-          } else {
-            map.set(el.id, [el])
-          }
+          map.get(el.id).push(el)
         }
       }
       return map
@@ -194,7 +190,6 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
       return this
         .documents(projectId)
         .flatMap(doc => this.get(doc).elements())
-        .toArray()
     }))
   }
 
@@ -206,9 +201,9 @@ export class FqnIndex<AstNd = ast.Element> extends ADisposable {
    * and scope lookup takes the first one (duplicates are reported by validation).
    */
   public rootElements(projectId: ProjectId): Stream<AstNodeDescriptionWithFqn> {
-    return this
-      .documents(projectId)
-      .flatMap(doc => this.get(doc).rootElements())
+    return stream(
+      this.documents(projectId).flatMap(doc => this.get(doc).rootElements()),
+    )
   }
 
   /**

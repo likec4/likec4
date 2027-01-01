@@ -5,7 +5,6 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { ParsedLikeC4LangiumDocument } from '../ast'
 import type {
   LikeC4ManualLayouts,
   ManualLayoutsSnapshot,
@@ -25,7 +24,7 @@ import {
 import { computeView, withoutDiffOnlyReferences } from '@likec4/core/compute-view'
 import { LikeC4Model } from '@likec4/core/model'
 import * as c4 from '@likec4/core/types'
-import { LRUMap, objectHash, stringHash } from '@likec4/core/utils'
+import { DefaultMap, LRUMap, objectHash, stringHash } from '@likec4/core/utils'
 import { type Logger, loggable } from '@likec4/log'
 import {
   type Cancellation,
@@ -40,7 +39,7 @@ import {
 import {
   entries,
   filter,
-  groupBy,
+  flatMap,
   hasAtLeast,
   identity,
   indexBy,
@@ -55,9 +54,9 @@ import {
   values,
 } from 'remeda'
 import { CancellationToken } from 'vscode-jsonrpc'
-import { isNotLikeC4Builtin } from '../likec4lib'
+import { type ParsedLikeC4LangiumDocument, isLikeC4UserDocument } from '../ast'
 import { logger as mainLogger } from '../logger'
-import { ADisposable, performanceMark } from '../utils'
+import { AutoDispose, performanceMark } from '../utils'
 import { assignNavigateTo } from '../view-utils'
 import {
   type ExternalProjects,
@@ -122,7 +121,7 @@ interface ResolvedImport {
   resolved: ResolvedDependencyWithMeta
 }
 
-type ProjectDocumentsCache =
+type ProjectDocuments =
   | {
     project: ProjectData
     hash: string
@@ -151,7 +150,7 @@ export interface LikeC4ModelBuilder extends Disposable {
 
 type Hashed<T> = { readonly hash: string; readonly value: T }
 
-export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4ModelBuilder {
+export class DefaultLikeC4ModelBuilder extends AutoDispose implements LikeC4ModelBuilder {
   private readonly projects: ProjectsManager
   private readonly projectsLookup: ProjectsLookup
   private readonly parser: LikeC4ModelParser
@@ -165,7 +164,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
   private readonly log: Logger
 
   constructor(protected services: LikeC4Services) {
-    super()
+    super(services.shared)
     this.log = mainLogger.getChild('builder')
     this.projects = services.shared.workspace.ProjectsManager
     this.projectsLookup = services.shared.workspace.ProjectsLookup
@@ -205,7 +204,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
 
     const filterValidatedDocs = piped(
       identity()<LangiumDocument[]>,
-      filter(d => isNotLikeC4Builtin(d) && !this.projectsLookup.isExcluded(d)),
+      filter(d => isLikeC4UserDocument(d) && !this.projectsLookup.isExternalDocument(d)),
       map(d => d.uri),
     )
 
@@ -253,9 +252,9 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
     return stringHash(doc.likec4Parser.hash + descriptionFilesHash)
   }
 
-  private projectDocumentsCache(projectId: c4.ProjectId): ProjectDocumentsCache {
+  private projectDocuments(projectId: c4.ProjectId): ProjectDocuments {
     const project = this.projectsLookup.getProject(projectId)
-    const result: ProjectDocumentsCache = this.parser.documents(projectId).reduce(
+    const result: ProjectDocuments = this.parser.documents(projectId).reduce(
       (acc, doc) => {
         if (acc === null) {
           return {
@@ -268,7 +267,7 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
         acc.docs.push(doc)
         return acc
       },
-      null as null | Extract<ProjectDocumentsCache, { hash: string }>,
+      null as null | Extract<ProjectDocuments, { hash: string }>,
     ) ?? {
       project,
       hash: null,
@@ -285,12 +284,13 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
    *
    * To avoid circular dependencies, we do not resolve imports here.
    */
-  private buildModelData(projectId: c4.ProjectId | ProjectDocumentsCache): Hashed<BuildModelData | null> | null {
-    // const logger ?= builderLogger.getChild(projectId)
-    const projectCache = typeof projectId === 'string' ? this.projectDocumentsCache(projectId) : projectId
+  private buildModelData(projectId: c4.ProjectId): Hashed<BuildModelData | null> | null {
     return this.cache.buildModelData(
-      projectCache.project.id,
-      () => projectCache.hash === null ? null : projectCache,
+      projectId,
+      () => {
+        const projectCache = this.projectDocuments(projectId)
+        return projectCache.hash === null ? null : projectCache
+      },
       ({ project, docs }) => {
         try {
           return buildModelData(this.services, project, docs)
@@ -521,7 +521,6 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
       logger.trace`parseModel: waiting for linked`
       await this.DocumentBuilder.waitUntil(DocumentState.Linked, cancelToken)
       logger.trace`parseModel: linked`
-      await interruptAndCheck(cancelToken)
     }
     return await this.mutex.read(async () => {
       const parsedModel = this.unsafeSyncParsedModel(projectId)
@@ -580,11 +579,13 @@ export class DefaultLikeC4ModelBuilder extends ADisposable implements LikeC4Mode
     }
     let groupedByProject: Array<[projectId: c4.ProjectId, docs: URI[]]>
     if (isArray(arg)) {
-      groupedByProject = pipe(
-        arg,
-        groupBy((doc) => this.projectsLookup.ownerProjectId(doc)),
-        entries(),
-      )
+      const byProject = new DefaultMap<c4.ProjectId, URI[]>(() => [])
+      for (const uri of arg) {
+        for (const projectId of this.projectsLookup.projectIdsForDocument(uri)) {
+          byProject.get(projectId).push(uri)
+        }
+      }
+      groupedByProject = Array.from(byProject.entries())
     } else {
       groupedByProject = [
         [arg, []],
@@ -616,7 +617,7 @@ function getOrCreate<V>(params: {
   capacity?: number
   onReset?: () => void
 }) {
-  const map = new LRUMap<string, Hashed<V>>(params.capacity ?? 50)
+  const map = new LRUMap<string, Hashed<V>>(params.capacity ?? 10)
 
   let latest: Hashed<V> | undefined | null
 
@@ -718,10 +719,18 @@ function createProjectCache(project: ProjectId, onBuildDataReset?: () => void) {
 class ProjectModelCache extends SimpleCache<ProjectId, ReturnType<typeof createProjectCache>> {
   constructor(services: LikeC4Services) {
     super()
+
+    const forEachProject = (doc: LangiumDocument | URI, callback: (project: ProjectId) => void) => {
+      for (const projectId of services.shared.workspace.ProjectsLookup.projectIdsForDocument(doc)) {
+        callback(projectId)
+      }
+    }
+
     this.onDispose(
       services.shared.workspace.DocumentBuilder.onDocumentPhase(DocumentState.Linked, async (doc) => {
-        const projectId = services.shared.workspace.ProjectsLookup.ownerProjectId(doc)
-        this.of(projectId).buildData.reset()
+        forEachProject(doc, (projectId) => {
+          this.of(projectId).buildData.reset()
+        })
       }),
     )
     this.onDispose(
@@ -738,8 +747,9 @@ class ProjectModelCache extends SimpleCache<ProjectId, ReturnType<typeof createP
     this.onDispose(
       // Model could be built between Linked and Validated phases, from parser without validation results
       services.likec4.ModelParser.onReparsedAfterValidation(({ doc }) => {
-        const projectId = services.shared.workspace.ProjectsLookup.ownerProjectId(doc)
-        this.of(projectId).buildData.reset()
+        forEachProject(doc, (projectId) => {
+          this.of(projectId).buildData.reset()
+        })
       }),
     )
 
@@ -753,10 +763,7 @@ class ProjectModelCache extends SimpleCache<ProjectId, ReturnType<typeof createP
       services.shared.workspace.DocumentBuilder.onUpdate((_changed, deleted) => {
         if (deleted.length > 0) { // react only on deleted documents
           const lookup = services.shared.workspace.ProjectsLookup
-          const projects = unique(map(deleted, uri => lookup.ownerProjectId(uri)))
-          if (!hasAtLeast(projects, 1)) {
-            return
-          }
+          const projects = unique(flatMap(deleted, uri => lookup.projectIdsForDocument(uri)))
           for (const project of projects) {
             if (isExternalProjectId(project)) {
               // Do not create cache entries for external projects, only reset existing ones

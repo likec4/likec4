@@ -58,6 +58,19 @@ export class ProjectsLookup {
   }
 
   /**
+   * Returns ids of the projects that include the document (see {@link ProjectsManager.projectsForDocument}).
+   * A document of an external project is included only by that project, derived from the URI
+   * (also after the project is unregistered, so its caches can be reset).
+   */
+  projectIdsForDocument(document: DocOrUri): ProjectId[] {
+    if (isDependencyDocument(document)) {
+      const projectId = this.externalProjects.ownerProjectId(document)
+      return projectId ? [projectId] : []
+    }
+    return this.projectsManager.projectsForDocument(document).map(project => project.id)
+  }
+
+  /**
    * Returns the project by id, or the project that owns the document.
    * External projects are returned by their internal id.
    */

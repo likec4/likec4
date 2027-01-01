@@ -4,13 +4,14 @@ import type { UnstorageModuleContext } from '../workspace'
 import type { FileNode, FileSystemModuleContext, FileSystemProvider } from './types'
 import { mkdirSync, statSync } from 'node:fs'
 import { readFile as fsReadFile, unlink, writeFile as fsWriteFile } from 'node:fs/promises'
-import { basename, dirname } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { isLikeC4Config, loadConfig } from '@likec4/config/node'
 import { fdir } from 'fdir'
 import { type FileSystemNode, URI } from 'langium'
 import { NodeFileSystemProvider } from 'langium/node'
 import { createStorage } from 'unstorage'
 import fsLite from 'unstorage/drivers/fs-lite'
+import packageJson from '../../package.json' with { type: 'json' }
 import { Content, isLikeC4Builtin } from '../likec4lib'
 import { logger as rootLogger } from '../logger'
 import { compareByUri, compareByUriDeepFirst } from '../utils'
@@ -33,16 +34,24 @@ export const WithFileSystem = (
   ...(enableWatcher ? WithChokidarWatcher : NoFileSystemWatcher),
 })
 
+/**
+ * Keeps the cache on disk. The directory can be shared by several processes and versions of LikeC4:
+ * layouts depend on the version, so each one has its own subdirectory.
+ */
 export const WithUnstorageCache = (cacheDir: string): UnstorageModuleContext => ({
   unstorage: () => {
-    rootLogger.debug`unstorage at ${cacheDir}`
+    const base = join(cacheDir, packageJson.version)
+    rootLogger.debug`unstorage at ${base}`
     return createStorage({
       driver: fsLite({
-        base: cacheDir,
+        base,
+        // Other processes must not read a partially written file
+        atomic: true,
       }),
     })
   },
 })
+
 /**
  * A file system provider that follows symbolic links.
  * @see https://github.com/likec4/likec4/pull/1213
@@ -183,6 +192,7 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
   async scanDirectory(
     directory: URI,
     filter: (filepath: string, isDirectory: boolean) => boolean,
+    opts?: { recursive?: boolean },
   ): Promise<FileNode[]> {
     if (this.isExcluded(directory.fsPath)) {
       return []
@@ -194,6 +204,8 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
         .exclude(this.excludeDirectory)
         .withFullPaths()
         .filter((path, isDirectory) => filter(path, isDirectory) && !this.isExcluded(path))
+        // Depth 0 is the directory itself
+        .withMaxDepth(opts?.recursive === false ? 0 : Infinity)
         .crawl(directory.fsPath)
         .withPromise()
       for (const path of crawled) {

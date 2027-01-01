@@ -145,6 +145,9 @@ describe('ExternalProjects', () => {
     expect(ProjectsLookup.isIncluded('default' as ProjectId, sharedDoc)).toBe(false)
     expect(ProjectsLookup.isExcluded('a' as ProjectId, sharedDoc)).toBe(true)
     expect(ProjectsLookup.isExcluded(id, sharedDoc)).toBe(false)
+    // caches of the model are reset per project that includes the document
+    expect(ProjectsLookup.projectIdsForDocument(sharedDoc)).toEqual([id])
+    expect(ProjectsLookup.projectIdsForDocument('file:///test/workspace/a/model.c4')).toEqual(['a'])
 
     // elements are in the index under the external id, references are linked
     const elements = t.services.likec4.FqnIndex.elements(id).map(e => e.id).toArray().sort()
@@ -155,10 +158,10 @@ describe('ExternalProjects', () => {
 
     // not a workspace project
     expect(ProjectsManager.all).not.toContain(id)
-    expect(LangiumDocuments.userDocuments.map(d => d.uri.toString()).toArray()).toEqual([
+    expect(LangiumDocuments.userDocuments.map(d => d.uri.toString())).toEqual([
       'file:///test/workspace/a/model.c4',
     ])
-    expect(LangiumDocuments.projectDocuments(id).map(d => d.uri.toString()).toArray()).toEqual([
+    expect(LangiumDocuments.projectDocuments(id).map(d => d.uri.toString())).toEqual([
       'likec4-dep://local/test/shared/-/model.c4',
       'likec4-dep://local/test/shared/-/nested/more.likec4',
     ])
@@ -203,7 +206,7 @@ views {
     const userLenses = await CodeLensProvider!.provideCodeLens(userDoc, {
       textDocument: { uri: userDoc.uri.toString() },
     })
-    expect(userLenses?.map(l => l.command?.arguments)).toEqual([['index', 'a'], ['index', 'a']])
+    expect(userLenses?.map(l => l.command?.arguments)).toEqual([['index', 'a'], ['index', 'a'], ['index', 'a']])
 
     // no refactorings ("Safe delete", "Preview removal impact") on elements of an external project
     const apiOffset = (doc: LangiumDocument) => doc.textDocument.positionAt(doc.textDocument.getText().indexOf('api ='))

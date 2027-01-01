@@ -46,6 +46,15 @@ test('generate mermaid - view with group', ({ expect }) => {
   expect(mmd).toContain('App -. "`signs in`" .-> _gr1.Auth')
 })
 
+test('generate mermaid - group without a title', ({ expect }) => {
+  const view = {
+    ...fakeComputedViewWithGroups,
+    nodes: fakeComputedViewWithGroups.nodes.map(node => node.id === '@gr1' ? { ...node, title: '' } : node),
+  } as ProcessedView
+  // Mermaid fails to parse an empty markdown string
+  expect(generateMermaid(mockViewModel(view))).toContain('subgraph _gr1["` `"]')
+})
+
 test('generate mermaid - element colors as classDef and class', ({ expect }) => {
   const [root, ...children] = fakeComputedViewWithAllShapes.nodes
   const view = {

@@ -12,7 +12,7 @@ import type {
 } from '@likec4/core/types'
 import type { SequenceMessage, SequenceParticipant, SequenceSyntax, SequenceView } from '../sequence/print-sequence'
 import { nonexhaustive } from '@likec4/core'
-import { RichText } from '@likec4/core/types'
+import { isGroupElementKind, RichText } from '@likec4/core/types'
 import { CompositeGeneratorNode, joinToNode } from 'langium/generate'
 import { isEmptyish, isNullish as isNil } from 'remeda'
 import { NL, toStringLF } from '../newline'
@@ -261,7 +261,8 @@ export function generatePuml(viewmodel: LikeC4ViewModel<aux.Unknown>) {
   }
 
   const printBoundary = (node: ComputedNode): CompositeGeneratorNode => {
-    const label = escapeLabel(node.title) || nodeName(node)
+    // A group without a title gets a blank label: its id is internal, and PlantUML does not accept an empty one
+    const label = escapeLabel(node.title) || (isGroupElementKind(node) ? ' ' : nodeName(node))
     const fqn = pumlName(node)
 
     return new CompositeGeneratorNode()

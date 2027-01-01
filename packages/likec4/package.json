@@ -311,7 +311,7 @@
     "react-resizable-panels": "catalog:react",
     "remeda": "catalog:utils",
     "rolldown": "catalog:tsdown",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "strip-indent": "catalog:utils",
     "tinyrainbow": "catalog:utils",
     "tsdown": "catalog:tsdown",

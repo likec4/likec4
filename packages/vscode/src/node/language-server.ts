@@ -22,5 +22,6 @@ configureLanguageServerLogger({
 startLanguageServer({
   connection,
   configureLogger: false,
+  cacheDir: process.env['LIKEC4_CACHE_DIR'],
   enableWatcher: false, // Files are watched by the LSP client (workspace/didChangeWatchedFiles)
 })

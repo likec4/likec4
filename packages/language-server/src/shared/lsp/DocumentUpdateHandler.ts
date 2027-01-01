@@ -1,4 +1,11 @@
 import type { NonEmptyArray } from '@likec4/core'
+import type {
+  DidChangeWatchedFilesParams,
+  Disposable,
+  FileEvent,
+  FileSystemWatcher,
+  TextDocumentChangeEvent,
+} from 'vscode-languageserver'
 import type { TextDocument } from 'vscode-languageserver-textdocument'
 import type { LikeC4SharedServices } from '../../module'
 import type { DocOrUri } from '../../workspace'
@@ -6,13 +13,6 @@ import { DefaultDocumentUpdateHandler } from 'langium/lsp'
 import { basename, extname } from 'pathe'
 import { hasAtLeast } from 'remeda'
 import { withTrailingSlash } from 'ufo'
-import {
-  type DidChangeWatchedFilesParams,
-  type FileEvent,
-  type FileSystemWatcher,
-  type TextDocumentChangeEvent,
-  Disposable,
-} from 'vscode-languageserver'
 import { URI } from 'vscode-uri'
 import { hasLikeC4Ext, insideNodeModulesOrRepo } from '../../filesystem/utils'
 import { LikeC4LanguageMetaData } from '../../generated/module'
@@ -23,6 +23,9 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
 
   constructor(protected services: LikeC4SharedServices) {
     super(services)
+    services.workspace.autoDispose(
+      this.onWatchedFilesChangeEmitter,
+    )
   }
 
   /**
@@ -70,13 +73,14 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
   }
 
   protected override fireDocumentUpdate(changed: URI[], deleted: URI[]): void {
-    const isLikeC4File = (uri: URI) => hasLikeC4Ext(basename(uri.path)) && this.isNotExcluded(uri)
+    const isLikeC4File = this.isLikeC4File
+    const isNotExcluded = this.isNotExcluded
     // Track only LikeC4 files and directories (when a directory is deleted or moved,
     // the client sends a single event for the directory, not for each file inside)
     const changedLikeC4 = changed.filter(isLikeC4File)
     const deletedLikeC4 = deleted.filter(uri => isLikeC4File(uri) || this.hasDocumentsIn(uri))
     const maybeDirectories = changed.filter(uri =>
-      extname(uri.path) === '' && !insideNodeModulesOrRepo(uri.path) && this.isNotExcluded(uri)
+      extname(uri.path) === '' && !insideNodeModulesOrRepo(uri.path) && isNotExcluded(uri)
     )
     if (maybeDirectories.length === 0) {
       if (changedLikeC4.length || deletedLikeC4.length) {
@@ -84,11 +88,11 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
       }
       return
     }
-    void this.filterDirectories(maybeDirectories).then(directories => {
-      if (changedLikeC4.length || deletedLikeC4.length || directories.length) {
-        super.fireDocumentUpdate([...changedLikeC4, ...directories], deletedLikeC4)
-      }
-    })
+    const directories = this.filterDirectories(maybeDirectories)
+
+    if (changedLikeC4.length || deletedLikeC4.length || directories.length) {
+      super.fireDocumentUpdate([...changedLikeC4, ...directories], deletedLikeC4)
+    }
   }
 
   /**
@@ -96,13 +100,19 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
    */
   protected hasDocumentsIn(folder: URI): boolean {
     const prefix = withTrailingSlash(folder.toString())
-    return this.services.workspace.LangiumDocuments.all.some(doc => doc.uri.toString().startsWith(prefix))
+    return this.services.workspace.LangiumDocuments.sorted.some(doc => doc.uri.toString().startsWith(prefix))
   }
 
-  protected async filterDirectories(uris: URI[]): Promise<URI[]> {
+  protected filterDirectories(uris: URI[]): URI[] {
     const fs = this.services.workspace.FileSystemProvider
-    const stats = await Promise.all(uris.map(uri => fs.stat(uri).catch(() => null)))
-    return uris.filter((_, i) => stats[i]?.isDirectory === true)
+    return uris.filter(uri => {
+      try {
+        const s = fs.statSync(uri)
+        return s?.isDirectory === true
+      } catch {
+        return false
+      }
+    })
   }
 
   /**
@@ -122,7 +132,8 @@ export class LikeC4DocumentUpdateHandler extends DefaultDocumentUpdateHandler {
     })
   }
 
-  protected isNotExcluded(uri: DocOrUri): boolean {
+  protected isLikeC4File = (uri: URI) => hasLikeC4Ext(basename(uri.path)) && this.isNotExcluded(uri)
+  protected isNotExcluded = (uri: DocOrUri) => {
     return !this.services.workspace.ProjectsManager.isExcludedByWorkspace(uri)
   }
 }

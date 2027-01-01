@@ -4,7 +4,7 @@ import { createMultiProjectTestServices, createTestServices } from '../test'
 
 describe('import checks', () => {
   it('should report invalid import from same project (default)', async ({ expect }) => {
-    await using t = createTestServices()
+    using t = createTestServices()
     const { diagnostics } = await t.validate(`
       import c1 from 'default'
       specification {
@@ -45,7 +45,7 @@ describe('import checks', () => {
   })
 
   it('should report invalid import', async ({ expect }) => {
-    await using t = createTestServices()
+    using t = createTestServices()
     const { diagnostics } = await t.validate(`
       import c1 from 'project1'
     `)

@@ -130,14 +130,13 @@ export class LikeC4ModelDiffs {
         .filter(d => d.severity === DiagnosticSeverity.Error && !!range && isWithin(d.range, range))
         .map(d => typeof d.message === 'string' ? d.message : d.message.value)
     })
-    const overlaps = overlapsOf(findDiffOverlaps(this.services.likec4.ModelParser.documents(id).toArray()), diffId)
+    const overlaps = overlapsOf(findDiffOverlaps(this.services.likec4.ModelParser.documents(id)), diffId)
     return { errors, overlaps }
   }
 
   private diffNodes(projectId: ProjectId, diffId: DiffId): ast.ModelDiff[] {
     return this.services.shared.workspace.LangiumDocuments
       .projectDocuments(projectId)
-      .toArray()
       .flatMap(document => document.parseResult.value.diffs.filter(diff => diff.name === diffId))
   }
 
@@ -148,7 +147,7 @@ export class LikeC4ModelDiffs {
     const locator = this.services.workspace.AstNodeLocator
     const removed = new Set(relationIds)
     const fingerprints = new Set<string>()
-    const documents = this.services.likec4.ModelParser.documents(projectId).toArray()
+    const documents = this.services.likec4.ModelParser.documents(projectId)
     for (const document of documents) {
       for (const relation of document.c4Relations) {
         if (!removed.has(relation.id)) {
@@ -201,7 +200,7 @@ export class LikeC4ModelDiffs {
       }
       this.addRelationRemovals(edits, modelProjectId, diff.remove.relations)
     }
-    const documents = this.services.shared.workspace.LangiumDocuments.projectDocuments(modelProjectId).toArray()
+    const documents = this.services.shared.workspace.LangiumDocuments.projectDocuments(modelProjectId)
     for (const node of diffNodes) {
       const range = diffRange(node)
       if (!range) {

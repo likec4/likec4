@@ -1,7 +1,7 @@
 import type { ProjectId, ViewId } from '@likec4/core'
 import { deepEqual } from 'fast-equals'
 import { indexBy } from 'remeda'
-import { describe } from 'vitest'
+import { describe, vi } from 'vitest'
 import { createMultiProjectTestServices, testFileScope as it } from '../test'
 
 describe('LikeC4Views', () => {
@@ -110,6 +110,32 @@ describe('LikeC4Views', () => {
 
     const after = await t.services.likec4.Views.layoutView({ viewId: 'index' as ViewId })
     expect(after?.dot).toContain('likec4_rankBlocks=1')
+  })
+
+  it('does not return the layout of another graphviz engine', async ({ expect, t }) => {
+    await t.validate(`
+      specification {
+        element component
+      }
+      model {
+        component sys1
+      }
+      views {
+        view index {
+          include *
+        }
+      }
+    `)
+    const { Views, Layouter } = t.services.likec4
+    const layout = vi.spyOn(Layouter, 'layout')
+    const viewId = 'index' as ViewId
+    await Views.layoutView({ viewId })
+    await Views.layoutView({ viewId })
+    expect(layout).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(Layouter.graphvizPort, 'name', 'get').mockReturnValue('binary')
+    await Views.layoutView({ viewId })
+    expect(layout).toHaveBeenCalledTimes(2)
   })
 
   it('viewsAsGraphvizOut returns the views of the project', async ({ expect }) => {
