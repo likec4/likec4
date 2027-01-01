@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -129,13 +129,19 @@ function emptyDir(dir: string) {
   fs.emptyDirSync(dir)
 }
 
+// Each skill is listed in `chatSkills` of `package.json`
 async function copySkills() {
-  const skillDir = resolve('../../skills/likec4-dsl')
-  if (!existsSync(skillDir)) {
-    throw new Error(`skills dir not found: ${skillDir}`)
+  const skillsDir = resolve('../../skills')
+  if (!existsSync(skillsDir)) {
+    throw new Error(`skills dir not found: ${skillsDir}`)
   }
-  console.info('Copy SKILLs: %s', skillDir)
-  await cp(skillDir, './data/skills/likec4-dsl', { recursive: true })
+  console.info('Copy SKILLs: %s', skillsDir)
+  for (const entry of readdirSync(skillsDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      console.info('  - %s', entry.name)
+      await cp(resolve(skillsDir, entry.name), resolve('data/skills', entry.name), { recursive: true })
+    }
+  }
 }
 
 async function copyPreview(): Promise<void> {

@@ -373,6 +373,10 @@
       {
         "path": "./data/skills/likec4-dsl/SKILL.md",
         "when": "resourceLangId == likec4"
+      },
+      {
+        "path": "./data/skills/code-to-likec4/SKILL.md",
+        "when": "!isWeb && !virtualWorkspace"
       }
     ],
     "chatParticipants": [
