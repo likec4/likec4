@@ -5,6 +5,17 @@ import { logger } from '../logger'
 import { ProjectsManager } from '../workspace'
 
 /**
+ * The project name of an import, as written in `from '…'`.
+ *
+ * Undefined while the import is being typed: the grammar requires the name,
+ * but the syntax tree recovered from a syntax error may be without it.
+ */
+export function importedProjectName(node: ast.ImportsFromPoject): string | undefined {
+  const project: ast.ImportsFromPoject['project'] | undefined = node.project
+  return project?.$refText
+}
+
+/**
  * Resolve ProjectId from an AST node, document, or import node.
  * For Imported nodes walks up to ImportsFromPoject; for documents uses likec4ProjectId or default.
  * @param value - AST node, Langium document, or import-related node
@@ -26,7 +37,8 @@ export function projectIdFrom(value: AstNode | LangiumDocument | ast.ImportsFrom
     invariant(ast.isImportsFromPoject(value))
   }
   if (ast.isImportsFromPoject(value)) {
-    return value.project.$refText as ProjectId
+    // Without a name the import is from no project
+    return (importedProjectName(value) ?? '') as ProjectId
   }
   const doc = isAstNode(value) ? AstUtils.getDocument(value) : value
   if (!doc.likec4ProjectId) {

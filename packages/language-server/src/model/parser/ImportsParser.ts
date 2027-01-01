@@ -2,6 +2,7 @@ import type { ast } from '../../ast'
 import type { LikeC4LangiumDocument } from '../../ast'
 import type { Base } from './Base'
 import { type ProjectId, nonNullable } from '@likec4/core'
+import { importedProjectName } from '../../utils'
 
 /**
  * Yields all imports of the document as pairs of the project ID we import from and `Imported` node.
@@ -12,10 +13,14 @@ import { type ProjectId, nonNullable } from '@likec4/core'
 export function* streamImports(doc: LikeC4LangiumDocument): Generator<[ProjectId, ast.Imported]> {
   const imports = doc.parseResult.value.imports ?? []
   for (const importsFromPoject of imports) {
-    const project = importsFromPoject.project.$refText as ProjectId
+    const project = importedProjectName(importsFromPoject)
+    if (!project) {
+      // the import is not finished
+      continue
+    }
     let imported = importsFromPoject.imports as ast.Imported | undefined
     while (imported) {
-      yield [project, imported] as const
+      yield [project as ProjectId, imported] as const
       imported = imported.prev
     }
   }

@@ -55,6 +55,25 @@ describe('import checks', () => {
     ])
   })
 
+  it('should survive an import that is not finished', async ({ expect }) => {
+    using t = createTestServices()
+    // the project name is not typed yet
+    for (const text of [`import c1 from`, `import { c1 } from `, `import { c1 }`, `import`]) {
+      const { diagnostics } = await t.validate(`
+        ${text}
+        specification {
+          element component
+        }
+        model {
+          component c2
+        }
+      `)
+      expect.soft(diagnostics.length, text).toBeGreaterThan(0)
+      const model = await t.buildModel()
+      expect.soft(Object.keys(model.elements), text).toEqual(['c2'])
+    }
+  })
+
   it('should not report valid imports', async ({ expect }) => {
     await using t = await createMultiProjectTestServices({
       project1: {

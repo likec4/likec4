@@ -1,6 +1,7 @@
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
 import { type ValidationCheck, AstUtils } from 'langium'
+import { importedProjectName } from '../utils'
 import { tryOrLog } from './_shared'
 
 const { getDocument } = AstUtils
@@ -9,8 +10,13 @@ export const checkImportsFromPoject = (services: LikeC4Services): ValidationChec
   const projects = services.shared.workspace.ProjectsManager
   return tryOrLog((el, accept) => {
     // An unknown name is reported by the linker, the name is a reference
+    const name = importedProjectName(el)
+    if (!name) {
+      // the import is not finished, the syntax error says so
+      return
+    }
     const consumer = projects.ownerOf(getDocument(el))
-    if (consumer.dependency(el.project.$refText) === consumer) {
+    if (consumer.dependency(name) === consumer) {
       accept('error', 'Imported project cannot be the same as the current project', {
         node: el,
         property: 'project',
