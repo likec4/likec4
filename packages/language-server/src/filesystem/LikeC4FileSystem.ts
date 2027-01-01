@@ -128,6 +128,7 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
   async scanDirectory(
     directory: URI,
     filter: (filepath: string, isDirectory: boolean) => boolean,
+    opts?: { recursive?: boolean },
   ): Promise<FileNode[]> {
     if (this.isExcluded(directory.fsPath)) {
       return []
@@ -139,6 +140,8 @@ class SymLinkTraversingFileSystemProvider extends NodeFileSystemProvider impleme
         .exclude(this.excludeDirectory)
         .withFullPaths()
         .filter((path, isDirectory) => filter(path, isDirectory) && !this.isExcluded(path))
+        // Depth 0 is the directory itself
+        .withMaxDepth(opts?.recursive === false ? 0 : Infinity)
         .crawl(directory.fsPath)
         .withPromise()
       for (const path of crawled) {

@@ -204,7 +204,9 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     const manualLayouts = [] as LayoutedView[]
     let hash = stringHash(project.id)
     try {
-      const files = await fs.scanDirectory(outDir, isManualLayoutFile)
+      // Without nested folders: snapshots are written to `outDir` only,
+      // and a nested one (e.g. from the previous `outDir`) would override them
+      const files = await fs.scanDirectory(outDir, isManualLayoutFile, { recursive: false })
       if (files.length === 0) {
         return null
       }
