@@ -1,6 +1,6 @@
 import type { BBox, Fqn, RelationId, ViewId } from '@likec4/core'
 import type { RelationshipsBrowserTypes } from './_types'
-import type { LayoutRelationshipsViewResult } from './layout'
+import type { LayoutRelationshipsViewResult } from './layout-result'
 import { delay, invariant, nonNullable } from '@likec4/core/utils'
 import {
   type EdgeChange,

@@ -28,6 +28,7 @@ import { useOptionalLikeC4Model } from '../../context/LikeC4ModelContext'
 import { useRootContainerRef } from '../../context/RootContainerContext'
 import { useCallbackRef } from '../../hooks'
 import { type MarkdownRefActions, useDiagramMarkdownRefActions } from '../../hooks/useDiagramMarkdownRefActions'
+import { useRichTextHtml } from '../../hooks/useRichTextHtml'
 import { ViewIcon } from '../ViewIcon'
 import {
   type MarkdownRefPreview,
@@ -93,7 +94,7 @@ function GuardedMarkdown(
     [model, canOpenElement, canOpenView],
   )
 
-  const originalHtml = value.html
+  const originalHtml = useRichTextHtml(value) ?? value.html
   const resolvedValue = useMemo(
     () => ({ html: resolveMarkdownRefs(originalHtml, resolver) }),
     [originalHtml, resolver],

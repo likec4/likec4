@@ -1,1 +1,1 @@
-export { ComparePanel } from './ComparePanel'
+export { LazyComparePanel } from './LazyComparePanel'

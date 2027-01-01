@@ -1,1 +1,1 @@
-export { EditorPanel } from './EditorPanel'
+export { LazyEditorPanel } from './LazyEditorPanel'

@@ -69,6 +69,14 @@ export default defineConfig([
         groups: [
           codeSplittingGroup(/node_modules\/mdast/, 'libs/mdast'),
           codeSplittingGroup(/node_modules\/remark/, 'libs/remark'),
+          // `markdownToHtml` with the highlighter of code blocks. Exported from `utils`, but browsers load it
+          // on demand (see `loadMarkdownToHtml`): in its own file the app can split it out.
+          // Not recursive, rich texts need most of the dependencies without it too
+          codeSplittingGroup(
+            /markdown\/to-html\.ts$|node_modules\/(?:refractor|rehype-prism-plus|hastscript|parse-entities)\//,
+            'markdown-to-html',
+            { includeDependenciesRecursively: false },
+          ),
         ],
       },
     }),

@@ -1,6 +1,7 @@
 import { Builder } from '@likec4/core/builder'
 import { describe, expect, it, vi } from 'vitest'
-import { createViewSearch, moveFocusToSearchInput, viewTitleWithFolder } from './utils'
+import { createViewSearch, viewTitleWithFolder } from '../view-search'
+import { moveFocusToSearchInput } from './utils'
 
 // Diagram tests run without a DOM, so use minimal stand-ins for the input and its root node
 function setup(value: string) {

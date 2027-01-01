@@ -57,6 +57,17 @@ export default defineConfig({
   },
   fixedExtension: true,
   outputOptions: {
+    chunkFileNames: 'chunks/[name].mjs',
+    codeSplitting: {
+      groups: [
+        // Exported from the index, but used only by code that is loaded on demand: in its own file
+        // it does not get into the first load of the app
+        {
+          name: 'fuzzy-search',
+          test: /(?:src[\\/]search[\\/](?:fuzzy|view-search)\.ts|node_modules[\\/]fuse\.js[\\/])/,
+        },
+      ],
+    },
     minify: {
       mangle: {
         keepNames: true,

@@ -10,8 +10,8 @@ import { memo, useEffect } from 'react'
 import { NavigationPanel as StyledNavigationPanel } from '../components/NavigationPanel'
 import { selectDiagramContext, useDiagramSelector } from '../hooks/useDiagram'
 import { useMantinePortalProps } from '../hooks/useMantinePortalProps'
-import { ComparePanel } from './comparepanel'
-import { EditorPanel } from './editorpanel'
+import { LazyComparePanel } from './comparepanel'
+import { LazyEditorPanel } from './editorpanel'
 import { NavigationPanelActorContextProvider } from './hooks'
 import { NavigationPanelControls } from './NavigationPanelControls'
 import { NavigationPanelDropdown } from './NavigationPanelDropdown'
@@ -67,8 +67,8 @@ export const NavigationPanel = memo<{
             <NavigationPanelDropdown />
           </Popover>
         </LayoutGroup>
-        {isComparing && <ComparePanel />}
-        <EditorPanel />
+        {isComparing && <LazyComparePanel />}
+        <LazyEditorPanel />
       </NavigationPanelActorContextProvider>
     </StyledNavigationPanel.Root>
   )

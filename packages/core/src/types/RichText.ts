@@ -2,7 +2,7 @@ import type { MarkdownOrString } from './scalar'
 import { invariant, nonexhaustive } from '../utils/invariant'
 import {
   type MarkdownRefTitleResolver,
-  markdownToHtml,
+  markdownToPlainHtml,
   markdownToText,
 } from '../utils/markdown'
 import { memoizeProp } from '../utils/memoize-prop'
@@ -14,6 +14,8 @@ const symb_html = Symbol.for('html')
 
 const emptyTxt = ''
 
+type MarkdownRenderer = (markdown: string, resolve?: MarkdownRefTitleResolver) => string
+
 interface BaseRichText {
   readonly isEmpty: boolean
   readonly isMarkdown: boolean
@@ -22,6 +24,7 @@ interface BaseRichText {
   readonly text: string | null
   readonly md: string | null
   readonly html: string | null
+  renderHtml(render: MarkdownRenderer): string | null
   equals(other: unknown): boolean
 }
 
@@ -33,6 +36,7 @@ export interface RichTextEmpty extends BaseRichText {
   readonly text: null
   readonly md: null
   readonly html: null
+  renderHtml(render: MarkdownRenderer): null
   equals(other: unknown): boolean
 }
 
@@ -44,6 +48,7 @@ export interface RichTextNonEmpty extends RichText {
   readonly text: string
   readonly md: string
   readonly html: string
+  renderHtml(render: MarkdownRenderer): string
   equals(other: unknown): boolean
 }
 
@@ -172,6 +177,10 @@ export class RichText implements BaseRichText {
     override get html(): any {
       return null
     }
+
+    override renderHtml(): any {
+      return null
+    }
   }()
 
   public readonly $source: Readonly<MarkdownOrString> | null
@@ -239,7 +248,8 @@ export class RichText implements BaseRichText {
   /**
    * Returns the html content of the rich text.
    * If the source is a string, it returns the string.
-   * If the source is a markdown, it returns the HTML.
+   * If the source is a markdown, it returns the HTML, code blocks in it are not highlighted
+   * (see {@link RichText.renderHtml}).
    */
   get html(): string {
     if (this.isEmpty || this.$source === null) {
@@ -249,7 +259,16 @@ export class RichText implements BaseRichText {
     if ('txt' in source) {
       return source.txt
     }
-    return memoizeProp(this, symb_html, () => markdownToHtml(source.md))
+    return memoizeProp(this, symb_html, () => markdownToPlainHtml(source.md))
+  }
+
+  /**
+   * Returns the html content like {@link RichText.html}, but Markdown is rendered by `render`:
+   * `markdownToHtml` from `@likec4/core/utils` also highlights code blocks.
+   * Not memoized.
+   */
+  renderHtml(render: MarkdownRenderer): string {
+    return this.isMarkdown ? render(this.md) : this.html
   }
 
   equals(other: unknown): boolean {
@@ -333,7 +352,11 @@ class RichTextWithRefs extends RichText {
   }
 
   override get html(): string {
-    return memoizeProp(this, symb_html, () => markdownToHtml(this.$source.md, this.resolveRef))
+    return memoizeProp(this, symb_html, () => markdownToPlainHtml(this.$source.md, this.resolveRef))
+  }
+
+  override renderHtml(render: MarkdownRenderer): string {
+    return render(this.$source.md, this.resolveRef)
   }
 
   override equals(other: unknown): boolean {

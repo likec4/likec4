@@ -60,6 +60,8 @@ export { PortalToContainer } from '../components/PortalToContainer'
 
 export { createSafeContextForActor } from '../hooks/safeContext'
 
+export { preloadCodeHighlighter } from '../hooks/useRichTextHtml'
+
 export { FramerMotionConfig } from '../context/FramerMotionConfig'
 
 export { ErrorBoundary, ErrorFallback } from '../components/ErrorFallback'
