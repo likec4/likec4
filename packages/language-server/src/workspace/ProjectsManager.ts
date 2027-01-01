@@ -48,7 +48,7 @@ import {
 } from 'remeda'
 import { joinURL, withoutTrailingSlash } from 'ufo'
 import { FileChangeType } from 'vscode-languageserver-protocol'
-import { isLikeC4Builtin } from '../likec4lib'
+import { isLikeC4Builtin, projectManifestText, projectManifestUri } from '../likec4lib'
 import { logger as mainLogger } from '../logger'
 import { AutoDispose } from '../utils'
 import {
@@ -703,15 +703,17 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
         return projects.some(project => project.isInScope(uri))
       })
       .map(doc => doc.uri)
+    // The documents that import from a changed project are linked again because of its manifest
+    const manifests = this.syncManifests()
     // If no documents are found, return early
-    if (docs.length === 0) {
+    if (docs.length === 0 && manifests.changed.length === 0 && manifests.deleted.length === 0) {
       logger.trace`no documents found for projects ${projects.map(p => p.id)}, skipping rebuild`
       return
     }
 
     logger.info`rebuild projects (documents: ${docs.length})`
     await this.services.workspace.DocumentBuilder
-      .update(docs, [], cancelToken)
+      .update([...docs, ...manifests.changed], manifests.deleted, cancelToken)
       .catch(error => {
         logger.warn('Failed to rebuild project', {
           error,
@@ -780,6 +782,56 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    */
   deploymentsOf(project: Project): ProjectElements {
     return this.likec4.likec4.DeploymentsIndex.of(project)
+  }
+
+  /**
+   * The texts of the manifests as the documents have them, by URI.
+   */
+  #manifests = new Map<string, string>()
+
+  /**
+   * Brings the manifests of the projects in line with the projects, see {@link projectManifestUri}.
+   * Returns the manifests to pass to `DocumentBuilder.update`: the new and the changed ones, and the ones
+   * of the projects that are gone.
+   *
+   * The documents of the new manifests are added here: the update takes a URI without a document
+   * for a file, and looks for it in the file system.
+   */
+  syncManifests(): { changed: URI[]; deleted: URI[] } {
+    const manifests = new Map(
+      this.projects.map(project => [
+        projectManifestUri(project.id).toString(),
+        projectManifestText(project.id, Object.keys(project.config.dependencies ?? {})),
+      ]),
+    )
+    const changed = [] as URI[]
+    const deleted = [] as URI[]
+    const { LangiumDocuments, LangiumDocumentFactory } = this.services.workspace
+    for (const [key, text] of manifests) {
+      if (this.#manifests.get(key) === text) {
+        continue
+      }
+      const uri = URI.parse(key)
+      if (!LangiumDocuments.hasDocument(uri)) {
+        LangiumDocuments.addDocument(LangiumDocumentFactory.fromString(text, uri))
+      }
+      changed.push(uri)
+    }
+    for (const uri of this.#manifests.keys()) {
+      if (!manifests.has(uri)) {
+        deleted.push(URI.parse(uri))
+      }
+    }
+    this.#manifests = manifests
+    return { changed, deleted }
+  }
+
+  /**
+   * The text of the manifest with the given URI, undefined for any other document.
+   * No file system has it: the document factory reads it here.
+   */
+  manifestText(uri: URI): string | undefined {
+    return this.#manifests.get(uri.toString())
   }
 
   /**

@@ -9,6 +9,7 @@ export const RESERVED_WORDS = [
   'self',
   'super',
   'likec4lib',
+  'likec4project',
   'global',
 ]
 

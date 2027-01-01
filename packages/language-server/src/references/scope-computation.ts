@@ -11,6 +11,7 @@ import {
 import { filter, forEachObj, groupBy, isNullish, isTruthy, pipe } from 'remeda'
 import { type LikeC4LangiumDocument, ast, streamInlineTags } from '../ast'
 import { iconRegistry, isBundledIconGroup } from '../generated/icons'
+import { isProjectManifest } from '../likec4lib'
 import { logWarnError } from '../logger'
 import { uniqueSingles } from '../utils'
 
@@ -44,10 +45,14 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
         likec4lib,
         deployments,
         diffs,
+        manifests,
       } = document.parseResult.value
 
       // Process library
       this.exportLibrary(likec4lib, docExports, document)
+
+      // The project and the names of its dependencies, for the project names of imports
+      this.exportProjectManifests(manifests, docExports, document)
 
       // Process specification
       this.exportSpecification(specifications, docExports, document)
@@ -183,6 +188,23 @@ export class LikeC4ScopeComputation extends DefaultScopeComputation {
       }
     } catch (e) {
       logWarnError(e)
+    }
+  }
+
+  private exportProjectManifests(
+    manifests: ast.ProjectManifest[] | undefined,
+    docExports: AstNodeDescription[],
+    document: LikeC4LangiumDocument,
+  ) {
+    // A manifest written in a source file declares nothing
+    if (isNullish(manifests) || !isProjectManifest(document.uri)) {
+      return
+    }
+    for (const manifest of manifests) {
+      docExports.push(this.descriptions.createDescription(manifest, manifest.name, document))
+      for (const dependency of manifest.dependencies) {
+        docExports.push(this.descriptions.createDescription(dependency, dependency.name, document))
+      }
     }
   }
 

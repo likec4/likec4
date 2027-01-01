@@ -310,7 +310,8 @@ export class LikeC4CompletionProvider extends DefaultCompletionProvider {
     keyword: GrammarAST.Keyword,
     acceptor: CompletionAcceptor,
   ): MaybePromise<void> {
-    if (!this.filterKeyword(context, keyword)) {
+    // `likec4project` is for the documents the language server keeps for the projects, nobody writes it
+    if (keyword.value === 'likec4project' || !this.filterKeyword(context, keyword)) {
       return
     }
 

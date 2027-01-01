@@ -1,8 +1,6 @@
-import type { ProjectId } from '@likec4/core'
 import type { ast } from '../ast'
 import type { LikeC4Services } from '../module'
 import { type ValidationCheck, AstUtils } from 'langium'
-import { projectIdFrom } from '../utils'
 import { tryOrLog } from './_shared'
 
 const { getDocument } = AstUtils
@@ -10,16 +8,9 @@ const { getDocument } = AstUtils
 export const checkImportsFromPoject = (services: LikeC4Services): ValidationCheck<ast.ImportsFromPoject> => {
   const projects = services.shared.workspace.ProjectsManager
   return tryOrLog((el, accept) => {
-    if (!projects.all.includes(el.project as ProjectId)) {
-      accept('error', 'Imported project not found', {
-        node: el,
-        property: 'project',
-      })
-      return
-    }
-    const doc = getDocument(el)
-    const projectId = projectIdFrom(doc)
-    if (el.project === projectId) {
+    // An unknown name is reported by the linker, the name is a reference
+    const consumer = projects.ownerOf(getDocument(el))
+    if (consumer.dependency(el.project.$refText) === consumer) {
       accept('error', 'Imported project cannot be the same as the current project', {
         node: el,
         property: 'project',

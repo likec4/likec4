@@ -50,8 +50,8 @@ describe('import checks', () => {
     `)
     expect.soft(diagnostics).toHaveLength(2)
     expect(diagnostics).toMatchObject([
-      { severity: 1, message: `Could not resolve reference to Element named 'c1'.` },
       { severity: 1, message: 'Imported project not found' },
+      { severity: 1, message: `Could not resolve reference to Element named 'c1'.` },
     ])
   })
 

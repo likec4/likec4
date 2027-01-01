@@ -12,7 +12,7 @@ import { type ProjectId, nonNullable } from '@likec4/core'
 export function* streamImports(doc: LikeC4LangiumDocument): Generator<[ProjectId, ast.Imported]> {
   const imports = doc.parseResult.value.imports ?? []
   for (const importsFromPoject of imports) {
-    const project = importsFromPoject.project as ProjectId
+    const project = importsFromPoject.project.$refText as ProjectId
     let imported = importsFromPoject.imports as ast.Imported | undefined
     while (imported) {
       yield [project, imported] as const

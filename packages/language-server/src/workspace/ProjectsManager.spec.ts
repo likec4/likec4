@@ -8,8 +8,9 @@
 import type { LikeC4ProjectJsonConfig } from '@likec4/config'
 import type { Fqn, ProjectId } from '@likec4/core'
 import type { LogRecord } from '@likec4/log'
+import type { LikeC4LangiumDocument } from '../ast'
 import { configureLogger, getNoopSink } from '@likec4/log'
-import { TextDocument, UriUtils } from 'langium'
+import { DocumentState, TextDocument, UriUtils } from 'langium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { URI } from 'vscode-uri'
 import { createMultiProjectTestServices, mockMethod } from '../test'
@@ -1460,6 +1461,100 @@ describe('ProjectsManager', () => {
 
       expect(one.dependency('common')?.exports.map(el => el.name).toArray()).toEqual(['api', 'db'])
       expect(one.exports.toArray()).toEqual([])
+    })
+  })
+
+  describe('project name of an import', () => {
+    const spec = `
+      specification {
+        element component
+      }
+    `
+    const messages = (doc: LikeC4LangiumDocument) =>
+      doc.diagnostics?.map(d => typeof d.message === 'string' ? d.message : d.message.value) ?? []
+
+    it('is linked by the name from dependencies', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument, validateAll } = t
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('libs/shared') })
+      await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { common: '../libs/shared' } },
+        ...folderAt('one'),
+      })
+      await addDocument('libs/shared/model.c4', `${spec} model { component api }`)
+      const doc = await addDocument(
+        'one/model.c4',
+        `import { api } from 'common'
+         ${spec}
+         model {
+           component web {
+             -> api
+           }
+         }`,
+      )
+      const { errors } = await validateAll()
+      expect(errors).toEqual([])
+
+      const [imports] = doc.parseResult.value.imports
+      expect(imports?.project.ref?.$type).toBe('ProjectDependency')
+      expect(imports?.imports.imported.ref?.name).toBe('api')
+    })
+
+    it('prefers the name from dependencies to a project with this name', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument, validateAll } = t
+
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('shared') })
+      await projectsManager.registerProject({ config: { name: 'next' }, ...folderAt('next') })
+      await projectsManager.registerProject({
+        config: { name: 'one', dependencies: { shared: '../next' } },
+        ...folderAt('one'),
+      })
+      await addDocument('shared/model.c4', `${spec} model { component old }`)
+      await addDocument('next/model.c4', `${spec} model { component fresh }`)
+      const fresh = await addDocument('one/fresh.c4', `import { fresh } from 'shared'`)
+      const old = await addDocument('one/old.c4', `import { old } from 'shared'`)
+      await validateAll()
+
+      expect(messages(fresh)).toEqual([])
+      expect(messages(old)).toEqual([`Could not resolve reference to Element named 'old'.`])
+    })
+
+    it('is linked again when the project appears and goes, without a change of the document', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
+      // registering a project rebuilds its documents: the text is read again, and the test services have no file system
+      const addOpenDocument = async (path: string, text: string) => {
+        const doc = await addDocument(path, text)
+        services.shared.workspace.TextDocuments?.set(TextDocument.create(doc.uri.toString(), 'likec4', 1, text))
+        return doc
+      }
+
+      await projectsManager.registerProject({ config: { name: 'one' }, ...folderAt('one') })
+      const doc = await addDocument('one/model.c4', `import { api } from 'shared'`)
+      await addOpenDocument('libs/shared/model.c4', `${spec} model { component api }`)
+      await validateAll()
+      expect(messages(doc)).toEqual([
+        'Imported project not found',
+        `Could not resolve reference to Element named 'api'.`,
+      ])
+      const rebuilt = vi.fn<(uri: string) => void>()
+      services.shared.workspace.DocumentBuilder.onDocumentPhase(DocumentState.Parsed, built => rebuilt(built.uri.path))
+
+      // the project the document names is registered
+      await projectsManager.registerProject({ config: { name: 'shared' }, ...folderAt('libs/shared') })
+      expect(messages(doc)).toEqual([])
+      // the document is linked again, not parsed: only the documents of the registered project are
+      expect(rebuilt).toHaveBeenCalledWith('/test/workspace/src/libs/shared/model.c4')
+      expect(rebuilt).not.toHaveBeenCalledWith('/test/workspace/src/one/model.c4')
+
+      // and gets another name
+      await projectsManager.registerProject({ config: { name: 'renamed' }, ...folderAt('libs/shared') })
+      expect(messages(doc)).toEqual([
+        'Imported project not found',
+        `Could not resolve reference to Element named 'api'.`,
+      ])
     })
   })
 

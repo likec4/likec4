@@ -16,7 +16,8 @@ entry LikeC4Grammar:
     globals+=Globals |
     deployments+=ModelDeployments  |
     diffs+=ModelDiff |
-    likec4lib+=LikeC4Lib
+    likec4lib+=LikeC4Lib |
+    manifests+=ProjectManifest
   )*
 ;
 
@@ -30,6 +31,20 @@ LikeC4Lib:
 
 LibIcon:
   name=IconId;
+
+// Projects -------------------------------------
+// Not written by hand: the language server keeps a document with it for every project (see `likec4lib.ts`),
+// so the project name of an import is a reference and follows the projects as they change.
+ProjectManifest:
+  'likec4project' name=String '{'
+    (dependencies+=ProjectDependency)*
+  '}';
+
+// A name the project gave to another project, in `dependencies` of its config
+ProjectDependency:
+  name=String;
+
+type ImportSource = ProjectManifest | ProjectDependency;
 
 // Specification -------------------------------------
 
@@ -108,7 +123,7 @@ SpecificationRelationshipStringProperty:
 // Imports -------------------------------------
 
 ImportsFromPoject:
-  'import' ( '{' imports=Imported '}' | imports=Imported) 'from' project=String ';'?
+  'import' ( '{' imports=Imported '}' | imports=Imported) 'from' project=[ImportSource:String] ';'?
 ;
 
 Imported:

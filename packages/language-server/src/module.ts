@@ -55,6 +55,7 @@ import {
 import { LikeC4ModelChanges } from './model-change/ModelChanges'
 import { LikeC4ModelDiffs, LikeC4ModelEdits, LikeC4RemovalImpact, trackClientCapabilities } from './model-diff'
 import {
+  LikeC4Linker,
   LikeC4NameProvider,
   LikeC4ScopeComputation,
   LikeC4ScopeProvider,
@@ -196,6 +197,7 @@ export interface LikeC4AddedServices {
     CodeActionProvider: LikeC4CodeActionProvider
   }
   references: {
+    Linker: LikeC4Linker
     NameProvider: LikeC4NameProvider
     ScopeComputation: LikeC4ScopeComputation
     ScopeProvider: LikeC4ScopeProvider
@@ -267,6 +269,7 @@ export function createLikeC4Module(
       CodeActionProvider: bind(LikeC4CodeActionProvider),
     },
     references: {
+      Linker: bind(LikeC4Linker),
       NameProvider: bind(LikeC4NameProvider),
       ScopeComputation: bind(LikeC4ScopeComputation),
       ScopeProvider: bind(LikeC4ScopeProvider),

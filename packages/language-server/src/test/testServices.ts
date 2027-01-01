@@ -275,7 +275,8 @@ export async function createMultiProjectTestServices<const Projects extends Reco
     }
   }
 
-  for (const [name, files] of entries(data)) {
+  // Projects first, as at the start of a workspace: registering a project builds the documents that are there
+  for (const name of Object.keys(data)) {
     const folderUri = UriUtils.joinPath(URI.parse(workspace), 'src', name)
     await services.shared.workspace.ProjectsManager.registerProject({
       config: {
@@ -284,6 +285,9 @@ export async function createMultiProjectTestServices<const Projects extends Reco
       },
       folderUri,
     })
+  }
+
+  for (const [name, files] of entries(data)) {
     // @ts-ignore
     projects[name] = {} as any
 

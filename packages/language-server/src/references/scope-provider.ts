@@ -22,6 +22,7 @@ import {
   isFqnRefInsideModel,
   isLikeC4LangiumDocument,
 } from '../ast'
+import { projectManifestUri } from '../likec4lib'
 import { logWarnError } from '../logger'
 import { streamImports } from '../model/parser/ImportsParser'
 import { projectIdFrom } from '../utils'
@@ -89,10 +90,14 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
         return this.scopeForStrictFqnRef(container)
       }
 
+      if (ast.isImportsFromPoject(container)) {
+        return this.scopeForImportSource(container)
+      }
+
       if (ast.isImported(container)) {
-        // Project ID here is the project we import from, not the project of the document
-        const projectId = projectIdFrom(container)
-        return scope(this.projectOf(projectId).elements.roots())
+        // The name is the one the importing project knows the other project by
+        const source = this.projects.ownerOf(getDocument(container)).dependency(projectIdFrom(container))
+        return source ? scope(source.exports) : EMPTY_SCOPE
       }
 
       if (ast.isTagRef(container)) {
@@ -115,6 +120,23 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
       logWarnError(e)
       return EMPTY_SCOPE
     }
+  }
+
+  /**
+   * Scope for the project name in `import … from 'name'`: the names the importing project gave
+   * to its dependencies, then the projects of the workspace. The first one with the name is taken,
+   * so a dependency goes before a project with the same name.
+   *
+   * The candidates are declared by the documents of the projects (see `projectManifestUri`),
+   * so the import is linked again when the projects change.
+   */
+  protected scopeForImportSource(container: ast.ImportsFromPoject): Scope {
+    const consumer = this.projects.ownerOf(getDocument(container))
+    return scope(
+      this.indexManager
+        .allElements(ast.ProjectDependency.$type, new Set([projectManifestUri(consumer.id).toString()]))
+        .concat(this.indexManager.allElements(ast.ProjectManifest.$type)),
+    )
   }
 
   /**

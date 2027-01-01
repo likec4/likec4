@@ -1,7 +1,7 @@
-import type { AstNode, LangiumDocument, ParseResult, TextDocument, URI } from 'langium'
+import type { AstNode, Cancellation, LangiumDocument, Mutable, ParseResult, TextDocument, URI } from 'langium'
 import type { LikeC4SharedServices } from '../module'
 import type { ProjectsManager } from './ProjectsManager'
-import { DefaultLangiumDocumentFactory } from 'langium'
+import { DefaultLangiumDocumentFactory, DocumentState } from 'langium'
 
 /**
  * Creates documents that know their project.
@@ -26,6 +26,37 @@ export class LikeC4DocumentFactory extends DefaultLangiumDocumentFactory {
       get: () => this.projects.ownerOf(document).id,
       enumerable: true,
     })
+    return document
+  }
+
+  /**
+   * The text of a project manifest is kept by the projects, no file system has it
+   */
+  protected override async getInitialText(
+    uri: URI,
+    cancellationToken: Cancellation.CancellationToken,
+  ): Promise<string> {
+    return this.projects.manifestText(uri) ?? await super.getInitialText(uri, cancellationToken)
+  }
+
+  override async update<T extends AstNode = AstNode>(
+    document: Mutable<LangiumDocument<T>>,
+    cancellationToken: Cancellation.CancellationToken,
+  ): Promise<LangiumDocument<T>> {
+    const text = this.projects.manifestText(document.uri)
+    if (text === undefined) {
+      return await super.update(document, cancellationToken)
+    }
+    // Same as the base class does, with the text taken from the projects
+    if (document.parseResult.value.$cstNode?.root.fullText !== text) {
+      Object.defineProperty(document, 'textDocument', {
+        get: this.createTextDocumentGetter(document.uri, text),
+        configurable: true,
+      })
+      document.parseResult = await this.parseAsync(document.uri, text, cancellationToken)
+      ;(document.parseResult.value as Mutable<AstNode>).$document = document
+    }
+    document.state = DocumentState.Parsed
     return document
   }
 

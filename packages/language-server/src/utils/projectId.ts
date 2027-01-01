@@ -26,7 +26,7 @@ export function projectIdFrom(value: AstNode | LangiumDocument | ast.ImportsFrom
     invariant(ast.isImportsFromPoject(value))
   }
   if (ast.isImportsFromPoject(value)) {
-    return value.project as ProjectId
+    return value.project.$refText as ProjectId
   }
   const doc = isAstNode(value) ? AstUtils.getDocument(value) : value
   if (!doc.likec4ProjectId) {

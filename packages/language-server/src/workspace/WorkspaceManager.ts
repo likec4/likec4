@@ -148,6 +148,14 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
         this.documentFactory.fromString(BuiltIn.Content, URI.parse(BuiltIn.Uri)),
       )
 
+      // Add the manifests of the projects
+      for (const uri of projectsManager.syncManifests().changed) {
+        const manifest = this.langiumDocuments.getDocument(uri)
+        if (manifest) {
+          documents.push(manifest)
+        }
+      }
+
       // Add documents to Langium workspace and assign project IDs
       for (const doc of documents) {
         this.saveAddDocument(doc)
@@ -262,8 +270,9 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
   public async rebuildAll(cancelToken?: Cancellation.CancellationToken): Promise<void> {
     this.forceCleanCaches()
     const uris = this.services.workspace.LangiumDocuments.userDocuments.map(doc => doc.uri)
+    const manifests = this.services.workspace.ProjectsManager.syncManifests()
     this.#logger.info('invalidate and rebuild all {docs} documents', { docs: uris.length })
-    await this.documentBuilder.update(uris, [], cancelToken)
+    await this.documentBuilder.update([...uris, ...manifests.changed], manifests.deleted, cancelToken)
   }
 
   public get workspaceUri(): URI {
