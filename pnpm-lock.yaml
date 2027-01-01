@@ -618,8 +618,8 @@ catalogs:
       specifier: ^2.2.7
       version: 2.2.7
     tinyrainbow:
-      specifier: ^3.2.0
-      version: 3.2.0
+      specifier: ^3.2.1
+      version: 3.2.1
     ufo:
       specifier: 1.6.4
       version: 1.6.4
@@ -1906,7 +1906,7 @@ importers:
         version: 4.3.0
       tinyrainbow:
         specifier: catalog:utils
-        version: 3.2.0
+        version: 3.2.1
       type-fest:
         specifier: ^6.0.3
         version: 6.0.3
@@ -2360,7 +2360,7 @@ importers:
         version: 4.1.1
       tinyrainbow:
         specifier: catalog:utils
-        version: 3.2.0
+        version: 3.2.1
       tsdown:
         specifier: catalog:tsdown
         version: 0.23.13(@tsdown/css@0.23.13)(@volar/typescript@2.4.28(typescript@6.0.3))(tsrs@7.1.2)(tsx@4.23.18)(typescript@6.0.3)
@@ -2610,7 +2610,7 @@ importers:
         version: 2.2.7
       tinyrainbow:
         specifier: catalog:utils
-        version: 3.2.0
+        version: 3.2.1
       tsdown:
         specifier: catalog:tsdown
         version: 0.23.13(@tsdown/css@0.23.13)(@volar/typescript@2.4.28(typescript@6.0.3))(tsrs@7.1.2)(tsx@4.23.18)(typescript@6.0.3)
@@ -2765,7 +2765,7 @@ importers:
         version: 4.3.0
       tinyrainbow:
         specifier: catalog:utils
-        version: 3.2.0
+        version: 3.2.1
       vscode-jsonrpc:
         specifier: 10.0.2
         version: 10.0.2
@@ -3120,7 +3120,7 @@ importers:
         version: 4.1.1
       tinyrainbow:
         specifier: catalog:utils
-        version: 3.2.0
+        version: 3.2.1
       type-fest:
         specifier: ^6.0.3
         version: 6.0.3
@@ -9741,8 +9741,8 @@ packages:
   tinyps@0.5.2:
     resolution: {integrity: sha512-sYhvdbpuo2rGE7u/jPUMiZz4H2LCaOodUtRD9ot4DLNFQbr884g9zozoJnxLI+1r4hXqWkmdHUl8Yig2Rllxxw==}
 
-  tinyrainbow@3.2.0:
-    resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
+  tinyrainbow@3.2.1:
+    resolution: {integrity: sha512-r3yUlyWK2Y942xGPwo7OOb0Qsb6/XtFfcyZxbCbvHjhg5BsyjbWwaWIrubnOprzT22aJQo5JgC4ChRlg6AscgA==}
     engines: {node: '>=14.0.0'}
 
   to-regex-range@5.0.1:
@@ -13603,7 +13603,7 @@ snapshots:
       '@vitest/spy': 4.1.12
       '@vitest/utils': 4.1.12
       chai: 6.3.0
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
 
   '@vitest/mocker@4.1.12(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))':
     dependencies:
@@ -13623,7 +13623,7 @@ snapshots:
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
 
   '@vitest/runner@4.1.12':
     dependencies:
@@ -13647,7 +13647,7 @@ snapshots:
       pathe: 2.0.3
       sirv: 3.0.2
       tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
       vitest: 4.1.12(@types/node@22.20.8)(@vitest/ui@4.1.12)(vite@8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@types/node'
@@ -13661,7 +13661,7 @@ snapshots:
       pathe: 2.0.3
       sirv: 3.0.2
       tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
       vitest: 4.1.12(@types/node@24.12.4)(@vitest/ui@4.1.12)(vite@8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@types/node'
@@ -13671,7 +13671,7 @@ snapshots:
     dependencies:
       '@vitest/pretty-format': 4.1.12
       convert-source-map: 2.0.0
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
 
   '@volar/kit@2.4.28(typescript@6.0.3)':
     dependencies:
@@ -17180,7 +17180,7 @@ snapshots:
 
   tinyps@0.5.2: {}
 
-  tinyrainbow@3.2.0: {}
+  tinyrainbow@3.2.1: {}
 
   to-regex-range@5.0.1:
     dependencies:
@@ -17612,7 +17612,7 @@ snapshots:
       tinybench: 2.9.0
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
       vite: 8.4.2(@types/node@22.20.8)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
@@ -17640,7 +17640,7 @@ snapshots:
       tinybench: 2.9.0
       tinyexec: 1.6.0
       tinyglobby: 0.2.17
-      tinyrainbow: 3.2.0
+      tinyrainbow: 3.2.1
       vite: 8.4.2(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
