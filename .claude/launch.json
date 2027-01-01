@@ -6,7 +6,8 @@
       "runtimeExecutable": "pnpm",
       "cwd": "${workspaceFolder}/packages/likec4-spa",
       "runtimeArgs": [
-        "dev"
+        "dev",
+        "--verbose"
       ],
       "port": 5173
     },

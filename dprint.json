@@ -68,8 +68,8 @@
   "malva": {},
   "markup": {},
   "plugins": [
-    "npm:@dprint/typescript@0.104.1",
-    "npm:@dprint/json@0.28.3",
+    "npm:@dprint/typescript@0.104.2",
+    "npm:@dprint/json@0.28.4",
     "npm:@dprint/markdown@0.31.1",
     "npm:@dprint/toml@0.11.3",
     "npm:dprint-plugin-malva@0.16.2",
