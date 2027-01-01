@@ -1,7 +1,13 @@
+import type {
+  CancellationToken,
+  Position,
+  Range,
+  RenameParams,
+  TextDocumentPositionParams,
+} from 'vscode-languageserver'
 import type { LikeC4Services } from '../module'
-import { type LangiumDocument, CstUtils } from 'langium'
+import { type LangiumDocument, type MaybePromise, CstUtils } from 'langium'
 import { DefaultRenameProvider } from 'langium/lsp'
-import type { CancellationToken, RenameParams } from 'vscode-languageserver'
 import { type TextEdit, type WorkspaceEdit, TextEdit as TextEditFactory } from 'vscode-languageserver-types'
 import { ast } from '../ast'
 import { projectIdFrom } from '../utils'
@@ -12,6 +18,37 @@ export class LikeC4RenameProvider extends DefaultRenameProvider {
   constructor(services: LikeC4Services) {
     super(services)
     this.likec4Services = services
+  }
+
+  override prepareRename(
+    document: LangiumDocument,
+    params: TextDocumentPositionParams,
+    cancelToken?: CancellationToken,
+  ): MaybePromise<Range | undefined> {
+    if (this.isDeclaredInConfig(document, params.position)) {
+      return undefined
+    }
+    return super.prepareRename(document, params, cancelToken)
+  }
+
+  /**
+   * The name of a project and the name of a dependency are declared in a config.
+   * For linking they are in a project manifest, a document kept in memory, and a rename
+   * would edit that document and not the config.
+   */
+  protected isDeclaredInConfig(document: LangiumDocument, position: Position): boolean {
+    const rootNode = document.parseResult.value.$cstNode
+    if (!rootNode) {
+      return false
+    }
+    // the same node the default rename takes
+    const leafNode = CstUtils.findDeclarationNodeAtOffset(
+      rootNode,
+      document.textDocument.offsetAt(position),
+      this.grammarConfig.nameRegexp,
+    )
+    return !!leafNode && this.references.findDeclarations(leafNode)
+      .some(target => ast.isProjectManifest(target) || ast.isProjectDependency(target))
   }
 
   /**
@@ -26,6 +63,9 @@ export class LikeC4RenameProvider extends DefaultRenameProvider {
     params: RenameParams,
     cancelToken?: CancellationToken,
   ): Promise<WorkspaceEdit | undefined> {
+    if (this.isDeclaredInConfig(document, params.position)) {
+      return undefined
+    }
     const rootNode = document.parseResult.value.$cstNode
     const offset = document.textDocument.offsetAt(params.position)
     const leafNode = rootNode ? CstUtils.findLeafNodeAtOffset(rootNode, offset) : undefined

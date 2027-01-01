@@ -37,6 +37,7 @@ import {
   LikeC4DocumentLinkProvider,
   LikeC4DocumentSymbolProvider,
   LikeC4HoverProvider,
+  LikeC4ReferencesProvider,
   LikeC4RenameProvider,
   LikeC4SemanticTokenProvider,
 } from './lsp'
@@ -184,6 +185,7 @@ export interface LikeC4AddedServices {
     LastSeen: LastSeenArtifacts
   }
   lsp: {
+    ReferencesProvider: LikeC4ReferencesProvider
     RenameProvider: LikeC4RenameProvider
     CompletionProvider: LikeC4CompletionProvider
     DefinitionProvider: LikeC4DefinitionProvider
@@ -256,6 +258,7 @@ export function createLikeC4Module(
       LastSeen: bind(LastSeenArtifacts),
     },
     lsp: {
+      ReferencesProvider: bind(LikeC4ReferencesProvider),
       RenameProvider: bind(LikeC4RenameProvider),
       CompletionProvider: bind(LikeC4CompletionProvider),
       DefinitionProvider: bind(LikeC4DefinitionProvider),
