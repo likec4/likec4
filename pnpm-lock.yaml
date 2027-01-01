@@ -471,7 +471,7 @@ catalogs:
       specifier: 2.0.1
       version: 2.0.1
     '@react-hookz/web':
-      specifier: ^26.1.1
+      specifier: ^26.1.4
       version: 26.1.4
     '@tabler/icons-react':
       specifier: 3.53.0
