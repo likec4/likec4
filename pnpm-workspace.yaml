@@ -62,28 +62,28 @@ catalog:
   "@changesets/cli": ^3.0.3
   '@chenglou/pretext': 1.0.0
   "@dagrejs/dagre": 1.1.8
-  "@fontsource-variable/ibm-plex-sans": ^5.3.1
+  "@fontsource-variable/ibm-plex-sans": ^6.0.3
   '@material-symbols/svg-400': ^0.48.0
   '@types/fontkit': ^2.0.9
   "@types/node": ~22.20.8
   "@types/pako": ^2.0.4
-  dprint: ^0.66.3
+  dprint: ^0.67.2
   fontkit: 2.0.4
   graphology: ^0.26.0
   graphology-dag: ^0.4.1
   graphology-types: ^0.24.8
-  mdast-util-to-hast: 13.2.1
+  mdast-util-to-hast: 13.2.2
   memfs: ^4.80.1
   nano-staged: ^1.0.2
-  oxlint: 1.97.0
-  oxlint-tsgolint: 7.0.2009
+  oxlint: 1.100.0
+  oxlint-tsgolint: 7.1.2000
   pako: ^2.2.0
   playwright: 1.65.1
   rehype-prism-plus: 2.0.2
   skills-ref: 0.1.5
-  tsrs: 7.1.0-beta.tsrs5
-  tsx: 4.23.15
-  turbo: 2.11.14
+  tsrs: 7.1.2
+  tsx: 4.23.18
+  turbo: 2.11.19
   typescript: 6.0.3
   wawoff2: 2.0.1
   wireit: 0.14.13
@@ -124,15 +124,15 @@ catalogs:
     "@cloudflare/vite-plugin": 1.70.2
     wrangler: 4.168.0
   css:
-    "@pandacss/dev": ^2.6.0
-    "@pandacss/preset-base": ^2.6.0
-    "@pandacss/preset-panda": ^2.6.0
+    "@pandacss/dev": ^2.8.0
+    "@pandacss/preset-base": ^2.8.0
+    "@pandacss/preset-panda": ^2.8.0
     "@radix-ui/colors": ^3.0.0
-    "@pandacss/types": ^2.6.0
-    "@tailwindcss/vite": ^4.3.2
+    "@pandacss/types": ^2.8.0
+    "@tailwindcss/vite": 4.3.5
     postcss: 8.5.35
-    tailwindcss: ^4.3.2
-    postcss-import: ^17.0.0
+    tailwindcss: 4.3.5
+    postcss-import: ^17.0.1
   esbuild:
     esbuild: 0.28.2
     esbuild-plugins-node-modules-polyfill: 1.8.3
@@ -171,7 +171,7 @@ catalogs:
     "@floating-ui/dom": ^1.8.1
     "@nanostores/media-query": 0.1.2
     "@nanostores/react": 2.0.1
-    "@react-hookz/web": ^26.1.1
+    "@react-hookz/web": ^26.1.4
     "@tabler/icons-react": 3.53.0
     "@types/react": 19.3.3
     "@types/react-dom": 19.3.0
@@ -196,10 +196,10 @@ catalogs:
     "@tanstack/router-vite-plugin": 1.167.49
   tsdown:
     "@rolldown/plugin-node-polyfills": ^1.0.4
-    tsdown: ^0.23.10
+    tsdown: ^0.23.13
     "@tsdown/css": ^0.23.13
-    rolldown: ^1.5.0
-    oxc-transform-react: ^0.158.0
+    rolldown: ^1.6.0
+    oxc-transform-react: ^0.164.0
   utils:
     "@logtape/logtape": ^2.4.3
     "@lume/kiwi": ^0.4.4
@@ -322,3 +322,13 @@ minimumReleaseAgeExclude:
   - rolldown-plugin-dts@0.31.0
   - rolldown@1.5.0
   - tsdown@0.23.10
+  - "@fontsource-variable/ibm-plex-sans@6.0.3"
+  - "@tsrs/darwin-arm64@7.1.2"
+  - "@tsrs/darwin-x64@7.1.2"
+  - "@tsrs/linux-arm64-gnu@7.1.2"
+  - "@tsrs/linux-arm64-musl@7.1.2"
+  - "@tsrs/linux-x64-gnu@7.1.2"
+  - "@tsrs/linux-x64-musl@7.1.2"
+  - "@tsrs/win32-arm64@7.1.2"
+  - "@tsrs/win32-x64@7.1.2"
+  - tsrs@7.1.2
