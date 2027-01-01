@@ -3,19 +3,30 @@
 import type { ProjectId } from '@likec4/core'
 import type { OutputLogger } from '../useExtensionLogger'
 import type { RpcClient } from './types'
+import { delay } from '@likec4/core/utils'
 import * as vscode from 'vscode'
 import { Likec4CliNotFoundError } from '../likec4CliNotFoundError'
 import { version as extensionVersion } from '../meta'
 import { isLikeC4Source } from '../utils'
 
 /**
+ * Time for the export session to apply the saved files.
+ * Its file watcher batches changes for up to 200ms (see `ChokidarFileSystemWatcher`).
+ */
+const SAVED_FILES_DELAY_MS = 300
+
+/**
  * Persist dirty LikeC4 documents so CLI export sees the same model as the preview/editor.
+ * Waits for the export session to apply them, returns at once if nothing was saved.
  * @throws If any `TextDocument.save()` resolves to `false`.
  */
 export async function saveDirtyLikeC4Documents(): Promise<void> {
   const dirty = vscode.workspace.textDocuments.filter(
     (doc) => doc.isDirty && !doc.isUntitled && isLikeC4Source(doc.fileName),
   )
+  if (dirty.length === 0) {
+    return
+  }
   const results = await Promise.all(dirty.map(async (doc) => ({
     uri: doc.uri.toString(),
     saved: await doc.save(),
@@ -26,6 +37,7 @@ export async function saveDirtyLikeC4Documents(): Promise<void> {
       `Failed to save dirty LikeC4 document(s) before export: ${failed.map((f) => f.uri).join(', ')}`,
     )
   }
+  await delay(SAVED_FILES_DELAY_MS)
 }
 
 export function resolveWorkspaceFolder(

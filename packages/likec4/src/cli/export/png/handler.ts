@@ -158,8 +158,8 @@ export function pngCmd(yargs: Argv) {
       await ensureReact()
       await ensurePlaywright()
       const theme = args.theme ?? (args.dark ? 'dark' : 'light')
+      const config = await resolveImageExportConfig(args, createLikeC4Logger('c4:export'))
       if (args.session) {
-        const config = await resolveImageExportConfig(args, createLikeC4Logger('c4:export'))
         await runExportSession(
           {
             path: config.path,
@@ -177,7 +177,7 @@ export function pngCmd(yargs: Argv) {
       }
       await pngHandler(
         {
-          ...await resolveImageExportConfig(args, createLikeC4Logger('c4:export')),
+          ...config,
           output: args.outdir,
           project: args.project,
           timeoutMs: args.timeout * 1000,
