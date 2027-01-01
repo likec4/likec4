@@ -25,7 +25,11 @@ export { ast }
 
 declare module 'langium' {
   export interface LangiumDocument {
-    likec4ProjectId?: c4.ProjectId
+    /**
+     * The id of the project that owns the document.
+     * Defined by `LikeC4DocumentFactory` and read from the projects, do not assign it.
+     */
+    readonly likec4ProjectId?: c4.ProjectId
   }
 
   export interface AstNodeDescription {
@@ -322,7 +326,7 @@ type LikeC4GrammarDocument = Omit<LangiumDocument<LikeC4Grammar>, 'diagnostics'>
 
 export interface LikeC4LangiumDocument extends LikeC4GrammarDocument, Partial<LikeC4DocumentProps> {
   diagnostics?: Array<LikeC4DocumentDiagnostic>
-  likec4ProjectId?: c4.ProjectId
+  readonly likec4ProjectId: c4.ProjectId
   likec4Parser?: DocumentParser
 }
 
@@ -359,7 +363,7 @@ export function isLikeC4PropKey<T>(key: T): key is T & keyof LikeC4DocumentProps
 export interface ParsedLikeC4LangiumDocument extends LikeC4GrammarDocument, LikeC4DocumentProps {
   state: DocumentState.IndexedReferences | DocumentState.Linked | DocumentState.Validated
   diagnostics?: Array<LikeC4DocumentDiagnostic>
-  likec4ProjectId: c4.ProjectId
+  readonly likec4ProjectId: c4.ProjectId
   likec4Parser: DocumentParser
 }
 

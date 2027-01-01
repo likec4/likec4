@@ -74,6 +74,7 @@ import {
   IndexManager,
   LangiumDocuments,
   LikeC4DocumentBuilder,
+  LikeC4DocumentFactory,
   LikeC4WorkspaceManager,
   MemoryUnstorage,
   ProjectsManager,
@@ -149,6 +150,7 @@ function createLikeC4SharedModule(context: LikeC4SharedModuleContext): Module<
     workspace: {
       Cache: services => services.workspace.workspaceCache(DocumentState.Validated),
       IndexManager: services => new IndexManager(services),
+      LangiumDocumentFactory: services => new LikeC4DocumentFactory(services),
       LangiumDocuments: services => new LangiumDocuments(services),
       ProjectsManager: services => new ProjectsManager(services, context.workspaceSettings),
       WorkspaceManager: services => new LikeC4WorkspaceManager(services),

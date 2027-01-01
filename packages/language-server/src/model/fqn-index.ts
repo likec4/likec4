@@ -44,7 +44,6 @@ import { type LangiumDocuments, ProjectsManager } from '../workspace'
 const isIndexableElement = isAnyOf(ast.isElement, ast.isExtendElement)
 
 export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
-  protected projects: ProjectsManager
   protected langiumDocuments: LangiumDocuments
   protected documentCache: SimpleCache<string, DocumentFqnIndex>
   protected workspaceCache: ContextCache<ProjectId, string, AstNodeDescriptionWithFqn[]>
@@ -60,7 +59,6 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
   ) {
     super(services.shared)
     this.langiumDocuments = services.shared.workspace.LangiumDocuments
-    this.projects = services.shared.workspace.ProjectsManager
 
     this.onDispose(
       this.documentCache = new SimpleCache(),
@@ -83,9 +81,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
             this.documentCache.set(doc.textDocument.uri, this.createDocumentIndex(doc))
 
             // Clear workspace cache for this document's project
-            if (doc.likec4ProjectId) {
-              this.clearWorkspaceCache(doc.likec4ProjectId)
-            }
+            this.clearWorkspaceCache(doc.likec4ProjectId)
           }
         },
       ),
@@ -291,7 +287,7 @@ export class FqnIndex<AstNd = ast.Element> extends AutoDispose {
     if (rootElements.length === 0) {
       return DocumentFqnIndex.EMPTY
     }
-    const projectId = document.likec4ProjectId ?? this.projects.ownerProjectId(document)
+    const projectId = document.likec4ProjectId
     const root = new Array<AstNodeDescriptionWithFqn>()
     const children = new MultiMap<Fqn, AstNodeDescriptionWithFqn>()
     const descendants = new MultiMap<Fqn, AstNodeDescriptionWithFqn>()

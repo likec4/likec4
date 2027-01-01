@@ -260,9 +260,9 @@ export class LikeC4WorkspaceManager extends DefaultWorkspaceManager {
   }
 
   public async rebuildAll(cancelToken?: Cancellation.CancellationToken): Promise<void> {
-    const uris = this.services.workspace.LangiumDocuments.resetProjectIds()
-    this.#logger.info('invalidate and rebuild all {docs} documents', { docs: uris.length })
     this.forceCleanCaches()
+    const uris = this.services.workspace.LangiumDocuments.userDocuments.map(doc => doc.uri)
+    this.#logger.info('invalidate and rebuild all {docs} documents', { docs: uris.length })
     await this.documentBuilder.update(uris, [], cancelToken)
   }
 

@@ -1264,6 +1264,57 @@ describe('ProjectsManager', () => {
     })
   })
 
+  describe('project of a document', () => {
+    it('follows the projects without a rebuild', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
+      // not added to the workspace, so nothing rebuilds or reads it again
+      const doc = services.shared.workspace.LangiumDocumentFactory.fromString(
+        'model { }',
+        URI.parse('file:///test/workspace/src/parent/child/model.c4'),
+      )
+      expect(doc.likec4ProjectId).toBe('default')
+
+      await projectsManager.registerProject({ config: { name: 'parent' }, ...folderAt('parent') })
+      expect(doc.likec4ProjectId).toBe('parent')
+
+      await projectsManager.registerProject({ config: { name: 'child' }, ...folderAt('parent/child') })
+      expect(doc.likec4ProjectId).toBe('child')
+
+      // the project got another id
+      await projectsManager.registerProject({ config: { name: 'renamed' }, ...folderAt('parent/child') })
+      expect(doc.likec4ProjectId).toBe('renamed')
+    })
+
+    it('is not assigned', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const doc = await t.addDocument('model.c4', 'model { }')
+
+      expect(() => Object.assign(doc, { likec4ProjectId: 'other' })).toThrow(TypeError)
+      expect(doc.likec4ProjectId).toBe('default')
+    })
+
+    it('keeps the documents of a replaced project apart', async ({ expect }) => {
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
+      const documents = services.shared.workspace.LangiumDocuments
+
+      const before = await projectsManager.registerProject({ config: { name: 'parent' }, ...folderAt('parent') })
+      await addDocument('parent/model.c4', 'model { }')
+      await addDocument('parent/child/model.c4', 'model { }')
+      expect(before.documents).toHaveLength(2)
+
+      await projectsManager.registerProject({ config: { name: 'child' }, ...folderAt('parent/child') })
+
+      const parent = projectsManager.getProject(before.id)
+      expect(parent).not.toBe(before)
+      expect(parent.documents.map(d => d.uri.path)).toEqual(['/test/workspace/src/parent/model.c4'])
+      expect(documents.projectDocuments(before.id)).toBe(parent.documents)
+      // the replaced project still answers for the projects as they were
+      expect(before.documents).toHaveLength(2)
+    })
+  })
+
   it('should correctly return project for documents', async ({ expect }) => {
     await using t = await createMultiProjectTestServices({})
     const { projectsManager: pm } = t

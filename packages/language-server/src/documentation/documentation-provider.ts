@@ -52,7 +52,7 @@ export class LikeC4DocumentationProvider extends JSDocDocumentationProvider {
           const instance = parser.parseDeployedInstance(node)
           const [projectId, fqn] = FqnRef.isImportRef(instance.element)
             ? [instance.element.project as ProjectId, instance.element.model as Fqn]
-            : [doc.likec4ProjectId ?? this.projects.ownerProjectId(doc), instance.element.model as Fqn]
+            : [this.projects.ownerProjectId(doc), instance.element.model as Fqn]
           const found = projectId ? this.locator.getParsedElement(fqn, projectId) : this.locator.getParsedElement(fqn)
           const lines = [
             `_instance of_ \`${fqn}\``,

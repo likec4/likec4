@@ -1,5 +1,4 @@
 import type { ProjectId } from '@likec4/core'
-import type { CancellationToken } from 'vscode-languageserver'
 import type { LikeC4SharedServices } from '../module'
 import type { LangiumDocuments } from './LangiumDocuments'
 import {
@@ -21,13 +20,6 @@ export class IndexManager extends DefaultIndexManager {
   constructor(protected services: LikeC4SharedServices) {
     super(services)
     this.documents = services.workspace.LangiumDocuments
-  }
-
-  override async updateContent(document: LangiumDocument, cancelToken?: CancellationToken): Promise<void> {
-    const projects = this.services.workspace.ProjectsManager
-    // Ensure the document is assigned to a project
-    document.likec4ProjectId = projects.ownerProjectId(document)
-    await super.updateContent(document, cancelToken)
   }
 
   /**
@@ -52,9 +44,9 @@ export class IndexManager extends DefaultIndexManager {
       return false
     }
     const projects = this.services.workspace.ProjectsManager
-    const projectId = document.likec4ProjectId ?? projects.ownerProjectId(document)
+    const project = projects.ownerOf(document)
     for (const uri of changedUris) {
-      if (projects.isIncluded(projectId, uri)) {
+      if (projects.isIncluded(project, uri)) {
         return true
       }
     }

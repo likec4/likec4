@@ -444,17 +444,30 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
   }
 
   /**
+   * The project with the given id, as the documents are asked for it.
+   * Differs from {@link getProject} when nothing is registered: then every id is the default project,
+   * so the documents that import from an unknown project are still looked up somewhere.
+   */
+  projectOfId(projectId: ProjectId): Project {
+    const state = this.#state
+    return hasAtLeast(state.registered, 1) ? this.getProject(projectId) : state.default
+  }
+
+  /**
    * Checks if the specified document is included by the project, see {@link Project.includes}
    */
-  isIncluded(projectId: ProjectId, document: LangiumDocument | URI | string): boolean {
+  isIncluded(project: ProjectId | Project, document: LangiumDocument | URI | string): boolean {
     if (isLikeC4Builtin(document)) {
       return false
     }
+    if (typeof project === 'string') {
+      project = this.projectOfId(project)
+    }
     const state = this.#state
-    // Without projects every document is in the default one,
-    // also when asked with the id of a project that was removed a moment ago
-    const project = hasAtLeast(state.registered, 1) ? this.getProject(projectId) : state.default
-    return state.membership(document).projects.includes(project)
+    // A replaced project answers itself, for the projects as they were
+    return state.get(project.id) === project
+      ? state.membership(document).projects.includes(project)
+      : project.includes(document)
   }
 
   /**
@@ -770,7 +783,7 @@ export class ProjectsManager extends AutoDispose implements ProjectHost {
    * Documents the project includes, see {@link Project.documents}
    */
   documentsOf(project: Project): ReadonlyArray<LikeC4LangiumDocument> {
-    return this.services.workspace.LangiumDocuments.projectDocuments(project.id)
+    return this.services.workspace.LangiumDocuments.projectDocuments(project)
   }
 
   private getWorkspaceFolder(): URI {
