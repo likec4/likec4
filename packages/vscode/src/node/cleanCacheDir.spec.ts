@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, it } from 'vitest'
 import { cleanCacheDir } from './cleanCacheDir'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -18,7 +18,7 @@ describe('cleanCacheDir', () => {
     await rm(root, { recursive: true, force: true })
   })
 
-  it('removes only the files written more than a week ago', async () => {
+  it('removes only the files written more than a week ago', async ({ expect }) => {
     const dir = join(root, '1.0.0', 'views')
     await mkdir(dir, { recursive: true })
     for (const [name, days] of [['old', 8], ['recent', 6]] as const) {
@@ -32,7 +32,7 @@ describe('cleanCacheDir', () => {
     expect(await readdir(dir)).toEqual(['recent'])
   })
 
-  it('does nothing when the directory does not exist', async () => {
+  it('does nothing when the directory does not exist', async ({ expect }) => {
     await expect(cleanCacheDir(join(root, 'missing'))).resolves.toBe(0)
   })
 })

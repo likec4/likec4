@@ -1,9 +1,9 @@
 import { computed } from 'nanostores'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, it, vi } from 'vitest'
 import { deepEqual, hotAtom, keepOnHotUpdate } from './internal'
 
 describe('hotAtom', () => {
-  it('is the same atom in every copy of the module, with the latest value', () => {
+  it('is the same atom in every copy of the module, with the latest value', ({ expect }) => {
     const hot = { data: {} }
     // Each call is an evaluation of the module after a hot update
     const copies = ['v1', 'v2', 'v3'].map(value => hotAtom(hot, '$data', value))
@@ -12,7 +12,7 @@ describe('hotAtom', () => {
     expect(copies[0]!.value).toBe('v3')
   })
 
-  it('updates stores created by the first copy', () => {
+  it('updates stores created by the first copy', ({ expect }) => {
     const hot = { data: {} }
     const evaluate = (value: number) => {
       const $data = hotAtom(hot, '$data', value)
@@ -29,7 +29,7 @@ describe('hotAtom', () => {
     expect($first.get()).toBe(4)
   })
 
-  it('does not notify if the value is equal', () => {
+  it('does not notify if the value is equal', ({ expect }) => {
     const hot = { data: {} }
     const listener = vi.fn()
     hotAtom(hot, '$data', { a: 1 }, deepEqual).listen(listener)
@@ -37,7 +37,7 @@ describe('hotAtom', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
-  it('creates a new atom without hot updates', () => {
+  it('creates a new atom without hot updates', ({ expect }) => {
     expect(hotAtom(undefined, '$data', 1)).not.toBe(hotAtom(undefined, '$data', 1))
   })
 })

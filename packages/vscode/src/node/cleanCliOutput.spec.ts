@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'vitest'
 import { cleanCliOutput } from './cleanCliOutput'
 
 const help = `likec4 export png [path]
@@ -17,17 +17,17 @@ export views to PNG
 `
 
 describe('cleanCliOutput', () => {
-  it('removes the help and the colors, keeps the log and the error', () => {
+  it('removes the help and the colors, keeps the log and the error', ({ expect }) => {
     expect(cleanCliOutput(`\u001B[32mINFO\u001B[0m start\n${help}Error: no browser\n    at launch`))
       .toBe('INFO start\nError: no browser\n    at launch')
   })
 
-  it('keeps the prefix before the help', () => {
+  it('keeps the prefix before the help', ({ expect }) => {
     expect(cleanCliOutput(`likec4 export png failed: ${help}Error: no browser`))
       .toBe('likec4 export png failed: Error: no browser')
   })
 
-  it('does not change a message without the help', () => {
+  it('does not change a message without the help', ({ expect }) => {
     expect(cleanCliOutput('likec4 export png failed: timed out after 180s'))
       .toBe('likec4 export png failed: timed out after 180s')
   })

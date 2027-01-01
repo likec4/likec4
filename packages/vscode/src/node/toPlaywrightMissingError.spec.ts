@@ -3,7 +3,7 @@
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, it } from 'vitest'
 import { toPlaywrightMissingError } from './toPlaywrightMissingError'
 
 const noBrowser = new Error(
@@ -28,7 +28,7 @@ describe('toPlaywrightMissingError', () => {
     await writeFile(join(dir, bin), '')
   }
 
-  it('offers to install the browser with the Playwright of the CLI', async () => {
+  it('offers to install the browser with the Playwright of the CLI', async ({ expect }) => {
     await installPackage('playwright', 'cli.js')
     const error = await toPlaywrightMissingError(noBrowser, { workspacePath: root })
 
@@ -39,7 +39,7 @@ describe('toPlaywrightMissingError', () => {
     ])
   })
 
-  it('offers to install Playwright if the CLI does not find it', async () => {
+  it('offers to install Playwright if the CLI does not find it', async ({ expect }) => {
     const error = await toPlaywrightMissingError(
       new Error('Please install dependencies manually: \'playwright\''),
       { workspacePath: root },
@@ -50,7 +50,7 @@ describe('toPlaywrightMissingError', () => {
     ])
   })
 
-  it('ignores other errors', async () => {
+  it('ignores other errors', async ({ expect }) => {
     await expect(toPlaywrightMissingError(new Error('timed out after 180s'), { workspacePath: root }))
       .resolves.toBeNull()
   })
