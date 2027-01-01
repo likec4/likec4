@@ -156,7 +156,7 @@ export class LikeC4DocumentBuilder extends DefaultDocumentBuilder {
     listener: DocumentValidationChangedListener<T>,
   ): Disposable {
     const normalized = {
-      select: ({ doc }) => ({ validationHash: calcValidationHash(doc) } as T),
+      select: ({ validationHash }) => ({ validationHash } as T),
       ...listener,
     } as Required<DocumentValidationChangedListener<T>>
     this.validationChangedListeners.set(normalized, {})
@@ -185,12 +185,13 @@ export class LikeC4DocumentBuilder extends DefaultDocumentBuilder {
     const previousState = doc.state as Exclude<DocumentState, DocumentState.Changed>
     // If we are moving from Validated to below, cache the validation hash
     if (previousState === DocumentState.Validated) {
+      const hasErrors = doc.diagnostics?.some(isErrorDiagnostic) ?? false
+      const validationHash = calcValidationHash(doc)
       for (const [listener, visited] of this.validationChangedListeners) {
         try {
-          const hasErrors = doc.diagnostics?.some(isErrorDiagnostic) ?? false
           visited[doc.textDocument.uri] = listener.select({
             doc: doc as ValidatedLikeC4LangiumDocument,
-            validationHash: calcValidationHash(doc),
+            validationHash,
             hasErrors,
             isValid: !hasErrors,
           })
