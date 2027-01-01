@@ -69,6 +69,8 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
    */
   #limit = pLimit(1)
 
+  #manualLayoutsDirs: Array<{ projectId: ProjectId; outdir: string }> | null = null
+
   constructor(private services: LikeC4SharedServices) {
     super(services)
 
@@ -113,17 +115,25 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
     })
   }
 
+  protected get manualLayoutsDirs() {
+    const projects = this.services.workspace.ProjectsManager
+    return this.#manualLayoutsDirs ??= projects.all.map(projectId => ({
+      projectId,
+      outdir: withTrailingSlash(
+        getManualLayoutsOutDir(projects.getProject(projectId)).toString(),
+      ),
+    }))
+  }
+
   /**
    * Projects with snapshots inside the given folder:
    * the folder is the snapshots folder (or its parent), or a folder inside it
    */
   protected projectsWithSnapshotsIn(folder: URI): ProjectId[] {
-    const projects = this.services.workspace.ProjectsManager
     const deleted = withTrailingSlash(folder.toString())
-    return projects.all.filter(projectId => {
-      const outDir = withTrailingSlash(getManualLayoutsOutDir(projects.getProject(projectId)).toString())
-      return outDir.startsWith(deleted) || deleted.startsWith(outDir)
-    })
+    return this.manualLayoutsDirs.flatMap(({ outdir, projectId }) =>
+      outdir.startsWith(deleted) || deleted.startsWith(outdir) ? projectId : []
+    )
   }
 
   /**
@@ -368,6 +378,7 @@ export class DefaultLikeC4ManualLayouts extends AutoDispose implements LikeC4Man
   clearCaches(): void {
     layoutsLogger.trace`clear caches`
     this.cache.clear()
+    this.#manualLayoutsDirs = null
   }
 
   /**

@@ -89,8 +89,8 @@ export class Rpc extends AutoDispose {
           return new Set([accumulator, project])
         },
         triggerAt: 'end',
-        minQuietPeriodMs: 130,
-        maxBurstDurationMs: 400,
+        minQuietPeriodMs: 100,
+        maxBurstDurationMs: 200,
       },
     )
     // ----------
@@ -109,8 +109,8 @@ export class Rpc extends AutoDispose {
       {
         reducer: (accumulator, req: number) => (accumulator ?? 0) + req,
         triggerAt: 'end',
-        minQuietPeriodMs: 250,
-        maxBurstDurationMs: 700,
+        minQuietPeriodMs: 50,
+        maxBurstDurationMs: 150,
       },
     )
 

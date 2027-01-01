@@ -20,6 +20,12 @@ export const WithChokidarWatcher: FileSystemWatcherModuleContext = {
   fileSystemWatcher: (services: LikeC4SharedServices) => new ChokidarFileSystemWatcher(services),
 }
 
+/**
+ * How long chokidar holds `unlink`: if the file is added again within this time, it reports `change`
+ * (some editors save a file by deleting and creating it)
+ */
+const ATOMIC_WRITE_MS = 60
+
 const isAnyLikeC4File = (path: string) => {
   const filename = basename(path)
   return hasLikeC4Ext(filename) || isLikeC4Config(filename) || isManualLayoutFile(filename)
@@ -37,20 +43,21 @@ export class ChokidarFileSystemWatcher extends AutoDispose implements FileSystem
    * the single entry point for file changes (same as in LSP mode)
    */
   private notifyChanges = funnel(
-    (changes: Map<string, FileEvent>) => {
+    (changes: Set<FileEvent>) => {
       logger.trace`notifyChanges: ${changes.size} changes`
       this.services.lsp.DocumentUpdateHandler.didChangeWatchedFiles({
-        changes: [...changes.values()],
+        changes: [...changes],
       })
     },
     {
-      minGapMs: 200,
-      triggerAt: 'both',
-      reducer(accumulator: Map<string, FileEvent> | undefined, change: FileEvent) {
-        accumulator ??= new Map()
-        // Last change wins
-        accumulator.delete(change.uri)
-        accumulator.set(change.uri, change)
+      // Longer than ATOMIC_WRITE_MS, so that both events of a renamed file (`add` and the delayed `unlink`)
+      // are in the same batch
+      minQuietPeriodMs: 80,
+      maxBurstDurationMs: 200,
+      triggerAt: 'end',
+      reducer(accumulator: Set<FileEvent> | undefined, change: FileEvent) {
+        accumulator ??= new Set()
+        accumulator.add(change)
         return accumulator
       },
     },
@@ -103,12 +110,10 @@ export class ChokidarFileSystemWatcher extends AutoDispose implements FileSystem
       ],
       followSymlinks: true,
       ignoreInitial: true,
+      atomic: ATOMIC_WRITE_MS,
     })
 
     const notify = (type: FileChangeType) => (path: string, stats?: Stats) => {
-      if (stats?.isDirectory()) {
-        return
-      }
       this.notifyChanges.call({ uri: URI.file(path).toString(), type })
     }
 

@@ -111,8 +111,8 @@ export class LikeC4ModelParser extends AutoDispose {
           ) {
             return
           }
-          this.createParser(doc)
-          this.notifyListeners(doc, true)
+          const parser = this.createParser(doc)
+          this.notifyListeners(parser.doc, true)
         },
       ),
       () => {
