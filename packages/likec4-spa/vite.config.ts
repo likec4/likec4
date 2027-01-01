@@ -95,6 +95,11 @@ export default defineConfig({
   plugins: [
     tanstackRouter({
       autoCodeSplitting: true,
+      codeSplittingOptions: {
+        // The error and not-found components are in the entry chunk anyway (`__root.tsx`, `router.tsx`),
+        // by default each route gets extra chunks that only re-export them
+        defaultBehavior: [['component']],
+      },
     }),
     react({
       compiler: true,

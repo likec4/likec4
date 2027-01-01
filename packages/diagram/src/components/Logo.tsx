@@ -2,7 +2,7 @@ import type { SVGProps } from 'react'
 import { css } from '@likec4/styles/css'
 import { customizable } from '../customization/customizable'
 
-export const Logo = customizable('Logo')(
+export const Logo = /* @__PURE__ */ customizable('Logo')(
   (props: SVGProps<SVGSVGElement>) => (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 222 56" {...props}>
       <path
@@ -22,7 +22,7 @@ export const Logo = customizable('Logo')(
   ),
 )
 
-export const LogoIcon = customizable('LogoIcon')(
+export const LogoIcon = /* @__PURE__ */ customizable('LogoIcon')(
   (props: SVGProps<SVGSVGElement>) => (
     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 56 56" {...props}>
       <path
