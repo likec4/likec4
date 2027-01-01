@@ -3,8 +3,9 @@
 // Copyright (c) 2023-2026 Denis Davydkov
 
 import { access, readFile, realpath } from 'node:fs/promises'
-import { createRequire } from 'node:module'
+import { findPackageJSON } from 'node:module'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { resolveCommand } from 'package-manager-detector/commands'
 import { detect } from 'package-manager-detector/detect'
 
@@ -133,7 +134,9 @@ export async function resolvePlaywrightInstallCommands(
 /** Path to the `playwright` command the CLI at `entry` uses, `null` if the package is not installed. */
 function resolvePlaywrightCli(entry: string): string | null {
   try {
-    return join(dirname(createRequire(entry).resolve('playwright/package.json')), 'cli.js')
+    // Same lookup as `import('playwright')` in the CLI: `require.resolve` also searches in `NODE_PATH`
+    const packageJson = findPackageJSON('playwright', pathToFileURL(entry))
+    return packageJson ? join(dirname(packageJson), 'cli.js') : null
   } catch {
     return null
   }

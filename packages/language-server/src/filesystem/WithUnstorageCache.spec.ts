@@ -36,10 +36,18 @@ describe('WithUnstorageCache', () => {
 
     let isWriting = true
     const writes = (async () => {
-      for (let i = 0; i < 30; i++) {
-        await writer.set('a:b', { text })
+      try {
+        for (let i = 0; i < 30; i++) {
+          await writer.set('a:b', { text }).catch((error: NodeJS.ErrnoException) => {
+            // Windows does not replace a file while it is read, the previous entry stays
+            if (process.platform !== 'win32' || error.code !== 'EPERM') {
+              throw error
+            }
+          })
+        }
+      } finally {
+        isWriting = false
       }
-      isWriting = false
     })()
     const lengths = new Set<number | undefined>()
     while (isWriting) {
