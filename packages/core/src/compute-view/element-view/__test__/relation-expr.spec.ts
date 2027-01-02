@@ -1,6 +1,8 @@
 import { pick } from 'remeda'
 import { describe, expect, it } from 'vitest'
+import { Builder } from '../../../builder'
 import { $exclude, $include, $participant, $where, computeView } from './fixture'
+import { TestHelper } from './TestHelper'
 
 describe('relation-expr', () => {
   it('should be empty if no relations', () => {
@@ -213,7 +215,7 @@ describe('relation-expr', () => {
         }),
       ])
       expect(edgeIds).toEqual(['cloud.frontend.dashboard:cloud.backend.graphql'])
-      expect(nodeIds).toEqual(['cloud.frontend.dashboard', 'cloud.backend', 'cloud.backend.graphql'])
+      expect(nodeIds).toEqual(['cloud.frontend.dashboard', 'cloud.backend.graphql'])
     })
     it('* <-> cloud.**', () => {
       const { nodeIds, edgeIds } = computeView([
@@ -227,7 +229,7 @@ describe('relation-expr', () => {
         }),
       ])
       expect(edgeIds).toEqual(['cloud.frontend.dashboard:cloud.backend.graphql'])
-      expect(nodeIds).toEqual(['cloud.frontend', 'cloud.frontend.dashboard', 'cloud.backend.graphql'])
+      expect(nodeIds).toEqual(['cloud.frontend.dashboard', 'cloud.backend.graphql'])
     })
     it('* -> cloud.**', () => {
       const { nodeIds, edgeIds } = computeView([
@@ -287,6 +289,80 @@ describe('relation-expr', () => {
       ])
       expect(edgeIds).toEqual(['cloud.backend:amazon.s3'])
       expect(nodeIds).toEqual(['cloud.backend', 'amazon.s3'])
+    })
+  })
+
+  describe('where draws relations between nested elements at the selected level', () => {
+    const where = { tag: { neq: 'old' } } as const
+
+    it('cloud.* -> *', () => {
+      const { nodeIds, edgeIds } = computeView([$include('cloud.* -> *', { where })])
+      expect(edgeIds).toEqual([
+        'cloud.backend:amazon.s3',
+        'cloud.backend:email',
+        'cloud.frontend:cloud.backend',
+      ])
+      expect(nodeIds).toEqual(['cloud.frontend', 'cloud.backend', 'amazon.s3', 'email'])
+    })
+    it('* -> cloud.*', () => {
+      const { nodeIds, edgeIds } = computeView([$include('* -> cloud.*', { where })])
+      expect(edgeIds).toEqual([
+        'cloud.frontend:cloud.backend',
+        'customer:cloud.frontend',
+        'support:cloud.frontend',
+      ])
+      expect(nodeIds).toEqual(['customer', 'support', 'cloud.frontend', 'cloud.backend'])
+    })
+    it.each(['cloud.* <-> *', '* <-> cloud.*'] as const)('%s', expr => {
+      const { nodeIds, edgeIds } = computeView([$include(expr, { where })])
+      expect(edgeIds).toEqual([
+        'cloud.backend:amazon.s3',
+        'cloud.backend:email',
+        'cloud.frontend:cloud.backend',
+        'customer:cloud.frontend',
+        'support:cloud.frontend',
+      ])
+      expect(nodeIds).toEqual(['customer', 'support', 'cloud.frontend', 'cloud.backend', 'amazon.s3', 'email'])
+    })
+    it('cloud.* -> * after a nested element', () => {
+      const { nodeIds, edgeIds } = computeView([
+        $include('cloud.backend.graphql'),
+        $include('cloud.* -> *', { where: { tag: { eq: 'next' } } }),
+      ])
+      expect(edgeIds).toEqual(['cloud.frontend:cloud.backend.graphql'])
+      expect(nodeIds).toEqual(['cloud.frontend', 'cloud.backend.graphql'])
+    })
+    it('selected element that contains another selected one', () => {
+      const { $include } = TestHelper
+      const builder = Builder
+        .specification({
+          elements: { system: {}, component: {} },
+        })
+        .model(({ system, component, rel }, _) =>
+          _(
+            system('shop'),
+            system('cloud').with(
+              component('store'),
+              system('billing').with(
+                component('invoices'),
+              ),
+            ),
+            rel('shop', 'cloud.store'),
+            rel('shop', 'cloud.billing.invoices'),
+          )
+        )
+      const { edges } = TestHelper.from(builder).computeView(
+        $include({
+          where: {
+            expr: {
+              source: { elementKind: 'system', isEqual: true },
+              target: { wildcard: true },
+            },
+            condition: { participant: 'source', operator: { kind: { eq: 'system' } } },
+          },
+        }),
+      )
+      expect(edges.map(edge => edge.id)).toEqual(['shop -> cloud.store', 'shop -> cloud.billing'])
     })
   })
 })

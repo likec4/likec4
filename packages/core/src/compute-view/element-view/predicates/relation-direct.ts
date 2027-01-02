@@ -1,6 +1,6 @@
 import type { ElementModel, RelationshipModel } from '../../../model'
 import type { Elem, PredicateCtx, PredicateExecutor } from '../_types'
-import { concat, constant, filter, flatMap, hasAtLeast, map, partition, pipe, piped, prop, when } from 'remeda'
+import { constant, filter, flatMap, hasAtLeast, map, pipe, piped, prop, when } from 'remeda'
 import { ConnectionModel } from '../../../model'
 import { type AnyAux, type ModelRelationExpr, FqnRef, ModelFqnExpr } from '../../../types'
 import { invariant, isSameHierarchy } from '../../../utils'
@@ -16,8 +16,6 @@ import {
 } from './_utils'
 
 const isWildcard = ModelFqnExpr.isWildcard
-const isAncestorOrDescendantOf = (a: ElementModel<AnyAux>, b: ElementModel<AnyAux>) =>
-  a.isAncestorOf(b) || a.isDescendantOf(b)
 
 /**
  * The deepest of `selected` that is `element` itself or one of its ancestors,
@@ -31,6 +29,42 @@ const closestSelected = (
     return element
   }
   return ifind(element.ancestors(), ancestor => selected.has(ancestor))
+}
+
+/**
+ * Connections of `elements` with any other element, by relations that satisfy the where clause.
+ *
+ * The other end is drawn as the closest selected element, unless something inside that element is drawn too.
+ */
+function findConnectionsWithAny(
+  elements: ElementModel<AnyAux>[],
+  direction: 'incoming' | 'outgoing' | 'both',
+  { memory, where }: Pick<PredicateCtx, 'memory' | 'where'>,
+): ConnectionModel<AnyAux>[] {
+  const selected = new Set(elements)
+  const expanded = new Set([...selected, ...memory.elements].flatMap(el => [...el.ancestors()]))
+
+  const resolveOtherEnd = (otherEnd: ElementModel<AnyAux>) => {
+    const closest = closestSelected(otherEnd, selected)
+    return closest && !expanded.has(closest) ? closest : otherEnd
+  }
+  const outgoingOf = (element: ElementModel<AnyAux>) =>
+    pipe(
+      [...element.allOutgoing],
+      filter(r => where(r) && closestSelected(r.source, selected) === element && !isSameHierarchy(element, r.target)),
+      map(r => new ConnectionModel(element, resolveOtherEnd(r.target), new Set([r]))),
+    )
+  const incomingOf = (element: ElementModel<AnyAux>) =>
+    pipe(
+      [...element.allIncoming],
+      filter(r => where(r) && closestSelected(r.target, selected) === element && !isSameHierarchy(element, r.source)),
+      map(r => new ConnectionModel(resolveOtherEnd(r.source), element, new Set([r]))),
+    )
+
+  return elements.flatMap(element => [
+    ...(direction === 'incoming' ? [] : outgoingOf(element)),
+    ...(direction === 'outgoing' ? [] : incomingOf(element)),
+  ])
 }
 
 export const DirectRelationExprPredicate: PredicateExecutor<ModelRelationExpr.Direct<AnyAux>> = {
@@ -73,50 +107,12 @@ export const DirectRelationExprPredicate: PredicateExecutor<ModelRelationExpr.Di
       // This is a special case, we look for all relationships that satisfy the where clause
       // element -> *; Where clause
       case !sourceIsWildcard && targetIsWildcard && where !== NoWhere: {
-        const sources = resolveElements(model, source)
-        const selected = new Set(sources)
-        const connections = pipe(
-          sources,
-          flatMap(source =>
-            pipe(
-              source,
-              when(constant(isBidirectional === true), {
-                onTrue: s => union(s.allIncoming, s.allOutgoing),
-                onFalse: s => s.allOutgoing,
-              }),
-              ifilter(where),
-              iunique(),
-              toArray(),
-              partition(r => closestSelected(r.source, selected) === source),
-              ([outgoing, incoming]) =>
-                concat(
-                  pipe(
-                    outgoing,
-                    filter(r => !isAncestorOrDescendantOf(source, r.target)),
-                    map(outgoing =>
-                      new ConnectionModel(
-                        source,
-                        outgoing.target,
-                        new Set([outgoing]),
-                      )
-                    ),
-                  ),
-                  pipe(
-                    incoming,
-                    filter(r => !isAncestorOrDescendantOf(source, r.source)),
-                    map(incoming =>
-                      new ConnectionModel(
-                        incoming.source,
-                        source,
-                        new Set([incoming]),
-                      )
-                    ),
-                  ),
-                ),
-            )
-          ),
+        stage.addConnections(
+          findConnectionsWithAny(resolveElements(model, source), isBidirectional ? 'both' : 'outgoing', {
+            memory,
+            where,
+          }),
         )
-        stage.addConnections(connections)
         return stage
       }
 
@@ -135,49 +131,12 @@ export const DirectRelationExprPredicate: PredicateExecutor<ModelRelationExpr.Di
       // This is a special case, we look for all relationships that satisfy the where clause
       // * -> element; Where clause
       case sourceIsWildcard && !targetIsWildcard && where !== NoWhere: {
-        const targets = resolveElements(model, target)
-        const selected = new Set(targets)
-        const connections = pipe(
-          targets,
-          flatMap(target =>
-            pipe(
-              target,
-              when(constant(isBidirectional === true), {
-                onTrue: s => union(s.allIncoming, s.allOutgoing),
-                onFalse: s => s.allIncoming,
-              }),
-              ifilter(where),
-              toArray(),
-              partition(r => closestSelected(r.target, selected) === target),
-              ([incoming, outgoing]) =>
-                concat(
-                  pipe(
-                    outgoing,
-                    filter(r => !isAncestorOrDescendantOf(target, r.target)),
-                    map(outgoing =>
-                      new ConnectionModel(
-                        target,
-                        outgoing.target,
-                        new Set([outgoing]),
-                      )
-                    ),
-                  ),
-                  pipe(
-                    incoming,
-                    filter(r => !isAncestorOrDescendantOf(target, r.source)),
-                    map(incoming =>
-                      new ConnectionModel(
-                        incoming.source,
-                        target,
-                        new Set([incoming]),
-                      )
-                    ),
-                  ),
-                ),
-            )
-          ),
+        stage.addConnections(
+          findConnectionsWithAny(resolveElements(model, target), isBidirectional ? 'both' : 'incoming', {
+            memory,
+            where,
+          }),
         )
-        stage.addConnections(connections)
         return stage
       }
 
