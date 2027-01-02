@@ -119,7 +119,7 @@ catalogs:
     starlight-heading-badges: 0.8.0
     starlight-image-zoom: 0.16.2
     starlight-links-validator: 0.27.0
-    starlight-package-managers: 0.13.0
+    starlight-package-managers: 0.13.1
   cloudflare:
     "@cloudflare/vite-plugin": 1.70.2
     wrangler: 4.168.0
