@@ -462,7 +462,7 @@ export type ElementShapeProps = {
  * Customizable slot `ElementShape`: the replacement is rendered for every node
  * (and wherever else the shape is shown), so keep it cheap and memoize heavy computations.
  */
-export const ElementShape = customizable('ElementShape')(function ElementShape(
+export const ElementShape = /* @__PURE__ */ customizable('ElementShape')(function ElementShape(
   { data, width, height, showSelectionOutline = true }: ElementShapeProps,
 ) {
   let w = !!width && width > 10 ? width : data.width

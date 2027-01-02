@@ -17,6 +17,7 @@ import { ensureReact } from '../ensure-libs'
 import {
   appConfig,
   base,
+  cacheDir,
   customization,
   outputSingleFile,
   path,
@@ -53,6 +54,7 @@ const buildCmd = (yargs: yargs.Argv) => {
           .option('use-hash-history', useHashHistory)
           .option('try-next', tryNext)
           .option('use-dot', withoutDefault(useDotBin))
+          .option('cache-dir', cacheDir)
           .option('webcomponent-prefix', withoutDefault(webcomponentPrefix))
           .option('build-webcomponent', {
             type: 'boolean',
@@ -105,6 +107,7 @@ const buildCmd = (yargs: yargs.Argv) => {
         await using languageServices = await initLikeC4({
           path: config.workspace,
           useDotBin: config.graphviz === 'binary',
+          cacheDir: args['cache-dir'],
         })
 
         const outputDir = config.build.outDir ?? resolve(languageServices.workspace, 'dist')

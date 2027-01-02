@@ -63,7 +63,7 @@ export type ReactLikeC4Props<A extends t.Any = t.Any> =
  *
  * Component is wrapped in ShadowRoot to isolate styles.
  */
-export const ReactLikeC4 = customizable('ReactLikeC4')(
+export const ReactLikeC4 = /* @__PURE__ */ customizable('ReactLikeC4')(
   <A extends t.Any = t.Any>(properties: ReactLikeC4Props<A>) => {
     let {
       viewId,

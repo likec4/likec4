@@ -635,7 +635,7 @@ WhereElementPrimary infers WhereElementExpression:
 ;
 
 WhereElementNegation:
-  'not' value=WhereElementExpression;
+  'not' value=WhereElementPrimary;
 
 WhereElement:
   {infer WhereElementMetadata} 'metadata' StickyDot key=Id (EqOperator value=MetadataFilterValue)? |
@@ -665,7 +665,7 @@ WhereRelationPrimary infers WhereRelationExpression:
 ;
 
 WhereRelationNegation:
-  'not' value=WhereRelationExpression;
+  'not' value=WhereRelationPrimary;
 
 WhereRelation:
   {infer WhereRelationParticipantMetadata} participant=Participant StickyDot 'metadata' StickyDot key=Id (EqOperator value=MetadataFilterValue)? |

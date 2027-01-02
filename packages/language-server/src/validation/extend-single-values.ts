@@ -20,7 +20,7 @@ const defines = (parsed: ParsedSingleValues, field: SingleValueField): boolean =
   field === 'description' ? !!parsed.description || !!parsed.descriptionFile : !!parsed[field]
 
 const projectDocs = (services: LikeC4Services, doc: LangiumDocument) =>
-  services.shared.workspace.LangiumDocuments.projectDocuments(projectIdFrom(doc)).toArray()
+  services.shared.workspace.LangiumDocuments.projectDocuments(projectIdFrom(doc))
 
 const isSameExtend = (doc: LangiumDocument, astPath: string) => (other: LangiumDocument, otherAstPath: string) =>
   other.uri.toString() === doc.uri.toString() && otherAstPath === astPath

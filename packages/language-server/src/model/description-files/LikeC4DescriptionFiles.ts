@@ -12,7 +12,7 @@ import { Disposable, DocumentState, Emitter, SimpleCache, URI } from 'langium'
 import { forEach, forEachObj, groupBy, map, mapValues, pipe, prop, reduce, unique } from 'remeda'
 import { type FileEvent, FileChangeType } from 'vscode-languageserver-protocol'
 import { logger as rootLogger } from '../../logger'
-import { ADisposable } from '../../utils'
+import { AutoDispose } from '../../utils'
 import { stripFrontMatter } from './stripFrontMatter'
 
 type DescriptionFileURI = Tagged<string, 'DescriptionFileURI'>
@@ -90,7 +90,7 @@ function hasError(file: DescriptionFile): file is DescriptionFileWithErrorConten
  * workspace, and symbolic links are not resolved: a link inside the workspace is followed wherever
  * it points to.
  */
-export class LikeC4DescriptionFiles extends ADisposable {
+export class LikeC4DescriptionFiles extends AutoDispose {
   protected files = new Map<DescriptionFileURI, DescriptionFile>()
 
   /**
@@ -104,7 +104,7 @@ export class LikeC4DescriptionFiles extends ADisposable {
   private descriptionFileUpdatedEmitter: Emitter<DidDescriptionFileUpdated>
 
   constructor(private services: LikeC4Services) {
-    super()
+    super(services.shared)
     // Disposing drops the listeners too: a listener registered by a disposed service can never be
     // unsubscribed. A cache clear is not a disposal — `onForceCleanCache` clears the caches while the
     // services keep running, and the model builder does not register its listener a second time.
@@ -113,10 +113,11 @@ export class LikeC4DescriptionFiles extends ADisposable {
     // (the owner of a document is asked when a file changes), and only the documents of the updated
     // project are parsed again - the files of the other projects would not be followed anymore.
     this.onDispose(
+      // Disposed in reverse order: the caches are cleared before `docReferences` is disposed
+      this.docReferences,
       Disposable.create(() => {
         this.clearCaches()
       }),
-      this.docReferences,
       this.descriptionFileUpdatedEmitter = new Emitter<DidDescriptionFileUpdated>(),
       // Forget the references of a document when it is unlinked: they are recorded again when it is parsed
       services.shared.workspace.DocumentBuilder.onDocumentResetBelow(
@@ -220,9 +221,11 @@ export class LikeC4DescriptionFiles extends ADisposable {
         continue
       }
       for (const doc of file.referencedBy) {
-        hotify.push({
-          projectId: this.services.shared.workspace.ProjectsManager.ownerProjectId(doc),
-          doc: doc,
+        this.services.shared.workspace.ProjectsManager.projectsForDocument(doc).forEach(project => {
+          hotify.push({
+            projectId: project.id,
+            doc,
+          })
         })
       }
       // Clear cache entry

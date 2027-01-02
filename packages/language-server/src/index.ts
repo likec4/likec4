@@ -5,7 +5,7 @@ import { GraphvizBinaryAdapter } from '@likec4/layouts/graphviz/binary'
 import { defu } from 'defu'
 import { startLanguageServer as startLanguim } from 'langium/lsp'
 import { configureLanguageServerLogger } from './configureLogger'
-import { WithFileSystem } from './filesystem/LikeC4FileSystem'
+import { WithFileSystem, WithUnstorageCache } from './filesystem/LikeC4FileSystem'
 import { WithLikeC4ManualLayouts } from './filesystem/LikeC4ManualLayouts'
 import { logger } from './logger'
 import { createLanguageServices, WithGraphviz } from './module'
@@ -55,6 +55,12 @@ interface StartLanguageServerOptions {
    * @default 'wasm'
    */
   graphviz?: 'wasm' | 'binary'
+
+  /**
+   * Directory to keep computed layouts, may be shared with other processes.
+   * If not provided, they are kept in memory.
+   */
+  cacheDir?: string | undefined
 
   /**
    * Whether to configure the logger.
@@ -107,6 +113,7 @@ export function startLanguageServer(options?: StartLanguageServerOptions): {
       ...connection && { connection },
       ...WithFileSystem(opts.enableWatcher),
       ...opts.enableManualLayouts && WithLikeC4ManualLayouts,
+      ...opts.cacheDir && WithUnstorageCache(opts.cacheDir),
       ...WithGraphviz(opts.graphviz === 'binary' ? new GraphvizBinaryAdapter() : new GraphvizWasmAdapter()),
     },
     connection

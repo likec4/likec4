@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import type { Logger } from '@likec4/log'
 import type { PngExportNotation } from '../pngExportNotation'
 
 export type RenderViewPngParams = {
@@ -13,6 +14,7 @@ export type RenderViewPngParams = {
   notation?: PngExportNotation | undefined
   /** Minutes to keep the CLI and browser. Ignored in the web extension. */
   sessionTimeoutMinutes?: number | undefined
+  logger: Logger
 }
 
 export type RenderViewPngResult = {

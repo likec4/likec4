@@ -9,7 +9,6 @@ export function defineConfig(config: UserConfig | UserConfig[]): UserConfig | Us
       '!**/*.spec.{ts,tsx}',
     ],
     fixedExtension: true,
-    cjsDefault: false,
     outputOptions: outputOptions(),
     minify: {
       mangle: {

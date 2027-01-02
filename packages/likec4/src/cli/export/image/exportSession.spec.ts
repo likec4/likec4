@@ -16,7 +16,6 @@ const newPage = vi.hoisted(() => vi.fn<() => Promise<{ emulateMedia: () => Promi
 const discardPage = vi.hoisted(() => vi.fn<(page: unknown) => void>())
 const closeBrowser = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}))
 const invalidateModule = vi.hoisted(() => vi.fn<(mod: unknown) => void>())
-const syncDocumentsFromDisk = vi.hoisted(() => vi.fn<() => Promise<string>>())
 
 vi.mock('../../utils', () => ({ initLikeC4 }))
 vi.mock('@likec4/spa/vite', () => ({ startDev }))
@@ -62,11 +61,6 @@ describe('export png session', () => {
 
   function installRuntime() {
     const order: string[] = []
-    let revision = 'rev-1'
-    syncDocumentsFromDisk.mockImplementation(async () => {
-      order.push('sync')
-      return revision
-    })
     invalidateModule.mockImplementation(() => {
       order.push('invalidate')
     })
@@ -75,7 +69,6 @@ describe('export png session', () => {
       await writeFile(task.path, 'png-bytes')
     })
     initLikeC4.mockResolvedValue({
-      syncDocumentsFromDisk,
       ensureProjectId: () => 'default',
       layoutedModel: async () => ({
         findView: (id: string) => {
@@ -102,12 +95,7 @@ describe('export png session', () => {
         },
       },
     })
-    return {
-      order,
-      setRevision(next: string) {
-        revision = next
-      },
-    }
+    return { order }
   }
 
   async function capture(requests: string[], idleTimeoutMs = args.idleTimeoutMs) {
@@ -139,10 +127,9 @@ describe('export png session', () => {
     expect(warmup).toHaveBeenCalledOnce()
     expect(newPage).toHaveBeenCalledTimes(2)
     expect(runtime.order).toEqual([
-      'sync',
       'invalidate',
       'capture',
-      'sync',
+      'invalidate',
       'capture',
     ])
     const lines = output.trim().split('\n').map(line => JSON.parse(line) as { type: string; ok?: boolean })
@@ -168,32 +155,6 @@ describe('export png session', () => {
     const lines = output.trim().split('\n').map(line => JSON.parse(line) as { type: string; imageBase64?: string })
     expect(lines[1]?.imageBase64).toBe(Buffer.from('png-bytes').toString('base64'))
     expect(lines[2]?.imageBase64).toBe(Buffer.from('png-bytes').toString('base64'))
-  })
-
-  it('refreshes the model module when saved sources change before the next capture', async () => {
-    const runtime = installRuntime()
-
-    const input = new PassThrough()
-    const output = new PassThrough()
-    const done = runExportSession(args, logger, { input, output })
-    input.write(JSON.stringify({ id: '1', viewId: 'index' }) + '\n')
-    await vi.waitFor(() => {
-      expect(runtime.order).toEqual(['sync', 'invalidate', 'capture'])
-    })
-    runtime.setRevision('rev-2')
-    input.write(JSON.stringify({ id: '2', viewId: 'index' }) + '\n')
-    await vi.waitFor(() => {
-      expect(runtime.order).toEqual([
-        'sync',
-        'invalidate',
-        'capture',
-        'sync',
-        'invalidate',
-        'capture',
-      ])
-    })
-    input.end()
-    await done
   })
 
   it('captures a dynamic view in its own variant unless the request sets one', async () => {

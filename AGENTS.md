@@ -115,6 +115,9 @@ Always run `pnpm generate` after checkout, when generated files are missing, aft
 
 ## Testing Guidelines
 
+- Take `expect` from the context of the test, `it('…', async ({ expect }) => {…})`, do not import it from `vitest`.
+  It is bound to its test, so snapshots and `expect.assertions` also work in concurrent tests. Helpers get it as a parameter.
+  Existing tests may import it, do not rewrite them for this reason alone.
 - Snapshots are stored in `__snapshots__` folders and should be updated deliberately.
 - Always run relevant tests before committing.
 

@@ -11,7 +11,7 @@ import { invariant } from '@likec4/core'
 import k from 'tinyrainbow'
 import { createLikeC4Logger } from '../../../logger'
 import { ensurePlaywright, ensureReact } from '../../ensure-libs'
-import { appConfig, customization, path, project, useDotBin, withoutDefault } from '../../options'
+import { appConfig, cacheDir, customization, path, project, useDotBin, withoutDefault } from '../../options'
 import { redirectExportSessionLogs, runExportSession } from '../image/exportSession'
 import {
   type ImageExportArgs,
@@ -64,6 +64,7 @@ export function pngCmd(yargs: Argv) {
             conflicts: ['theme', 'dark'],
           },
           'use-dot': withoutDefault(useDotBin),
+          'cache-dir': cacheDir,
           'seq': {
             alias: ['sequence'],
             type: 'boolean',
@@ -158,13 +159,14 @@ export function pngCmd(yargs: Argv) {
       await ensureReact()
       await ensurePlaywright()
       const theme = args.theme ?? (args.dark ? 'dark' : 'light')
+      const config = await resolveImageExportConfig(args, createLikeC4Logger('c4:export'))
       if (args.session) {
-        const config = await resolveImageExportConfig(args, createLikeC4Logger('c4:export'))
         await runExportSession(
           {
             path: config.path,
             project: args.project,
             useDotBin: config.useDotBin,
+            cacheDir: args['cache-dir'],
             customization: config.customization,
             timeoutMs: args.timeout * 1000,
             maxAttempts: args['max-attempts'],
@@ -177,8 +179,9 @@ export function pngCmd(yargs: Argv) {
       }
       await pngHandler(
         {
-          ...await resolveImageExportConfig(args, createLikeC4Logger('c4:export')),
+          ...config,
           output: args.outdir,
+          cacheDir: args['cache-dir'],
           project: args.project,
           timeoutMs: args.timeout * 1000,
           maxAttempts: args['max-attempts'],

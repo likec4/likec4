@@ -216,15 +216,17 @@ export function registerValidationChecks(services: LikeC4Services) {
     // delay initialization
     onNextTick(() => {
       // workaround for bug in langium
-      services.shared.workspace.DocumentBuilder.onUpdate((_, deleted) => {
-        for (const uri of deleted) {
-          logger.debug(`clear diagnostics for deleted ${uri.path}`)
-          connection.sendDiagnostics({
-            uri: uri.toString(),
-            diagnostics: [],
-          }).catch(e => logger.error(loggable(e)))
-        }
-      })
+      services.shared.workspace.autoDispose(
+        services.shared.workspace.DocumentBuilder.onUpdate((_, deleted) => {
+          for (const uri of deleted) {
+            logger.debug(`clear diagnostics for deleted ${uri.path}`)
+            connection.sendDiagnostics({
+              uri: uri.toString(),
+              diagnostics: [],
+            }).catch(e => logger.error(loggable(e)))
+          }
+        }),
+      )
     })
   }
 }

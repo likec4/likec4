@@ -64,6 +64,18 @@ describe('workspace filesystem exclusions', () => {
     expect(readdir).not.toHaveBeenCalled()
   })
 
+  it('scanDirectory skips nested directories if not recursive', async ({ expect }) => {
+    const { FileSystemProvider: provider } = await setup([])
+    await writeFile(join(root, 'top.c4'), '')
+    const scan = async (options?: { recursive?: boolean }) =>
+      (await provider.scanDirectory(URI.file(root), path => path.endsWith('.c4'), options))
+        .map(file => relative(root, file.uri.fsPath).replaceAll('\\', '/'))
+        .sort()
+
+    expect(await scan({ recursive: false })).toEqual(['top.c4'])
+    expect(await scan()).toEqual(['excluded/deep/model.c4', 'model/model.c4', 'top.c4'])
+  })
+
   it('filters individual files and uses updated exclusions on the next scan', async ({ expect }) => {
     const { FileSystemProvider: provider, ProjectsManager: projects } = await setup(['**/excluded/**', '**/model.c4'])
     expect(await provider.readDirectory(URI.file(root))).toEqual([])

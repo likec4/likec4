@@ -13,6 +13,8 @@ import * as vscode from 'vscode'
 import { version } from '../meta'
 import { useExtensionLogger } from '../useExtensionLogger.ts'
 import { useWorkspaceId } from '../useWorkspaceId.ts'
+import { cacheDirEnv } from './cacheDirEnv.ts'
+import { useCacheDir } from './useCacheDir.ts'
 import { useNodeRuntime } from './useNodeRuntime.ts'
 
 function isMcpStdioServerDefinition(server: vscode.McpServerDefinition): server is vscode.McpStdioServerDefinition {
@@ -28,6 +30,7 @@ export const useMcpRegistration = defineService(() => {
   }
 
   const { resolveNodeRuntime } = useNodeRuntime()
+  const cacheDir = useCacheDir()
   const onDidChange = useEventEmitter<void>()
 
   const folders = useWorkspaceFolders()
@@ -85,6 +88,7 @@ export const useMcpRegistration = defineService(() => {
           Object.assign(server.env, {
             LIKEC4_WORKSPACE_ID: workspaceId,
             LIKEC4_WORKSPACE: JSON.stringify(workspaceFolders.value),
+            ...cacheDirEnv(cacheDir),
           })
         }
         return server

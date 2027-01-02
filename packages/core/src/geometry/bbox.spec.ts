@@ -30,6 +30,28 @@ describe('BBox', () => {
     it('should fail for no inputs', () => {
       expect(() => BBox.merge()).toThrow('No boxes provided')
     })
+
+    it('should contain fractional boxes after rounding to integers', () => {
+      const box1: BBox = { x: 0.6, y: 0.6, width: 0.6, height: 0.6 }
+      const box2: BBox = { x: 2.2, y: 2.2, width: 1, height: 1 }
+
+      const result = BBox.merge(box1, box2)
+
+      expect(result).toEqual({ x: 0, y: 0, width: 4, height: 4 })
+      expect(BBox.includes(result, box1)).toBe(true)
+      expect(BBox.includes(result, box2)).toBe(true)
+    })
+  })
+
+  describe('round', () => {
+    it('should contain the original fractional box', () => {
+      const box: BBox = { x: 0.6, y: -0.4, width: 0.6, height: 1.2 }
+
+      const result = BBox.round(box)
+
+      expect(result).toEqual({ x: 0, y: -1, width: 2, height: 2 })
+      expect(BBox.includes(result, box)).toBe(true)
+    })
   })
 
   describe('toRectBox', () => {

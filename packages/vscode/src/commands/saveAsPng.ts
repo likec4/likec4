@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MIT
 
-import type { ProjectId, ViewId } from '@likec4/core'
+import type { ProjectId } from '@likec4/core'
 import type { PreviewPanel, RpcClient } from './types'
 import { renderViewPng } from '#copyAsPng'
 import { toValue, useCommand } from 'reactive-vscode'
 import * as vscode from 'vscode'
 import { config } from '../config'
-import { isVirtual, isWebUi } from '../const'
+import { canExportPng } from '../const'
 import { commands } from '../meta'
 import { useExtensionLogger } from '../useExtensionLogger'
 import {
   defaultPngSaveUri,
   logUsedCli,
+  readCodeLensArgs,
   resolveExportTheme,
   resolvePngExportTarget,
   saveDirtyLikeC4Documents,
@@ -26,25 +27,26 @@ export interface SaveAsPngCommandDeps {
 
 /**
  * Register "Save as PNG" — used from CodeLens and the command palette.
- * Accepts optional `viewId` / `projectId` (CodeLens); otherwise uses the open preview.
+ * CodeLens passes the view and its project, otherwise the view of the open preview is saved.
  */
 export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAsPngCommandDeps) {
-  const { logger, output } = useExtensionLogger()
+  const { logger, output } = useExtensionLogger('png')
 
   useCommand(
     commands.saveAsPng,
-    async (viewId?: ViewId, projectId: ProjectId = 'default' as ProjectId) => {
+    async (...args: unknown[]) => {
       sendTelemetry(commands.saveAsPng)
 
-      if (isWebUi() || isVirtual()) {
+      if (!canExportPng()) {
         await vscode.window.showWarningMessage(
           'Save as PNG requires the desktop VS Code extension with a local (file) workspace.',
         )
         return
       }
 
-      const resolvedViewId = viewId ?? toValue(preview.viewId)
-      const resolvedProjectId = viewId ? projectId : (toValue(preview.projectId) ?? projectId)
+      const fromCodeLens = readCodeLensArgs(args)
+      const resolvedViewId = fromCodeLens?.viewId ?? toValue(preview.viewId)
+      const resolvedProjectId = fromCodeLens?.projectId ?? toValue(preview.projectId) ?? 'default' as ProjectId
       if (!resolvedViewId || !resolvedProjectId) {
         await vscode.window.showInformationMessage(
           'Open a diagram preview or use the Save PNG CodeLens on a view.',
@@ -81,6 +83,7 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
               cliPath: config.cli.path,
               notation: config.export.notation,
               sessionTimeoutMinutes: config.export.sessionTimeout,
+              logger,
             }),
         )
         logUsedCli(output, cli, cliVersion)
@@ -96,17 +99,10 @@ export function registerSaveAsPngCommand({ sendTelemetry, preview, rpc }: SaveAs
         }
 
         await vscode.workspace.fs.writeFile(saveUri, buffer)
+        logger.info(`saved to ${saveUri.toString()}`)
         await vscode.window.showInformationMessage(`Saved “${resolvedViewId}” as PNG.`)
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        logger.error('Save as PNG failed', {
-          error,
-          viewId: resolvedViewId,
-          projectId: resolvedProjectId,
-        })
-        output.error(`Save as PNG failed for view "${resolvedViewId}": ${message}`)
-        output.show(true)
-        await showPngExportError('Save as PNG', error)
+        await showPngExportError('Save as PNG', error, { logger, output })
       }
     },
   )

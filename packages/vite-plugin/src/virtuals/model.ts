@@ -37,10 +37,10 @@ const modelDataCode = ($data: LikeC4Model.Layouted['$data'], cssFiles: string[])
 const projectModelCode = (model: LikeC4Model.Layouted, cssFiles: string[]) => {
   const { imports, data } = modelDataCode(model.$data, cssFiles)
   return `
-import { createHooksForModel, atom } from 'likec4/vite-plugin/internal'
+import { createHooksForModel, hotAtom, keepOnHotUpdate } from 'likec4/vite-plugin/internal'
 ${imports}
 
-export let $likec4data = atom(${data})
+export let $likec4data = hotAtom(import.meta.hot, '$likec4data', ${data})
 
 export let {
   updateModel,
@@ -49,15 +49,11 @@ export let {
   useLikeC4Views,
   useLikeC4View,
   isLikeC4ViewId
-} = createHooksForModel($likec4data)
+} = keepOnHotUpdate(import.meta.hot, 'hooks', () => createHooksForModel($likec4data))
 
 if (import.meta.hot) {
   import.meta.hot.accept(md => {
-    import.meta.hot.data.$update ??= updateModel
-    const update = md.$likec4data?.get()
-    if (update) {
-      import.meta.hot.data.$update(update)
-    } else {
+    if (!md) {
       import.meta.hot.invalidate()
     }
   })

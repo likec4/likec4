@@ -7,8 +7,10 @@ export type { ResolvedLikec4Cli, ResolveLikec4CliParams } from '@likec4/cli-serv
 export {
   describeLikec4Cli,
   isLikec4CliInstalled,
+  isPlaywrightMissing,
   resolveInstallCommands,
   resolveNodeBinary,
+  resolvePlaywrightInstallCommands,
 } from '@likec4/cli-services'
 
 /**

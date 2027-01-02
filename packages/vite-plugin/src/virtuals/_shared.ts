@@ -123,6 +123,10 @@ export interface VirtualModule {
    * Reload the module when projects change
    */
   hmr?: boolean
+  /**
+   * The module is made from the models of the projects: reload it when any of the models changes too
+   */
+  usesModels?: boolean
 
   /**
    * Load the module content
@@ -188,12 +192,15 @@ export function generateCombinedProjects(
       })
       const registryName = fnName + 'Registry'
 
+      // Updated when the new copy is evaluated, not in `accept`: the app may ask about a new project
+      // as soon as the next module (`likec4:projects`) is evaluated
       const code = `
-export let ${registryName} = {
+export let ${registryName} = Object.assign(import.meta.hot?.data.registry ?? {}, {
 ${cases.join(',\n')}
-}      
+})
 
-const cachedPromises = new Map()
+// The same in all copies of the module
+const cachedPromises = import.meta.hot?.data.cachedPromises ?? new Map()
 export function ${fnName}(projectId) {
   if (cachedPromises.has(projectId)) {
     return cachedPromises.get(projectId)
@@ -211,24 +218,14 @@ export function ${fnName}(projectId) {
 }
 
 if (import.meta.hot) {
+  import.meta.hot.data.registry = ${registryName}
+  import.meta.hot.data.cachedPromises = cachedPromises
+  // Force reload
+  cachedPromises.clear()
   import.meta.hot.accept(md => {
-    if (!import.meta.hot.data.$update) {
-      import.meta.hot.data.$update = (update) => {
-        for (const [key, value] of Object.entries(update)) {
-          if (cachedPromises.has(key)) {
-            // Remove from cache to force reload
-            cachedPromises.delete(key)
-          }
-          ${registryName}[key] = value
-        }
-      }
-    }
-    const update = md.${registryName}
-    if (update) {
-      import.meta.hot.data.$update(update)
-    } else {
+    if (!md) {
       import.meta.hot.invalidate()
-    }    
+    }
   })
 }
     `

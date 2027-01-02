@@ -1,4 +1,4 @@
-import type { AstNode, LangiumDocument } from 'langium'
+import type { AstNode, LangiumDocument, WorkspaceCache } from 'langium'
 import type { DeploymentsIndex, FqnIndex } from '../model'
 import type { LikeC4Services } from '../module'
 import type { IndexManager } from '../workspace'
@@ -15,7 +15,6 @@ import {
   MultiMapScope,
   stream,
   StreamScope,
-  WorkspaceCache,
 } from 'langium'
 import {
   ast,
@@ -32,7 +31,8 @@ const { getDocument } = AstUtils
 
 export class LikeC4ScopeProvider extends DefaultScopeProvider {
   protected override readonly indexManager: IndexManager
-  protected override globalScopeCache: WorkspaceCache<string, Scope>
+  // `declare` keeps the value assigned by the base class, otherwise the field is reset after `super()`
+  declare protected globalScopeCache: WorkspaceCache<string, Scope>
 
   constructor(protected services: LikeC4Services) {
     super(services)
@@ -41,7 +41,8 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
     // Project scopes are built from the exports of IndexManager, and those change only in the
     // IndexedContent phase (same phase where FQN indexes are rebuilt) or when documents are deleted,
     // so it is enough to evict the cache there.
-    this.globalScopeCache = new WorkspaceCache<string, Scope>(services.shared, DocumentState.IndexedContent)
+    this.globalScopeCache.dispose()
+    this.globalScopeCache = services.shared.workspace.workspaceCache<string, Scope>(DocumentState.IndexedContent)
   }
 
   protected get fqnIndex(): FqnIndex {
@@ -439,7 +440,7 @@ export class LikeC4ScopeProvider extends DefaultScopeProvider {
           seen.add(localTag.name)
         }
 
-        return new StreamScope(stream(result))
+        return new MultiMapScope(result)
       },
     )
   }

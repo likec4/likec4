@@ -9,6 +9,7 @@ import {
   allowedHost,
   appConfig,
   base,
+  cacheDir,
   customization,
   hmrPort,
   listen,
@@ -44,6 +45,7 @@ const serveCmd = (yargs: yargs.Argv) => {
           .option('use-hash-history', useHashHistory)
           .option('try-next', tryNext)
           .option('use-dot', withoutDefault(useDotBin))
+          .option('cache-dir', cacheDir)
           .option('listen', withoutDefault(listen))
           .option('port', port)
           .option('hmr-port', hmrPort)
@@ -93,6 +95,7 @@ const serveCmd = (yargs: yargs.Argv) => {
         await handler({
           path: config.workspace,
           useDotBin: config.graphviz === 'binary',
+          cacheDir: args['cache-dir'],
           base: config.base,
           webcomponentPrefix: config.webcomponentPrefix,
           title: config.title,

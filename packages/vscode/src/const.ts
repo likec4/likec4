@@ -10,6 +10,12 @@ export const globPattern = '**/?*.{c4,likec4,like-c4}'
 export const isWebUi = () => vscode.env.uiKind === vscode.UIKind.Web
 export const isVirtual = () => vscode.workspace.workspaceFolders?.every(f => f.uri.scheme !== 'file') || false
 
+/**
+ * PNG export runs the CLI on files, so it needs the desktop and a local workspace.
+ * Keep in sync with `enablement` and `when` of the PNG commands in `package.json`.
+ */
+export const canExportPng = () => !isWebUi() && !isVirtual()
+
 export const hasAI = !!vscode.lm?.selectChatModels
 
 declare global {

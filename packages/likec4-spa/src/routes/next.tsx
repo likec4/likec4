@@ -2,7 +2,6 @@ import { ViewId } from '@likec4/core/types'
 import { Box } from '@likec4/styles/jsx'
 import { createFileRoute, redirect, stripSearchParams } from '@tanstack/react-router'
 import { pageTitle } from 'likec4:app-config'
-import { isSingleProject } from 'likec4:projects'
 import { lazy, Suspense } from 'react'
 import { z } from 'zod'
 
@@ -29,11 +28,11 @@ export const Route = createFileRoute('/next')({
     ],
   },
   // A single project has no workspace to show: its index view instead (as `/` does)
-  beforeLoad: ({ context }) => {
+  beforeLoad: ({ context: { $projects, isSingleProject } }) => {
     if (isSingleProject) {
       throw redirect({
         to: '/project/$projectId/next/$viewId/',
-        params: { projectId: context.projectId, viewId: ViewId('index') },
+        params: { projectId: $projects.get()[0].id, viewId: ViewId('index') },
         replace: true,
       })
     }

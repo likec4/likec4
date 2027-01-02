@@ -16,6 +16,7 @@ import k from 'tinyrainbow'
 import { hasProtocol, withLeadingSlash, withTrailingSlash } from 'ufo'
 import { mergeConfig } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { appChunkGroups } from './app-chunks'
 import { createViteLogger } from './logger'
 import { relativeToCwd } from './utils'
 
@@ -112,6 +113,11 @@ export function appViteConfig({ app, likec4, ...cfg }: AppViteOptions) {
                 return // Ignore module level directive warnings
               }
               defaultHandler(level, log) // otherwise, just print the log
+            },
+            output: {
+              codeSplitting: {
+                groups: appChunkGroups,
+              },
             },
           },
         }),

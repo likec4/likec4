@@ -58,7 +58,7 @@ describe('ProjectsManager', () => {
   })
 
   it('should assign likec4ProjectId to docs', async ({ expect }) => {
-    const { projects, addDocumentOutside, validateAll } = await createMultiProjectTestServices({
+    await using t = await createMultiProjectTestServices({
       project1: {
         'specs': `
           specification {
@@ -85,6 +85,7 @@ describe('ProjectsManager', () => {
         `,
       },
     })
+    const { projects, addDocumentOutside, validateAll } = t
 
     const { errors, warnings } = await validateAll()
     expect(errors).toHaveLength(0)
@@ -102,7 +103,8 @@ describe('ProjectsManager', () => {
 
   describe('loadConfigFile', () => {
     it('should load config file', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
 
       const config: LikeC4ProjectJsonConfig = {
         name: 'test-project',
@@ -125,7 +127,8 @@ describe('ProjectsManager', () => {
     })
 
     it.runIf(!isWin)('should fail to load config file from node_modules', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
       const fs = services.shared.workspace.FileSystemProvider
       const loadProjectConfig = mockMethod(fs, 'loadProjectConfig').mockRejectedValueOnce(
         new Error('should not be called'),
@@ -145,7 +148,8 @@ describe('ProjectsManager', () => {
 
   describe('registerProject', () => {
     it('should register project with URI and config', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const config = {
         name: 'test-project',
@@ -163,7 +167,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should register project with config file URI', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
 
       const config = {
         name: 'test-project',
@@ -181,7 +186,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should update project with registered folder URI', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const { configUri } = configAt('test-project')
 
@@ -219,11 +225,11 @@ describe('ProjectsManager', () => {
     })
 
     it('should re-register project if name is changed', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
 
       const { configUri } = configAt('test-project')
 
-      const project1 = await projectsManager.registerProject({
+      const project1 = await t.projectsManager.registerProject({
         config: {
           name: 'tst',
         },
@@ -233,9 +239,9 @@ describe('ProjectsManager', () => {
       expect(project1Config).toEqual({
         name: 'tst',
       })
-      expect(projectsManager.all).toEqual(['tst', 'default'])
+      expect(t.projectsManager.all).toEqual(['tst', 'default'])
 
-      const project2 = await projectsManager.registerProject({
+      const project2 = await t.projectsManager.registerProject({
         config: {
           name: 'tst2',
           title: 'Test Project',
@@ -243,7 +249,7 @@ describe('ProjectsManager', () => {
         configUri,
       })
       // no new project registered
-      expect(projectsManager.all).toEqual(['tst2', 'default'])
+      expect(t.projectsManager.all).toEqual(['tst2', 'default'])
 
       // same project instance
       expect(project2).toBe(project1)
@@ -257,7 +263,8 @@ describe('ProjectsManager', () => {
     })
 
     it.runIf(!isWin)('should fail to register project with empty name', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
 
       const config = {
         name: '',
@@ -277,7 +284,8 @@ describe('ProjectsManager', () => {
     })
 
     it.runIf(!isWin)('should fail to register project with default name', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
 
       const config = {
         name: 'default',
@@ -307,7 +315,8 @@ describe('ProjectsManager', () => {
     it.runIf(process.platform !== 'win32')(
       'should fail to register project with name containing "."',
       async ({ expect }) => {
-        const { projectsManager, services } = await createMultiProjectTestServices({})
+        await using t = await createMultiProjectTestServices({})
+        const { projectsManager, services } = t
 
         const config = {
           name: 'one.two',
@@ -336,7 +345,8 @@ describe('ProjectsManager', () => {
     )
 
     it('should handle duplicate project names by appending numbers', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const config = {
         name: 'test-project',
@@ -359,7 +369,8 @@ describe('ProjectsManager', () => {
   })
 
   it('should handle folder URIs with and without protocol', async ({ expect }) => {
-    const { projectsManager } = await createMultiProjectTestServices({})
+    await using t = await createMultiProjectTestServices({})
+    const { projectsManager } = t
 
     const config = {
       name: 'test-project',
@@ -400,7 +411,8 @@ describe('ProjectsManager', () => {
     `
 
     it('keeps documents of a nested project out of the parent project', async ({ expect }) => {
-      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
 
       const parent = await projectsManager.registerProject({
         config: { name: 'parent' },
@@ -420,10 +432,10 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(child.id, childDoc)).toBe(true)
 
       const documents = services.shared.workspace.LangiumDocuments
-      expect(documents.projectDocuments(parent.id).toArray().map(d => d.uri.path)).toEqual([
+      expect(documents.projectDocuments(parent.id).map(d => d.uri.path)).toEqual([
         '/test/workspace/src/parent/model.c4',
       ])
-      expect(documents.projectDocuments(child.id).toArray().map(d => d.uri.path)).toEqual([
+      expect(documents.projectDocuments(child.id).map(d => d.uri.path)).toEqual([
         '/test/workspace/src/parent/child/model.c4',
       ])
 
@@ -433,7 +445,8 @@ describe('ProjectsManager', () => {
     })
 
     it('keeps a file excluded by a nested project out of the parent project', async ({ expect }) => {
-      const { projectsManager, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument } = t
 
       const parent = await projectsManager.registerProject({
         config: { name: 'parent' },
@@ -451,7 +464,8 @@ describe('ProjectsManager', () => {
     })
 
     it('revalidates the parent project when a nested project is added', async ({ expect }) => {
-      const { projectsManager, services, addDocument, validateAll } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument, validateAll } = t
       // a rebuild reads the text again, and the test services have no file system
       const addOpenDocument = async (path: string, text: string) => {
         const doc = await addDocument(path, text)
@@ -481,7 +495,8 @@ describe('ProjectsManager', () => {
 
   describe('exclude paths', () => {
     it('should exclude paths', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       // Project A excludes the 'excluded' folder
       const projectA = await projectsManager.registerProject({
@@ -507,7 +522,7 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -517,7 +532,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should exclude filename', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       // Project A excludes the 'excluded' folder
       const projectA = await projectsManager.registerProject({
@@ -544,7 +560,7 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -553,7 +569,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should exclude node_modules by default', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const testdata = {
         'file:///test/workspace/doc.likec4': false,
@@ -569,7 +586,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should exclude node_modules if configured', async ({ expect }) => {
-      const { projectsManager: pm } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager: pm } = t
 
       await pm.registerProject({
         config: {
@@ -592,7 +610,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should match project excludes against decoded Windows drive URI paths', async ({ expect }) => {
-      const { projectsManager, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services } = t
 
       const projectA = await projectsManager.registerProject({
         config: {
@@ -642,7 +661,6 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(projectA.id, includedExcludedDoc)).toBe(false)
 
       const projectADocs = services.shared.workspace.LangiumDocuments.projectDocuments(projectA.id)
-        .toArray()
         .map(d => d.uri.toString())
 
       expect(projectADocs).toContain(projectDoc.uri.toString())
@@ -654,7 +672,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should match workspace excludes against decoded Windows drive URI paths', async ({ expect }) => {
-      const { projectsManager: pm, services } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager: pm, services } = t
 
       pm.setWorkspaceExcludePatterns([
         '/C:/repo/architecture/workspace-excluded.c4',
@@ -681,7 +700,8 @@ describe('ProjectsManager', () => {
 
   describe('include paths', () => {
     it('should not warn when multiple projects share the same include path', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
       const records = captureLogRecords()
 
       await projectsManager.registerProject({
@@ -704,7 +724,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should keep warning when include paths partially overlap', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
       const records = captureLogRecords()
 
       await projectsManager.registerProject({
@@ -727,7 +748,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should resolve include paths relative to project folder', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const config = {
         name: 'test-project',
@@ -747,7 +769,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should match documents from include paths to the correct project', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       // Register two projects so that unmatched docs go to 'default' instead of the only project
       await projectsManager.registerProject({
@@ -783,7 +806,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should return undefined includePaths when not configured', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'no-includes' },
@@ -795,7 +819,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should not reject empty includePaths array', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       await expect(
         projectsManager.registerProject({
@@ -811,7 +836,8 @@ describe('ProjectsManager', () => {
     })
 
     it('getAllIncludePaths should return all configured include paths', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: {
@@ -866,7 +892,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should prioritize project folder over include paths when matching documents', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       // project2 includes project1's folder as an include path
       await projectsManager.registerProject({
@@ -888,7 +915,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should handle multiple projects sharing the same include path', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       // Both projects include the same shared directory
       const project1 = await projectsManager.registerProject({
@@ -919,8 +947,8 @@ describe('ProjectsManager', () => {
       // Both projects should be able to access documents from the shared folder
       // when collecting their project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const project1Docs = documents.projectDocuments(project1.id).toArray().map(d => d.uri.path)
-      const project2Docs = documents.projectDocuments(project2.id).toArray().map(d => d.uri.path)
+      const project1Docs = documents.projectDocuments(project1.id).map(d => d.uri.path)
+      const project2Docs = documents.projectDocuments(project2.id).map(d => d.uri.path)
 
       expect(project1Docs).toEqual([
         '/test/workspace/src/a-project1/model.c4',
@@ -933,7 +961,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should update include paths when project is reloaded with different config', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const folderUri = URI.parse('file:///test/workspace/src/project1')
 
@@ -964,7 +993,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should remove include paths when project is reloaded without includes', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const folderUri = URI.parse('file:///test/workspace/src/project1')
 
@@ -991,7 +1021,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should handle document excluded by one project but included by another', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       // Project A excludes the 'excluded' folder
       const projectA = await projectsManager.registerProject({
@@ -1031,8 +1062,8 @@ describe('ProjectsManager', () => {
 
       // Check project documents
       const documents = services.shared.workspace.LangiumDocuments
-      const projectADocs = documents.projectDocuments(projectA.id).toArray().map(d => d.uri.path)
-      const projectBDocs = documents.projectDocuments(projectB.id).toArray().map(d => d.uri.path)
+      const projectADocs = documents.projectDocuments(projectA.id).map(d => d.uri.path)
+      const projectBDocs = documents.projectDocuments(projectB.id).map(d => d.uri.path)
 
       // ProjectA should not have the excluded document
       expect(projectADocs).toEqual([
@@ -1046,7 +1077,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should apply exclude patterns to documents from include paths', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       const projectA = await projectsManager.registerProject({
         config: {
@@ -1075,7 +1107,7 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded(projectB.id, templateDoc)).toBe(false)
 
       const documents = services.shared.workspace.LangiumDocuments
-      const projectBDocs = documents.projectDocuments(projectB.id).toArray().map(d => d.uri.path)
+      const projectBDocs = documents.projectDocuments(projectB.id).map(d => d.uri.path)
 
       expect(projectBDocs).toEqual([
         '/test/workspace/src/projectA/projects/model.c4',
@@ -1084,7 +1116,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should globally exclude include path documents excluded by all matching projects', async ({ expect }) => {
-      const { projectsManager, services, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, services, addDocument } = t
 
       const projectB = await projectsManager.registerProject({
         config: {
@@ -1106,7 +1139,7 @@ describe('ProjectsManager', () => {
       expect(projectsManager.isIncluded('default' as ProjectId, templateDoc)).toBe(false)
 
       const documents = services.shared.workspace.LangiumDocuments
-      const userDocs = documents.userDocuments.toArray().map(d => d.uri.path)
+      const userDocs = documents.userDocuments.map(d => d.uri.path)
 
       expect(userDocs).toEqual([
         '/test/workspace/src/projectA/projects/model.c4',
@@ -1115,7 +1148,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should anchor globstar exclude patterns to project and include roots', async ({ expect }) => {
-      const { projectsManager, addDocument } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager, addDocument } = t
 
       const projectA = await projectsManager.registerProject({
         config: {
@@ -1147,7 +1181,8 @@ describe('ProjectsManager', () => {
   })
 
   it('should correctly return project for documents', async ({ expect }) => {
-    const { projectsManager: pm } = await createMultiProjectTestServices({})
+    await using t = await createMultiProjectTestServices({})
+    const { projectsManager: pm } = t
 
     const projects = [
       'project1',
@@ -1173,7 +1208,8 @@ describe('ProjectsManager', () => {
 
   describe('onProjectsUpdate', () => {
     it('should register and dispose update listeners', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const listener1 = vi.fn()
       const listener2 = vi.fn()
@@ -1206,7 +1242,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should continue notifying other listeners when one throws', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const errorListener = vi.fn(() => {
         throw new Error('boom')
@@ -1227,7 +1264,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should notify listeners on reloadProjects and rebuidProject', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const listener = vi.fn()
       projectsManager.onProjectsUpdate(listener)
@@ -1251,13 +1289,15 @@ describe('ProjectsManager', () => {
 
   describe('#defaultProjectId', () => {
     it('should return "default" when there are no projects', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
       expect(projectsManager.defaultProjectId).toBe('default')
       expect(projectsManager.all).toEqual(['default'])
     })
 
     it('should return the only project id when exactly one project exists', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'p1' },
@@ -1269,7 +1309,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should be undefined when multiple projects exist and no explicit default is set', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'p1' },
@@ -1286,10 +1327,11 @@ describe('ProjectsManager', () => {
     })
 
     it('should use the single project from includeProjects as default and make it first in all()', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices(
+      await using t = await createMultiProjectTestServices(
         {},
         { workspaceSettings: { includeProjects: ['p2'] } },
       )
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'p1' },
@@ -1309,10 +1351,11 @@ describe('ProjectsManager', () => {
     })
 
     it('should not pick default project when includeProjects has several projects', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices(
+      await using t = await createMultiProjectTestServices(
         {},
         { workspaceSettings: { includeProjects: ['p1', 'p2'] } },
       )
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'p1' },
@@ -1328,10 +1371,11 @@ describe('ProjectsManager', () => {
     })
 
     it('should ignore not registered project from includeProjects', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices(
+      await using t = await createMultiProjectTestServices(
         {},
         { workspaceSettings: { includeProjects: ['unknown'] } },
       )
+      const { projectsManager } = t
 
       await projectsManager.registerProject({
         config: { name: 'solo' },
@@ -1346,7 +1390,8 @@ describe('ProjectsManager', () => {
 
   describe.runIf(process.platform === 'win32')('On Windows', () => {
     it('should handle folder URIs', async ({ expect }) => {
-      const { projectsManager } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager } = t
 
       const folderUri1 = 'c:\\my\\files'
       const folderUri2 = 'c:\\my\\files-ext'
@@ -1372,7 +1417,8 @@ describe('ProjectsManager', () => {
     it.runIf(isWin)(
       'should exclude same-directory files from project config on real Windows paths',
       async ({ expect }) => {
-        const { projectsManager, services, validateAll, buildModel } = await createMultiProjectTestServices({})
+        await using t = await createMultiProjectTestServices({})
+        const { projectsManager, services, validateAll, buildModel } = t
 
         const projectRoot = 'c:\\likec4-repro\\architecture'
         const modelDocUri = URI.file(`${projectRoot}\\model.c4`)
@@ -1432,7 +1478,6 @@ describe('ProjectsManager', () => {
         expect(projectsManager.isIncluded(project.id, excludedDoc)).toBe(false)
 
         const projectDocs = services.shared.workspace.LangiumDocuments.projectDocuments(project.id)
-          .toArray()
           .map(doc => doc.uri.toString())
 
         expect(projectDocs).toContain(modelDocUri.toString())
@@ -1451,7 +1496,8 @@ describe('ProjectsManager', () => {
     )
 
     it.todo('should exclude node_modules', async ({ expect }) => {
-      const { projectsManager: pm } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager: pm } = t
 
       await pm.registerProject({
         config: {
@@ -1466,7 +1512,8 @@ describe('ProjectsManager', () => {
     })
 
     it('should correctly return project for documents', async ({ expect }) => {
-      const { projectsManager: pm } = await createMultiProjectTestServices({})
+      await using t = await createMultiProjectTestServices({})
+      const { projectsManager: pm } = t
 
       const projects = [
         'project1',

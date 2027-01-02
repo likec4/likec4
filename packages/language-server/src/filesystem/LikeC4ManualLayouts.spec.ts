@@ -217,6 +217,8 @@ describe('LikeC4ManualLayouts', () => {
           path: '/test/workspace/src/test-project-2/custom-layouts',
         }),
         expect.any(Function),
+        // Snapshots in nested folders would override the ones in the folder itself
+        { recursive: false },
       )
     })
 

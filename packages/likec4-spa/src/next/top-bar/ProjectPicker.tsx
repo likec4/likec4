@@ -3,10 +3,9 @@ import { unstyledButton } from '@likec4/styles/patterns'
 import { HoverCardGroup, MenuItem } from '@mantine/core'
 import { IconChevronDown } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
-import { isSingleProject } from 'likec4:projects'
 import { menuRowClass } from '../../components/view-page/menu-styles'
 import { ProjectsMenu } from '../../components/view-page/SelectProject'
-import { useCurrentProject } from '../../hooks'
+import { useCurrentProject, useIsSingleProject } from '../../hooks'
 import { LikeC4Mark } from '../ui/LikeC4Mark'
 import { ProjectHoverCard } from '../workspace/ProjectHoverCard'
 import { ProjectTabLink } from '../workspace/ProjectTabLink'
@@ -62,6 +61,7 @@ const ProjectButton = styled('button', {
 export function ProjectPicker() {
   const project = useCurrentProject()
   const title = project.title ?? project.id
+  const isSingleProject = useIsSingleProject()
 
   if (isSingleProject) {
     return (

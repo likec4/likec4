@@ -12,19 +12,13 @@ interface ProjectDiffs {
 }
 
 const code = (data: ProjectDiffs) => `
-import { atom } from 'likec4/vite-plugin/internal'
+import { hotAtom } from 'likec4/vite-plugin/internal'
 
-export let $diffs = atom(${JSON5.stringify(data)})
+export let $diffs = hotAtom(import.meta.hot, '$diffs', ${JSON5.stringify(data)})
 
 if (import.meta.hot) {
   import.meta.hot.accept(md => {
-    import.meta.hot.data.$update ??= (data) => {
-      $diffs.set(data)
-    }
-    const update = md.$diffs?.get()
-    if (update) {
-      import.meta.hot.data.$update(update)
-    } else {
+    if (!md) {
       import.meta.hot.invalidate()
     }
   })

@@ -5,7 +5,6 @@
 //
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
-import type { ProjectId } from '@likec4/core/types'
 import type { $projects } from 'likec4:projects'
 import type { PropsWithChildren } from 'react'
 import { FramerMotionConfig, LikeC4MantineProvider } from '@likec4/diagram'
@@ -17,11 +16,6 @@ import { LikeC4ProjectsContext } from '../context/LikeC4ProjectsContext'
 import { resolveForceColorScheme, searchParamsSchema } from '../searchParams'
 
 export type Context = {
-  /**
-   * Default (current) project
-   */
-  projectId: ProjectId
-
   /**
    * All projects
    */
@@ -42,6 +36,11 @@ export const Route = createRootRouteWithContext<Context>()({
       }),
     ],
   },
+
+  // Counted on every navigation: projects are added and removed while the dev server runs
+  beforeLoad: ({ context: { $projects } }) => ({
+    isSingleProject: $projects.get().length === 1,
+  }),
 
   head: () => ({
     meta: [
