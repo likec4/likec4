@@ -248,8 +248,8 @@ catalogs:
       specifier: 0.8.0
       version: 0.8.0
     starlight-links-validator:
-      specifier: 0.27.0
-      version: 0.27.0
+      specifier: 0.27.2
+      version: 0.27.2
     starlight-package-managers:
       specifier: 0.13.0
       version: 0.13.0
@@ -864,7 +864,7 @@ importers:
         version: 0.8.0(patch_hash=a8b7588554a489266da6e408b1218f040a1553f1ee234d04df66c22cf6d50559)(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(supports-color@10.1.0)
       starlight-links-validator:
         specifier: catalog:astro
-        version: 0.27.0(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)
+        version: 0.27.2(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)
       starlight-package-managers:
         specifier: catalog:astro
         version: 0.13.0(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))
@@ -9794,8 +9794,8 @@ packages:
     peerDependencies:
       '@astrojs/starlight': '>=0.41.0'
 
-  starlight-links-validator@0.27.0:
-    resolution: {integrity: sha512-UvPl8L9hfWR+yWbLOEtljLmpJCGcM6AVseVy5IO9dmqdOjW4R+Y8FaYyVA5axCC8RvxM5xU7M1WTerpwU8rYbw==}
+  starlight-links-validator@0.27.2:
+    resolution: {integrity: sha512-GgypMPmVcKfwIKKgOQXaCFWxOxF06uAaSSGLDjz8ymSue7Q3uLfg8qTvcqZKL0fmL04muoe2No3sZDvytETjrg==}
     peerDependencies:
       '@astrojs/starlight': '>=0.42.0'
       astro: '>=7.2.10'
@@ -17402,7 +17402,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  starlight-links-validator@0.27.0(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0):
+  starlight-links-validator@0.27.2(@astrojs/starlight@0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3))(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0):
     dependencies:
       '@astrojs/markdown-satteri': 0.4.7
       '@astrojs/starlight': 0.43.4(astro@7.5.5(@types/node@24.12.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(yaml@2.9.1))(supports-color@10.1.0)(typescript@6.0.3)
