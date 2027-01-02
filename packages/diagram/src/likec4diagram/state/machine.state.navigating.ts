@@ -26,7 +26,7 @@ import {
   calcViewportForBounds,
   calcViewportForWidth,
   findCorrespondingNode,
-  findNodeByModelFqn,
+  findNodeToFocus,
   isFittedByWidth,
   nodeRef,
   typedSystem,
@@ -251,9 +251,8 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
       const newNodes = eventWithXYData.xynodes
       const isShared = (ref: string | null | undefined): ref is string =>
         !!ref && oldRefs.has(ref) && newNodes.some(n => nodeRef(n) === ref)
-      for (
-        const ref of [context.lastOnNavigate?.focusOnElement, viewOf(eventWithXYData.view), viewOf(context.view)]
-      ) {
+      const { focusOnElement, focusOnNode } = context.lastOnNavigate ?? {}
+      for (const ref of [focusOnElement ?? focusOnNode, viewOf(eventWithXYData.view), viewOf(context.view)]) {
         if (isShared(ref)) {
           return ref
         }
@@ -451,9 +450,9 @@ const updateView = ({ viewTransitions }: { viewTransitions: boolean }) =>
     })
 
     // Check if we need to focus on a specific element after navigation (from search)
-    const focusOnElement = context.lastOnNavigate?.focusOnElement
-    const nodeToFocus = isTruthy(focusOnElement)
-      ? findNodeByModelFqn(eventWithXYData.xynodes, focusOnElement)
+    const navigation = context.lastOnNavigate
+    const nodeToFocus = navigation?.toView === event.view.id
+      ? findNodeToFocus(eventWithXYData.xynodes, navigation)
       : null
 
     enqueue.assign({

@@ -6,23 +6,39 @@
 // Portions of this file have been modified by NVIDIA CORPORATION & AFFILIATES.
 
 import type { LikeC4ViewModel } from '@likec4/core/model'
-import type { Fqn, RelationId } from '@likec4/core/types'
+import type { DeploymentFqn, Fqn, NodeId, RelationId } from '@likec4/core/types'
 import { css } from '@likec4/styles/css'
 import { ActionIcon, FocusTrap, Group, ScrollAreaAutosize, Stack } from '@mantine/core'
 import { useCallbackRef, useWindowEvent } from '@mantine/hooks'
 import { IconX } from '@tabler/icons-react'
 import * as m from 'motion/react-m'
+import { useEffect } from 'react'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
 import { useSearchContext } from '../SearchContext'
 import * as styles from './styles.css'
 import { ViewButton } from './ViewsColum'
+
+/** A live update can remove the picked item from the model while the dialog is open. */
+function useClosePickViewWhenRemoved(isRemoved: boolean) {
+  const { closePickView } = useSearchContext()
+  useEffect(() => {
+    if (isRemoved) {
+      closePickView()
+    }
+  }, [isRemoved, closePickView])
+}
 
 export function PickView({
   elementFqn,
 }: {
   elementFqn: Fqn
 }) {
-  const element = useLikeC4Model().element(elementFqn)
+  const element = useLikeC4Model().findElement(elementFqn)
+  useClosePickViewWhenRemoved(!element)
+  if (!element) {
+    return null
+  }
+
   const scoped = [] as LikeC4ViewModel[]
   const others = [] as LikeC4ViewModel[]
 
@@ -45,12 +61,37 @@ export function PickView({
   )
 }
 
+export function PickDeploymentView({
+  deploymentFqn,
+}: {
+  deploymentFqn: DeploymentFqn
+}) {
+  const deploymentNode = useLikeC4Model().deployment.findElement(deploymentFqn)
+  useClosePickViewWhenRemoved(!deploymentNode)
+  if (!deploymentNode) {
+    return null
+  }
+
+  return (
+    <PickViewDialog
+      focusOnNode={deploymentFqn as string as NodeId}
+      groups={[
+        { title: 'views including this deployment node', views: [...deploymentNode.views()] },
+      ]}
+    />
+  )
+}
+
 export function PickRelationshipView({
   relationId,
 }: {
   relationId: RelationId
 }) {
-  const relationship = useLikeC4Model().relationship(relationId, 'model')
+  const relationship = useLikeC4Model().findRelationship(relationId, 'model')
+  useClosePickViewWhenRemoved(!relationship)
+  if (!relationship) {
+    return null
+  }
 
   return (
     <PickViewDialog
@@ -64,9 +105,11 @@ export function PickRelationshipView({
 function PickViewDialog({
   groups,
   focusOnElement,
+  focusOnNode,
 }: {
   groups: ReadonlyArray<{ title: string; views: ReadonlyArray<LikeC4ViewModel> }>
   focusOnElement?: Fqn | undefined
+  focusOnNode?: NodeId | undefined
 }) {
   const ctx = useSearchContext()
   const currentViewId = ctx.currentViewId ?? ''
@@ -153,6 +196,7 @@ function PickViewDialog({
                       search={''}
                       loop
                       {...focusOnElement && { focusOnElement }}
+                      {...focusOnNode && { focusOnNode }}
                       mod={{
                         autofocus: groupIndex === autofocusGroup && i === 0,
                       }}

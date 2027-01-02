@@ -145,6 +145,7 @@ export interface Context extends Input {
     toView: ViewId
     fromNode: NodeId | null
     focusOnElement?: Fqn | null
+    focusOnNode?: NodeId | null
   }
   navigationHistory: NavigationHistory
   lastClickedNode: null | {
@@ -323,6 +324,7 @@ export type Events =
     viewId: ViewId
     fromNode?: NodeId | undefined
     focusOnElement?: Fqn | undefined
+    focusOnNode?: NodeId | undefined
     projectId?: ProjectId | undefined
   }
   | { type: 'navigate.back' }

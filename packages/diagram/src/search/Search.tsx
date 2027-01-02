@@ -20,7 +20,7 @@ import { PortalToContainer } from '../custom'
 import { useDiagram } from '../hooks/useDiagram'
 import { Overlay } from '../overlays/overlay/Overlay'
 import { ElementsColumn } from './components/ElementsColumn'
-import { PickRelationshipView, PickView } from './components/PickView'
+import { PickDeploymentView, PickRelationshipView, PickView } from './components/PickView'
 import { RelationshipsColumn } from './components/RelationshipsColumn'
 import { SearchByTags } from './components/SearchByTags'
 import { LikeC4SearchInput } from './components/SearchInput'
@@ -132,7 +132,7 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>(
     const [relationshipsViewport, setRelationshipsViewport] = useState<HTMLDivElement | null>(null)
     const [viewsViewport, setViewsViewport] = useState<HTMLDivElement | null>(null)
 
-    const { pickViewFor, pickViewForRelationship } = useSearchContext()
+    const { pickViewFor, pickViewForDeployment, pickViewForRelationship } = useSearchContext()
 
     return (
       <Box ref={useMergedRef(ref, contentRef)} display={'contents'}>
@@ -211,6 +211,7 @@ export const SearchPanelContent = forwardRef<HTMLDivElement>(
           </GridCol>
         </Grid>
         {pickViewFor && <PickView elementFqn={pickViewFor} />}
+        {pickViewForDeployment && <PickDeploymentView deploymentFqn={pickViewForDeployment} />}
         {pickViewForRelationship && <PickRelationshipView relationId={pickViewForRelationship} />}
       </Box>
     )
