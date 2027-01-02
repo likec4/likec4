@@ -49,7 +49,8 @@ export function applyCustomRelationProperties<A extends AnyAux>(
   nodes: ComputedNode<A>[],
   _edges: Iterable<ComputedEdge<A>>,
   model?: LikeC4Model<A>,
-  toPredicate: (expr: any) => (edge: FilterableEdge<A>) => boolean = relationExpressionToPredicates,
+  toPredicate: (expr: any) => (edge: FilterableEdge<A>, computed: ComputedEdge<A>) => boolean =
+    relationExpressionToPredicates,
 ): ComputedEdge<A>[] {
   const rules = _rules.flatMap(flattenGroupRules(ModelRelationExpr.isCustom))
   const edges = Array.from(_edges)
@@ -89,7 +90,7 @@ export function applyCustomRelationProperties<A extends AnyAux>(
       if (!source || !target) {
         return
       }
-      if (satisfies({ source, target, ...pick(edge, ['kind', 'tags']), metadata: metadata[i] })) {
+      if (satisfies({ source, target, ...pick(edge, ['kind', 'tags']), metadata: metadata[i] }, edge)) {
         edges[i] = {
           ...edge,
           ...props,

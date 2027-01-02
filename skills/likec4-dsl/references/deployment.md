@@ -115,7 +115,7 @@ Deployment views use normal `where` filters, with deployment-aware endpoint valu
 - Deployment node tags, kind, and metadata come from the deployment model.
 - Tags are not inherited from parent deployment nodes.
 
-Relationship endpoint filters use those same rules:
+Relationship endpoint filters use those same rules. When an endpoint is not in the view, the relationship is drawn to the deployment node or instance that contains it, and `source` / `target` conditions also match that node or instance:
 
 ```likec4
 views {

@@ -105,6 +105,7 @@ When condition on element is checked the following rules are applied:
 - For relationship endpoints, `source.metadata.*` and `target.metadata.*` use the same deployed instance metadata rules
 - For deployment nodes, metadata defined in deployment model is used
 - Tags are not inherited from parent nodes/elements
+- When an endpoint of a relationship is not in the view, the relationship is drawn to the deployment node or instance that contains it. Conditions on `source` and `target` then also match that deployment node or instance
 
 ```likec4
 specification {
@@ -157,7 +158,7 @@ views {
     include prod.eu.frontend -> prod.eu.backend
       where source.tag is #gamma // includes relation "rel1"
     include prod.eu -> prod.db
-      where source.tag is #beta // includes relation "rel3"
+      where source.tag is #beta // includes relations "rel2" and "rel3", "rel2" is drawn to eu
     include prod.eu -> prod.db
       where source.tag is #sigma // does not include any relations
     include prod.eu.* -> prod.db
