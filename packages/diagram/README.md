@@ -332,10 +332,11 @@ actions that modify a saved manual layout.
 
 ## Customization
 
-There are two customization layers:
+There are three customization layers:
 
 1. **UI slots** — replace or wrap shell components (`LikeC4Diagram`, logos, …) via `createCustomization`
-2. **Node renderers** — customize how individual diagram nodes are drawn via `renderNodes`
+2. **Markdown rendering** — override how Markdown values are converted to HTML with `markdownToHtml` in `createCustomization`
+3. **Node renderers** — customize how individual diagram nodes are drawn via `renderNodes`
 
 ### UI slots (experimental)
 

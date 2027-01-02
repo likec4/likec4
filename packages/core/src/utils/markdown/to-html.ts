@@ -1,9 +1,8 @@
 import type { Element } from 'hast'
 import type { State } from 'mdast-util-to-hast'
-import type { Syntax } from 'refractor'
+import type { Pluggable, PluggableList } from 'unified'
 import type { MarkdownRefTitleResolver } from './types'
 import defu from 'defu'
-import { refractor } from 'refractor'
 import rehypePrism from 'rehype-prism-plus/common'
 import rehypeSanitize, { type Options as SanitizeSchema, defaultSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
@@ -49,7 +48,68 @@ const likec4RefAttributes: NonNullable<SanitizeSchema['attributes']>[string] = [
   'dataLikec4RefLabel',
 ]
 
-function parser(resolve?: MarkdownRefTitleResolver) {
+/**
+ * Rehype plugin function, as accepted by `unified.use`.
+ * Plugin options are plugin-specific, so they are typed as `any` here.
+ */
+export type MarkdownHighlightPlugin = (...args: any[]) => unknown
+
+/**
+ * Rehype plugin(s) that highlight fenced code blocks.
+ * Accepts a plugin, a `[plugin, options]` tuple, or a list of plugins and tuples.
+ */
+export type MarkdownHighlight =
+  | MarkdownHighlightPlugin
+  | readonly unknown[]
+  | {
+    readonly plugins?: readonly unknown[]
+    readonly settings?: Record<string, unknown>
+  }
+
+/**
+ * Options for {@link markdownToHtml}.
+ */
+export type MarkdownRenderOptions = {
+  /**
+   * Rehype plugin(s) that highlight fenced code blocks, replacing the default Prism highlighting.
+   * Uses the same shape as `unified.use`: a plugin, a `[plugin, options]` tuple, or a list of plugins and tuples.
+   * The highlighted HTML is still sanitized afterwards.
+   */
+  highlight?: MarkdownHighlight | undefined
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object'
+}
+
+function isPreset(value: unknown): value is { plugins?: readonly unknown[]; settings?: Record<string, unknown> } {
+  return isObject(value) && !Array.isArray(value) && ('plugins' in value || 'settings' in value)
+}
+
+/**
+ * Tells a `[plugin, options]` tuple from a list of plugins.
+ * Tuple options are not plugins, presets or tuples, for example `{ ignoreMissing: true }`.
+ */
+function isPluginTuple(value: readonly unknown[]): boolean {
+  return typeof value[0] === 'function' &&
+    value.length > 1 &&
+    !value.slice(1).every(item => typeof item === 'function' || Array.isArray(item) || isPreset(item))
+}
+
+function highlightPlugins(highlight: MarkdownHighlight): PluggableList {
+  switch (true) {
+    case typeof highlight === 'function':
+      return [highlight as Pluggable]
+    case Array.isArray(highlight) && isPluginTuple(highlight):
+      return [highlight as Pluggable]
+    case Array.isArray(highlight):
+      return highlight.map(plugin => plugin as Pluggable)
+    default:
+      return [highlight as Pluggable]
+  }
+}
+
+function parser(resolve?: MarkdownRefTitleResolver, highlight?: MarkdownHighlight) {
   const processor = unified()
     .use(remarkParse)
     .use(remarkGfm)
@@ -58,14 +118,21 @@ function parser(resolve?: MarkdownRefTitleResolver) {
   if (resolve) {
     processor.use(remarkResolveLikeC4Refs, resolve)
   }
+  processor.use(remarkRehype, {
+    allowDangerousHtml: true,
+    handlers: {
+      likec4Ref: likec4RefToHast,
+    },
+  })
+  if (highlight === undefined) {
+    processor.use(rehypePrism, { ignoreMissing: true })
+  } else {
+    const plugins = highlightPlugins(highlight)
+    if (plugins.length > 0) {
+      processor.use(plugins)
+    }
+  }
   return processor
-    .use(remarkRehype, {
-      allowDangerousHtml: true,
-      handlers: {
-        likec4Ref: likec4RefToHast,
-      },
-    })
-    .use(rehypePrism, { ignoreMissing: true })
     .use(
       rehypeSanitize,
       defu(
@@ -103,23 +170,16 @@ function parser(resolve?: MarkdownRefTitleResolver) {
 }
 
 /**
- * Registers additional Prism syntaxes used to highlight fenced code blocks in Markdown.
- * Accepts refractor syntax functions, for example from `refractor/http` or `refractor/turtle`.
- * Call at module scope before rendering, e.g. from a customization file.
- * @param syntaxes - Refractor syntax functions to register.
- */
-export function registerMarkdownSyntax(...syntaxes: Syntax[]): void {
-  for (const syntax of syntaxes) {
-    refractor.register(syntax)
-  }
-}
-
-/**
  * Converts markdown to sanitized HTML.
  * Refs become anchors, see {@link likec4RefToHast}.
  * @param markdown - The markdown to convert.
  * @param resolve - Optional resolver of ref titles (e.g. from the model), used for the anchor text.
+ * @param options - Rendering options, for example custom syntax highlighting.
  */
-export function markdownToHtml(markdown: string, resolve?: MarkdownRefTitleResolver): string {
-  return ('' + parser(resolve).processSync(markdown)).trim()
+export function markdownToHtml(
+  markdown: string,
+  resolve?: MarkdownRefTitleResolver,
+  options?: MarkdownRenderOptions,
+): string {
+  return ('' + parser(resolve, options?.highlight).processSync(markdown)).trim()
 }

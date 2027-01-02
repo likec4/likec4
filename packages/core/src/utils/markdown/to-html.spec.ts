@@ -1,7 +1,10 @@
+import { refractor } from 'refractor'
 import http from 'refractor/http'
-import turtle from 'refractor/turtle'
+import json from 'refractor/json'
+import sparql from 'refractor/sparql'
+import rehypePrismGenerator from 'rehype-prism-plus/generator'
 import { describe, expect, it } from 'vitest'
-import { markdownToHtml, registerMarkdownSyntax } from './to-html'
+import { markdownToHtml } from './to-html'
 
 /** Strip HTML tags; loop until stable (CodeQL: js/incomplete-multi-character-sanitization). */
 function stripHtmlTags(html: string): string {
@@ -152,18 +155,37 @@ describe('markdownToHtml', () => {
     )
   })
 
-  it('should highlight syntaxes registered with registerMarkdownSyntax', () => {
-    registerMarkdownSyntax(http, turtle)
+  it('should use custom syntax highlight from MarkdownRenderOptions', () => {
+    const syntaxes = [http, sparql]
+    syntaxes.forEach(syntax => refractor.register(syntax))
+    const highlight = [rehypePrismGenerator(refractor), { ignoreMissing: true }]
 
-    const httpHtml = markdownToHtml('```http\nGET /users HTTP/1.1\nHost: example.com\n```')
+    const httpHtml = markdownToHtml('```http\nGET /users HTTP/1.1\nHost: example.com\n```', undefined, { highlight })
     expect(httpHtml).toContain('<pre class="language-http"><code class="language-http">')
     expect(httpHtml).toContain('<span class="token method property">GET</span>')
     expect(httpHtml).toContain('<span class="token header-name keyword">Host</span>')
 
-    const turtleHtml = markdownToHtml('```turtle\n@prefix ex: <http://example.com/> .\n```')
-    expect(turtleHtml).toContain('<pre class="language-turtle"><code class="language-turtle">')
-    expect(turtleHtml).toContain('<span class="token keyword">@prefix</span>')
-    expect(turtleHtml).toContain('<span class="token function">')
+    const sparqlHtml = markdownToHtml(
+      '```sparql\nSELECT ?s WHERE { ?s <http://example.com/p> ?o }\n```',
+      undefined,
+      { highlight },
+    )
+    expect(sparqlHtml).toContain('<pre class="language-sparql"><code class="language-sparql">')
+    expect(sparqlHtml).toContain('<span class="token keyword">SELECT</span>')
+    expect(sparqlHtml).toContain('<span class="token variable">?s</span>')
+    expect(sparqlHtml).toContain('<span class="token keyword">WHERE</span>')
+  })
+
+  it('should allow syntaxes already included by default among custom syntaxes', () => {
+    // json is registered by default with refractor
+    const syntaxes = [http, json, sparql]
+    syntaxes.forEach(syntax => refractor.register(syntax))
+    const highlight = [rehypePrismGenerator(refractor), { ignoreMissing: true }]
+
+    const jsonHtml = markdownToHtml('```json\n{"key": "value"}\n```', undefined, { highlight })
+    expect(jsonHtml).toContain('<pre class="language-json"><code class="language-json">')
+    expect(jsonHtml).toContain('<span class="token property">"key"</span>')
+    expect(jsonHtml).toContain('<span class="token string">"value"</span>')
   })
 
   it('should convert inline code to HTML code tags', () => {

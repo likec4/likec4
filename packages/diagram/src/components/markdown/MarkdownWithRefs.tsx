@@ -22,6 +22,7 @@ import {
 } from 'react'
 import { hasAtLeast } from 'remeda'
 import { Markdown } from '../../base-primitives/Markdown'
+import { useMarkdownHtml } from '../../base-primitives/useMarkdownHtml'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { IconRenderer } from '../../context/IconRenderer'
 import { useOptionalLikeC4Model } from '../../context/LikeC4ModelContext'
@@ -93,7 +94,7 @@ function GuardedMarkdown(
     [model, canOpenElement, canOpenView],
   )
 
-  const originalHtml = value.html
+  const originalHtml = useMarkdownHtml(value)
   const resolvedValue = useMemo(
     () => ({ html: resolveMarkdownRefs(originalHtml, resolver) }),
     [originalHtml, resolver],

@@ -5,6 +5,11 @@ export {
   resolveMarkdownRefs,
   type ResolveMarkdownRefsOptions,
 } from './resolve-refs'
-export { markdownToHtml, registerMarkdownSyntax } from './to-html'
+export {
+  type MarkdownHighlight,
+  type MarkdownHighlightPlugin,
+  type MarkdownRenderOptions,
+  markdownToHtml,
+} from './to-html'
 export { markdownToText } from './to-text'
 export type { MarkdownRef, MarkdownRefTitleResolver } from './types'

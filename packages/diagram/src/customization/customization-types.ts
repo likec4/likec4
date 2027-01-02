@@ -1,3 +1,4 @@
+import type { MarkdownRenderOptions } from '@likec4/core/utils'
 import type { FC } from 'react'
 import type { JSX } from 'react/jsx-runtime'
 import type { ElementShape } from '../base-primitives/element/ElementShape'
@@ -55,3 +56,21 @@ export type CustomComponent<Original extends FC<any>> =
 export type CustomComponents = {
   [K in CustomizableName]?: CustomComponent<Customizables[K]>
 }
+
+/**
+ * Overrides how Markdown values are converted to HTML.
+ * Receives the Markdown source and the built-in `render` function.
+ * Call `render` to keep LikeC4's Markdown pipeline, link handling and sanitization, or return your own HTML.
+ *
+ * @experimental
+ */
+export type MarkdownToHtml = (
+  markdown: string,
+  context: {
+    /**
+     * Renders Markdown with LikeC4's built-in pipeline.
+     * Pass `options.highlight` to replace the built-in Prism syntax highlighting.
+     */
+    render: (markdown: string, options?: MarkdownRenderOptions) => string
+  },
+) => string
