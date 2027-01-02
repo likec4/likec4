@@ -1,3 +1,8 @@
+import { refractor } from 'refractor'
+import http from 'refractor/http'
+import json from 'refractor/json'
+import sparql from 'refractor/sparql'
+import rehypePrismGenerator from 'rehype-prism-plus/generator'
 import { describe, expect, it } from 'vitest'
 import { markdownToHtml } from './to-html'
 
@@ -148,6 +153,39 @@ describe('markdownToHtml', () => {
     expect(markdownToHtml('```not-a-language\nvalue\n```')).toBe(
       '<pre><code class="language-not-a-language"><span class="code-line">value\n</span></code></pre>',
     )
+  })
+
+  it('should use custom syntax highlight from MarkdownRenderOptions', () => {
+    const syntaxes = [http, sparql]
+    syntaxes.forEach(syntax => refractor.register(syntax))
+    const highlight = [rehypePrismGenerator(refractor), { ignoreMissing: true }]
+
+    const httpHtml = markdownToHtml('```http\nGET /users HTTP/1.1\nHost: example.com\n```', undefined, { highlight })
+    expect(httpHtml).toContain('<pre class="language-http"><code class="language-http">')
+    expect(httpHtml).toContain('<span class="token method property">GET</span>')
+    expect(httpHtml).toContain('<span class="token header-name keyword">Host</span>')
+
+    const sparqlHtml = markdownToHtml(
+      '```sparql\nSELECT ?s WHERE { ?s <http://example.com/p> ?o }\n```',
+      undefined,
+      { highlight },
+    )
+    expect(sparqlHtml).toContain('<pre class="language-sparql"><code class="language-sparql">')
+    expect(sparqlHtml).toContain('<span class="token keyword">SELECT</span>')
+    expect(sparqlHtml).toContain('<span class="token variable">?s</span>')
+    expect(sparqlHtml).toContain('<span class="token keyword">WHERE</span>')
+  })
+
+  it('should allow syntaxes already included by default among custom syntaxes', () => {
+    // json is registered by default with refractor
+    const syntaxes = [http, json, sparql]
+    syntaxes.forEach(syntax => refractor.register(syntax))
+    const highlight = [rehypePrismGenerator(refractor), { ignoreMissing: true }]
+
+    const jsonHtml = markdownToHtml('```json\n{"key": "value"}\n```', undefined, { highlight })
+    expect(jsonHtml).toContain('<pre class="language-json"><code class="language-json">')
+    expect(jsonHtml).toContain('<span class="token property">"key"</span>')
+    expect(jsonHtml).toContain('<span class="token string">"value"</span>')
   })
 
   it('should convert inline code to HTML code tags', () => {

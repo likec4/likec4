@@ -84,6 +84,34 @@ With the CLI, the customization file is compiled together with the LikeC4 applic
   You do not need to install them next to the file, but you may want to, for types in your editor.
 - Other packages (like `roughjs` in the example below) are resolved from `node_modules` next to the file, as usual. Install them yourself.
 
+## Markdown rendering
+
+LikeC4 renders Markdown values (for example `description`, `summary`, and dynamic view step `notes`) with a built-in renderer.
+The customization file can override how Markdown is converted to HTML with `markdownToHtml`, for example to highlight additional code block languages:
+
+```tsx
+// likec4.customization.tsx
+import { createCustomization } from 'likec4/react'
+import { refractor } from 'refractor'
+import http from 'refractor/http'
+import sparql from 'refractor/sparql'
+import rehypePrismGenerator from 'rehype-prism-plus/generator'
+
+const syntaxes = [http, sparql]
+syntaxes.forEach(syntax => refractor.register(syntax))
+const highlight = [rehypePrismGenerator(refractor), { ignoreMissing: true }]
+
+export default createCustomization({
+  markdownToHtml: (markdown, { render }) => render(markdown, { highlight }),
+})
+```
+
+Install the packages you import next to the file (`npm install refractor rehype-prism-plus`).
+Register any number of syntax modules with `refractor.register`.
+The callback receives the Markdown source and `render`, the built-in renderer. Call `render(markdown)` to keep LikeC4's parser, links to elements and views, and sanitization, or pass `{ highlight }` to replace the built-in Prism syntax highlighting. `highlight` accepts a rehype plugin, a `[plugin, options]` tuple, or a list of them. Return an HTML string directly to render Markdown with your own HTML instead; it is used as is, without the built-in sanitizer.
+The override is bundled with the application and generated components, so it applies to `likec4 start`, `likec4 build`, `likec4 gen react`, `likec4 gen webcomponent`, and exported images.
+The customization file is hot-reloaded: editing `markdownToHtml` re-renders Markdown in the browser.
+
 ## Replace and wrap
 
 `customizeComponents` takes an object, or a function that receives the `wrap` helper:

@@ -90,6 +90,7 @@ export function customizeComponents(
 export function createCustomization(value: CustomizationProps): CustomizationProvider {
   const customizationValue: CustomizationProps = {
     components: value.components,
+    markdownToHtml: value.markdownToHtml,
   }
   // Keep the provider anonymous (no name, no displayName): React Refresh would treat
   // a named default export of the customization file as a component and make the file

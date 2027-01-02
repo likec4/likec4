@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { type EnabledFeatures, DiagramFeatures } from '../../context/DiagramFeatures'
 import { LikeC4ModelContextProvider } from '../../context/LikeC4ModelContext'
 import { type RootContainerContextType, RootContainerContextProvider } from '../../context/RootContainerContext'
+import { createCustomization } from '../../customization/createCustomization'
 import { createMarkdownRefResolver } from './markdown-refs'
 import { MarkdownRefPreviewCard, MarkdownWithRefs } from './MarkdownWithRefs'
 import { useMarkdownRefsInteractivity } from './useMarkdownRefsInteractivity'
@@ -121,6 +122,22 @@ describe('Markdown refs', () => {
     )
     expect(html).toContain('data-likec4-ref-state="text">cloud</span>')
     expect(html).toContain('data-likec4-ref-state="text">Label</span>')
+  })
+
+  it('renders markdown with markdownToHtml from the customization provider', () => {
+    const Customization = createCustomization({
+      markdownToHtml: (markdown, { render }) => render(markdown).replace('<p>', '<p data-custom>'),
+    })
+    const html = render(
+      <Customization>
+        <DiagramFeatures overrides={allFeatures}>
+          <MarkdownWithRefs value={value} />
+        </DiagramFeatures>
+      </Customization>,
+    )
+    expect(html).toContain('<p data-custom>')
+    expect(html).toContain('data-likec4-ref-state="link"')
+    expect(html).toContain('>Cloud</a>')
   })
 })
 

@@ -22,6 +22,10 @@ interface BaseRichText {
   readonly text: string | null
   readonly md: string | null
   readonly html: string | null
+  /**
+   * Resolver of ref titles, if this text resolves refs against a model.
+   */
+  readonly resolveRef?: MarkdownRefTitleResolver | undefined
   equals(other: unknown): boolean
 }
 
@@ -55,6 +59,11 @@ export type RichTextOrEmpty = RichTextNonEmpty | RichTextEmpty
  * It is used to represent the content of a node or a link.
  */
 export class RichText implements BaseRichText {
+  /**
+   * Resolver of ref titles, if this text resolves refs against a model.
+   */
+  declare readonly resolveRef?: MarkdownRefTitleResolver | undefined
+
   // Keep 500 last converted markdown/html texts in memory
   private static readonly mdcache = new LRUMap<string, RichTextOrEmpty>(500)
   private static readonly txtcache = new LRUMap<string, RichTextOrEmpty>(500)
@@ -315,7 +324,7 @@ class RichTextWithRefs extends RichText {
   public override readonly isMarkdown: true
   public override readonly $source: { md: string; txt?: never }
 
-  public readonly resolveRef: MarkdownRefTitleResolver
+  public override readonly resolveRef: MarkdownRefTitleResolver
 
   private constructor(md: string, resolveRef: MarkdownRefTitleResolver) {
     const $source = { md }

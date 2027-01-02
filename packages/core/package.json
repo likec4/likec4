@@ -144,6 +144,7 @@
     "obliterator": "^2.0.5",
     "ohash": "catalog:utils",
     "oxlint": "catalog:",
+    "refractor": "catalog:",
     "rehype-format": "5.0.1",
     "rehype-prism-plus": "catalog:",
     "rehype-sanitize": "^6.0.0",

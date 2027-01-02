@@ -11,6 +11,7 @@ import {
   type CustomComponents,
   type Customizable,
   type CustomizableName,
+  type MarkdownToHtml,
   WrappedMarker,
 } from './customization-types'
 
@@ -26,10 +27,22 @@ export interface CustomizationProps {
    * Prefer a module-scoped constant so the map identity stays stable across HMR.
    */
   components?: CustomComponents | undefined
+  /**
+   * Overrides how Markdown values are converted to HTML.
+   */
+  markdownToHtml?: MarkdownToHtml | undefined
 }
 
-function useCustomization(name: CustomizableName): CustomComponent<FC<any>> | undefined {
-  return use(CustomizationContext)?.components?.[name]
+/**
+ * Props of the enclosing customization provider, or `null` without one.
+ * @internal
+ */
+export function useCustomization(): CustomizationProps | null {
+  return use(CustomizationContext)
+}
+
+function useCustomizationComponent(name: CustomizableName): CustomComponent<FC<any>> | undefined {
+  return useCustomization()?.components?.[name]
 }
 
 const registry = new Map<CustomizableName, {
@@ -61,7 +74,7 @@ function register<
   } = {
     Original: original,
     HMRBoundary: function HMRBoundary(props: OriginalProps) {
-      const Cmp = useCustomization(name)
+      const Cmp = useCustomizationComponent(name)
       if (!Cmp) {
         return <ref.Original {...props} />
       }

@@ -78,6 +78,7 @@ export type {
   CustomComponent,
   CustomComponents,
   Customizables,
+  MarkdownToHtml,
 } from '../customization/customization-types'
 
 export { BaseXYFlow } from '../base/BaseXYFlow'
