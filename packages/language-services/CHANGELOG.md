@@ -1,5 +1,30 @@
 # @likec4/language-services
 
+## 1.62.1
+
+### Patch Changes
+
+- [`3afe2ac`](https://github.com/likec4/likec4/commit/3afe2ace72be4003adc000f48c4053caeb83317b) Thanks [@davydkov](https://github.com/davydkov)! - Added the `--cache-dir` option to `likec4 start`, `build`, `validate`, `export png`, `export jpg` and `mcp`, and to `likec4-mcp`. It keeps computed layouts on disk, so projects with thousands of views do not lay out all of them again.
+
+- [`57979e9`](https://github.com/likec4/likec4/commit/57979e9ea95007cf1711e94e4e5e5349e196c005) Thanks [@davydkov](https://github.com/davydkov)! - Large workspaces, especially with many projects, open faster and update faster after an edit.
+  
+  Fixed views that stayed outdated after a change in a document shared between projects: now every project that includes the document is updated, not only the one that owns it.
+
+- [#3697](https://github.com/likec4/likec4/pull/3697) [`a718bc5`](https://github.com/likec4/likec4/commit/a718bc5d8360ee55822c7e03b6116d8546921030) Thanks [@flaviomartil](https://github.com/flaviomartil)! - Tags no longer have to be declared in the specification upfront. Using a tag that is not declared yet, for example `#deprecated` on an element, declares it inline and adds it to the specification. Declare tags in the specification when you need to assign them a color; a specification declaration takes precedence over inline uses.
+
+- [`f659ac2`](https://github.com/likec4/likec4/commit/f659ac22841eeb8170dcfdbfab9ef691ae829dd7) Thanks [@davydkov](https://github.com/davydkov)! - Memory use no longer grows without limit during long editing sessions, and is lower in workspaces with many projects.
+
+- [`34038aa`](https://github.com/likec4/likec4/commit/34038aa1f749772c6628beac4976552e7c43a57d) Thanks [@davydkov](https://github.com/davydkov)! - Removed `LikeC4.syncDocumentsFromDisk()`. To pick up changes on disk, open the workspace with `watch: true` and subscribe with `onModelUpdate()`.
+
+- [`9bd0846`](https://github.com/likec4/likec4/commit/9bd0846d57444b11494e0d49406ba361df4d60d4) Thanks [@davydkov](https://github.com/davydkov)! - The VSCode extension keeps computed layouts on disk: they are available after a restart, and the editor, the MCP server and PNG export do not compute the same layouts again.
+- Updated dependencies [[`8e15e75`](https://github.com/likec4/likec4/commit/8e15e753ffc58f0dcb769abae9c8b933fbea5f6b), [`3afe2ac`](https://github.com/likec4/likec4/commit/3afe2ace72be4003adc000f48c4053caeb83317b), [`d055d90`](https://github.com/likec4/likec4/commit/d055d9090e648a8c6b2df184623cb21703e40bcb), [`3a07034`](https://github.com/likec4/likec4/commit/3a07034c3d6c0d536865b8d28b4d6f67548b9838), [`140b8b6`](https://github.com/likec4/likec4/commit/140b8b689466016f7159e6219c511fdcf734db5b), [`e4d3e87`](https://github.com/likec4/likec4/commit/e4d3e877b8633945d34de8eb8eb19b5de4d68d5b), [`a42ac21`](https://github.com/likec4/likec4/commit/a42ac21e05c997da3d3661936f3a42d77b01d2cc), [`39d6023`](https://github.com/likec4/likec4/commit/39d6023676c45ad1ca45be2eaf0b3b3d292da8c7), [`9329f7d`](https://github.com/likec4/likec4/commit/9329f7d2657442ad0e36fdc4433b55673c5fd582), [`782a016`](https://github.com/likec4/likec4/commit/782a0164b4253879b79959e1ca87cb65fe4e6d38), [`57979e9`](https://github.com/likec4/likec4/commit/57979e9ea95007cf1711e94e4e5e5349e196c005), [`084c08e`](https://github.com/likec4/likec4/commit/084c08e19ab6256fad46a4d13890b86b56ddddf9), [`47a3f8d`](https://github.com/likec4/likec4/commit/47a3f8dbc138c86bf3cdc50063ed581035e8a189), [`553240a`](https://github.com/likec4/likec4/commit/553240aa817287e0511012bfadaf54efd42d31eb), [`f127b6f`](https://github.com/likec4/likec4/commit/f127b6f3b47c3939ee9ad0f3e7995af742f36a29), [`e53ff56`](https://github.com/likec4/likec4/commit/e53ff563e5611406a783d9801cda0d0dd0402142), [`a718bc5`](https://github.com/likec4/likec4/commit/a718bc5d8360ee55822c7e03b6116d8546921030), [`e5b578a`](https://github.com/likec4/likec4/commit/e5b578a95b5623aaaf50de292a5544f458cd204b), [`f659ac2`](https://github.com/likec4/likec4/commit/f659ac22841eeb8170dcfdbfab9ef691ae829dd7), [`01fbaa7`](https://github.com/likec4/likec4/commit/01fbaa74ade2514ed60ca236435f193994e4c03a), [`aa21bb2`](https://github.com/likec4/likec4/commit/aa21bb287456758d0de509c138ff7033768e8943), [`58e889b`](https://github.com/likec4/likec4/commit/58e889b870000de94665f60cc35c3412a456b557), [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1), [`9bd0846`](https://github.com/likec4/likec4/commit/9bd0846d57444b11494e0d49406ba361df4d60d4), [`7f82d0a`](https://github.com/likec4/likec4/commit/7f82d0a3d56a9576bccae0dc4645cc9c4a3e22ea)]:
+  - @likec4/core@1.62.1
+  - @likec4/language-server@1.62.1
+  - @likec4/generators@1.62.1
+  - @likec4/layouts@1.62.1
+  - @likec4/config@1.62.1
+  - @likec4/log@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

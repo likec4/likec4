@@ -1,5 +1,14 @@
 # @likec4/layouts
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3722](https://github.com/likec4/likec4/pull/3722) [`e53ff56`](https://github.com/likec4/likec4/commit/e53ff563e5611406a783d9801cda0d0dd0402142) Thanks [@padamson](https://github.com/padamson)! - Graphviz-rendered text cut short by a line limit (node titles, technology, descriptions, and edge labels) now ends with an ellipsis (`…`) trimmed to fit the box width.
+- Updated dependencies [[`8e15e75`](https://github.com/likec4/likec4/commit/8e15e753ffc58f0dcb769abae9c8b933fbea5f6b), [`d055d90`](https://github.com/likec4/likec4/commit/d055d9090e648a8c6b2df184623cb21703e40bcb), [`a42ac21`](https://github.com/likec4/likec4/commit/a42ac21e05c997da3d3661936f3a42d77b01d2cc), [`e5b578a`](https://github.com/likec4/likec4/commit/e5b578a95b5623aaaf50de292a5544f458cd204b), [`f659ac2`](https://github.com/likec4/likec4/commit/f659ac22841eeb8170dcfdbfab9ef691ae829dd7), [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1)]:
+  - @likec4/core@1.62.1
+  - @likec4/log@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

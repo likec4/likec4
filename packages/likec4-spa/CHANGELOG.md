@@ -1,5 +1,11 @@
 # @likec4/spa
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3755](https://github.com/likec4/likec4/pull/3755) [`eefb02f`](https://github.com/likec4/likec4/commit/eefb02f0b786d3446ece4c25d6838e797c76bdbd) Thanks [@barust-a](https://github.com/barust-a)! - Views embedded with an `<iframe>` have a full screen button, which opens the diagram with pan and zoom. On another domain the iframe needs `allow="fullscreen"`, as in the snippet of the Share dialog. Closes [#3101](https://github.com/likec4/likec4/issues/3101).
+
 ## 1.62.0
 
 No changes in this release.
