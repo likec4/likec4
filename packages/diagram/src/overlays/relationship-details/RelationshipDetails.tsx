@@ -7,12 +7,13 @@ import { ActionIcon, Group } from '@mantine/core'
 import { useCallbackRef, useStateHistory } from '@mantine/hooks'
 import { IconChevronLeft, IconChevronRight, IconX } from '@tabler/icons-react'
 import { useSelector } from '@xstate/react'
-import { Panel, ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
+import { ReactFlowProvider, useReactFlow, useStoreApi } from '@xyflow/react'
 import { deepEqual } from 'fast-equals'
 import { AnimatePresence, LayoutGroup, m } from 'motion/react'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { find, isTruthy } from 'remeda'
 import { BaseXYFlow } from '../../base/BaseXYFlow'
+import { TopPanel } from '../../base/TopPanel'
 import { useEnabledFeatures } from '../../context/DiagramFeatures'
 import { useEdgeLabelFontLoader } from '../../hooks/useEdgeLabelFontLoader'
 import { useLikeC4Model } from '../../hooks/useLikeC4Model'
@@ -219,7 +220,7 @@ const RelationshipDetailsInner = memo(({ background, actions }: {
       background={background}
     >
       <TopLeftPanel />
-      <Panel position="top-right">
+      <TopPanel position="top-right">
         <Group gap={4} wrap={'nowrap'}>
           {actions}
           <ActionIcon
@@ -235,7 +236,7 @@ const RelationshipDetailsInner = memo(({ background, actions }: {
             <IconX />
           </ActionIcon>
         </Group>
-      </Panel>
+      </TopPanel>
     </BaseXYFlow>
   )
 })
@@ -304,7 +305,7 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
   const hasStepForward = current + 1 < history.length
 
   return (
-    <Panel position="top-left">
+    <TopPanel position="top-left">
       <Group gap={4} wrap={'nowrap'}>
         <AnimatePresence mode="popLayout">
           {hasStepBack && (
@@ -354,6 +355,6 @@ const TopLeftPanelInner = ({ edge, view }: TopLeftPanelProps) => {
           </Group>
         </AnimatePresence>
       </Group>
-    </Panel>
+    </TopPanel>
   )
 }

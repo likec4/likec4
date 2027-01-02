@@ -3,6 +3,7 @@ import { useStore } from '@nanostores/react'
 import { useUnmountEffect } from '@react-hookz/web'
 import { atom } from 'nanostores'
 import { type PropsWithChildren, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { createTopPanels, TopPanelsContext } from '../base/TopPanels'
 import {
   type RootContainerContextType,
   RootContainerContextProvider,
@@ -100,6 +101,7 @@ export function RootContainer({
   const ref = useRef<HTMLDivElement>(null)
 
   const panningState = usePanningState(reduceGraphics)
+  const [topPanels] = useState(createTopPanels)
 
   const ctx = useMemo(
     (): RootContainerContextType => ({
@@ -122,7 +124,9 @@ export function RootContainer({
         ['data-likec4-reduced-graphics']: true,
       })}>
       <RootContainerContextProvider value={ctx}>
-        {children}
+        <TopPanelsContext.Provider value={topPanels}>
+          {children}
+        </TopPanelsContext.Provider>
       </RootContainerContextProvider>
     </div>
   )

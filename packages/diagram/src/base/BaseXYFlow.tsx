@@ -32,6 +32,7 @@ import { LargeGraphSize, MaxZoom, MinZoom } from './const'
 import { EdgeLabelLayerContext } from './EdgeLabelLayerContext'
 import { type KeyboardZoomAction, getKeyboardZoomAction } from './keyboardZoom'
 import { StickyHeadersContext } from './StickyHeadersContext'
+import { createTopPanels, TopPanelsContext, useTopPanelsBottom } from './TopPanels'
 
 // React Flow renders a single, shared description element that every node (and
 // every edge) references via `aria-describedby`, so this wording must hold for
@@ -96,10 +97,15 @@ export type BaseXYFlowProps<NodeType extends BaseNode, EdgeType extends BaseEdge
     background?: 'transparent' | 'solid' | XYBackground
     fitViewPadding?: ViewPadding | undefined
     /**
-     * Headers of compounds follow the viewport sideways, if it can be panned
+     * Headers of compounds follow the viewport, if it can be panned
      * @default false
      */
     stickyHeaders?: boolean
+    /**
+     * Space at the top of the viewport taken by panels outside of this canvas, in pixels.
+     * The ones inside are `TopPanel`
+     */
+    stickyHeadersTop?: number
     onViewportResize?: undefined | (() => void)
     /**
      * Takes over the zoom shortcuts (Ctrl/Cmd with `+`, `-` or `0`) of the focused canvas
@@ -144,6 +150,7 @@ export function BaseXYFlow<
     colorMode,
     fitViewPadding = 0,
     stickyHeaders: enableStickyHeaders = false,
+    stickyHeadersTop = 0,
     zoomOnDoubleClick = false,
     nodeClickDistance = 2,
     onViewportResize,
@@ -176,9 +183,11 @@ export function BaseXYFlow<
   const isLargeGraph = nodes.length + edges.length >= LargeGraphSize
   const [edgeLabelLayer, setEdgeLabelLayer] = useState<HTMLElement | null>(null)
   const [stickyHeadersLayer, setStickyHeadersLayer] = useState<HTMLElement | null>(null)
+  const [topPanels] = useState(createTopPanels)
+  const top = Math.max(stickyHeadersTop, useTopPanelsBottom(topPanels))
   const stickyHeaders = useMemo(
-    () => stickyHeadersLayer && { layer: stickyHeadersLayer, nodeClickDistance },
-    [stickyHeadersLayer, nodeClickDistance],
+    () => stickyHeadersLayer && { layer: stickyHeadersLayer, top, nodeClickDistance },
+    [stickyHeadersLayer, top, nodeClickDistance],
   )
   const xyflow = useXYFlow()
   const xystore = useXYStoreApi()
@@ -355,7 +364,9 @@ export function BaseXYFlow<
   return (
     <EdgeLabelLayerContext.Provider value={edgeLabelLayer}>
       <StickyHeadersContext.Provider value={stickyHeaders}>
-        {diagram}
+        <TopPanelsContext.Provider value={topPanels}>
+          {diagram}
+        </TopPanelsContext.Provider>
       </StickyHeadersContext.Provider>
     </EdgeLabelLayerContext.Provider>
   )

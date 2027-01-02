@@ -18,10 +18,11 @@ import { cx } from '@likec4/styles/css'
 import { useCustomCompareMemo } from '@react-hookz/web'
 import { Controls as XYFlowControls } from '@xyflow/react'
 import { shallowEqual } from 'fast-equals'
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { isEmpty } from 'remeda'
 import { BaseXYFlow } from '../base/BaseXYFlow'
 import { IS_SERVER } from '../base/const'
+import { TopPanelsContext, useTopPanelsBottom } from '../base/TopPanels'
 import { useDiagramEventHandlers } from '../context'
 import { useRootContainer } from '../context/RootContainerContext'
 import {
@@ -189,6 +190,7 @@ export function LikeC4DiagramXYFlow({
   } = useDiagramEventHandlers()
 
   const $panning = useRootContainer()
+  const stickyHeadersTop = useTopPanelsBottom(useContext(TopPanelsContext))
   const xystore = useXYStoreApi()
   const xyflow = useXYFlow()
 
@@ -265,6 +267,7 @@ export function LikeC4DiagramXYFlow({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       stickyHeaders={enableStickyCompoundHeaders}
+      stickyHeadersTop={stickyHeadersTop}
       onNodesChange={useCallbackRef((changes) => {
         diagram.send({ type: 'xyflow.applyChanges', nodes: changes })
       })}

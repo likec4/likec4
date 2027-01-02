@@ -11,6 +11,10 @@ export type StickyHeaders = {
    */
   layer: HTMLElement
   /**
+   * Bottom of the panels at the top of the viewport, in pixels
+   */
+  top: number
+  /**
    * Same as for nodes: mouse moves within this distance are a click, not a drag
    */
   nodeClickDistance: number
