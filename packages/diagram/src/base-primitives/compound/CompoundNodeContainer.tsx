@@ -95,6 +95,7 @@ export function CompoundNodeContainer({
       }}
       {...rest as any}
     >
+      {data.style.multiple && <div aria-hidden className="likec4-compound-multiple" />}
       <CompoundHeaderContext.Provider value={stickyHeader}>
         {children}
       </CompoundHeaderContext.Provider>

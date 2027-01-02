@@ -395,6 +395,8 @@ export function layoutRelationshipDetails(
       ? ifind(element.ancestors(), a => !!scope.findNodeWithElement(a.id))?.id
       : null
     const inheritFromNodeOrAncestor = inheritFromNode ?? (scopedAncestor && scope?.findNodeWithElement(scopedAncestor))
+    // `multiple` is about the ancestor itself, not about the elements inside it
+    const inheritedStyle = inheritFromNode?.style ?? omit(inheritFromNodeOrAncestor?.style ?? {}, ['multiple'])
 
     return exact({
       id: id as NodeId,
@@ -419,7 +421,7 @@ export function layoutRelationshipDetails(
         height: height,
       },
       style: omit({
-        ...(inheritFromNode ?? inheritFromNodeOrAncestor)?.style,
+        ...inheritedStyle,
         ...element.$element.style,
       }, ['shape', 'color', 'icon']),
       navigateTo,
