@@ -1,0 +1,7 @@
+{
+  // astro check follows tsconfig project references. The docs references pull in
+  // the rest of the monorepo, so this config keeps the checker on docs files.
+  // tsc -b still uses tsconfig.json and its references.
+  "extends": "./tsconfig.json",
+  "references": []
+}
