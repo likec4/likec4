@@ -8,7 +8,7 @@
     "generate": "astro sync",
     "dev": "astro dev",
     "start": "astro dev",
-    "typecheck": "astro check && tsc -b --verbose",
+    "typecheck": "astro check --tsconfig ./tsconfig.check.json && tsc -b --verbose",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
