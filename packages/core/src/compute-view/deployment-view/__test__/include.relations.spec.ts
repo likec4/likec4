@@ -177,9 +177,12 @@ describe('DirectRelationPredicate', () => {
         'prod.eu.zone1',
         'prod.eu.zone1.ui',
         'prod.eu.zone2',
+        'prod.eu.zone2.ui',
         'prod.eu.zone2.api',
+        'prod.eu.zone1.api',
       ],
       'edges': [
+        'prod.eu.zone2.ui:prod.eu.zone1.api',
         'prod.eu.zone1.ui:prod.eu.zone2.api',
       ],
     })
@@ -212,9 +215,11 @@ describe('DirectRelationPredicate', () => {
           "customer",
           "prod",
           "prod.eu.zone2",
-          "prod.eu.zone1.ui",
           "prod.eu.zone2.ui",
           "prod.eu.zone2.api",
+          "prod.eu.zone1",
+          "prod.eu.zone1.api",
+          "prod.eu.zone1.ui",
         ],
         "edges": [
           "customer:prod.eu.zone2.ui",
@@ -222,5 +227,15 @@ describe('DirectRelationPredicate', () => {
         ],
       }
     `)
+  })
+
+  it('should include relations in both directions, whatever the order of the ends', () => {
+    const expected = {
+      Nodes: ['prod.eu.zone1', 'prod.eu.zone1.ui', 'prod.eu.auth'],
+      edges: ['prod.eu.zone1.ui:prod.eu.auth'],
+    }
+    expectComputed($include('prod.eu.zone1.ui <-> prod.eu.auth')).toEqual(expected)
+    expectComputed($include('prod.eu.auth <-> prod.eu.zone1.ui')).toEqual(expected)
+    expectComputed($include('prod.eu.auth -> prod.eu.zone1.ui')).toEqual({ Nodes: [], edges: [] })
   })
 })
