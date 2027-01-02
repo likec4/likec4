@@ -185,7 +185,6 @@ Merge order: A → C, F (any order) → B+D+E → changeset.
 ## Out of scope (later)
 
 - Rename and find references across Markdown refs (our `RenameProvider` is empty and disabled).
-- Backlinks: "Mentioned in" section in the details card (enabled by `extractRefs`).
 - Refs to deployment nodes, relations, and elements of imported projects (via namespaces).
 - Card stack with "back" navigation.
 - LSP inside external `.md` files referenced by `descriptionFile`.

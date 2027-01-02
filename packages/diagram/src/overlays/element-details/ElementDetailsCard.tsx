@@ -58,12 +58,14 @@ import { stopPropagation } from '../../utils'
 import * as styles from './ElementDetailsCard.css'
 import { CardFooter, CardFooterSection, ElementTitle } from './ElementDetailsCard.css'
 import { fqnPathSegments } from './fqn-segments'
+import { Mentions } from './Mentions'
 import { MetadataList, MetadataProvider } from './MetadataValue'
 import { PropertiesSplit } from './PropertiesSplit'
 import { TabPanelDeployments } from './TabPanelDeployments'
 import { TabPanelRelationships } from './TabPanelRelationships'
 import { TabPanelStructure } from './TabPanelStructure'
 import { TabPanelViews } from './TabPanelViews'
+import { useMentions } from './useMentions'
 
 const Tooltip = MantineTooltip.withProps({
   color: 'dark',
@@ -324,10 +326,12 @@ export function ElementDetailsCard({
   const technologies = elementModel.technology
     ? elementModel.technology.split(',').map(t => t.trim()).filter(Boolean)
     : []
+  const mentions = useMentions(logicalElement)
   const hasFacts = technologies.length > 0
     || elementModel.links.length > 0
     || elementModel.hasMetadata()
     || !!deploymentElement?.isInstance()
+    || !!mentions
 
   return (
     <m.dialog
@@ -539,6 +543,11 @@ export function ElementDetailsCard({
                               <MetadataList
                                 entries={entries(elementModel.metadata).sort(([a], [b]) => a.localeCompare(b))}
                                 onSearch={(key, value) => diagram.openSearch(metadataSearchQuery(key, value))} />
+                            </Fact>
+                          )}
+                          {mentions && (
+                            <Fact label="mentioned in">
+                              <Mentions mentions={mentions} currentView={viewId} />
                             </Fact>
                           )}
                         </div>
