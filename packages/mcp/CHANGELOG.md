@@ -1,5 +1,15 @@
 # @likec4/mcp
 
+## 1.62.1
+
+### Patch Changes
+
+- [`3afe2ac`](https://github.com/likec4/likec4/commit/3afe2ace72be4003adc000f48c4053caeb83317b) Thanks [@davydkov](https://github.com/davydkov)! - Added the `--cache-dir` option to `likec4 start`, `build`, `validate`, `export png`, `export jpg` and `mcp`, and to `likec4-mcp`. It keeps computed layouts on disk, so projects with thousands of views do not lay out all of them again.
+
+- [#3744](https://github.com/likec4/likec4/pull/3744) [`b1a1392`](https://github.com/likec4/likec4/commit/b1a13923a3a8c9c813ea7a410a3c638500e1c040) Thanks [@barust-a](https://github.com/barust-a)! - The input schemas of `query-incomers-graph` and `query-outgoers-graph` no longer use a numeric `exclusiveMinimum`, which Microsoft Copilot Studio can't parse. See [#2895](https://github.com/likec4/likec4/issues/2895).
+
+- [#3746](https://github.com/likec4/likec4/pull/3746) [`c0f2f6c`](https://github.com/likec4/likec4/commit/c0f2f6c96e41a1af81cb2688c172b94dcc8bb817) Thanks [@marcobrocci](https://github.com/marcobrocci)! - MCP tools with an output schema now also return their result as JSON text in `content`, so clients that ignore `structuredContent` no longer see an empty response.
+
 ## 1.62.0
 
 ### Patch Changes

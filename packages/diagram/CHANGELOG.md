@@ -1,5 +1,53 @@
 # @likec4/diagram
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3693](https://github.com/likec4/likec4/pull/3693) [`4923419`](https://github.com/likec4/likec4/commit/49234196507c8876f52121821534c6a6ed4da343) Thanks [@davydkov](https://github.com/davydkov)! - Diagram panels, overlays, search and popovers now share one set of colors and text styles in light and dark themes. The view browser marks only the current view with an accent, small labels are easier to read, and nothing uses uppercase micro text anymore.
+
+- [#3767](https://github.com/likec4/likec4/pull/3767) [`84fc319`](https://github.com/likec4/likec4/commit/84fc319fee926318d901848c16a943aed0a0eaee) Thanks [@erendirek](https://github.com/erendirek)! - Editor saves every change made in quick succession: a color, shape, border, auto layout or view property changed while the previous change was still being saved was shown in the diagram but never written to the source
+
+- [#3755](https://github.com/likec4/likec4/pull/3755) [`eefb02f`](https://github.com/likec4/likec4/commit/eefb02f0b786d3446ece4c25d6838e797c76bdbd) Thanks [@barust-a](https://github.com/barust-a)! - Views embedded with an `<iframe>` have a full screen button, which opens the diagram with pan and zoom. On another domain the iframe needs `allow="fullscreen"`, as in the snippet of the Share dialog. Closes [#3101](https://github.com/likec4/likec4/issues/3101).
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Faster pan and zoom of diagrams with long dashed relationships.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Faster pan and zoom of diagrams with many relationships.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Faster pan of large diagrams when they are zoomed out.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Labels, dashes, shadows and buttons of large diagrams stay visible while panning.
+
+- [#3757](https://github.com/likec4/likec4/pull/3757) [`22aa008`](https://github.com/likec4/likec4/commit/22aa008f7de9e89cb934f496dd6e80617576b609) Thanks [@barust-a](https://github.com/barust-a)! - Web addresses in metadata are clickable links in the element details card. Closes [#1640](https://github.com/likec4/likec4/issues/1640).
+
+- [#3712](https://github.com/likec4/likec4/pull/3712) [`bf3f190`](https://github.com/likec4/likec4/commit/bf3f19035f43e3408d4982a4a93ad3d07feea133) Thanks [@edeak-jsq](https://github.com/edeak-jsq)! - Fix the React Flow provider error when opening the workspace map in the packaged viewer.
+
+- [#3773](https://github.com/likec4/likec4/pull/3773) [`cb4e797`](https://github.com/likec4/likec4/commit/cb4e797a47bcae5709a32c09fdc6771236976933) Thanks [@hexwander](https://github.com/hexwander)! - Relationship popovers show source and target titles, including for nested and deployed elements. Hover over either title to see its full identifier.
+
+- [#3776](https://github.com/likec4/likec4/pull/3776) [`8c681e0`](https://github.com/likec4/likec4/commit/8c681e0b2cc60933a50c07411ffcc62c96fb782c) Thanks [@leninworld](https://github.com/leninworld)! - Fix edges disappearing on hover in large relationships browsers.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Relationships browser no longer freezes on elements with hundreds or thousands of relationships.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - Relationships browser opens, pans and zooms smoothly with thousands of relationships.
+
+- [#3693](https://github.com/likec4/likec4/pull/3693) [`cc37c37`](https://github.com/likec4/likec4/commit/cc37c376863a22c431b079a7b7d10fde53cd2f22) Thanks [@davydkov](https://github.com/davydkov)! - Dark theme is a step darker and calmer: the canvas is `[#161616](https://github.com/likec4/likec4/issues/161616)`, panels are `#1e1e1e` with a hairline border, and text uses three soft steps instead of near-white, and a soft vignette darkens the edges of the canvas. In light theme the canvas gets a faint gray (`#f7f7f8`) so white panels stand out.
+  
+  Semantic color tokens are reorganized into role groups — `surface`, `text`, `border`, `accent`, `control`, `status` and `mark` — and every color token now has a description of where to use it. Old names such as `primary.*`, `likec4.panel.*`, `highlight.*`, `disabled.*` and `likec4.tag.*.bg` keep working as deprecated aliases.
+  
+  Typography and surfaces get the same treatment. New text styles by role — `pageTitle`, `sectionTitle`, `body`, `control`, `caption` and `count` — carry their color, so a role looks the same everywhere. New layer styles `surface.canvas`, `surface.panel` and `surface.popover` define the three surface levels (a panel drops its shadow when marked `data-docked`), and the new `button` (default, accent, light) and `listItem` recipes give buttons and list rows one look. Size-based and uppercase text styles (`dimmed.*`, `xs`…`xl`, `fieldLabel`, `eyebrow`) and the `likec4.panel` / `likec4.dropdown` layer styles are deprecated.
+  
+  Mantine components follow the same tokens: dimmed and bright text, errors, disabled states and everything in the primary color (switches, checkboxes, tabs, filled and light buttons) now use the LikeC4 text, status and accent colors.
+  
+  Colors were tuned for contrast: secondary text, links, filled buttons on hover and status badges now meet WCAG AA in both themes, input borders are clearly visible, the selected row stands out from the hovered one, and warning is amber so it no longer reads as an error. Dark mode text is a little brighter and menus are a step lighter than panels.
+
+- [#3813](https://github.com/likec4/likec4/pull/3813) [`0d6bdfa`](https://github.com/likec4/likec4/commit/0d6bdfafd0fe848281b78f1ba3790391a2fb7821) Thanks [@davydkov](https://github.com/davydkov)! - Static sites built with `likec4 build` load about 80 kB less JavaScript (gzip). After a change of the model browsers download only the changed part of the app, libraries stay in the cache.
+
+- [#3771](https://github.com/likec4/likec4/pull/3771) [`4406fff`](https://github.com/likec4/likec4/commit/4406fffee0cb08246f27a5db4aa2cd33d69be958) Thanks [@Eliav2](https://github.com/Eliav2)! - New `enableStickyCompoundHeaders` prop of the diagram, off by default: title and buttons of a compound move along its top to stay in the view, when the compound is wider than the screen.
+- Updated dependencies [[`8e15e75`](https://github.com/likec4/likec4/commit/8e15e753ffc58f0dcb769abae9c8b933fbea5f6b), [`d055d90`](https://github.com/likec4/likec4/commit/d055d9090e648a8c6b2df184623cb21703e40bcb), [`a42ac21`](https://github.com/likec4/likec4/commit/a42ac21e05c997da3d3661936f3a42d77b01d2cc), [`e53ff56`](https://github.com/likec4/likec4/commit/e53ff563e5611406a783d9801cda0d0dd0402142), [`e5b578a`](https://github.com/likec4/likec4/commit/e5b578a95b5623aaaf50de292a5544f458cd204b), [`f659ac2`](https://github.com/likec4/likec4/commit/f659ac22841eeb8170dcfdbfab9ef691ae829dd7), [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1), [`cc37c37`](https://github.com/likec4/likec4/commit/cc37c376863a22c431b079a7b7d10fde53cd2f22)]:
+  - @likec4/core@1.62.1
+  - @likec4/layouts@1.62.1
+  - @likec4/styles@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

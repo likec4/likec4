@@ -1,5 +1,27 @@
 # @likec4/generators
 
+## 1.62.1
+
+### Patch Changes
+
+- [#3749](https://github.com/likec4/likec4/pull/3749) [`9329f7d`](https://github.com/likec4/likec4/commit/9329f7d2657442ad0e36fdc4433b55673c5fd582) Thanks [@barust-a](https://github.com/barust-a)! - Export dynamic views with `variant sequence` to Mermaid and PlantUML as sequence diagrams, closes [#2308](https://github.com/likec4/likec4/issues/2308) and [#3359](https://github.com/likec4/likec4/issues/3359).
+
+- [#3802](https://github.com/likec4/likec4/pull/3802) [`782a016`](https://github.com/likec4/likec4/commit/782a0164b4253879b79959e1ca87cb65fe4e6d38) Thanks [@dayfarer](https://github.com/dayfarer)! - Mermaid and PlantUML exports of views with a `group` without a title are valid again, and PlantUML no longer shows the internal id of the group
+
+- [#3742](https://github.com/likec4/likec4/pull/3742) [`47a3f8d`](https://github.com/likec4/likec4/commit/47a3f8dbc138c86bf3cdc50063ed581035e8a189) Thanks [@barust-a](https://github.com/barust-a)! - Generated LikeC4 DSL refers correctly to elements inside deployed instances: `prod.app.api` was printed with the full id of the element (`prod.app.cloud.app.api`), and the output could not be parsed
+
+- [#3740](https://github.com/likec4/likec4/pull/3740) [`553240a`](https://github.com/likec4/likec4/commit/553240aa817287e0511012bfadaf54efd42d31eb) Thanks [@barust-a](https://github.com/barust-a)! - Generated LikeC4 DSL is valid for models with tags that have no color: `likec4.toDSL()` printed the color LikeC4 assigned to them, such as `color tomato`, and the output could not be parsed. Relationship kinds keep their title, description, tags, links and `multiple`
+
+- [#3741](https://github.com/likec4/likec4/pull/3741) [`f127b6f`](https://github.com/likec4/likec4/commit/f127b6f3b47c3939ee9ad0f3e7995af742f36a29) Thanks [@barust-a](https://github.com/barust-a)! - Generated LikeC4 DSL keeps more of the views: backward steps of dynamic views (`a <- b` was printed as `b <- a`, and a chain with a step back could not be parsed), `technology` set in a `with` block, and `multiple` of customized relationships
+
+- [#3772](https://github.com/likec4/likec4/pull/3772) [`aa21bb2`](https://github.com/likec4/likec4/commit/aa21bb287456758d0de509c138ff7033768e8943) Thanks [@dayfarer](https://github.com/dayfarer)! - Mermaid export no longer produces an invalid diagram when an element title contains a double quote, such as `19" rack`
+
+- [#3563](https://github.com/likec4/likec4/pull/3563) [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1) Thanks [@amandomv](https://github.com/amandomv)! - Style relationships by tag or kind in element views, see [#1234](https://github.com/likec4/likec4/issues/1234): `style relationship.tag = #critical { color red }` or `style relationship.kind = async { line dotted }`, inside a view or in the `views` block to cover every element view in it. Several targets can share one rule, separated by commas, and `!=` matches the relationships without the tag or kind.
+- Updated dependencies [[`8e15e75`](https://github.com/likec4/likec4/commit/8e15e753ffc58f0dcb769abae9c8b933fbea5f6b), [`d055d90`](https://github.com/likec4/likec4/commit/d055d9090e648a8c6b2df184623cb21703e40bcb), [`a42ac21`](https://github.com/likec4/likec4/commit/a42ac21e05c997da3d3661936f3a42d77b01d2cc), [`e5b578a`](https://github.com/likec4/likec4/commit/e5b578a95b5623aaaf50de292a5544f458cd204b), [`f659ac2`](https://github.com/likec4/likec4/commit/f659ac22841eeb8170dcfdbfab9ef691ae829dd7), [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1)]:
+  - @likec4/core@1.62.1
+  - @likec4/config@1.62.1
+  - @likec4/log@1.62.1
+
 ## 1.62.0
 
 ### Patch Changes

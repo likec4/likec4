@@ -1,6 +1,6 @@
 {
   "name": "@likec4/cli-services",
-  "version": "1.62.0",
+  "version": "1.62.1",
   "private": true,
   "description": "Node client for the LikeC4 CLI. Hosts such as the VS Code extension and the MCP server use it to run the CLI as an API.",
   "homepage": "https://likec4.dev",

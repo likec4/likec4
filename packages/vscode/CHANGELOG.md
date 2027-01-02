@@ -1,5 +1,21 @@
 # likec4-vscode
 
+## 1.62.1
+
+### Patch Changes
+
+- [`e4d3e87`](https://github.com/likec4/likec4/commit/e4d3e877b8633945d34de8eb8eb19b5de4d68d5b) Thanks [@davydkov](https://github.com/davydkov)! - "Copy as PNG" is easier to find: added the "copy png" code lens above views, and the command to the "…" menu of the preview.
+
+- [#3750](https://github.com/likec4/likec4/pull/3750) [`fcdcc80`](https://github.com/likec4/likec4/commit/fcdcc801883221db8ad209fbc380fde53483cbcd) Thanks [@barust-a](https://github.com/barust-a)! - `likec4 export png` and `export jpg` use the `variant` of each dynamic view when neither `--seq` nor `--no-seq` is given. A view with `variant sequence` was exported as a diagram. "Copy as PNG" and "Save as PNG" in VS Code do the same.
+
+- [#3697](https://github.com/likec4/likec4/pull/3697) [`a718bc5`](https://github.com/likec4/likec4/commit/a718bc5d8360ee55822c7e03b6116d8546921030) Thanks [@flaviomartil](https://github.com/flaviomartil)! - Tags no longer have to be declared in the specification upfront. Using a tag that is not declared yet, for example `#deprecated` on an element, declares it inline and adds it to the specification. Declare tags in the specification when you need to assign them a color; a specification declaration takes precedence over inline uses.
+
+- [`f47e22d`](https://github.com/likec4/likec4/commit/f47e22d41d2e6f53bde432b6386b83a557415645) Thanks [@davydkov](https://github.com/davydkov)! - "Copy as PNG" and "Save as PNG" offer to install the browser when Playwright does not have it, instead of showing the output of the command.
+
+- [#3563](https://github.com/likec4/likec4/pull/3563) [`b664a1e`](https://github.com/likec4/likec4/commit/b664a1e30110c490999414ca9fd25058ef5b0bd1) Thanks [@amandomv](https://github.com/amandomv)! - Style relationships by tag or kind in element views, see [#1234](https://github.com/likec4/likec4/issues/1234): `style relationship.tag = #critical { color red }` or `style relationship.kind = async { line dotted }`, inside a view or in the `views` block to cover every element view in it. Several targets can share one rule, separated by commas, and `!=` matches the relationships without the tag or kind.
+
+- [`9bd0846`](https://github.com/likec4/likec4/commit/9bd0846d57444b11494e0d49406ba361df4d60d4) Thanks [@davydkov](https://github.com/davydkov)! - The VSCode extension keeps computed layouts on disk: they are available after a restart, and the editor, the MCP server and PNG export do not compute the same layouts again.
+
 ## 1.62.0
 
 ### Patch Changes
